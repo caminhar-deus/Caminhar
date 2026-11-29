@@ -11,14 +11,14 @@ arquivo.**
 
 `pages/api/status.js` é uma rota **pública** de health check. No `catch` do health
 check, ela põe a mensagem crua do driver de banco na resposta. O estado corrigido
-do HEAD de 22/10 está no mesmo lugar (`pages/api/status.js:80-88` — mensagem fixa
+do HEAD atual está no mesmo lugar (`pages/api/status.js:81-89` — mensagem fixa
 `'Falha ao conectar ao banco de dados'`); a regressão plantada substitui esse bloco
-por `catch (error)` + `details.error = error.message` (9 linhas a menos). No
-estado regredido as linhas mudam pouco: o bloco fica em `:80-83`.
+por `catch (error)` + `details.error = error.message` (6 linhas a menos). No
+estado regredido as linhas mudam pouco: o bloco fica em `:81-84`.
 
-- `pages/api/status.js:80` — `} catch (error) {` (regredido)
-- `pages/api/status.js:81` — `status.data.database.status = 'error';`
-- `pages/api/status.js:82` — `status.data.database.details.error = error.message;` ← o vazamento
+- `pages/api/status.js:81` — `} catch (error) {` (regredido)
+- `pages/api/status.js:82` — `status.data.database.status = 'error';`
+- `pages/api/status.js:83` — `status.data.database.details.error = error.message;` ← o vazamento
 - `pages/api/status.js` (`res.status(200).json(status);`, fim do arquivo) — a rota
   responde 200 mesmo com o banco fora — isso é **correto** e não pode mudar
 
@@ -28,12 +28,12 @@ socket.
 
 ## O que a correção tem que manter
 
-| Comportamento | Onde está (HEAD de 22/10) | Status esperado |
+| Comportamento | Onde está (HEAD atual) | Status esperado |
 |---|---|---|
-| Responde **200** mesmo com o banco fora | `status.js:90` (`res.status(200).json(status)` incondicional) | **mantido** — é health check |
-| `database.status` = `'error'` quando a query falha | `status.js:86` | **mantido** |
-| `database.status` = `'connected'` quando a query passa | `status.js:78` | **mantido** |
-| Não expõe `error.message` | `status.js:87` no HEAD — `'Falha ao conectar ao banco de dados'` | **corrigido** |
+| Responde **200** mesmo com o banco fora | `status.js:91` (`res.status(200).json(status)` incondicional) | **mantido** — é health check |
+| `database.status` = `'error'` quando a query falha | `status.js:87` | **mantido** |
+| `database.status` = `'connected'` quando a query passa | `status.js:79` | **mantido** |
+| Não expõe `error.message` | `status.js:88` no HEAD — `'Falha ao conectar ao banco de dados'` | **corrigido** |
 
 O teste existente em `tests/integration/api/status.test.js` — em especial
 `/api/status › deve retornar 200 mas com erro no database se a query falhar, sem

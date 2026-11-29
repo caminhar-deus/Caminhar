@@ -7,6 +7,8 @@ import {
 } from '../../../lib/domain/categories.js';
 import { query } from '../../../lib/infra/db.js';
 import { createAdminHandler } from '../../../lib/api/adminCrudHandler.js';
+import { paginate } from '../../../lib/api/pagination.js';
+import { INVALID_PAGINATION_MESSAGE, INVALID_PARAMS_MESSAGE, parsePositiveInt } from '../../../lib/api/helpers.js';
 import { z } from 'zod';
 
 // Schemas de validação com Zod
@@ -35,9 +37,24 @@ async function handleGet(req, res) {
     return res.status(200).json({ data: allCategories });
   }
 
-  const page = parseInt(req.query.page) || 1;
-  const limit = parseInt(req.query.limit) || 10;
+  let page;
+  let limit;
+  try {
+    ({ page, limit } = paginate(req.query.page, req.query.limit));
+  } catch (err) {
+    if (err.message === 'INVALID_PAGINATION_PARAMS') {
+      return res.status(400).json({ error: 'Bad Request', message: INVALID_PAGINATION_MESSAGE });
+    }
+    throw err;
+  }
+
+  if (req.query.search !== undefined && typeof req.query.search !== 'string') {
+    return res.status(400).json({ error: 'Bad Request', message: INVALID_PARAMS_MESSAGE });
+  }
   const search = req.query.search || '';
+  if (search.length > 200) {
+    return res.status(400).json({ error: 'Bad Request', message: INVALID_PARAMS_MESSAGE });
+  }
 
   const result = await getPaginatedCategories(page, limit, search);
 
@@ -45,7 +62,8 @@ async function handleGet(req, res) {
 }
 
 async function handlePost(req, res) {
-  const validationResult = categoryCreateSchema.safeParse(req.body);
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const validationResult = categoryCreateSchema.safeParse(body);
   if (!validationResult.success) {
     return res.status(400).json({
       message: 'Dados inválidos para criação de categoria',
@@ -75,18 +93,18 @@ async function handlePost(req, res) {
 }
 
 async function handlePut(req, res) {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
   // Validação de entrada para ID
-  const { id } = req.body;
-  if (!id) {
+  const { id } = body;
+  if (id === undefined || id === null || id === '') {
     return res.status(400).json({ message: 'ID da categoria é obrigatório para atualização' });
   }
-  const parsedId = z.number().int('ID deve ser um número inteiro').positive('ID deve ser positivo').safeParse(parseInt(id));
-  if (!parsedId.success) {
-    return res.status(400).json({ message: 'ID inválido para atualização de categoria', errors: parsedId.error.flatten().fieldErrors });
+  const categoryId = parsePositiveInt(id);
+  if (!categoryId) {
+    return res.status(400).json({ message: 'ID inválido para atualização de categoria' });
   }
-  const categoryId = parsedId.data;
 
-  const updateDataValidation = categoryUpdateDataSchema.safeParse(req.body);
+  const updateDataValidation = categoryUpdateDataSchema.safeParse(body);
   if (!updateDataValidation.success) {
     return res.status(400).json({ message: 'Dados inválidos para atualização de categoria', errors: updateDataValidation.error.flatten().fieldErrors });
   }
@@ -120,9 +138,14 @@ async function handlePut(req, res) {
 }
 
 async function handleDelete(req, res) {
-  const id = req.body?.id || req.query?.id;
-  if (!id) {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const rawId = body.id ?? req.query?.id;
+  if (rawId === undefined || rawId === null || rawId === '') {
     return res.status(400).json({ message: 'ID da categoria é obrigatório' });
+  }
+  const id = parsePositiveInt(rawId);
+  if (!id) {
+    return res.status(400).json({ message: 'ID inválido para exclusão de categoria' });
   }
 
   const categoryQueryToDel = await query('SELECT name FROM categories WHERE id = $1', [id]);

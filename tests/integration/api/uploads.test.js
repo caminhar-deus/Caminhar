@@ -167,6 +167,30 @@ describe('API de Upload — rota de serviço /api/uploads/[...path]', () => {
     });
   });
 
+  test('bloqueia symlink que aponta para fora do diretório de uploads (404)', async () => {
+    const outsideSecret = path.join(tmpRoot, 'segredo.gif');
+    fs.writeFileSync(outsideSecret, GIF_BYTES);
+    fs.symlinkSync(outsideSecret, path.join(activeDir, 'atalho.gif'));
+
+    const { req, res } = buildReqRes('GET', ['atalho.gif']);
+    await handler(req, res);
+
+    expect(res.statusCode).toBe(404);
+  });
+
+  test('bloqueia extensões fora da whitelist CONTENT_TYPES mesmo se presentes no disco (404)', async () => {
+    writeAsset(activeDir, 'script.html', Buffer.from('<script>alert(1)</script>'));
+    writeAsset(activeDir, 'notas.txt', Buffer.from('segredo'));
+
+    const htmlRes = buildReqRes('GET', ['script.html']);
+    await handler(htmlRes.req, htmlRes.res);
+    expect(htmlRes.res.statusCode).toBe(404);
+
+    const txtRes = buildReqRes('GET', ['notas.txt']);
+    await handler(txtRes.req, txtRes.res);
+    expect(txtRes.res.statusCode).toBe(404);
+  });
+
   test('devolve 404 para requisição sem caminho', async () => {
     const { req, res } = buildReqRes('GET', undefined);
     await handler(req, res);

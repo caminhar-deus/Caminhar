@@ -17,6 +17,8 @@ const LOGIN_USER_LIMIT = { key: 'api:auth:login:username', limit: 10, window: 30
  * Query: ?response=body (opcional - retorna token no body em vez de cookie)
  */
 export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store, private');
+
   if (req.method !== 'POST') {
     res.setHeader('Allow', ['POST']);
     return res.status(405).json({ error: 'Method Not Allowed', message: `Método ${req.method} não permitido` });

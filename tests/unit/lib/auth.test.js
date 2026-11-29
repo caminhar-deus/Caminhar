@@ -1,5 +1,6 @@
 import { describe, it, expect, jest } from '@jest/globals';
-import { hashPassword, verifyPassword, generateToken, verifyToken, setAuthCookie, getAuthToken, authenticate, authenticateAndGenerateToken, refreshAccessToken, withAuth, initializeAuth } from '../../../lib/auth/auth.js';
+import jwt from 'jsonwebtoken';
+import { hashPassword, verifyPassword, generateToken, verifyToken, setAuthCookie, getAuthToken, getRefreshTokenCookie, authenticate, authenticateAndGenerateToken, refreshAccessToken, withAuth, initializeAuth } from '../../../lib/auth/auth.js';
 import { query } from '../../../lib/infra/db.js';
 import { filterConsoleError } from '../../helpers/console.js';
 
@@ -18,17 +19,21 @@ describe('Library - Auth', () => {
     await expect(hashPassword('')).rejects.toThrow('Senha inválida');
   });
 
-  it('generateToken e verifyToken: deve criar e validar JWT', () => {
+  it('generateToken e verifyToken: deve criar e validar JWT restrito a HS256', () => {
     const token = generateToken({ id: 1, username: 'admin', role: 'admin' });
     const decoded = verifyToken(token);
     expect(decoded.userId).toBe(1);
     expect(decoded.username).toBe('admin');
     expect(verifyToken('invalid')).toBeNull();
+    const algNoneToken = jwt.sign({ userId: 1, role: 'admin' }, '', { algorithm: 'none' });
+    expect(verifyToken(algNoneToken)).toBeNull();
   });
 
-  it('getAuthToken: extrai token do header Bearer ou do cookie fallback', () => {
+  it('getAuthToken: extrai token do header Bearer ou do cookie fallback e tolera URIError em outro cookie', () => {
     expect(getAuthToken({ headers: { authorization: 'Bearer mytoken' } })).toBe('mytoken');
     expect(getAuthToken({ headers: { cookie: 'token=cookietoken' } })).toBe('cookietoken');
+    expect(getAuthToken({ headers: { cookie: 'broken=%E0%A4%A; token=validcookie' } })).toBe('validcookie');
+    expect(getRefreshTokenCookie({ headers: { cookie: 'broken=%E0%A4%A; refreshToken=rtok' } })).toBe('rtok');
     expect(getAuthToken({ headers: {} })).toBeUndefined();
   });
 
@@ -74,12 +79,12 @@ describe('Library - Auth', () => {
     }
   });
 
-  it('refreshAccessToken: devolve user.permissions normalizado a partir do TEXT do banco', async () => {
+  it('refreshAccessToken: devolve user.permissions normalizado a partir do TEXT do banco com consumo atômico', async () => {
+    query.mockReset();
     query
-      .mockResolvedValueOnce({ rows: [{ user_id: 1 }] }) // validateRefreshToken
-      .mockResolvedValueOnce({ rows: [], rowCount: 1 }) // revokeRefreshToken (rotação)
-      .mockResolvedValueOnce({ rows: [], rowCount: 1 }) // storeRefreshToken (novo par)
+      .mockResolvedValueOnce({ rows: [{ user_id: 1 }] }) // UPDATE refresh_tokens ... RETURNING user_id
       .mockResolvedValueOnce({ rows: [{ id: 1, username: 'admin', role: 'comum' }] }) // SELECT users
+      .mockResolvedValueOnce({ rows: [], rowCount: 1 }) // storeRefreshToken (novo par)
       .mockResolvedValueOnce({ rows: [{ permissions: '["Visão Geral"]' }] }); // roles (TEXT → string JSON)
 
     const result = await refreshAccessToken('valid-refresh-token');
@@ -96,12 +101,29 @@ describe('Library - Auth', () => {
     });
   });
 
-  it('refreshAccessToken: devolve permissions: [] sem quebrar o refresh se a consulta a roles falhar', async () => {
+  it('refreshAccessToken: retorna INVALID_REFRESH_TOKEN quando token já foi consumido ou usuário não existe mais', async () => {
+    query.mockReset();
+    query.mockResolvedValueOnce({ rows: [] }); // já consumido/revogado concorrentemente
+
+    const concorrente = await refreshAccessToken('already-used-token');
+    expect(concorrente.error).toBe('INVALID_REFRESH_TOKEN');
+
+    query.mockReset();
     query
-      .mockResolvedValueOnce({ rows: [{ user_id: 1 }] }) // validateRefreshToken
-      .mockResolvedValueOnce({ rows: [], rowCount: 1 }) // revokeRefreshToken (rotação)
-      .mockResolvedValueOnce({ rows: [], rowCount: 1 }) // storeRefreshToken (novo par)
+      .mockResolvedValueOnce({ rows: [{ user_id: 999 }] }) // UPDATE RETURNING user_id
+      .mockResolvedValueOnce({ rows: [] }); // usuário excluído
+
+    const usuarioAusente = await refreshAccessToken('orphan-refresh-token');
+    expect(usuarioAusente.error).toBe('INVALID_REFRESH_TOKEN');
+    expect(query).toHaveBeenCalledTimes(2); // não chama storeRefreshToken
+  });
+
+  it('refreshAccessToken: devolve permissions: [] sem quebrar o refresh se a consulta a roles falhar', async () => {
+    query.mockReset();
+    query
+      .mockResolvedValueOnce({ rows: [{ user_id: 1 }] }) // UPDATE refresh_tokens ... RETURNING user_id
       .mockResolvedValueOnce({ rows: [{ id: 1, username: 'admin', role: 'comum' }] }) // SELECT users
+      .mockResolvedValueOnce({ rows: [], rowCount: 1 }) // storeRefreshToken (novo par)
       .mockRejectedValueOnce(new Error('relation "roles" does not exist')); // roles falha
 
     const result = await refreshAccessToken('valid-refresh-token');

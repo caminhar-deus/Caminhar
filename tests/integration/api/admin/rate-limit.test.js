@@ -14,25 +14,23 @@ const mockSrem = jest.fn();
 const mockLpush = jest.fn();
 const mockLtrim = jest.fn();
 
-jest.mock('@upstash/redis', () => ({
-  Redis: jest.fn(() => ({
-    smembers: mockSmembers,
-    lrange: mockLrange,
-    pipeline: () => ({
-      get: mockPipelineGet,
-      ttl: mockPipelineTtl,
-      exec: mockPipelineExec,
-    }),
-    sadd: mockSadd,
-    del: mockDel,
-    srem: mockSrem,
-    lpush: mockLpush,
-    ltrim: mockLtrim,
-  })),
-}));
+const mockRedisInstance = {
+  smembers: mockSmembers,
+  lrange: mockLrange,
+  pipeline: () => ({
+    get: mockPipelineGet,
+    ttl: mockPipelineTtl,
+    exec: mockPipelineExec,
+  }),
+  sadd: mockSadd,
+  del: mockDel,
+  srem: mockSrem,
+  lpush: mockLpush,
+  ltrim: mockLtrim,
+};
 
 jest.mock('../../../../lib/infra/redis.js', () => ({
-  getRedisInstance: jest.fn(),
+  getRedisInstance: jest.fn(() => mockRedisInstance),
   redisGet: jest.fn(),
   redisSet: jest.fn(),
   redisDel: jest.fn(),
@@ -40,6 +38,15 @@ jest.mock('../../../../lib/infra/redis.js', () => ({
   redisIncr: jest.fn(),
   redisExpire: jest.fn(),
   redisFlushdb: jest.fn(),
+}));
+
+jest.mock('../../../../lib/domain/audit.js', () => ({
+  logActivity: jest.fn().mockResolvedValue(true),
+}));
+
+jest.mock('../../../../lib/cache/cache.js', () => ({
+  checkRateLimit: jest.fn().mockResolvedValue(false),
+  invalidateCache: jest.fn(),
 }));
 
 // Mock do DB para controlar a query de roles do RBAC (createAdminHandler)
@@ -71,9 +78,15 @@ describe('API Admin - Rate Limit (/api/admin/rate-limit)', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    mockSmembers.mockResolvedValue([]);
+    mockRedisScan.mockResolvedValue(['0', []]);
     // Reset do registro de módulos para zerar o cache em memória do endpoint
     // (BLOCKED_IPS_CACHE) entre os cenários
     jest.resetModules();
+    const redisModule = await import('../../../../lib/infra/redis.js');
+    redisModule.getRedisInstance.mockReturnValue(mockRedisInstance);
+    const cacheModule = await import('../../../../lib/cache/cache.js');
+    cacheModule.checkRateLimit.mockResolvedValue(false);
     const module = await import('../../../../pages/api/admin/rate-limit.js');
     handler = module.default;
 
@@ -182,14 +195,44 @@ describe('API Admin - Rate Limit (/api/admin/rate-limit)', () => {
       expect(res._getData()).toContain('127.0.0.1');
     });
 
-    it('deve listar IPs bloqueados combinando SCAN e pipeline', async () => {
-      mockRedisScan.mockResolvedValueOnce(['0', ['rate_limit:10.0.0.5']]);
-      mockPipelineExec.mockResolvedValueOnce([10, 3600]); // count=10 (excede limite), ttl=3600
+    it('deve listar IPs bloqueados combinando SCAN e pipeline respeitando whitelist e limites reais por endpoint', async () => {
+      mockRedisScan.mockResolvedValueOnce([
+        '0',
+        [
+          'rate_limit:api:auth:login:10.0.0.5',
+          'rate_limit:api:public:settings:10.0.0.6',
+          'rate_limit:api:auth:login:10.0.0.7',
+        ],
+      ]);
+      mockSmembers.mockResolvedValueOnce(['10.0.0.7']); // IP na whitelist não deve aparecer bloqueado
+      mockPipelineExec.mockResolvedValueOnce([10, 3600, 10, 60, 99, 60]);
 
       const { req, res } = getAuthenticatedMocks({ method: 'GET' });
       await handler(req, res);
       expect(res._getStatusCode()).toBe(200);
-      expect(JSON.parse(res._getData())[0].ip).toBe('10.0.0.5');
+      expect(JSON.parse(res._getData())).toEqual([{ ip: '10.0.0.5', count: 10, ttl: 60 }]);
+    });
+
+    it('deve tolerar itens string e objeto já desserializado em type=audit e neutralizar fórmulas em export_csv', async () => {
+      mockLrange.mockResolvedValueOnce([
+        JSON.stringify({ timestamp: '2026-04-01T10:00:00Z', action: 'Bloqueio', ip: '10.0.0.1', user: 'admin' }),
+        { timestamp: '2026-04-02T10:00:00Z', action: '=CMD("calc")', ip: '10.0.0.2', user: 'op"1' },
+        '{json-quebrado',
+      ]);
+
+      const { req, res } = getAuthenticatedMocks({ method: 'GET', query: { type: 'audit' } });
+      await handler(req, res);
+      expect(res._getStatusCode()).toBe(200);
+      expect(JSON.parse(res._getData()).logs).toHaveLength(2);
+
+      mockLrange.mockResolvedValueOnce([
+        { timestamp: '2026-04-02T10:00:00Z', action: '=CMD("calc")', ip: '10.0.0.2', user: 'op"1' },
+      ]);
+      const csvReq = getAuthenticatedMocks({ method: 'GET', query: { type: 'export_csv' } });
+      await handler(csvReq.req, csvReq.res);
+      expect(csvReq.res._getStatusCode()).toBe(200);
+      expect(csvReq.res._getData()).toContain('"\'=CMD(""calc"")"');
+      expect(csvReq.res._getData()).toContain('"op""1"');
     });
     
     it('deve retornar array vazio se não houver chaves', async () => {
@@ -201,13 +244,24 @@ describe('API Admin - Rate Limit (/api/admin/rate-limit)', () => {
   });
 
   describe('POST e DELETE - Mutações no Rate Limit', () => {
-    it('POST: deve adicionar o IP na whitelist, remover dos bloqueados e gravar log', async () => {
+    it('POST: deve adicionar o IP na whitelist, remover chaves prefixadas dos bloqueados e gravar auditoria', async () => {
+      mockRedisScan.mockResolvedValueOnce(['0', ['rate_limit:api:auth:login:1.2.3.4']]);
+      const auditModule = await import('../../../../lib/domain/audit.js');
       const { req, res } = getAuthenticatedMocks({ method: 'POST', body: { ip: '1.2.3.4' } });
       await handler(req, res);
       expect(res._getStatusCode()).toBe(200);
       expect(mockSadd).toHaveBeenCalledWith('rate_limit:whitelist', '1.2.3.4');
       expect(mockDel).toHaveBeenCalledWith('rate_limit:1.2.3.4');
+      expect(mockDel).toHaveBeenCalledWith('rate_limit:api:auth:login:1.2.3.4');
       expect(mockLpush).toHaveBeenCalled();
+      expect(auditModule.logActivity).toHaveBeenCalledWith(
+        'admin',
+        'ADICIONAR WHITELIST RATE LIMIT',
+        'RATELIMIT',
+        null,
+        expect.stringContaining('1.2.3.4'),
+        '127.0.0.1'
+      );
     });
 
     it('DELETE: deve remover da whitelist se type=whitelist', async () => {
@@ -217,11 +271,22 @@ describe('API Admin - Rate Limit (/api/admin/rate-limit)', () => {
       expect(mockSrem).toHaveBeenCalledWith('rate_limit:whitelist', '1.2.3.4');
     });
 
-    it('DELETE: deve remover do bloqueio manual se type for omitido', async () => {
+    it('DELETE: deve remover chaves legada e por endpoint no desbloqueio manual e gravar auditoria global', async () => {
+      mockRedisScan.mockResolvedValueOnce(['0', ['rate_limit:api:auth:login:1.2.3.4']]);
+      const auditModule = await import('../../../../lib/domain/audit.js');
       const { req, res } = getAuthenticatedMocks({ method: 'DELETE', query: { ip: '1.2.3.4' } });
       await handler(req, res);
       expect(res._getStatusCode()).toBe(200);
       expect(mockDel).toHaveBeenCalledWith('rate_limit:1.2.3.4');
+      expect(mockDel).toHaveBeenCalledWith('rate_limit:api:auth:login:1.2.3.4');
+      expect(auditModule.logActivity).toHaveBeenCalledWith(
+        'admin',
+        'DESBLOQUEAR IP RATE LIMIT',
+        'RATELIMIT',
+        null,
+        expect.stringContaining('1.2.3.4'),
+        '127.0.0.1'
+      );
     });
   });
 

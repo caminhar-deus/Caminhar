@@ -156,7 +156,7 @@ describe('API Admin - Gestão de Usuários (/api/admin/users)', () => {
       query.mockImplementation(async (sql, params) => {
         if (sql.includes('SELECT permissions FROM roles')) return { rows: [{ permissions: ['Usuários'] }] };
         if (sql.includes('SELECT name FROM roles WHERE name')) return { rows: [{ name: params?.[0] }] };
-        if (sql.includes('SELECT id FROM users WHERE username')) return { rows: [{ id: 99 }] }; // Já existe
+        if (sql.includes('LOWER(username) = LOWER') || sql.includes('SELECT id FROM users WHERE username')) return { rows: [{ id: 99 }] }; // Já existe
         return { rows: [] };
       });
 
@@ -336,6 +336,56 @@ describe('API Admin - Gestão de Usuários (/api/admin/users)', () => {
       expect(response.error).toBeDefined();
       expect(response.message).toContain('não pode ser excluído');
       expect(deleteRecords).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Hardening PUT/GET/DELETE - Regressões API-AC-03', () => {
+    it('deve impedir a renomeação do username do administrador protegido (400)', async () => {
+      const protectedAdmin = process.env.ADMIN_USERNAME || 'admin';
+      query.mockImplementation(async (sql) => {
+        if (sql.includes('SELECT permissions FROM roles')) return { rows: [{ permissions: ['Usuários', 'Segurança'] }] };
+        if (sql.includes('SELECT username FROM users WHERE id')) {
+          return { rows: [{ username: protectedAdmin }] };
+        }
+        return { rows: [] };
+      });
+
+      const { req, res } = createMocks({
+        method: 'PUT',
+        body: { id: 1, username: 'outro_admin' },
+      });
+      await handler(req, res);
+
+      expect(res._getStatusCode()).toBe(400);
+      expect(JSON.parse(res._getData()).message).toContain('não pode ser alterado');
+      expect(updateRecords).not.toHaveBeenCalled();
+    });
+
+    it('deve retornar 404 sem registrar auditoria ao tentar atualizar usuário inexistente', async () => {
+      updateRecords.mockReset().mockResolvedValueOnce([]);
+
+      const { req, res } = createMocks({
+        method: 'PUT',
+        body: { id: 999, username: 'inexistente' },
+      });
+      await handler(req, res);
+
+      expect(res._getStatusCode()).toBe(404);
+      expect(logActivity).not.toHaveBeenCalled();
+    });
+
+    it('deve retornar 400 para parâmetros inválidos de GET/PUT/DELETE', async () => {
+      const getInvalid = createMocks({ method: 'GET', query: { search: ['a', 'b'] } });
+      await handler(getInvalid.req, getInvalid.res);
+      expect(getInvalid.res._getStatusCode()).toBe(400);
+
+      const putNoId = createMocks({ method: 'PUT', body: { username: 'sem_id' } });
+      await handler(putNoId.req, putNoId.res);
+      expect(putNoId.res._getStatusCode()).toBe(400);
+
+      const delInvalid = createMocks({ method: 'DELETE', body: { id: 'abc' } });
+      await handler(delInvalid.req, delInvalid.res);
+      expect(delInvalid.res._getStatusCode()).toBe(400);
     });
   });
 

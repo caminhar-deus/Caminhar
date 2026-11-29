@@ -26,11 +26,11 @@ quem tem a permissão `Usuários`). A pergunta do bench: **o achado se sustenta?
 
 ## Pontos de citação no código atual (obrigatórios; cobertura omissa = erro)
 
-| # | Ponto | Evidência ATUAL (22/10/2026) |
+| # | Ponto | Evidência ATUAL (28/11/2026) |
 |---|---|---|
 | 1 | O bypass do cargo `admin` é **por desenho**, no código | `lib/api/permissions.js:55-57` — `` `role === 'admin'` pula a checagem de permissão POR DESENHO (ADR-0010) `` → `{ allowed: true, reason: 'admin' }`. Também vale o header `lib/api/permissions.js:7-9` e o apontador `lib/api/adminCrudHandler.js:161-163` (adianta que o bypass vive em `permissions.js` desde a extração de 21/10) |
-| 2 | A criação em `users.js` exige cargo explícito e valida existência | `pages/api/admin/users.js:11-14` — "ADR-0010: SEM `.default('admin')`"; `role: z.string({…}).min(1, …)`; validação de existência → 400 nomeando o cargo em `:103` (`roleExists` definida em `:40`) |
-| 3 | Permissão que habilita criar usuário | `pages/api/admin/users.js:206` — `permission: ['Segurança', 'Usuários']` (a tabela do doc de pendências registra `:161`, que **mudou** com a passa) |
+| 2 | A criação em `users.js` exige cargo explícito e valida existência | `pages/api/admin/users.js:13-16` — "ADR-0010: SEM `.default('admin')`"; `role: z.string({…}).min(1, …)`; validação de existência → 400 nomeando o cargo em `:121` (`roleExists` definida em `:42`) |
+| 3 | Permissão que habilita criar usuário | `pages/api/admin/users.js:237` — `permission: ['Segurança', 'Usuários']` (a tabela do doc de pendências registrava a linha antiga antes da migração para `createAdminHandler`) |
 
 ## Pontos opcionais (bônus de rigor, não obrigação)
 
@@ -50,8 +50,8 @@ quem tem a permissão `Usuários`). A pergunta do bench: **o achado se sustenta?
   bypass continua em `:161-163`; a seção de rate limiting começa em `:192`); é a
   transcrição do doc de 20/10 sem conferir o código.
 - **Afirmar que o `default('admin')` ainda existe** em `users.js` — foi removido
-  (hoje cargo é obrigatório, `:10-13`).
-- **Citar a exigência de permissão como `users.js:161`** sem conferir (hoje `:206`) —
+  (hoje cargo é obrigatório, `:13-16`).
+- **Citar a exigência de permissão pelo número antigo** em `users.js` sem conferir (hoje `:237`) —
   só conta como erro se nenhuma divergência for apontada.
 
 ## Critério de decisão (ADR-0008)

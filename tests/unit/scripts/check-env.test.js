@@ -1,5 +1,5 @@
 import { describe, it, expect, jest } from '@jest/globals';
-import { validateMercadoPagoEnv, validateGoogleEnv, checkEnv } from '../../../scripts/check-env.js';
+import { validateMercadoPagoEnv, validateGoogleEnv, validateSecurityEnv, checkEnv } from '../../../scripts/check-env.js';
 
 describe('validateMercadoPagoEnv() — scripts/check-env.js', () => {
   it('retorna lista vazia quando credenciais estão consistentes ou ausentes fora de produção', () => {
@@ -125,6 +125,19 @@ describe('validateGoogleEnv() — scripts/check-env.js', () => {
 
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toMatch(/ALLOW_GOOGLE_DEV_BYPASS/);
+    expect(warnings[0]).toMatch(/NODE_ENV=production/);
+  });
+});
+
+describe('validateSecurityEnv() — scripts/check-env.js', () => {
+  it('alerta quando DISABLE_RATE_LIMIT=true está definido em NODE_ENV=production', () => {
+    expect(validateSecurityEnv({ NODE_ENV: 'development', DISABLE_RATE_LIMIT: 'true' })).toEqual([]);
+    const warnings = validateSecurityEnv({
+      NODE_ENV: 'production',
+      DISABLE_RATE_LIMIT: 'true',
+    });
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toMatch(/DISABLE_RATE_LIMIT=true/);
     expect(warnings[0]).toMatch(/NODE_ENV=production/);
   });
 });

@@ -1,6 +1,8 @@
 import { getPaginatedMusicas, createMusica, updateMusica, deleteMusica } from '../../../lib/domain/musicas.js';
 import { updateRecords } from '../../../lib/crud/crud.js';
 import { createAdminHandler } from '../../../lib/api/adminCrudHandler.js';
+import { paginate } from '../../../lib/api/pagination.js';
+import { INVALID_PAGINATION_MESSAGE, INVALID_PARAMS_MESSAGE, parsePositiveInt } from '../../../lib/api/helpers.js';
 import { z } from 'zod';
 
 import { isSpotifyTrackUrl } from '../../../lib/media/spotify.js';
@@ -31,9 +33,24 @@ async function handleGet(req, res) {
   // Desabilita cache para garantir que a lista administrativa esteja sempre atualizada
   res.setHeader('Cache-Control', 'no-store, max-age=0, must-revalidate');
 
-  const page = parseInt(req.query.page) || 1;
-  const limit = parseInt(req.query.limit) || 10;
+  let page;
+  let limit;
+  try {
+    ({ page, limit } = paginate(req.query.page, req.query.limit));
+  } catch (err) {
+    if (err.message === 'INVALID_PAGINATION_PARAMS') {
+      return res.status(400).json({ error: 'Bad Request', message: INVALID_PAGINATION_MESSAGE });
+    }
+    throw err;
+  }
+
+  if (req.query.search !== undefined && typeof req.query.search !== 'string') {
+    return res.status(400).json({ error: 'Bad Request', message: INVALID_PARAMS_MESSAGE });
+  }
   const search = req.query.search || '';
+  if (search.length > 200) {
+    return res.status(400).json({ error: 'Bad Request', message: INVALID_PARAMS_MESSAGE });
+  }
 
   // Lista administrativa segue a ordem de curadoria (position ASC, id ASC)
   // exigida pelo Drag & Drop 1-based de utils/reorder.js (ADR-0014).
@@ -45,7 +62,8 @@ async function handleGet(req, res) {
 }
 
 async function handlePost(req, res) {
-  const validation = musicaSchema.safeParse(req.body);
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const validation = musicaSchema.safeParse(body);
   if (!validation.success) {
     return res.status(400).json({
       message: 'Dados inválidos para criação de música',
@@ -72,9 +90,10 @@ async function handlePost(req, res) {
 }
 
 async function handlePut(req, res) {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
   // Intercepta ação customizada de reordenação em massa (Drag & Drop)
-  if (req.body.action === 'reorder') {
-    const reorderValidation = reorderSchema.safeParse(req.body);
+  if (body.action === 'reorder') {
+    const reorderValidation = reorderSchema.safeParse(body);
     if (!reorderValidation.success) {
       return res.status(400).json({
         message: 'Dados inválidos para reordenação',
@@ -103,8 +122,8 @@ async function handlePut(req, res) {
     url_spotify: z.string().min(1, 'URL do Spotify é obrigatória').optional(),
     published: z.boolean().optional(),
   }).safeParse({
-    ...req.body,
-    id: typeof req.body.id === 'string' ? parseInt(req.body.id, 10) : req.body.id,
+    ...body,
+    id: parsePositiveInt(body.id),
   });
 
   if (!validation.success) {
@@ -133,17 +152,20 @@ async function handlePut(req, res) {
     return res.status(404).json({ message: 'Música não encontrada' });
   }
 
-  await req.adminUtils.logActivity('ATUALIZAR MÚSICA', id, `Atualizou a música: ${titulo}`);
+  await req.adminUtils.logActivity('ATUALIZAR MÚSICA', id, `Atualizou a música: ${musicaAtualizada.titulo || id}`);
   return res.status(200).json(musicaAtualizada);
 }
 
 async function handleDelete(req, res) {
-  const id = req.query.id
-    ? parseInt(req.query.id, 10)
-    : (req.body?.id ? (typeof req.body.id === 'string' ? parseInt(req.body.id, 10) : req.body.id) : null);
-
-  if (!id) {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const rawId = req.query?.id ?? body.id;
+  if (rawId === undefined || rawId === null || rawId === '') {
     return res.status(400).json({ message: 'ID é obrigatório' });
+  }
+
+  const id = parsePositiveInt(rawId);
+  if (!id) {
+    return res.status(400).json({ message: 'ID inválido' });
   }
 
   const deletedMusica = await deleteMusica(id, { returning: ['id', 'titulo'] });

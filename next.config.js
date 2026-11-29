@@ -68,6 +68,8 @@ const nextConfig = {
 
   // Configure headers for CORS and security
   async headers() {
+    const primaryAllowedOrigin = (process.env.ALLOWED_ORIGINS || '').split(',')[0].trim();
+
     return [
       {
         source: '/(.*)',
@@ -79,90 +81,15 @@ const nextConfig = {
           { key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains; preload' }
         ]
       },
-      {
+      ...(primaryAllowedOrigin ? [{
         source: '/api/:path*',
         headers: [
-          {
-            key: 'Access-Control-Allow-Origin',
-            value: process.env.ALLOWED_ORIGINS || '',
-          },
-          {
-            key: 'Access-Control-Allow-Methods',
-            value: 'GET, POST, PUT, DELETE, OPTIONS',
-          },
-          {
-            key: 'Access-Control-Allow-Headers',
-            value: 'Content-Type, Authorization, X-API-Key',
-          },
-          {
-            key: 'Access-Control-Allow-Credentials',
-            value: 'true',
-          },
+          { key: 'Access-Control-Allow-Origin', value: primaryAllowedOrigin },
+          { key: 'Access-Control-Allow-Methods', value: 'GET, POST, PUT, DELETE, OPTIONS' },
+          { key: 'Access-Control-Allow-Headers', value: 'Content-Type, Authorization, X-API-Key' },
+          { key: 'Access-Control-Allow-Credentials', value: 'true' },
         ],
-      },
-      {
-        source: '/api/admin/:path*',
-        headers: [
-          {
-            key: 'Access-Control-Allow-Origin',
-            value: process.env.ALLOWED_ORIGINS ? process.env.ALLOWED_ORIGINS.split(',')[0] : '',
-          },
-          {
-            key: 'Access-Control-Allow-Methods',
-            value: 'GET, POST, PUT, DELETE, OPTIONS',
-          },
-          {
-            key: 'Access-Control-Allow-Headers',
-            value: 'Content-Type, Authorization, X-API-Key',
-          },
-          {
-            key: 'Access-Control-Allow-Credentials',
-            value: 'true',
-          },
-        ],
-      },
-      {
-        source: '/api/auth/:path*',
-        headers: [
-          {
-            key: 'Access-Control-Allow-Origin',
-            value: process.env.ALLOWED_ORIGINS ? process.env.ALLOWED_ORIGINS.split(',')[0] : '',
-          },
-          {
-            key: 'Access-Control-Allow-Methods',
-            value: 'GET, POST, PUT, DELETE, OPTIONS',
-          },
-          {
-            key: 'Access-Control-Allow-Headers',
-            value: 'Content-Type, Authorization, X-API-Key',
-          },
-          {
-            key: 'Access-Control-Allow-Credentials',
-            value: 'true',
-          },
-        ],
-      },
-      {
-        source: '/api/helper/:path*',
-        headers: [
-          {
-            key: 'Access-Control-Allow-Origin',
-            value: process.env.ALLOWED_ORIGINS ? process.env.ALLOWED_ORIGINS.split(',')[0] : '',
-          },
-          {
-            key: 'Access-Control-Allow-Methods',
-            value: 'GET, POST, PUT, DELETE, OPTIONS',
-          },
-          {
-            key: 'Access-Control-Allow-Headers',
-            value: 'Content-Type, Authorization, X-API-Key',
-          },
-          {
-            key: 'Access-Control-Allow-Credentials',
-            value: 'true',
-          },
-        ],
-      },
+      }] : []),
       // Cobre OS DOIS caminhos de `/uploads/*`. `headers` roda antes do
       // filesystem e do `afterFiles` rewrite (ordem de execução do Next 16.4.1),
       // então alcança também o arquivo legado em `public/uploads/`, servido
@@ -174,6 +101,12 @@ const nextConfig = {
       // da regra global acima.
       {
         source: '/uploads/:path*',
+        headers: [
+          { key: 'Content-Security-Policy', value: "default-src 'none'; sandbox" },
+        ],
+      },
+      {
+        source: '/api/uploads/:path*',
         headers: [
           { key: 'Content-Security-Policy', value: "default-src 'none'; sandbox" },
         ],

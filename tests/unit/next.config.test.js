@@ -58,12 +58,53 @@ describe('next.config.js — hardening de /uploads/*', () => {
   });
 });
 
-describe('next.config.js — headers de /entrar (Google Identity Services)', () => {
+describe('next.config.js — headers de /entrar (Google Identity Services) e CORS', () => {
   test('aplica Cross-Origin-Opener-Policy: same-origin-allow-popups na rota /entrar', async () => {
     const headers = await nextConfig.headers();
     const entrarRule = headers.find((r) => r.source === '/entrar');
     expect(entrarRule).toBeDefined();
     const coop = entrarRule.headers.find((h) => h.key === 'Cross-Origin-Opener-Policy');
     expect(coop?.value).toBe('same-origin-allow-popups');
+  });
+
+  test('aplica Content-Security-Policy com sandbox também em /api/uploads/:path*', async () => {
+    const headers = await nextConfig.headers();
+    const apiUploadsRule = headers.find((r) => r.source === '/api/uploads/:path*');
+    expect(apiUploadsRule).toBeDefined();
+    const csp = apiUploadsRule.headers.find((h) => h.key === 'Content-Security-Policy');
+    expect(csp?.value).toBe("default-src 'none'; sandbox");
+  });
+
+  test('omite headers de CORS em /api/* quando ALLOWED_ORIGINS não está definido e remove blocos mortos/duplicados', async () => {
+    const prev = process.env.ALLOWED_ORIGINS;
+    delete process.env.ALLOWED_ORIGINS;
+    try {
+      const headers = await nextConfig.headers();
+      expect(headers.find((r) => r.source === '/api/:path*')).toBeUndefined();
+      expect(headers.find((r) => r.source === '/api/admin/:path*')).toBeUndefined();
+      expect(headers.find((r) => r.source === '/api/auth/:path*')).toBeUndefined();
+      expect(headers.find((r) => r.source === '/api/helper/:path*')).toBeUndefined();
+    } finally {
+      if (prev === undefined) delete process.env.ALLOWED_ORIGINS;
+      else process.env.ALLOWED_ORIGINS = prev;
+    }
+  });
+
+  test('emite /api/:path* com primeira origem válida quando ALLOWED_ORIGINS está configurado', async () => {
+    const prev = process.env.ALLOWED_ORIGINS;
+    process.env.ALLOWED_ORIGINS = ' https://caminhar.com.br , https://admin.caminhar.com.br ';
+    try {
+      const headers = await nextConfig.headers();
+      const apiRule = headers.find((r) => r.source === '/api/:path*');
+      expect(apiRule).toBeDefined();
+      const allowOrigin = apiRule.headers.find((h) => h.key === 'Access-Control-Allow-Origin');
+      expect(allowOrigin?.value).toBe('https://caminhar.com.br');
+      expect(headers.find((r) => r.source === '/api/admin/:path*')).toBeUndefined();
+      expect(headers.find((r) => r.source === '/api/auth/:path*')).toBeUndefined();
+      expect(headers.find((r) => r.source === '/api/helper/:path*')).toBeUndefined();
+    } finally {
+      if (prev === undefined) delete process.env.ALLOWED_ORIGINS;
+      else process.env.ALLOWED_ORIGINS = prev;
+    }
   });
 });

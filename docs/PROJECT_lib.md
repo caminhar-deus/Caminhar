@@ -72,7 +72,7 @@ Camada de API: factory de handlers administrativos, helpers de IP e utilitários
 - `permission` — Permissão(ões) exigida(s) (OR). Ex: `'Posts/Artigos'` ou `['Auditoria', 'Segurança']`
 - `requireAdmin` — Se `true`, exige `role === 'admin'` sem consultar a tabela `roles`
 - `handlers` — Mapeamento método → handler `{ GET: fn, POST: fn, ... }`
-- `rateLimit` — `{ max, window }` aplicado apenas em mutações (POST/PUT/DELETE)
+- `rateLimit` — `{ max, window, methods? }` aplicado em mutações (`POST`/`PUT`/`DELETE`), nos métodos declarados em `rateLimit.methods` ou automaticamente em `GET` quando o endpoint é `GET-only` (`allowedMethods = ['GET']`)
 - `cacheKeys` — Chave(s) de cache invalidadas automaticamente após mutação bem-sucedida
 - `allowedMethods` — Métodos permitidos (default: GET, POST, PUT, DELETE)
 
@@ -82,7 +82,7 @@ Camada de API: factory de handlers administrativos, helpers de IP e utilitários
 3. RBAC via `requireAdmin` → 403 se não for admin
 4. RBAC via permissão específica (consulta na tabela `roles`) → 403 se não possuir permissão
 5. Detecção de IP spoofing (apenas mutações) → 403 se detectado
-6. Rate limiting em mutações → 429 se exceder
+6. Rate limiting (mutações, `rateLimit.methods` ou `GET-only`) → 429 se exceder
 7. Execução do handler específico com `req.adminUtils` injetado
 8. Invalidação automática de cache em mutações bem-sucedidas (`res.statusCode < 400`)
 
@@ -113,6 +113,7 @@ Camada de API: factory de handlers administrativos, helpers de IP e utilitários
 |--------|-----------|
 | `getClientIP(req, options)` | Extrai o IP real do cliente. Se `trustProxy: true`, confia no header `x-forwarded-for`; caso contrário, usa `req.socket.remoteAddress` (não falsificável pelo cliente). Normaliza `::1` para `127.0.0.1`. Fallback final garantido para `127.0.0.1` |
 | `detectSpoofedIP(req, options)` | Compara o IP do socket com o header `x-forwarded-for` para detectar discrepância. Retorna `{ isSpoofed, socketIP, forwardedIP }`. Parâmetro `options.strictMode` (padrão `false`): quando `true`, detecta spoofing mesmo quando socket é localhost (usado em testes de segurança). Quando `false`, considera socket localhost como não-spoofing (comportamento normal do Next.js em dev). Detecta spoofing quando socket é privado e forwarded é público, ou quando socket é público e forwarded difere |
+| `parsePositiveInt(value)` | Converte e valida identificador inteiro positivo (`>= 1`). Rejeita arrays, strings não numéricas, `0`, negativos, decimais e sufixos inválidos; retorna `number` ou `null` |
 
 **Função interna:** `normalizeIP(ip)` — normaliza `::1` → `127.0.0.1` e `::ffff:x.x.x.x` → `x.x.x.x` (IPv4-mapped IPv6).
 
@@ -159,10 +160,10 @@ Camada de API: factory de handlers administrativos, helpers de IP e utilitários
 |--------|-----------|
 | `hashPassword(password)` | Aplica hash bcrypt com 10 rounds de salt |
 | `verifyPassword(password, hashedPassword)` | Compara senha com hash armazenado |
-| `generateToken(user)` | Gera JWT com `userId`, `username`, `role` e expiração de 1h |
-| `verifyToken(token)` | Verifica e decodifica JWT; retorna `null` se inválido (registra o tipo da falha em nível `debug`, sem conteúdo do token) |
+| `generateToken(user)` | Gera JWT assinado com `algorithm: 'HS256'` contendo `userId`, `username`, `role` e expiração de 1h |
+| `verifyToken(token)` | Verifica e decodifica JWT exigindo `{ algorithms: ['HS256'] }` e rejeitando tokens de visitante (`scope === 'customer'`); retorna `null` se inválido (registra tipo da falha em `debug`, sem conteúdo do token) |
 | `setAuthCookie(res, token, options)` | Define cookie `httpOnly` com o token. Usa `res.appendHeader` para não sobrescrever outros cookies |
-| `getAuthCookie(req)` | Extrai token do cookie da requisição |
+| `getAuthCookie(req)` | Extrai token do cookie da requisição (`parseCookie` ignora nomes vazios e trata `URIError` por par via `try/catch`) |
 | `getAuthToken(req)` | Extrai token do header `Authorization: Bearer` ou do cookie (fallback) |
 | `authenticate(username, password)` | Autentica usuário contra o banco de dados |
 | `authenticateAndGenerateToken(username, password, ip, _options)` | Login completo: valida campos, autentica, atualiza `last_login_at`, busca permissões do cargo, gera access token + refresh token. Em sucesso retorna `{ user, token, refreshToken, permissionsLoaded, error }` — `refreshToken` vem `null` quando o armazenamento do refresh token falhar e `permissionsLoaded` vem `false` quando a consulta de permissões falhar. O rate limit de login (5 tentativas/min, chave `api:auth:login`) é aplicado em ponto único pelo middleware `proxy.js` |
@@ -170,7 +171,7 @@ Camada de API: factory de handlers administrativos, helpers de IP e utilitários
 | `validateRefreshToken(refreshToken)` | Valida refresh token no banco (não revogado e não expirado) |
 | `revokeRefreshToken(refreshToken)` | Revoga um refresh token específico |
 | `revokeAllUserRefreshTokens(userId)` | Revoga todos os refresh tokens de um usuário |
-|| `refreshAccessToken(refreshToken)` | Renovação completa com rotação: valida, revoga token atual, gera novo par e retorna `{ accessToken, refreshToken, user, error: null }` |
+| `refreshAccessToken(refreshToken)` | Renovação atômica com rotação de uso único: consome o token via `UPDATE refresh_tokens SET revoked = true WHERE token = $1 AND revoked = false AND expires_at > NOW() RETURNING user_id`, confirma que o usuário ainda existe antes de emitir/gravar o novo refresh token, carrega permissões do cargo com fallback resiliente e retorna `{ accessToken, refreshToken, user, error: null }` |
 | `setRefreshTokenCookie(res, token, options)` | Define cookie httpOnly com refresh token, path restrito a `/api/auth/refresh`, sameSite Strict |
 | `getRefreshTokenCookie(req)` | Extrai refresh token do cookie |
 | `withAuth(handler)` | Middleware que protege handlers exigindo token JWT válido; loga `warn` em acesso sem token ou com token inválido |
@@ -255,9 +256,9 @@ Camada de API: factory de handlers administrativos, helpers de IP e utilitários
 | **Single-Flight** | Múltiplas chamadas concorrentes para a mesma chave aguardam a mesma promise (`inflightPromises`), evitando N buscas simultâneas no banco |
 | **Lazy eviction** | Entradas expiradas do Map de rate limit e do cache de aplicação são removidas sob demanda no acesso |
 | **Safety net** | `setInterval` de 60s que só atua se o Map exceder 5000 entradas (rate limit) ou 2000 (cache app), removendo seletivamente. Não criado em ambiente de teste |
-| **Whitelist rate limit** | IPs locais (`127.0.0.1`, `::1`, `localhost`, IPv4-mapped) e redes privadas (10.x, 172.16-31.x, 192.168.x) nunca são rate-limited |
+| **Whitelist rate limit** | IPs locais (`127.0.0.1`, `::1`, `localhost`, `::ffff:127.0.0.1`, `::ffff:0:0`) nunca são rate-limited; faixas privadas (`10.x`, `172.16-31.x`, `192.168.x`) são avaliadas sobre `normalizedIp` quando `TRUST_PROXY=0`, e `DISABLE_RATE_LIMIT=true` é ignorado em `NODE_ENV=production` |
 
-**Observações:** Design tolerante a falhas: o sistema nunca quebra por indisponibilidade do Redis. O `checkRateLimit` tem try/catch externo que retorna `false` (nunca bloqueia por engano) em caso de erro inesperado. Métricas acumulam entre cenários de teste sem função de reset (ver UPGRADE 1.9). A whitelist dinâmica de IPs privados testa o `ip` original, não o normalizado — `::ffff:192.168.x.x` pode escapar da whitelist privada (ver UPGRADE 1.8).
+**Observações:** Design tolerante a falhas: o sistema nunca quebra por indisponibilidade do Redis. O `checkRateLimit` tem try/catch externo que retorna `false` (nunca bloqueia por engano) em caso de erro inesperado. Métricas acumulam entre cenários de teste sem função de reset (ver UPGRADE 1.9). O antigo bug em que `::ffff:192.168.x.x` escapava da checagem de faixas privadas foi corrigido validando as expressões sobre `normalizedIp` (`ADR-0047`).
 
 ---
 

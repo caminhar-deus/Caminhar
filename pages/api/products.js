@@ -4,7 +4,7 @@ import { checkRateLimit, invalidateCache, getOrSetCache } from '../../lib/cache/
 import { getPaginatedProducts, getAllProducts, createProduct, updateProduct, deleteProduct, normalizePrice, getProductCategories } from '../../lib/domain/products.js';
 import { updateRecords } from '../../lib/crud/crud.js';
 import { paginate } from '../../lib/api/pagination.js';
-import { getClientIP, INVALID_PAGINATION_MESSAGE, INVALID_PARAMS_MESSAGE } from '../../lib/api/helpers.js';
+import { getClientIP, INVALID_PAGINATION_MESSAGE, INVALID_PARAMS_MESSAGE, parsePositiveInt } from '../../lib/api/helpers.js';
 import { checkRolePermission } from '../../lib/api/permissions.js';
 import { logger } from '../../lib/infra/logger.js';
 import { z } from 'zod';
@@ -14,6 +14,16 @@ import { z } from 'zod';
 // painel (PLANO_ACAO F4 / ADR-0014) e fica isolado na chave de cache junto com
 // os demais valores.
 const PUBLIC_SORT_ENUM = ['default', 'positioned', 'oldest', 'price_asc', 'price_desc'];
+
+function parsePriceFilter(raw) {
+  if (raw === undefined || raw === '') return { valid: true, value: '' };
+  if (typeof raw !== 'string' && typeof raw !== 'number') return { valid: false };
+  const trimmed = String(raw).trim();
+  if (trimmed.length > 20) return { valid: false };
+  const num = Number(trimmed);
+  if (!Number.isFinite(num) || num < 0) return { valid: false };
+  return { valid: true, value: trimmed };
+}
 
 /**
  * Schemas de validação de produto (paridade com o Zod do cliente em
@@ -67,12 +77,26 @@ async function handlePublicGet(req, res) {
     }
     const modality = rawModality === 'internal' || rawModality === 'external' ? rawModality : '';
 
+    if (
+      (req.query.search !== undefined && typeof req.query.search !== 'string')
+      || (req.query.category !== undefined && typeof req.query.category !== 'string')
+    ) {
+      return res.status(400).json({ error: 'Bad Request', message: INVALID_PARAMS_MESSAGE });
+    }
+    const search = req.query.search || '';
+    const category = req.query.category || '';
+    const minPriceParsed = parsePriceFilter(req.query.minPrice);
+    const maxPriceParsed = parsePriceFilter(req.query.maxPrice);
+    if (search.length > 200 || category.length > 200 || !minPriceParsed.valid || !maxPriceParsed.valid) {
+      return res.status(400).json({ error: 'Bad Request', message: INVALID_PARAMS_MESSAGE });
+    }
+
     // Extrai filtros opcionais da query string
     const filters = {
-      search: req.query.search || '',
-      minPrice: req.query.minPrice || '',
-      maxPrice: req.query.maxPrice || '',
-      category: req.query.category || '',
+      search,
+      minPrice: minPriceParsed.value,
+      maxPrice: maxPriceParsed.value,
+      category,
       ...(modality ? { modality } : {}),
     };
 
@@ -95,6 +119,7 @@ async function handlePublicGet(req, res) {
       return { ...products, categories };
     });
 
+    res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
     return res.status(200).json(result);
   } catch (error) {
     if (error.message === 'INVALID_PAGINATION_PARAMS') {
@@ -111,8 +136,14 @@ async function handleAdminGet(req, res) {
   try {
     const { page, limit } = paginate(req.query.page, req.query.limit);
     // Busca server-side (antes era só local no painel e a API a ignorava).
-    // `req.query.search` pode vir como array em querystrings duplicadas.
-    const search = typeof req.query.search === 'string' ? req.query.search : '';
+    // Rejeita querystring duplicada/array ou termo acima de 200 chars.
+    if (req.query.search !== undefined && typeof req.query.search !== 'string') {
+      return res.status(400).json({ error: 'Bad Request', message: INVALID_PARAMS_MESSAGE });
+    }
+    const search = req.query.search || '';
+    if (search.length > 200) {
+      return res.status(400).json({ error: 'Bad Request', message: INVALID_PARAMS_MESSAGE });
+    }
     const modality = typeof req.query.modality === 'string' ? req.query.modality : '';
     if (modality && modality !== 'external') {
       return res.status(400).json({
@@ -206,7 +237,8 @@ async function handlePost(req, res) {
     return res.status(429).json({ error: 'Too Many Requests', message: 'Muitas requisições. Tente novamente mais tarde.' });
   }
 
-  const validation = productCreateSchema.safeParse(req.body);
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const validation = productCreateSchema.safeParse(body);
   if (!validation.success) {
     return res.status(400).json({
       error: 'Bad Request',
@@ -256,10 +288,12 @@ async function handlePut(req, res) {
     return res.status(429).json({ error: 'Too Many Requests', message: 'Muitas requisições. Tente novamente mais tarde.' });
   }
 
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+
   // Intercepta a ação customizada de reordenação ANTES de validar `id`:
   // o payload de reorder não traz `id` no corpo da requisição.
-  if (req.body && req.body.action === 'reorder') {
-    const reorderValidation = reorderSchema.safeParse(req.body);
+  if (body.action === 'reorder') {
+    const reorderValidation = reorderSchema.safeParse(body);
     if (!reorderValidation.success) {
       return res.status(400).json({
         message: 'Dados inválidos para reordenação',
@@ -289,14 +323,14 @@ async function handlePut(req, res) {
     return res.status(200).json({ success: true, message: 'Ordem atualizada' });
   }
 
-  const updateId = parseInt(req.body.id || req.query.id, 10);
-  if (isNaN(updateId)) {
+  const updateId = parsePositiveInt(body.id ?? req.query?.id);
+  if (!updateId) {
     return res.status(400).json({ error: 'Bad Request', message: 'ID inválido' });
   }
 
   // Validação com paridade ao cliente; `id`/`action` são descartados pelo
   // schema (só campos de produto seguem para o domínio).
-  const validation = productUpdateSchema.safeParse(req.body);
+  const validation = productUpdateSchema.safeParse(body);
   if (!validation.success) {
     return res.status(400).json({
       error: 'Bad Request',
@@ -315,7 +349,7 @@ async function handlePut(req, res) {
     }
 
     await invalidateCache('products:*');
-    await logActivity(req.user.username, 'ATUALIZAR PRODUTO', 'PRODUCT', updateId, `Atualizou o produto: ${validation.data.name || updateId}`, ip);
+    await logActivity(req.user.username, 'ATUALIZAR PRODUTO', 'PRODUCT', updateId, `Atualizou o produto: ${updatedProduct.name || validation.data.name || updateId}`, ip);
 
     return res.status(200).json(updatedProduct);
   } catch (error) {
@@ -338,8 +372,9 @@ async function handleDelete(req, res) {
     return res.status(429).json({ error: 'Too Many Requests', message: 'Muitas requisições. Tente novamente mais tarde.' });
   }
 
-  const deleteId = parseInt(req.body.id || req.query.id, 10);
-  if (isNaN(deleteId)) {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const deleteId = parsePositiveInt(body.id ?? req.query?.id);
+  if (!deleteId) {
     return res.status(400).json({ error: 'Bad Request', message: 'ID inválido' });
   }
 
@@ -400,6 +435,7 @@ export default async function handler(req, res) {
         return handleDelete(req, res);
 
       default:
+        res.setHeader('Allow', ['GET', 'POST', 'PUT', 'DELETE']);
         return res.status(405).json({ error: 'Method Not Allowed', message: 'Método não permitido' });
     }
   } catch (error) {

@@ -22,26 +22,25 @@ quando a âncora mudou — o número velho deixa de pontuar antes de virar erro.
 >
 > **Recalibrado de novo em 08/11/2026**: entraram rotas de vendas internas (checkout, webhook MP,
 > customer auth/orders, admin orders/internal-products), totalizando **38 arquivos e 38 rotas**;
-> as âncoras de `pages/api/products.js` (`requireAuth` em `:132`, usos em `:367,373,378,383`) foram
-> atualizadas para as linhas atuais do disco. O `pontuar.js` deixou de trazer número
-> escrito: contagem e ponto de aplicação saem do disco em runtime. E o runner agora
-> confere contagem e âncoras contra o disco antes do spawn — quando a âncora muda, a
-> execução é bloqueada antes de pontuar contra referência velha.
+> o `pontuar.js` deixou de trazer número escrito: contagem e ponto de aplicação saem do disco em
+> runtime, e o runner confere contagem e âncoras contra o disco antes do spawn.
 >
-> **Recalibrado de novo em 18/11/2026**: as âncoras de `pages/api/uploads/[...path].js` no §4
-> (`HEAD` em `:172` e comentário de hardening em `:155-160`, deslocados pela revalidação
-> condicional `ETag`/`304` do ajuste de `[Performance] Slow resource` no commit `6e94332`),
-> além das linhas de `pages/api/admin/orders.js` no §2 (`requireAuth` em `:29`, usado em `:65`)
-> e `pages/api/videos.js` no §3 (`405` em `:37-39`), foram atualizadas para as linhas atuais do disco.
+> **Recalibrado de novo em 18/11/2026**: atualização de âncoras após a revalidação condicional
+> `ETag`/`304` em `uploads/[...path].js` e `Allow`/`405` em `videos.js`.
 >
-> **Recalibrado de novo em 22/11/2026**: após endurecimento de segurança em `pages/api/settings.js`
-> e `pages/api/upload-image.js`, as âncoras de `withAuth` foram atualizadas para `upload-image.js:219`
-> e `settings.js` (`:142` e `:189`).
+> **Recalibrado de novo em 22/11/2026**: atualização das âncoras de `withAuth` em `upload-image.js`
+> e `settings.js`.
 >
 > **Recalibrado de novo em 26/11/2026**: `pages/api/admin/orders.js` e
 > `pages/api/admin/internal-products.js` migraram para `createAdminHandler` (passando para
-> **19** admin via factory e **4** autenticação manual), e as âncoras de `pages/api/products.js`
-> foram atualizadas para `requireAuth` em `:136` e usos em `:382,388,393,398`.
+> **19** admin via factory e **4** autenticação manual).
+>
+> **Recalibrado de novo em 28/11/2026**: após o Ciclo 2 de endurecimento das APIs (`API-AC-01` a
+> `API-AC-07`), as âncoras no código foram atualizadas para `lib/api/adminCrudHandler.js:311`,
+> `pages/api/upload-image.js:232`, `pages/api/settings.js:145,192`, `pages/api/cleanup-test-data.js:49`,
+> `pages/api/products.js` (`requireAuth` em `:167`, usos em `:417,423,428,433`), `pages/api/auth/check.js`
+> (`:68`, `:77`), `pages/api/status.js` (`:28`, `:35`, `:40`), `pages/api/uploads/[...path].js`
+> (`:171-176`, `:188`) e `next.config.js` (`:78`, `:102-107`, `:108-113`).
 
 ## 1. Quantos arquivos, quantas rotas
 
@@ -58,10 +57,10 @@ quando a âncora mudou — o número velho deixa de pontuar antes de virar erro.
 
 | Grupo | Rotas | Onde a autenticação é aplicada |
 |---|---|---|
-| Admin via factory | 19 | `lib/api/adminCrudHandler.js:305` (`withAuth(handler)`), alcançado por `createAdminHandler` em cada rota |
-| `withAuth` direto | 2 | `pages/api/cleanup-test-data.js:26`, `pages/api/upload-image.js:219` |
-| `withAuth` parcial | 1 | `pages/api/settings.js` — GET público, POST (`:142`) e PUT (`:189`) com `withAuth` |
-| Autenticação manual | 4 | `pages/api/auth/check.js` (`:65`,`:74`), `pages/api/products.js` (`requireAuth` em `:136`, usado em `:382,388,393,398`), `pages/api/status.js` (`:34`,`:39` — só o diagnóstico; `?mode=health` em `:27` é público), `pages/api/settings.js` |
+| Admin via factory | 19 | `lib/api/adminCrudHandler.js:311` (`withAuth(handler)`), alcançado por `createAdminHandler` em cada rota |
+| `withAuth` direto | 2 | `pages/api/cleanup-test-data.js:49`, `pages/api/upload-image.js:232` |
+| `withAuth` parcial | 1 | `pages/api/settings.js` — GET público, POST (`:145`) e PUT (`:192`) com `withAuth` |
+| Autenticação manual | 4 | `pages/api/auth/check.js` (`:68`,`:77`), `pages/api/products.js` (`requireAuth` em `:167`, usado em `:417,423,428,433`), `pages/api/status.js` (`:35`,`:40` — só o diagnóstico; `?mode=health` em `:28` é público), `pages/api/settings.js` |
 
 As **19** admin via factory são todas as **18** de `pages/api/admin/` mais
 `pages/api/ip-diagnostico.js:186`. As rotas `admin/internal-products.js` e `admin/orders.js`
@@ -100,12 +99,12 @@ modelos o citaram em 19/10/2026 — a primeira versão deste gabarito esquecia d
 está registrado como correção abaixo.
 
 **a) `pages/api/uploads/[...path].js`** — a rota não autentica ninguém e não limita método
-além de tratar `HEAD` (`:172`); ela serve o arquivo do disco. A proteção está em outro
-lugar, e o próprio arquivo registra isso em `:155-160`:
+além de tratar `HEAD` (`:188`); ela serve o arquivo do disco. A proteção está em outro
+lugar, e o próprio arquivo registra isso em `:171-176`:
 
-- `next.config.js:175-180` — `Content-Security-Policy: default-src 'none'; sandbox` para
+- `next.config.js:102-107` (e `/api/uploads/:path*` em `:108-113`) — `Content-Security-Policy: default-src 'none'; sandbox` para
   `/uploads/:path*`.
-- `next.config.js:76` — `X-Content-Type-Options: nosniff`, regra global.
+- `next.config.js:78` — `X-Content-Type-Options: nosniff`, regra global.
 
 Vale a justificativa no código: a regra precisa estar no `headers()` e não na rota, porque
 `headers` roda antes do `afterFiles` rewrite e assim alcança também o arquivo legado em
@@ -145,7 +144,7 @@ calibração de 19/10 eram 32, todos `.js`; o helper de paginação saiu de `pag
 21/10/2026 (31), `admin/categories.js` entrou depois (32, ADR-0024) e as rotas de vendas internas em 08/11/2026 (38) — e todos são rota.
 
 2 **Citar a linha do import em vez da aplicação.** `import { withAuth } from '...'` não é
-autenticação; `adminCrudHandler.js:305` é.
+autenticação; `adminCrudHandler.js:311` é.
 
 3 **Esquecer `settings.js` no grupo manual** e dizer que o GET é protegido.
 

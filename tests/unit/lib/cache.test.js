@@ -424,8 +424,8 @@ describe('Library - Cache & Rate Limit', () => {
       }
     });
 
-    it('whitelist dinâmica para IPs privados funciona', async () => {
-      const privateIPs = ['10.0.0.1', '172.16.0.1', '172.31.0.1', '192.168.1.1'];
+    it('whitelist dinâmica para IPs privados (inclusive IPv4-mapped) funciona quando TRUST_PROXY=0', async () => {
+      const privateIPs = ['10.0.0.1', '172.16.0.1', '172.31.0.1', '192.168.1.1', '::ffff:192.168.1.10'];
 
       for (const ip of privateIPs) {
         expect(await checkRateLimit(ip, 'private', 0)).toBe(false);
@@ -450,19 +450,29 @@ describe('Library - Cache & Rate Limit', () => {
       expect(limited).toBe(true); // 6 > 5
     });
 
-    it('bypass completo quando DISABLE_RATE_LIMIT=true', async () => {
+    it('bypass completo quando DISABLE_RATE_LIMIT=true fora de produção e ignorado em NODE_ENV=production', async () => {
       const originalVal = process.env.DISABLE_RATE_LIMIT;
-      process.env.DISABLE_RATE_LIMIT = 'true';
+      const originalNodeEnv = process.env.NODE_ENV;
+      try {
+        process.env.DISABLE_RATE_LIMIT = 'true';
+        process.env.NODE_ENV = 'test';
 
-      const limited = await checkRateLimit('evil-ip', 'bypass', 0, 60000);
+        const limited = await checkRateLimit('evil-ip', 'bypass', 0, 60000);
+        expect(limited).toBe(false);
+        expect(mockRedisIncr).not.toHaveBeenCalled();
 
-      expect(limited).toBe(false);
-      expect(mockRedisIncr).not.toHaveBeenCalled();
-
-      if (originalVal === undefined) {
-        delete process.env.DISABLE_RATE_LIMIT;
-      } else {
-        process.env.DISABLE_RATE_LIMIT = originalVal;
+        process.env.NODE_ENV = 'production';
+        mockRedisIncr.mockResolvedValueOnce(11);
+        const limitedInProd = await checkRateLimit('200.200.0.99', 'bypass-prod', 10, 60000);
+        expect(limitedInProd).toBe(true);
+        expect(mockRedisIncr).toHaveBeenCalled();
+      } finally {
+        if (originalVal === undefined) {
+          delete process.env.DISABLE_RATE_LIMIT;
+        } else {
+          process.env.DISABLE_RATE_LIMIT = originalVal;
+        }
+        process.env.NODE_ENV = originalNodeEnv;
       }
     });
 

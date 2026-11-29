@@ -15,6 +15,10 @@ jest.mock('../../../lib/domain/settings.js', () => ({
 
 jest.mock('../../../lib/infra/db.js', () => require('../../mocks/db-module').mockDb());
 
+jest.mock('../../../lib/cache/cache.js', () => ({
+  checkRateLimit: jest.fn().mockResolvedValue(false),
+}));
+
 jest.mock('../../../lib/infra/logger.js', () => ({
   logger: {
     error: jest.fn(),
@@ -57,7 +61,7 @@ describe('API - Placeholder Image (/api/placeholder-image)', () => {
     // quando o banner é trocado no painel
     expect(res.getHeader('Cache-Control')).toBe('public, max-age=300');
     expect(res.getHeader('Last-Modified')).toBe(MOCK_STATS.mtime.toUTCString());
-    expect(res._getData()).toEqual(Buffer.from('image-data'));
+    expect(res._getBuffer()).toEqual(Buffer.from('image-data'));
   });
 
   it('não tem cache em memória: duas chamadas seguidas refletem a setting atualizada', async () => {
@@ -76,8 +80,8 @@ describe('API - Placeholder Image (/api/placeholder-image)', () => {
     const segunda = createMocks();
     await handler(segunda.req, segunda.res);
 
-    expect(primeira.res._getData()).toEqual(Buffer.from('antiga'));
-    expect(segunda.res._getData()).toEqual(Buffer.from('nova'));
+    expect(primeira.res._getBuffer()).toEqual(Buffer.from('antiga'));
+    expect(segunda.res._getBuffer()).toEqual(Buffer.from('nova'));
   });
 
   it('deve responder 304 quando o navegador já possui a versão (If-None-Match)', async () => {
@@ -122,5 +126,113 @@ describe('API - Placeholder Image (/api/placeholder-image)', () => {
     expect(res._getStatusCode()).toBe(200);
     expect(res.getHeader('Content-Type')).toBe('image/svg+xml');
     expect(res._getData()).toContain('<svg');
+  });
+
+  it('deve responder HEAD sem corpo e com Content-Length para arquivo e SVG, e aplicar rate limit 429', async () => {
+    getSetting.mockResolvedValueOnce('/uploads/hero-image-123.jpg');
+    fsPromises.stat.mockResolvedValueOnce({ ...MOCK_STATS, size: 42 });
+    const headFile = createMocks({ method: 'HEAD' });
+    await handler(headFile.req, headFile.res);
+    expect(headFile.res._getStatusCode()).toBe(200);
+    expect(headFile.res.getHeader('Content-Length')).toBe(42);
+    expect(headFile.res._getData()).toBe('');
+    expect(fsPromises.readFile).not.toHaveBeenCalled();
+
+    getSetting.mockResolvedValueOnce(null);
+    fsPromises.readdir.mockRejectedValueOnce(new Error('Dir não existe'));
+    const headSvg = createMocks({ method: 'HEAD' });
+    await handler(headSvg.req, headSvg.res);
+    expect(headSvg.res._getStatusCode()).toBe(200);
+    expect(headSvg.res.getHeader('Content-Length')).toBeGreaterThan(0);
+    expect(headSvg.res._getData()).toBe('');
+
+    const { checkRateLimit } = require('../../../lib/cache/cache.js');
+    checkRateLimit.mockResolvedValueOnce(true);
+    const limited = createMocks({ method: 'GET' });
+    await handler(limited.req, limited.res);
+    expect(limited.res._getStatusCode()).toBe(429);
+  });
+
+  it('o handler não devolve valor (undefined) e envia binário por res.end (nunca res.send) nos 5 caminhos', async () => {
+    const buildNodeLikeRes = () => {
+      const headers = {};
+      return {
+        statusCode: 200,
+        headers,
+        body: undefined,
+        ended: false,
+        sendCalls: 0,
+        setHeader(k, v) {
+          headers[k.toLowerCase()] = v;
+        },
+        getHeader(k) {
+          return headers[k.toLowerCase()];
+        },
+        status(code) {
+          this.statusCode = code;
+          return this;
+        },
+        json(payload) {
+          this.body = payload;
+        },
+        send(payload) {
+          this.sendCalls += 1;
+          this.body = payload;
+        },
+        end(payload) {
+          this.ended = true;
+          if (payload !== undefined) this.body = payload;
+          return this; // Espelha Node ServerResponse.prototype.end (retorna object `this`)
+        },
+      };
+    };
+
+    // 1. GET arquivo binário
+    getSetting.mockResolvedValueOnce('/uploads/hero-image-123.jpg');
+    fsPromises.stat.mockResolvedValueOnce({ ...MOCK_STATS, size: 10 });
+    fsPromises.readFile.mockResolvedValueOnce(Buffer.from('bin-data'));
+    const resGetFile = buildNodeLikeRes();
+    await expect(handler({ method: 'GET', headers: {}, socket: {} }, resGetFile)).resolves.toBeUndefined();
+    expect(resGetFile.statusCode).toBe(200);
+    expect(resGetFile.ended).toBe(true);
+    expect(resGetFile.sendCalls).toBe(0);
+    expect(resGetFile.body).toEqual(Buffer.from('bin-data'));
+
+    // 2. HEAD arquivo
+    getSetting.mockResolvedValueOnce('/uploads/hero-image-123.jpg');
+    fsPromises.stat.mockResolvedValueOnce({ ...MOCK_STATS, size: 10 });
+    const resHeadFile = buildNodeLikeRes();
+    await expect(handler({ method: 'HEAD', headers: {}, socket: {} }, resHeadFile)).resolves.toBeUndefined();
+    expect(resHeadFile.statusCode).toBe(200);
+    expect(resHeadFile.ended).toBe(true);
+    expect(resHeadFile.body).toBeUndefined();
+
+    // 3. GET If-None-Match -> 304
+    getSetting.mockResolvedValueOnce('/uploads/hero-image-123.jpg');
+    fsPromises.stat.mockResolvedValueOnce({ ...MOCK_STATS, size: 10 });
+    const res304 = buildNodeLikeRes();
+    await expect(
+      handler({ method: 'GET', headers: { 'if-none-match': '"hero-image-123.jpg"' }, socket: {} }, res304)
+    ).resolves.toBeUndefined();
+    expect(res304.statusCode).toBe(304);
+    expect(res304.ended).toBe(true);
+
+    // 4. GET SVG fallback
+    getSetting.mockResolvedValueOnce(null);
+    fsPromises.readdir.mockRejectedValueOnce(new Error('Dir não existe'));
+    const resGetSvg = buildNodeLikeRes();
+    await expect(handler({ method: 'GET', headers: {}, socket: {} }, resGetSvg)).resolves.toBeUndefined();
+    expect(resGetSvg.statusCode).toBe(200);
+    expect(resGetSvg.sendCalls).toBe(0);
+    expect(resGetSvg.body).toContain('<svg');
+
+    // 5. HEAD SVG fallback
+    getSetting.mockResolvedValueOnce(null);
+    fsPromises.readdir.mockRejectedValueOnce(new Error('Dir não existe'));
+    const resHeadSvg = buildNodeLikeRes();
+    await expect(handler({ method: 'HEAD', headers: {}, socket: {} }, resHeadSvg)).resolves.toBeUndefined();
+    expect(resHeadSvg.statusCode).toBe(200);
+    expect(resHeadSvg.ended).toBe(true);
+    expect(resHeadSvg.body).toBeUndefined();
   });
 });

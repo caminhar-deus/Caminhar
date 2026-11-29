@@ -286,10 +286,18 @@ describe('API Admin - Gestão de Músicas (/api/admin/musicas) - Específicos', 
   });
 
   describe('DELETE - Excluir Música', () => {
-    it('deve retornar 400 se o ID não for fornecido', async () => {
+    it('deve retornar 400 se o ID não for fornecido ou for inválido', async () => {
       const { req, res } = getAuthenticatedMocks({ method: 'DELETE', body: {} });
       await handler(req, res);
       expect(res._getStatusCode()).toBe(400);
+
+      const invalidId = getAuthenticatedMocks({ method: 'DELETE', body: { id: 'abc' } });
+      await handler(invalidId.req, invalidId.res);
+      expect(invalidId.res._getStatusCode()).toBe(400);
+
+      const arraySearch = getAuthenticatedMocks({ method: 'GET', query: { search: ['a', 'b'] } });
+      await handler(arraySearch.req, arraySearch.res);
+      expect(arraySearch.res._getStatusCode()).toBe(400);
     });
 
     it('deve retornar 404 se a música não for encontrada', async () => {

@@ -103,7 +103,7 @@ describe('API Admin - Fetch YouTube (/api/admin/fetch-youtube)', () => {
       query.mockResolvedValueOnce({ rows: [{ permissions: ['Dashboard'] }] });
       verifyToken.mockReturnValue({ userId: 2, username: 'editor', role: 'comum' });
 
-      const { req, res } = createMocks({ method: 'POST', body: { url: 'https://youtu.be/12345' } });
+      const { req, res } = createMocks({ method: 'POST', body: { url: 'https://youtu.be/dQw4w9WgXcQ' } });
       await handler(req, res);
 
       expect(res._getStatusCode()).toBe(403);
@@ -127,46 +127,63 @@ describe('API Admin - Fetch YouTube (/api/admin/fetch-youtube)', () => {
         json: async () => ({ title: 'Vídeo Permitido' })
       });
 
-      const { req, res } = createMocks({ method: 'POST', body: { url: 'https://youtu.be/12345' } });
+      const { req, res } = createMocks({ method: 'POST', body: { url: 'https://youtu.be/dQw4w9WgXcQ' } });
       await handler(req, res);
 
       expect(res._getStatusCode()).toBe(200);
       expect(JSON.parse(res._getData()).title).toBe('Vídeo Permitido');
     });
+
+    it('deve rejeitar URLs fora de domínios oficiais do YouTube ou sem ID de 11 chars (anti-SSRF)', async () => {
+      const maliciousUrls = [
+        'http://127.0.0.1:8080/watch?v=dQw4w9WgXcQ',
+        'https://evil.example.com/watch?v=dQw4w9WgXcQ',
+        'https://youtu.be/curto',
+      ];
+
+      for (const url of maliciousUrls) {
+        const { req, res } = createMocks({
+          method: 'POST',
+          body: { url },
+          socket: { remoteAddress: '203.0.113.200' },
+        });
+        await handler(req, res);
+        expect(res._getStatusCode()).toBe(400);
+      }
+
+      expect(global.fetch).not.toHaveBeenCalled();
+    });
   });
 
   describe('Busca de Dados (oEmbed)', () => {
-    it('deve retornar 200 e o título do vídeo em caso de sucesso', async () => {
+    it('deve retornar 200 e o título do vídeo usando URL canônica no oEmbed', async () => {
       // Simula a resposta de sucesso da API do Youtube
       global.fetch.mockResolvedValueOnce({
         ok: true,
         json: async () => ({ title: 'Vídeo Muito Legal' })
       });
 
-      const { req, res } = createMocks({ method: 'POST', body: { url: 'https://youtu.be/12345' } });
+      const { req, res } = createMocks({ method: 'POST', body: { url: 'https://youtu.be/dQw4w9WgXcQ?si=tracking123' } });
       await handler(req, res);
 
       expect(res._getStatusCode()).toBe(200);
       expect(JSON.parse(res._getData())).toEqual({ title: 'Vídeo Muito Legal' });
       expect(global.fetch).toHaveBeenCalledWith(
-        expect.stringContaining('https://www.youtube.com/oembed'),
+        `https://www.youtube.com/oembed?url=${encodeURIComponent('https://www.youtube.com/watch?v=dQw4w9WgXcQ')}&format=json`,
         expect.objectContaining({})
       );
     });
 
-    it('deve retornar 500 se o fetch falhar (ex: vídeo privado, apagado ou erro de rede)', async () => {
-      global.fetch.mockResolvedValueOnce({ ok: false }); // Resposta não-ok
+    it('deve retornar 502 se o fetch falhar (ex: vídeo privado, apagado ou indisponível)', async () => {
+      global.fetch.mockResolvedValueOnce({ ok: false, status: 404 }); // Resposta não-ok
 
-      const { req, res } = createMocks({ method: 'POST', body: { url: 'https://youtu.be/privado' } });
+      const { req, res } = createMocks({ method: 'POST', body: { url: 'https://youtu.be/AbCdEfGhIjK' } });
       await handler(req, res);
 
-      expect(res._getStatusCode()).toBe(500);
-      expect(logger.error).toHaveBeenCalledWith('AdminCrudHandler', 'Erro no handler YouTube:', expect.any(Error));
-      // A mensagem do `throw` não vaza mais ao cliente (500 é genérico por
-      // política); o texto específico continua indo só para o log, acima.
+      expect(res._getStatusCode()).toBe(502);
+      expect(logger.warn).toHaveBeenCalledWith('FetchYouTube', expect.stringContaining('404'));
       expect(JSON.parse(res._getData())).toEqual({
-        error: 'Erro interno no servidor',
-        message: 'Erro interno ao processar a solicitação.',
+        error: 'Não foi possível encontrar o vídeo. Verifique se o link é válido e público.',
       });
     });
   });

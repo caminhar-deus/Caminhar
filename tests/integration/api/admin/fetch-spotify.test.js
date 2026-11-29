@@ -142,11 +142,36 @@ describe('API Admin - Fetch Spotify (/api/admin/fetch-spotify)', () => {
       expect(JSON.parse(res._getData()).artist).toBe('Artista Meta');
     });
 
-    it('deve retornar 500 caso todas as estratégias falhem', async () => {
+    it('deve retornar 502 caso todas as estratégias falhem', async () => {
       global.fetch.mockResolvedValue({ ok: false });
       const { req, res } = createMocks({ method: 'POST', body: { url: 'https://open.spotify.com/track/invalid' } });
       await handler(req, res);
-      expect(res._getStatusCode()).toBe(500);
+      expect(res._getStatusCode()).toBe(502);
+    });
+
+    it('deve decodificar entidades HTML comuns (&quot;, &#39;, &amp;) no artista e título', async () => {
+      global.fetch.mockResolvedValueOnce({ ok: false });
+      global.fetch.mockResolvedValueOnce({ ok: false });
+      global.fetch.mockResolvedValueOnce({
+        ok: true,
+        text: async () => `<html><head><title>Rock &amp; &quot;Roll&#39;s</title><meta property="og:description" content="Tom &amp; Jerry&#39;s &quot;Band&quot; · Song · 2026" /></head></html>`,
+      });
+      // Injects title from oEmbed or HTML title fallback if embed didn't set it -> oEmbed already ran; let Strategy 1 return encoded title:
+      global.fetch.mockReset();
+      global.fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ title: 'Rock &amp; &quot;Roll&#39;s' }) });
+      global.fetch.mockResolvedValueOnce({ ok: false });
+      global.fetch.mockResolvedValueOnce({
+        ok: true,
+        text: async () => `<html><head><meta property="og:description" content="Tom &amp; Jerry&#39;s &quot;Band&quot; · Song · 2026" /></head></html>`,
+      });
+
+      const { req, res } = createMocks({ method: 'POST', body: { url: 'https://open.spotify.com/track/789' } });
+      await handler(req, res);
+      expect(res._getStatusCode()).toBe(200);
+      expect(JSON.parse(res._getData())).toEqual({
+        title: 'Rock & "Roll\'s',
+        artist: 'Tom & Jerry\'s "Band"',
+      });
     });
   });
 });

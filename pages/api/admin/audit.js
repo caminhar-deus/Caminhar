@@ -1,13 +1,52 @@
 import { query } from '../../../lib/infra/db';
 import { createAdminHandler } from '../../../lib/api/adminCrudHandler.js';
+import { paginate } from '../../../lib/api/pagination.js';
+import { INVALID_PAGINATION_MESSAGE, INVALID_PARAMS_MESSAGE } from '../../../lib/api/helpers.js';
 import { logger } from '../../../lib/infra/logger.js';
+
+const AUDIT_DATE_RE = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})?)?$/;
+
+function isValidAuditDate(value) {
+  if (typeof value !== 'string' || !AUDIT_DATE_RE.test(value)) {
+    return false;
+  }
+  const [datePart] = value.split('T');
+  const [yearStr, monthStr, dayStr] = datePart.split('-');
+  const year = Number(yearStr);
+  const month = Number(monthStr);
+  const day = Number(dayStr);
+  const utc = new Date(Date.UTC(year, month - 1, day));
+  if (
+    utc.getUTCFullYear() !== year
+    || utc.getUTCMonth() + 1 !== month
+    || utc.getUTCDate() !== day
+  ) {
+    return false;
+  }
+  return !Number.isNaN(Date.parse(value));
+}
 
 async function handleGet(req, res) {
   try {
-    const page = parseInt(req.query.page || '1', 10);
-    const limit = parseInt(req.query.limit || '50', 10);
-    const offset = (page - 1) * limit;
+    let page;
+    let limit;
+    let offset;
+    try {
+      ({ page, limit, offset } = paginate(req.query.page, req.query.limit ?? 50));
+    } catch (err) {
+      if (err.message === 'INVALID_PAGINATION_PARAMS') {
+        return res.status(400).json({ error: 'Bad Request', message: INVALID_PAGINATION_MESSAGE });
+      }
+      throw err;
+    }
+
     const { startDate, endDate } = req.query;
+    if (startDate !== undefined && startDate !== '' && !isValidAuditDate(startDate)) {
+      return res.status(400).json({ error: 'Bad Request', message: INVALID_PARAMS_MESSAGE });
+    }
+    if (endDate !== undefined && endDate !== '' && !isValidAuditDate(endDate)) {
+      return res.status(400).json({ error: 'Bad Request', message: INVALID_PARAMS_MESSAGE });
+    }
 
     let whereClause = '';
     const queryParams = [];

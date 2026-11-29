@@ -3,6 +3,8 @@ import { createRecord, updateRecords, deleteRecords } from '../../../lib/crud/cr
 import { hashPassword } from '../../../lib/auth/auth';
 import { strongPasswordPattern, passwordPolicyMessage } from '../../../lib/auth/password-policy.js';
 import { createAdminHandler } from '../../../lib/api/adminCrudHandler.js';
+import { paginate } from '../../../lib/api/pagination.js';
+import { INVALID_PAGINATION_MESSAGE, INVALID_PARAMS_MESSAGE, parsePositiveInt } from '../../../lib/api/helpers.js';
 import { z } from 'zod';
 
 const userCreateSchema = z.object({
@@ -57,10 +59,25 @@ function getProtectedAdminUsername() {
 }
 
 async function handleGet(req, res) {
-  const page = parseInt(req.query.page || '1', 10);
-  const limit = parseInt(req.query.limit || '100', 10);
+  let page;
+  let limit;
+  let offset;
+  try {
+    ({ page, limit, offset } = paginate(req.query.page, req.query.limit ?? 100));
+  } catch (err) {
+    if (err.message === 'INVALID_PAGINATION_PARAMS') {
+      return res.status(400).json({ error: 'Bad Request', message: INVALID_PAGINATION_MESSAGE });
+    }
+    throw err;
+  }
+
+  if (req.query.search !== undefined && typeof req.query.search !== 'string') {
+    return res.status(400).json({ error: 'Bad Request', message: INVALID_PARAMS_MESSAGE });
+  }
   const search = req.query.search || '';
-  const offset = (page - 1) * limit;
+  if (search.length > 200) {
+    return res.status(400).json({ error: 'Bad Request', message: INVALID_PARAMS_MESSAGE });
+  }
 
   let whereClause = '';
   const params = [];
@@ -88,7 +105,8 @@ async function handleGet(req, res) {
 }
 
 async function handlePost(req, res) {
-  const validation = userCreateSchema.safeParse(req.body);
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const validation = userCreateSchema.safeParse(body);
   if (!validation.success) {
     return res.status(400).json({
       error: 'Dados inválidos para criação de usuário',
@@ -107,7 +125,7 @@ async function handlePost(req, res) {
     });
   }
 
-  const existingUser = await query('SELECT id FROM users WHERE username = $1', [username]);
+  const existingUser = await query('SELECT id FROM users WHERE LOWER(username) = LOWER($1)', [username]);
   if (existingUser.rows.length > 0) return res.status(400).json({ error: 'Este nome de usuário já está em uso.' });
 
   const hashedPassword = await hashPassword(password);
@@ -118,13 +136,14 @@ async function handlePost(req, res) {
 }
 
 async function handlePut(req, res) {
-  const updateId = typeof req.body.id === 'string' ? parseInt(req.body.id, 10) : req.body.id;
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const updateId = parsePositiveInt(body.id);
 
-  const updateData = { ...req.body };
+  const updateData = { ...body };
   delete updateData.id;
   delete updateData.created_at;
 
-  const validation = userUpdateSchema.partial().safeParse({ id: updateId, ...updateData });
+  const validation = userUpdateSchema.safeParse({ id: updateId, ...updateData });
   if (!validation.success) {
     return res.status(400).json({
       error: 'Dados inválidos para atualização de usuário',
@@ -144,20 +163,28 @@ async function handlePut(req, res) {
     });
   }
 
-  // Trava de integridade do administrador (§9 do doc privado): o vínculo do
-  // usuário protegido com o cargo `admin` não pode ser alterado. Só consulta o
-  // alvo quando o PUT tenta trocar de cargo; reenviar o MESMO cargo `admin` é
-  // idempotente (permitido) e PUT sem `role` não é afetado. Na recusa, o
-  // `updateRecords` não é chamado.
-  if (validatedData.role !== undefined && validatedData.role !== 'admin') {
+  // Trava de integridade do administrador (§9 do doc privado): o usuário protegido
+  // não pode ter seu vínculo com `admin` alterado nem seu `username` renomeado.
+  const isChangingRole = validatedData.role !== undefined && validatedData.role !== 'admin';
+  const isSendingUsername = validatedData.username !== undefined;
+  if (isChangingRole || isSendingUsername) {
     const targetQuery = await query('SELECT username FROM users WHERE id = $1', [updateId]);
     const targetUsername = targetQuery.rows[0]?.username;
+    const protectedAdmin = getProtectedAdminUsername();
 
-    if (targetUsername === getProtectedAdminUsername()) {
-      return res.status(400).json({
-        error: 'Vínculo do administrador protegido',
-        message: `O usuário administrador "${targetUsername}" não pode ter o vínculo com o cargo "admin" alterado.`,
-      });
+    if (targetUsername === protectedAdmin) {
+      if (isChangingRole) {
+        return res.status(400).json({
+          error: 'Vínculo do administrador protegido',
+          message: `O usuário administrador "${targetUsername}" não pode ter o vínculo com o cargo "admin" alterado.`,
+        });
+      }
+      if (validatedData.username.trim().toLowerCase() !== targetUsername.toLowerCase()) {
+        return res.status(400).json({
+          error: 'Usuário administrador protegido',
+          message: `O nome de usuário do administrador "${targetUsername}" não pode ser alterado.`,
+        });
+      }
     }
   }
 
@@ -169,14 +196,18 @@ async function handlePut(req, res) {
   }
 
   const updatedUsers = await updateRecords('users', validatedData, { id: updateId }, ['id', 'username', 'role']);
+  if (!updatedUsers || updatedUsers.length === 0) {
+    return res.status(404).json({ error: 'Not Found', message: 'Usuário não encontrado.' });
+  }
 
-  await req.adminUtils.logActivity('ATUALIZAR USUÁRIO', updateId, `Atualizou o usuário: ${updatedUsers[0]?.username}`);
-  return res.status(200).json(updatedUsers[0] || {});
+  await req.adminUtils.logActivity('ATUALIZAR USUÁRIO', updateId, `Atualizou o usuário: ${updatedUsers[0].username}`);
+  return res.status(200).json(updatedUsers[0]);
 }
 
 async function handleDelete(req, res) {
-  const deleteId = parseInt(req.body.id || req.query.id, 10);
-  if (isNaN(deleteId)) return res.status(400).json({ error: 'ID inválido' });
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const deleteId = parsePositiveInt(body.id ?? req.query?.id);
+  if (!deleteId) return res.status(400).json({ error: 'ID inválido' });
 
   if (deleteId === req.adminUtils.user.userId) return res.status(400).json({ error: 'Você não pode excluir sua própria conta enquanto está logado nela.' });
 

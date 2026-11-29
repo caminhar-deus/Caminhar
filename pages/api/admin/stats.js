@@ -2,21 +2,29 @@ import { query } from '../../../lib/infra/db';
 import { createAdminHandler } from '../../../lib/api/adminCrudHandler.js';
 
 async function handleGet(req, res) {
-  // Executa as contagens simultaneamente usando agregações condicionais em `products` e `orders`
+  // Executa as contagens simultaneamente com agregações condicionais por tabela (7 queries no total)
   // para reduzir conexões simultâneas no pool.
   const [
-    postsRes, musicasRes, videosRes, productsStatsRes,
-    usersRes,
-    postsPubRes, postsDraftRes,
-    musicasPubRes, musicasDraftRes,
-    videosPubRes, videosDraftRes,
-    usersTodayRes, usersMonthRes, usersYearRes,
-    dicasRes, dicasPubRes, dicasDraftRes,
+    postsStatsRes,
+    musicasStatsRes,
+    videosStatsRes,
+    productsStatsRes,
+    usersStatsRes,
+    dicasStatsRes,
     ordersStatsRes,
   ] = await Promise.all([
-    query('SELECT COUNT(*) FROM posts'),
-    query('SELECT COUNT(*) FROM musicas'),
-    query('SELECT COUNT(*) FROM videos'),
+    query(`SELECT COUNT(*) AS total,
+      COUNT(*) FILTER (WHERE published = true) AS published,
+      COUNT(*) FILTER (WHERE published = false) AS draft
+    FROM posts`),
+    query(`SELECT COUNT(*) AS total,
+      COUNT(*) FILTER (WHERE published = true) AS published,
+      COUNT(*) FILTER (WHERE published = false) AS draft
+    FROM musicas`),
+    query(`SELECT COUNT(*) AS total,
+      COUNT(*) FILTER (WHERE published = true) AS published,
+      COUNT(*) FILTER (WHERE published = false) AS draft
+    FROM videos`),
     query(`SELECT
       COUNT(*) FILTER (WHERE modality = 'external') AS external_total,
       COUNT(*) FILTER (WHERE modality = 'external' AND published = true) AS external_published,
@@ -25,21 +33,16 @@ async function handleGet(req, res) {
       COUNT(*) FILTER (WHERE modality = 'internal' AND published = true) AS internal_published,
       COUNT(*) FILTER (WHERE modality = 'internal' AND published = false) AS internal_draft
     FROM products`),
-    query('SELECT COUNT(*) FROM users'),
-    query('SELECT COUNT(*) FROM posts WHERE published = true'),
-    query('SELECT COUNT(*) FROM posts WHERE published = false'),
-    query('SELECT COUNT(*) FROM musicas WHERE published = true'),
-    query('SELECT COUNT(*) FROM musicas WHERE published = false'),
-    query('SELECT COUNT(*) FROM videos WHERE published = true'),
-    query('SELECT COUNT(*) FROM videos WHERE published = false'),
-    query('SELECT COUNT(*) FROM users WHERE last_login_at >= CURRENT_DATE'), // Logados Hoje
-    query("SELECT COUNT(*) FROM users WHERE last_login_at >= date_trunc('month', CURRENT_DATE)"), // Logados no Mês
-    query("SELECT COUNT(*) FROM users WHERE last_login_at >= date_trunc('year', CURRENT_DATE)"), // Logados no Ano
-    query('SELECT COUNT(*) FROM dicas'),
-    query('SELECT COUNT(*) FROM dicas WHERE published = true'),
-    query('SELECT COUNT(*) FROM dicas WHERE published = false'),
-    query(`SELECT
-      COUNT(*) AS total,
+    query(`SELECT COUNT(*) AS total,
+      COUNT(*) FILTER (WHERE last_login_at >= CURRENT_DATE) AS today,
+      COUNT(*) FILTER (WHERE last_login_at >= date_trunc('month', CURRENT_DATE)) AS month,
+      COUNT(*) FILTER (WHERE last_login_at >= date_trunc('year', CURRENT_DATE)) AS year
+    FROM users`),
+    query(`SELECT COUNT(*) AS total,
+      COUNT(*) FILTER (WHERE published = true) AS published,
+      COUNT(*) FILTER (WHERE published = false) AS draft
+    FROM dicas`),
+    query(`SELECT COUNT(*) AS total,
       COUNT(*) FILTER (WHERE payment_method = 'pix') AS payment_pix,
       COUNT(*) FILTER (WHERE payment_method = 'credit_card') AS payment_credit_card,
       COUNT(*) FILTER (WHERE payment_method = 'debit_card') AS payment_debit_card,
@@ -53,19 +56,24 @@ async function handleGet(req, res) {
     FROM orders`),
   ]);
 
+  const postsStats = postsStatsRes?.rows?.[0] || {};
+  const musicasStats = musicasStatsRes?.rows?.[0] || {};
+  const videosStats = videosStatsRes?.rows?.[0] || {};
   const prodStats = productsStatsRes?.rows?.[0] || {};
+  const usersStats = usersStatsRes?.rows?.[0] || {};
+  const dicasStats = dicasStatsRes?.rows?.[0] || {};
   const ordStats = ordersStatsRes?.rows?.[0] || {};
 
   return res.status(200).json({
-    posts: parseInt(postsRes?.rows[0]?.count || 0, 10),
-    postsPublished: parseInt(postsPubRes?.rows[0]?.count || 0, 10),
-    postsDraft: parseInt(postsDraftRes?.rows[0]?.count || 0, 10),
-    musicas: parseInt(musicasRes?.rows[0]?.count || 0, 10),
-    musicasPublished: parseInt(musicasPubRes?.rows[0]?.count || 0, 10),
-    musicasDraft: parseInt(musicasDraftRes?.rows[0]?.count || 0, 10),
-    videos: parseInt(videosRes?.rows[0]?.count || 0, 10),
-    videosPublished: parseInt(videosPubRes?.rows[0]?.count || 0, 10),
-    videosDraft: parseInt(videosDraftRes?.rows[0]?.count || 0, 10),
+    posts: parseInt(postsStats.total ?? postsStats.count ?? 0, 10),
+    postsPublished: parseInt(postsStats.published ?? postsStats.count ?? 0, 10),
+    postsDraft: parseInt(postsStats.draft ?? postsStats.count ?? 0, 10),
+    musicas: parseInt(musicasStats.total ?? musicasStats.count ?? 0, 10),
+    musicasPublished: parseInt(musicasStats.published ?? musicasStats.count ?? 0, 10),
+    musicasDraft: parseInt(musicasStats.draft ?? musicasStats.count ?? 0, 10),
+    videos: parseInt(videosStats.total ?? videosStats.count ?? 0, 10),
+    videosPublished: parseInt(videosStats.published ?? videosStats.count ?? 0, 10),
+    videosDraft: parseInt(videosStats.draft ?? videosStats.count ?? 0, 10),
     products: parseInt(prodStats.external_total ?? prodStats.count ?? 0, 10),
     productsPublished: parseInt(prodStats.external_published ?? prodStats.count ?? 0, 10),
     productsDraft: parseInt(prodStats.external_draft ?? prodStats.count ?? 0, 10),
@@ -83,13 +91,13 @@ async function handleGet(req, res) {
     salesOrderShipped: parseInt(ordStats.order_shipped ?? ordStats.count ?? 0, 10),
     salesOrderDelivered: parseInt(ordStats.order_delivered ?? ordStats.count ?? 0, 10),
     salesOrderCancelled: parseInt(ordStats.order_cancelled ?? ordStats.count ?? 0, 10),
-    users: parseInt(usersRes?.rows[0]?.count || 0, 10),
-    usersToday: parseInt(usersTodayRes?.rows[0]?.count || 0, 10),
-    usersMonth: parseInt(usersMonthRes?.rows[0]?.count || 0, 10),
-    usersYear: parseInt(usersYearRes?.rows[0]?.count || 0, 10),
-    dicas: parseInt(dicasRes?.rows[0]?.count || 0, 10),
-    dicasPublished: parseInt(dicasPubRes?.rows[0]?.count || 0, 10),
-    dicasDraft: parseInt(dicasDraftRes?.rows[0]?.count || 0, 10),
+    users: parseInt(usersStats.total ?? usersStats.count ?? 0, 10),
+    usersToday: parseInt(usersStats.today ?? usersStats.count ?? 0, 10),
+    usersMonth: parseInt(usersStats.month ?? usersStats.count ?? 0, 10),
+    usersYear: parseInt(usersStats.year ?? usersStats.count ?? 0, 10),
+    dicas: parseInt(dicasStats.total ?? dicasStats.count ?? 0, 10),
+    dicasPublished: parseInt(dicasStats.published ?? dicasStats.count ?? 0, 10),
+    dicasDraft: parseInt(dicasStats.draft ?? dicasStats.count ?? 0, 10),
   });
 }
 

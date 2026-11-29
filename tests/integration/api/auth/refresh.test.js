@@ -34,10 +34,12 @@ describe('API Auth - Refresh (/api/auth/refresh)', () => {
     checkRateLimit.mockResolvedValue(false);
   });
 
-  it('deve retornar 405 para métodos diferentes de POST', async () => {
+  it('deve retornar 405 com header Allow para métodos diferentes de POST', async () => {
     const { req, res } = createMocks({ method: 'GET' });
     await handler(req, res);
     expect(res._getStatusCode()).toBe(405);
+    expect(res.getHeader('Allow')).toEqual(['POST']);
+    expect(res.getHeader('Cache-Control')).toBe('no-store, private');
   });
 
   it('deve retornar 429 quando o rate limit por IP for excedido', async () => {
@@ -74,7 +76,7 @@ describe('API Auth - Refresh (/api/auth/refresh)', () => {
     expect(auth.refreshAccessToken).not.toHaveBeenCalled();
   });
 
-  it('deve renovar o token e retornar 200 quando o refresh token for válido (via cookie)', async () => {
+  it('deve renovar o token via cookie definindo Cache-Control no-store sem expor tokens no JSON padrão', async () => {
     auth.getRefreshTokenCookie.mockReturnValue('refresh-do-cookie');
     auth.refreshAccessToken.mockResolvedValueOnce({
       accessToken: 'novo-access-token',
@@ -89,7 +91,38 @@ describe('API Auth - Refresh (/api/auth/refresh)', () => {
     expect(auth.setAuthCookie).toHaveBeenCalledWith(res, 'novo-access-token');
     expect(auth.setRefreshTokenCookie).toHaveBeenCalledWith(res, 'novo-refresh-token');
     expect(res._getStatusCode()).toBe(200);
-    expect(JSON.parse(res._getData()).data.token).toBe('novo-access-token');
+    expect(res.getHeader('Cache-Control')).toBe('no-store, private');
+    const body = res._getJSONData();
+    expect(body.data.user).toEqual({ id: 1, username: 'admin' });
+    expect(body.data.expires_in).toBe(3600);
+    expect(body.data.token).toBeUndefined();
+    expect(body.data.refresh_token).toBeUndefined();
+  });
+
+  it('deve aceitar ?response=body expondo apenas o access token sem vazar refresh_token', async () => {
+    auth.getRefreshTokenCookie.mockReturnValue('refresh-do-cookie');
+    auth.refreshAccessToken.mockResolvedValueOnce({
+      accessToken: 'novo-access-token',
+      refreshToken: 'novo-refresh-token',
+      user: { id: 1, username: 'admin' },
+    });
+
+    const { req, res } = createMocks({ method: 'POST', query: { response: 'body' }, body: {} });
+    await handler(req, res);
+
+    expect(res._getStatusCode()).toBe(200);
+    const body = res._getJSONData();
+    expect(body.data.token).toBe('novo-access-token');
+    expect(body.data.token_type).toBe('Bearer');
+    expect(body.data.refresh_token).toBeUndefined();
+  });
+
+  it('deve ignorar refreshToken não-string no body e retornar 401', async () => {
+    auth.getRefreshTokenCookie.mockReturnValue(undefined);
+    const { req, res } = createMocks({ method: 'POST', body: { refreshToken: { $ne: null } } });
+    await handler(req, res);
+    expect(res._getStatusCode()).toBe(401);
+    expect(auth.refreshAccessToken).not.toHaveBeenCalled();
   });
 
   it('deve usar o refresh token do body quando o cookie não estiver disponível', async () => {

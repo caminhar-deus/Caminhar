@@ -430,4 +430,50 @@ describe('API Admin - Fetch ML (Edge Cases)', () => {
     expect(res._getStatusCode()).toBe(502);
     expect(global.fetch).not.toHaveBeenCalled();
   });
+
+  it('deve bloquear redirecionamento HTML (302) para host privado ou não confiável sem segui-lo (anti-SSRF)', async () => {
+    delete process.env.ML_ACCESS_TOKEN;
+
+    const { req, res } = createMocks({
+      method: 'POST',
+      body: { url: 'https://www.amazon.com.br/dp/B09G9FPHY6' },
+      socket: { remoteAddress: '203.0.113.105' },
+    });
+
+    global.fetch.mockResolvedValueOnce({
+      status: 302,
+      ok: false,
+      headers: { get: () => 'http://127.0.0.1:8080/admin' },
+    });
+
+    await handler(req, res);
+
+    expect(res._getStatusCode()).toBe(502);
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    expect(global.fetch).toHaveBeenCalledWith(
+      'https://www.amazon.com.br/dp/B09G9FPHY6',
+      expect.objectContaining({ redirect: 'manual' })
+    );
+  });
+
+  it('deve bloquear resposta HTML acima de 2 MB', async () => {
+    delete process.env.ML_ACCESS_TOKEN;
+
+    const { req, res } = createMocks({
+      method: 'POST',
+      body: { url: 'https://www.amazon.com.br/dp/B09G9FPHY6' },
+      socket: { remoteAddress: '203.0.113.106' },
+    });
+
+    global.fetch.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      text: async () => 'x'.repeat(2 * 1024 * 1024 + 10),
+    });
+
+    await handler(req, res);
+
+    expect(res._getStatusCode()).toBe(502);
+    expect(res._getJSONData().error).toContain('excedeu o limite');
+  });
 });

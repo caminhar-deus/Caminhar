@@ -40,7 +40,7 @@ O **Caminhar com Deus** é uma aplicação web desenvolvida com Next.js (Pages R
 - **SEO completo** com Open Graph, Twitter Cards e Schema.org JSON-LD
 - **Cache** com Redis (Upstash) + fallback em memória local
 - **Backup automatizado** do PostgreSQL com criptografia AES-256-GCM e compressão gzip
-- **Testes automatizados** com **261** arquivos de teste Jest (`185` unitários e `73` de integração — incluindo `12` `*.db.test.js` com PostgreSQL real via Testcontainers — além de `3` exemplos/mocks), **7** specs Cypress (**35** cenários E2E) e **38** arquivos de testes de carga (**31** scripts k6 + `7` helpers)
+- **Testes automatizados** com **262** arquivos de teste Jest (`186` unitários e `73` de integração — incluindo `12` `*.db.test.js` com PostgreSQL real via Testcontainers — além de `3` exemplos/mocks), **7** specs Cypress (**35** cenários E2E) e **38** arquivos de testes de carga (**31** scripts k6 + `7` helpers)
 - **CI/CD** com GitHub Actions (4 arquivos de workflow em `.github/workflows/`: lint/cobertura em `pull_request`, `push` para `main` e `workflow_dispatch`, E2E isolado do Cypress em `push` para `main` e `workflow_dispatch`, testes de carga e o reutilizável `test-base.yml`)
 - **Middlewares de proteção:** Rate limiting, DDoS, Content Security Policy, CORS
 

@@ -1,5 +1,7 @@
 import { getPaginatedVideos, createVideo, updateVideo, deleteVideo, reorderVideos } from '../../../lib/domain/videos.js';
 import { createAdminHandler } from '../../../lib/api/adminCrudHandler.js';
+import { paginate } from '../../../lib/api/pagination.js';
+import { INVALID_PAGINATION_MESSAGE, INVALID_PARAMS_MESSAGE, parsePositiveInt } from '../../../lib/api/helpers.js';
 import { z } from 'zod';
 
 // Schema de validação para garantir a integridade dos dados.
@@ -34,9 +36,26 @@ export function getValidationMessage(validationError) {
 
 async function handleGet(req, res) {
   res.setHeader('Cache-Control', 'no-store, max-age=0, must-revalidate');
-  const page = parseInt(req.query.page) || 1;
-  const limit = parseInt(req.query.limit) || 10;
+
+  let page;
+  let limit;
+  try {
+    ({ page, limit } = paginate(req.query.page, req.query.limit));
+  } catch (err) {
+    if (err.message === 'INVALID_PAGINATION_PARAMS') {
+      return res.status(400).json({ error: 'Bad Request', message: INVALID_PAGINATION_MESSAGE });
+    }
+    throw err;
+  }
+
+  if (req.query.search !== undefined && typeof req.query.search !== 'string') {
+    return res.status(400).json({ error: 'Bad Request', message: INVALID_PARAMS_MESSAGE });
+  }
   const search = req.query.search || '';
+  if (search.length > 200) {
+    return res.status(400).json({ error: 'Bad Request', message: INVALID_PARAMS_MESSAGE });
+  }
+
   const data = await getPaginatedVideos(page, limit, search);
   return res.status(200).json(data);
 }
@@ -46,17 +65,18 @@ async function handlePost(req, res) {
   if (!validation.success) {
     return res.status(400).json({ message: getValidationMessage(validation.error) });
   }
-  if (!youtubeUrlRegex.test(req.body.url_youtube)) {
+  if (!youtubeUrlRegex.test(validation.data.url_youtube)) {
     return res.status(400).json({ message: 'URL do YouTube inválida' });
   }
-  const newVideo = await createVideo(req.body);
+  const newVideo = await createVideo(validation.data);
   await req.adminUtils.logActivity('CRIAR VÍDEO', newVideo.id, `Criou o vídeo: ${newVideo.titulo}`);
   return res.status(201).json(newVideo);
 }
 
 async function handlePut(req, res) {
-  if (req.body.action === 'reorder') {
-    const reorderValidation = reorderSchema.safeParse(req.body);
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  if (body.action === 'reorder') {
+    const reorderValidation = reorderSchema.safeParse(body);
     if (!reorderValidation.success) {
       return res.status(400).json({
         message: 'Dados inválidos para reordenação',
@@ -64,7 +84,7 @@ async function handlePut(req, res) {
       });
     }
     const { items } = reorderValidation.data;
-    await reorderVideos(req.body.items);
+    await reorderVideos(items);
     await req.adminUtils.logActivity(
       'REORDENAR VÍDEOS',
       items[0].id,
@@ -73,9 +93,13 @@ async function handlePut(req, res) {
     return res.status(200).json({ message: 'Ordem atualizada com sucesso' });
   }
 
-  const { id, ...updateData } = req.body;
-  if (!id) {
+  const { id: rawId, ...updateData } = body;
+  if (rawId === undefined || rawId === null || rawId === '') {
     return res.status(400).json({ message: 'ID é obrigatório para atualização' });
+  }
+  const id = parsePositiveInt(rawId);
+  if (!id) {
+    return res.status(400).json({ message: 'ID inválido para atualização' });
   }
 
   const validation = videoSchema.partial().safeParse(updateData);
@@ -83,10 +107,10 @@ async function handlePut(req, res) {
     return res.status(400).json({ message: getValidationMessage(validation.error) });
   }
 
-  if (updateData.url_youtube && !youtubeUrlRegex.test(updateData.url_youtube)) {
+  if (validation.data.url_youtube && !youtubeUrlRegex.test(validation.data.url_youtube)) {
     return res.status(400).json({ message: 'URL do YouTube inválida' });
   }
-  const updatedVideo = await updateVideo(id, updateData);
+  const updatedVideo = await updateVideo(id, validation.data);
   if (!updatedVideo) {
     return res.status(404).json({ message: 'Vídeo não encontrado' });
   }
@@ -95,12 +119,15 @@ async function handlePut(req, res) {
 }
 
 async function handleDelete(req, res) {
-  const idToDelete = req.query.id
-    ? parseInt(req.query.id, 10)
-    : (req.body?.id ? parseInt(req.body.id, 10) : null);
-
-  if (!idToDelete) {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const rawId = req.query?.id ?? body.id;
+  if (rawId === undefined || rawId === null || rawId === '') {
     return res.status(400).json({ message: 'ID do vídeo é obrigatório para exclusão' });
+  }
+
+  const idToDelete = parsePositiveInt(rawId);
+  if (!idToDelete) {
+    return res.status(400).json({ message: 'ID inválido para exclusão' });
   }
   const deletedVideo = await deleteVideo(idToDelete);
   if (!deletedVideo) {

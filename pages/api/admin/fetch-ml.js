@@ -191,16 +191,84 @@ function decodeHtmlEntities(text) {
     .replace(/&gt;/g, '>');
 }
 
+const MAX_REDIRECTS = 3;
+const MAX_HTML_BYTES = 2 * 1024 * 1024; // 2 MB
+
+async function readLimitedText(response, maxBytes = MAX_HTML_BYTES) {
+  if (response.body && typeof response.body.getReader === 'function') {
+    const reader = response.body.getReader();
+    const chunks = [];
+    let total = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength || value.length || 0;
+        if (total > maxBytes) {
+          await reader.cancel().catch(() => {});
+          throw new BusinessError('Resposta HTML da loja excedeu o limite permitido.', 502);
+        }
+        chunks.push(Buffer.from(value));
+      }
+    } finally {
+      reader.releaseLock?.();
+    }
+    return Buffer.concat(chunks).toString('utf8');
+  }
+
+  const text = await response.text();
+  if (Buffer.byteLength(text, 'utf8') > maxBytes) {
+    throw new BusinessError('Resposta HTML da loja excedeu o limite permitido.', 502);
+  }
+  return text;
+}
+
 /**
  * Extração genérica via meta tags Open Graph do HTML da página.
- * Usada pelo fallback do Mercado Livre e como via principal da Amazon e
- * da Shopee (que não oferecem API pública sem credenciais).
+ * Revalida protocolo, host não-privado e loja confiável a cada redirecionamento
+ * (redirect: 'manual', máximo de 3 saltos) e limita o tamanho do corpo HTML.
  */
 async function scrapeFromHtml(url, { titleCleanup, headers = BROWSER_HEADERS } = {}) {
-  const htmlRes = await fetchWithTimeout(url, { headers });
-  if (!htmlRes.ok) return null;
+  let currentUrl = url;
+  let htmlRes = null;
 
-  const html = await htmlRes.text();
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    const storeCheck = detectStore(currentUrl);
+    if (!storeCheck || !storeCheck.trustedHost) {
+      throw new BusinessError('Redirecionamento para domínio não confiável bloqueado.', 502);
+    }
+
+    htmlRes = await fetchWithTimeout(currentUrl, { headers, redirect: 'manual' });
+    const status = htmlRes?.status;
+
+    if (status >= 300 && status < 400) {
+      const location = typeof htmlRes.headers?.get === 'function'
+        ? htmlRes.headers.get('location')
+        : htmlRes.headers?.location;
+      if (!location || hop === MAX_REDIRECTS) {
+        return null;
+      }
+      let nextUrl;
+      try {
+        nextUrl = new URL(location, currentUrl).href;
+      } catch {
+        return null;
+      }
+      if (/account-verification|suspicious-traffic-frontend/i.test(nextUrl)) {
+        throw new BusinessError(
+          'O Mercado Livre bloqueou a leitura automática deste link. Preencha nome, preço e imagem manualmente.',
+          422,
+        );
+      }
+      currentUrl = nextUrl;
+      continue;
+    }
+    break;
+  }
+
+  if (!htmlRes || !htmlRes.ok) return null;
+
+  const html = await readLimitedText(htmlRes, MAX_HTML_BYTES);
 
   // Muro anti-bot do Mercado Livre: a página responde 302 para
   // `/gz/account-verification` (assets `suspicious-traffic-frontend`). Essa

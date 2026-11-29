@@ -1,6 +1,7 @@
 import { getRecentPosts } from '../../lib/domain/posts.js';
 import { getOrSetCache, checkRateLimit } from '../../lib/cache/cache.js';
 import { getClientIP, INVALID_PAGINATION_MESSAGE, INVALID_PARAMS_MESSAGE } from '../../lib/api/helpers.js';
+import { paginate } from '../../lib/api/pagination.js';
 import { logger } from '../../lib/infra/logger.js';
 
 /**
@@ -16,6 +17,7 @@ export default async function handler(req, res) {
     case 'GET':
       return handleGet(req, res);
     default:
+      res.setHeader('Allow', ['GET']);
       return res.status(405).json({ error: 'Method Not Allowed', message: 'Método não permitido' });
   }
 }
@@ -25,19 +27,22 @@ export default async function handler(req, res) {
  */
 async function handleGet(req, res) {
   try {
-    const parsedPage = parseInt(req.query.page);
-    const page = !isNaN(parsedPage) ? parsedPage : 1;
-
-    const parsedLimit = parseInt(req.query.limit);
-    const limit = !isNaN(parsedLimit) ? parsedLimit : 10;
-
-    const search = req.query.search || '';
-
-    if (page < 1 || limit < 1 || limit > 100) {
-      return res.status(400).json({ error: 'Bad Request', message: INVALID_PAGINATION_MESSAGE });
+    let page;
+    let limit;
+    try {
+      ({ page, limit } = paginate(req.query.page, req.query.limit));
+    } catch (err) {
+      if (err.message === 'INVALID_PAGINATION_PARAMS') {
+        return res.status(400).json({ error: 'Bad Request', message: INVALID_PAGINATION_MESSAGE });
+      }
+      throw err;
     }
 
-    if (typeof search === 'string' && search.length > 200) {
+    if (req.query.search !== undefined && typeof req.query.search !== 'string') {
+      return res.status(400).json({ error: 'Bad Request', message: INVALID_PARAMS_MESSAGE });
+    }
+    const search = req.query.search || '';
+    if (search.length > 200) {
       return res.status(400).json({ error: 'Bad Request', message: INVALID_PARAMS_MESSAGE });
     }
 

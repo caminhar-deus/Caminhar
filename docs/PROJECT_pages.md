@@ -264,7 +264,7 @@ Todos os endpoints públicos seguem o mesmo padrão: validação de método HTTP
   `export default`, `/api/helper/pagination` respondia 500, alcançável por qualquer
   visitante. Fora de `pages/api/`, ele é só código compartilhado.
 - **Funcionalidades:**
-  - `paginate(rawPage, rawLimit, maxLimit=100)` — parseia e valida parâmetros, retorna `{ page, limit, offset }`; lança `INVALID_PAGINATION_PARAMS` se inválidos (page/limit < 1 ou limit > maxLimit; defaults: page 1, limit 10).
+  - `paginate(rawPage, rawLimit, maxLimit=100)` — parseia e valida parâmetros (rejeitando valores em array com `INVALID_PAGINATION_PARAMS`), retorna `{ page, limit, offset }`; lança `INVALID_PAGINATION_PARAMS` se inválidos (page/limit < 1 ou limit > maxLimit; defaults: page 1, limit 10).
   - `buildPaginationMeta(page, limit, total)` — retorna `{ page, limit, total, totalPages }`.
   - `paginatedResponse(data, pagination)` — monta resposta `{ success, data, pagination }`.
 - **Uso atual:** importado por `dicas.js` e `products.js`. `posts.js` e `videos.js` reimplementam manualmente a lógica de parse/validação.
@@ -333,7 +333,7 @@ Todos os endpoints públicos seguem o mesmo padrão: validação de método HTTP
   - `lib/infra/logger.js` — `logger`.
 - **Propósito:** Endpoint público de listagem de vídeos com paginação, busca e ordenação.
 - **Funcionalidades:**
-  - Método GET apenas (405 sem header `Allow`).
+  - Método GET apenas (405 com header `Allow: ['GET']` para outros).
   - **[Correção 23/10/2026]** Paginação/parâmetros validados com Zod (mesmo padrão de `musicas.js`): `page` (inteiro positivo, default 1), `limit` (1–100, default 10 — o 400 usa `INVALID_PAGINATION_MESSAGE` de `lib/api/helpers.js`), `search` (string, máximo 200 caracteres) e `sort` (enum **estreito** `recent | oldest | alpha | alpha_desc`, default `recent`). Valor fora do enum devolve **400** com `INVALID_PARAMS_MESSAGE` — antes havia fallback silencioso para `recent`, que fazia um script de carga que mandasse `sort=created_at` validar o default em vez do parâmetro.
   - Ordenação via `SORT_MAP` com desempate determinístico por `id` na MESMA direção da coluna principal (`created_at DESC, id DESC`, `created_at ASC, id ASC`, `titulo ASC, id ASC`, `titulo DESC, id DESC`) — sem ele, itens empatados poderiam trocar de posição entre páginas.
   - **Rate limiting antes do cache** (`api:public:videos`) — diferente de `musicas.js`/`posts.js`/`dicas.js`, que aplicam dentro do callback.
@@ -367,17 +367,19 @@ Todos os endpoints públicos seguem o mesmo padrão: validação de método HTTP
 - **Caminho:** `/pages/api/settings.js`
 - **Arquivos acionados/relacionados:**
   - `lib/domain/settings.js` — `getSettings`, `getSetting`, `updateSetting`, `getAllSettingsRaw`.
+  - `lib/domain/audit.js` — `logActivity`.
   - `lib/auth/auth.js` — `withAuth`, `getAuthToken`, `verifyToken`.
+  - `lib/api/permissions.js` — `checkRolePermission`.
   - `lib/cache/cache.js` — `getOrSetCache`, `invalidateCache`, `checkRateLimit`.
   - `lib/api/helpers.js` — `getClientIP`, `INVALID_PARAMS_MESSAGE`.
   - `lib/infra/logger.js` — `logger`.
   - `zod` (dependência externa) — validação.
 - **Propósito:** Endpoint unificado de configurações do sistema.
 - **Funcionalidades:**
-  - **GET** (público, sem `?key`): retorna configurações via `getSettings()`/`getAllSettingsRaw()` com cache `settings:all` (TTL 2h; `settings:v1:all` no modo v1), Cache-Control `public, s-maxage=120, stale-while-revalidate=600`, e rate limiting `fire-and-forget` (`api:public:settings`, 600 req/min — `checkRateLimit(...).catch(() => {})` para falhas de rate limit nunca abortarem a resposta).
-  - **GET** (autenticado, com `?key`): verificação manual de token (`getAuthToken` + `verifyToken`), restrição a roles `admin`/`editor`, cache `settings:${key}` (TTL 2h), fallback para valores padrão hardcoded (`site_name`, `site_description`, `posts_per_page`, `videos_per_page`, `musicas_per_page`) e 404 se a chave não existir.
-  - **POST** (autenticado via `withAuth`, apenas `admin`): validação Zod (`postSchema`), cria/atualiza via `updateSetting()` e invalida caches `settings:${key}`, `settings:all`, `settings:v1:all`.
-  - **PUT** (autenticado via `withAuth`): validação Zod, atualiza via `updateSetting()` e invalida os mesmos caches. Em POST e PUT, o 400 de validação usa `INVALID_PARAMS_MESSAGE` de `lib/api/helpers.js` (constante desde 16/10/2026).
+  - **GET** (público, sem `?key`): retorna configurações via `getSettings()`/`getAllSettingsRaw()` com cache `settings:all` (TTL 2h; `settings:v1:all` no modo v1), Cache-Control `public, s-maxage=120, stale-while-revalidate=600`, e rate limit efetivo (`api:public:settings`, 600 req/min → `429` quando excedido).
+  - **GET** (autenticado, com `?key`): validação estrita de string, verificação manual de token (`getAuthToken` + `verifyToken`), RBAC fail-closed via `checkRolePermission(decoded.role, 'Configuração de Cabeçalho')` (cargo `admin` ou permissão explícita — sem bypass hardcoded `editor`), `Cache-Control: no-store, private`, cache `settings:${key}` (TTL 2h), fallback via `Object.hasOwn(DEFAULT_VALUES, key)` (`site_title`, `site_description`, `posts_per_page`, `videos_per_page`, `musicas_per_page`) e `404` se a chave não existir.
+  - **POST** (autenticado via `withAuth`, permissão `Configuração de Cabeçalho` e rate limit `30 req/min`): validação Zod (`postSchema`), cria/atualiza via `updateSetting()`, invalida caches `settings:${key}`, `settings:all`, `settings:v1:all` e registra auditoria (`CRIAR CONFIGURAÇÃO`).
+  - **PUT** (autenticado via `withAuth`, permissão `Configuração de Cabeçalho` e rate limit `30 req/min`): validação Zod, atualiza via `updateSetting()`, invalida os mesmos caches e registra auditoria (`ATUALIZAR CONFIGURAÇÃO`). Em POST e PUT, o 400 de validação usa `INVALID_PARAMS_MESSAGE` de `lib/api/helpers.js` (constante desde 16/10/2026).
   - Suporta `?response=v1` para compatibilidade com formato `{ success, data, timestamp }`.
 
 ### `/pages/api/status.js`
@@ -398,39 +400,44 @@ Todos os endpoints públicos seguem o mesmo padrão: validação de método HTTP
 - **Arquivos acionados/relacionados:**
   - `formidable`, `sharp`, `crypto`, `fs`, `path` (dependências/módulos) — parse multipart, validação de conteúdo e geração de nome seguro.
   - `lib/domain/settings.js` — `updateSetting()` (atualiza `home_image_url` quando `uploadType=setting_home_image`).
+  - `lib/domain/audit.js` — `logActivity`.
   - `lib/auth/auth.js` — `withAuth`.
+  - `lib/api/permissions.js` — `checkRolePermission`.
+  - `lib/api/helpers.js` — `getClientIP`.
+  - `lib/cache/cache.js` — `checkRateLimit`, `invalidateCache`.
   - `lib/infra/logger.js` — `logger`.
   - `lib/infra/storage.js` — `uploadsRoot()` (resolução única do diretório, no lugar da expressão inlined) e `MAX_UPLOAD_BYTES` (limite de tamanho).
-  - Pasta **`<cwd>/uploads/`** — destino dos arquivos (criada se não existir), fora de `public/`; caminho configurável por **`UPLOADS_DIR`** (volume persistente em filesystem efêmero). Servida pela rota nova `pages/api/uploads/[...path].js` via `rewrites()` em `next.config.js` (`/uploads/:path*` → `/api/uploads/:path*`) — a URL pública continua `/uploads/<arquivo>` (ver item U de `docs/PENDENCIAS_scripts_testes.md`). O diretório pode receber arquivo posto lá por fora, e o `Content-Security-Policy: default-src 'none'; sandbox` é aplicado no `next.config.js` (`headers()`), não na rota — vale para os dois caminhos de `/uploads/*`, inclusive o legado servido estaticamente. O `nosniff` vem da regra global do mesmo arquivo.
+  - Pasta **`<cwd>/uploads/`** — destino dos arquivos (criada se não existir), fora de `public/`; caminho configurável por **`UPLOADS_DIR`** (volume persistente em filesystem efêmero). Servida pela rota nova `pages/api/uploads/[...path].js` via `rewrites()` em `next.config.js` (`/uploads/:path*` → `/api/uploads/:path*`) — a URL pública continua `/uploads/<arquivo>` (ver item U de `docs/PENDENCIAS_scripts_testes.md`). O diretório pode receber arquivo posto lá por fora, e o `Content-Security-Policy: default-src 'none'; sandbox` é aplicado no `next.config.js` (`headers()`) tanto em `/uploads/:path*` quanto em `/api/uploads/:path*` — vale para os dois caminhos, inclusive o legado servido estaticamente. O `nosniff` vem da regra global do mesmo arquivo.
 - **Propósito:** Endpoint de upload de imagens com múltiplas camadas de segurança.
 - **Funcionalidades:**
-  - Método POST protegido por `withAuth`; `bodyParser: false` (usa `formidable`).
+  - Método POST (`Allow: ['POST']` em `405`) protegido por `withAuth`, rate limit (`30 req/min` via `api:admin:upload-image`) e RBAC incondicional (fail-closed) via `checkRolePermission` (`Posts/Artigos`, `Gestão de Vídeos`, `Gestão de Produtos`, `Gestão de Vendas` ou `Configuração de Cabeçalho`; e `Configuração de Cabeçalho` obrigatória antes de persistir `uploadType=setting_home_image`); `bodyParser: false` (usa `formidable`).
   - **Limite de tamanho:** `MAX_UPLOAD_BYTES` (5MB), declarado em `lib/infra/storage.js`. É aplicado como `maxFileSize` do `formidable`, que **interrompe o stream antes de o arquivo inteiro ir para o disco** — por isso ele não pode ser removido em favor da checagem pós-parse, que só roda com o arquivo já gravado. Excedente responde **413** com mensagem amigável (a checagem pós-parse é defesa em profundidade). Tipos permitidos (JPEG, PNG, WebP, GIF) validados por `mimetype`.
-  - **Validação de conteúdo real** via `sharp.metadata()` — impede arquivos com extensão falsa. O `sharp` lê **só o header**: um JPEG truncado com header íntegro passa, então o gate garante "isto é uma imagem legível", não "isto não está corrompido". Falha aqui responde 400 com "Não foi possível ler a imagem. Envie um arquivo JPG, PNG, WebP ou GIF válido."
+  - **Validação de conteúdo real e extensão** via `sharp.metadata()` — impede arquivos com extensão falsa ou SVG/HTML disfarçado. O `sharp` lê **só o header**: exige `metadata.format` dentro da whitelist `SHARP_FORMAT_TO_EXT` (`jpeg`, `png`, `webp`, `gif`), usando o formato real para definir a extensão (`.jpg`, `.png`, `.webp`, `.gif`). Falha responde 400.
   - **Limite de dimensões:** 1920×1920px com mensagem de erro informativa.
   - **Nome aleatório seguro:** `crypto.randomUUID()` com prefixo `hero-image-` ou `post-image-` conforme `uploadType`.
-  - Extensão validada contra lista branca com fallback seguro para `.jpg`.
-  - Se `uploadType === 'setting_home_image'`, atualiza a configuração `home_image_url` no banco.
-  - Limpeza segura de arquivos temporários via `safeUnlink()` em cenários de validação.
+  - Se `uploadType === 'setting_home_image'`, atualiza `home_image_url` no banco, invalida `settings:*` e registra auditoria (`ATUALIZAR IMAGEM CABEÇALHO` / `UPLOAD IMAGEM`).
+  - Limpeza segura de arquivos temporários via `safeUnlink()` em cenários de validação ou negação `403`.
 
 ### `/pages/api/placeholder-image.js`
 
 - **Caminho:** `/pages/api/placeholder-image.js`
 - **Arquivos acionados/relacionados:**
   - `lib/domain/settings.js` — `getSetting('home_image_url')`.
+  - `lib/cache/cache.js` — `checkRateLimit`.
+  - `lib/api/helpers.js` — `getClientIP`.
   - `lib/infra/logger.js` — `logger`.
   - `lib/infra/storage.js` — `uploadRoots()` (resolução única dos dois diretórios, preservando a ordem ativo→legado).
   - Pastas **`<cwd>/uploads/`** (ativo, `UPLOADS_DIR`) e **`public/uploads/`** (legado) — leitura dos arquivos de imagem, nesta ordem.
-  - `fs` e `path` (módulos nativos).
+  - `fs` (`promises`) e `path` (módulos nativos).
 - **Propósito:** Endpoint para servir a imagem principal da home (hero).
 - **Funcionalidades:**
-  - Tenta buscar `home_image_url` na configuração do banco (`getSetting`), extrai o nome do arquivo via `path.basename`.
-  - Cache em memória do filename resolvido do banco (TTL de 5 minutos) — evita nova consulta a `getSetting` em cada request; a invalidação de settings não alcança este cache local, por isso o TTL curto.
+  - Aceita apenas `GET` e `HEAD` (`405` com header `Allow: ['GET', 'HEAD']` nos demais métodos) e aplica rate limit por IP (`120 req/min`, chave `api:public:placeholder-image`).
+  - Busca `home_image_url` diretamente no banco (`getSetting`, sem cache em memória do filename para refletir trocas imediatas do banner) e extrai o nome do arquivo via `path.basename`.
   - Fallback: procura o arquivo `hero-image-*` mais recente nos **dois** diretórios — `<cwd>/uploads/` (`UPLOADS_DIR`) e `public/uploads/` (legado), nesta ordem (ordenação por nome).
   - Fallback final: gera um SVG placeholder inline (1100×320).
-  - Cache agressivo: `public, max-age=86400, immutable`, `ETag` (`"filename"`) e `Last-Modified` baseado no `mtime` do arquivo (estável entre requests).
-  - Revalidação HTTP: responde **304** quando o header `If-None-Match` corresponde ao ETag, sem reler o arquivo do disco.
-  - Content-Type detectado pela extensão (png, webp, jpeg).
+  - Cache moderado para imagem em disco (`public, max-age=300`, sem `immutable`), `ETag` (`"filename"`), `Last-Modified` e `Content-Length`; cache de `public, max-age=86400, immutable` restrito ao SVG placeholder estático.
+  - Revalidação HTTP e `HEAD`: responde **304** em `If-None-Match` e **200 sem corpo** em `HEAD` (sem ler o buffer do disco), enviando a resposta via `res.status(...).end(...)` seguido de `return;` (retorno `void`, sem aviso do `apiResolver` no Next.js 16 dev).
+  - Content-Type detectado pela extensão (`image/png`, `image/webp`, `image/jpeg`).
 
 ### `/pages/api/cleanup-test-data.js`
 
@@ -438,12 +445,15 @@ Todos os endpoints públicos seguem o mesmo padrão: validação de método HTTP
 - **Arquivos acionados/relacionados:**
   - `lib/auth/auth.js` — `withAuth`.
   - `lib/infra/db.js` — `query()` (DELETE em `posts`).
+  - `lib/cache/cache.js` — `checkRateLimit`, `invalidateCache`.
+  - `lib/domain/audit.js` — `logActivity`.
+  - `lib/api/helpers.js` — `getClientIP`.
   - `lib/infra/logger.js` — `logger`.
-- **Propósito:** Endpoint para limpeza de dados de teste gerados em carga.
+- **Propósito:** Endpoint auxiliar (restrito fora de produção) para limpeza de dados de teste gerados em carga.
 - **Funcionalidades:**
-  - Método DELETE protegido por `withAuth`.
-  - Verificação adicional de admin: `req.user.username` deve ser `admin` ou `process.env.ADMIN_USERNAME`.
-  - Executa `DELETE FROM posts WHERE slug LIKE 'post-carga-%'` e retorna `{ message, changes: rowCount }`.
+  - Bloqueado em `NODE_ENV === 'production'` (responde `404 Not Found`).
+  - Método `DELETE` apenas (`Allow: ['DELETE']` em `405`), protegido por `withAuth`, exigindo `req.user?.role === 'admin'` (`403` caso contrário — ADR-0010) e rate limit (`10 req/min` via `api:admin:cleanup-test-data`).
+  - Executa `DELETE FROM posts WHERE slug LIKE 'post-carga-%'`, invalida cache `posts:*`, registra auditoria (`LIMPAR DADOS TESTE`) e retorna `{ message, changes: result.rowCount }`.
 
 ### APIs de Visitante e Checkout (pós-08/10/2026 — ADR-0037 / ADR-0042)
 
@@ -583,9 +593,9 @@ Todos os endpoints públicos seguem o mesmo padrão: validação de método HTTP
   - `lib/infra/db.js` — `query()` (contagens em `posts`, `musicas`, `videos`, `products`, `users`, `dicas`).
 - **Propósito:** Estatísticas do dashboard administrativo.
 - **Funcionalidades:**
-  - GET com **19 queries em `Promise.all`** para contagens simultâneas: total/publicado/rascunho de posts, músicas, vídeos, produtos e dicas; total de usuários e usuários logados hoje/mês/ano.
+  - GET com **7 queries em `Promise.all`** usando agregações condicionais `COUNT(*) FILTER (WHERE ...)` por tabela: total/publicado/rascunho de posts, músicas, vídeos, produtos externos (`modality = 'external'`), produtos internos (`modality = 'internal'`), dicas; vendas (`orders`, por meio de pagamento e status logístico); e usuários (total e logados hoje/mês/ano).
   - Retorna objeto consolidado de métricas.
-  - Config: `permission: 'Visão Geral'`, `rateLimit: 30/min`.
+  - Config: `permission: 'Visão Geral'`, `rateLimit: 30/min` (aplicado automaticamente no `GET` pelo `createAdminHandler` em handlers `GET-only`).
 
 #### `/pages/api/admin/integrity.js`
 
@@ -593,21 +603,23 @@ Todos os endpoints públicos seguem o mesmo padrão: validação de método HTTP
 - **Arquivos acionados/relacionados:**
   - `lib/api/adminCrudHandler.js` — `createAdminHandler`.
   - `lib/infra/db.js` — `query()`.
+  - `lib/infra/redis.js` — `getRedisInstance()` (cliente Redis compartilhado).
+  - `lib/infra/logger.js` — `logger`.
+  - `scripts/backup.js` — `getAvailableBackups(100)`.
   - `lib/infra/storage.js` — `uploadsRoot()` e `legacyUploadsRoot()` (resolução única dos diretórios, no lugar das expressões inlined).
-  - `@upstash/redis` (import dinâmico) — ping do cache.
-  - `fs`, `path`, `os` (módulos nativos) — verificações de armazenamento e sistema.
+  - `fs` (`promises`), `path`, `os` (módulos nativos) — verificações assíncronas de armazenamento e sistema.
   - Pastas **`<cwd>/uploads/`** (`UPLOADS_DIR`, ativo), **`public/uploads/`** (legado) e `data/backups/` — alvo das verificações.
 - **Propósito:** Diagnóstico completo de integridade do sistema.
 - **Funcionalidades:**
-  - GET com verificação de 5 dimensões:
+  - GET com verificação de 5 dimensões (retornando mensagens fixas amigáveis em pt-BR sem expor `error.message` cru ao cliente em falhas de banco, Redis ou storage):
     - **Banco de dados:** conexão (`SELECT 1`), latência, tamanho (`pg_database_size`), conexões ativas (`pg_stat_database`).
-    - **Cache/Redis:** ping via `@upstash/redis`; status `warning` se não configurado (fallback para memória).
-    - **Armazenamento:** tamanho e contagem de arquivos nos **dois** diretórios de upload — `<cwd>/uploads` (`UPLOADS_DIR`) e o legado `public/uploads`, somados (recursivo), reportando `uploadsPath` e `legacyUploadsPath`; espaço livre/total do disco via `fs.statfsSync`.
-    - **Backup:** listagem de arquivos em `data/backups` (.sql/.dump/.gz/.enc), último backup com idade formatada.
+    - **Cache/Redis:** ping via `getRedisInstance()`; status `warning` se não configurado (fallback para memória).
+    - **Armazenamento:** tamanho e contagem assíncrona (`fs.promises.readdir`/`stat`) nos **dois** diretórios de upload — `<cwd>/uploads` (`UPLOADS_DIR`) e o legado `public/uploads`, somados (recursivo), reportando `uploadsPath` e `legacyUploadsPath`; espaço livre/total do disco via `fs.promises.statfs`.
+    - **Backup:** listagem via `getAvailableBackups(100)` (data extraída do próprio nome do arquivo, com fallback `fs.promises.stat` se necessário) em `data/backups`, último backup com idade formatada.
     - **Sistema:** versão Node, plataforma, arquitetura, hostname, uptime, memória RSS, CPU cores, ambiente.
   - Calcula status geral: `healthy` (tudo ok), `degraded` (algum erro), `warning` (algum aviso).
   - Inclui utilitários `formatBytes`, `formatUptime`, `formatTimeAgo`.
-  - Config: `permission: 'Segurança'`, apenas GET.
+  - Config: `permission: 'Segurança'`, apenas `GET`, `rateLimit: { max: 30, window: 60000 }`.
 
 #### `/pages/api/admin/backups.js`
 
@@ -640,22 +652,22 @@ Todos os endpoints públicos seguem o mesmo padrão: validação de método HTTP
 - **Caminho:** `/pages/api/admin/rate-limit.js`
 - **Arquivos acionados/relacionados:**
   - `lib/api/adminCrudHandler.js` — `createAdminHandler`.
-  - `lib/infra/redis.js` — `redisScan` (SCAN paginado centralizado, mesma primitiva usada por `invalidateCache`).
-  - `@upstash/redis` (dependência externa) — cliente Redis direto (pipeline, sadd/srem, lpush/ltrim/lrange).
+  - `lib/infra/redis.js` — `getRedisInstance` (instância única compartilhada) e `redisScan` (SCAN paginado centralizado, mesma primitiva usada por `invalidateCache`).
+  - `lib/api/helpers.js` — `getClientIP`.
   - `lib/infra/logger.js` — `logger`.
   - `zod` (dependência externa) — `ipSchema`.
 - **Propósito:** Gerenciamento completo de rate limiting no Redis (Upstash).
 - **Funcionalidades:**
-  - **GET** (sem `type`): lista IPs bloqueados via **SCAN paginado** (`redisScan` de `lib/infra/redis.js`; count 100, cap 2000) no lugar de `KEYS`, com `pipeline` restrita às chaves de contador (get + ttl em uma requisição) e filtrando apenas quem excedeu `MAX_ATTEMPTS` (5). Resultado agregado é cacheado em memória (TTL 15s) e invalidado em POST/DELETE bem-sucedidos.
-  - **GET** `type=current_ip`: retorna IP atual do requisitante (prioriza `x-forwarded-for`, normaliza `::1`).
+  - **GET** (sem `type`): lista IPs bloqueados via **SCAN paginado** (`redisScan` de `lib/infra/redis.js`; count 100, cap 2000) no lugar de `KEYS`, com `pipeline` restrita às chaves de contador (get + ttl em uma requisição), filtrando IPs na whitelist (`rate_limit:whitelist`) e aplicando limites reais por prefixo (`ENDPOINT_LIMITS`) com deduplicação por IP. Resultado agregado é cacheado em memória (TTL 15s) e invalidado em POST/DELETE bem-sucedidos.
+  - **GET** `type=current_ip`: retorna IP atual do requisitante via `getClientIP(req)` (modelo `TRUST_PROXY`, normaliza `::1`).
   - **GET** `type=whitelist`: lista IPs via `smembers('rate_limit:whitelist')`.
-  - **GET** `type=audit`: lista logs de auditoria (lista `rate_limit:audit_logs` com limite de 100 registros) com paginação e filtros por data/busca (`parseAndFilterLogs`).
-  - **GET** `type=export_csv`: exporta logs em CSV (`text/csv; charset=utf-8`) com os mesmos filtros.
-  - **POST**: adiciona IP à whitelist (`sadd`), remove do bloqueio e registra auditoria.
-  - **DELETE**: remove da whitelist (`srem`) ou desbloqueia IP (`del`).
+  - **GET** `type=audit`: lista logs de auditoria (lista `rate_limit:audit_logs` com limite de 100 registros) com paginação e filtros por data/busca (`parseAndFilterLogs`, tolerante a JSON string ou objeto).
+  - **GET** `type=export_csv`: exporta logs em CSV (`text/csv; charset=utf-8`) com escape anti-injeção de fórmulas (`escapeCsvCell`).
+  - **POST**: adiciona IP à whitelist (`sadd`), remove todas as chaves de rate limit do IP (`rate_limit:*:<ip>`) e registra auditoria local + `req.adminUtils.logActivity()`.
+  - **DELETE**: valida `ip` estritamente como string não vazia (`400` se inválido) e remove da whitelist (`srem`) ou desbloqueia chaves do IP com auditoria `logActivity()`.
   - **Função `redisSafe()`:** trata erros de rate limit do Upstash como fallback silencioso e propaga erros graves (timeout/conexão) para o handler superior.
   - Retorna 501 se Redis não estiver configurado (gerenciamento remoto indisponível no modo em memória).
-  - Config: sem `permission` explícita na config.
+  - Config: `permission: 'Segurança'`, `rateLimit: { max: 30, window: 60000 }`.
 
 #### `/pages/api/ip-diagnostico.js`
 
@@ -683,22 +695,23 @@ Os três endpoints abaixo são usados pelo painel admin para **importar metadado
   - `zod` (dependência externa) — `urlSchema`.
   - API externa: `https://www.youtube.com/oembed` (oEmbed público).
 - **Propósito:** Busca metadados de vídeo do YouTube.
-- **Funcionalidade:** usa a API **oEmbed** pública (`youtube.com/oembed?url=...&format=json`) e retorna `{ title }`; registra auditoria. Timeout de 8s via `fetchWithTimeout()` com `AbortController`.
+- **Funcionalidade:** valida host oficial do YouTube (`ALLOWED_YOUTUBE_HOSTS`) e ID de 11 caracteres (`extractYoutubeId`), monta URL canônica (`https://www.youtube.com/watch?v=<id>`) anti-SSRF antes de consultar a API **oEmbed** pública (`youtube.com/oembed?url=...&format=json`), retorna `502` se o oEmbed falhar e `{ title }` em sucesso; registra auditoria. Timeout de 8s via `fetchWithTimeout()` com `AbortController` (`permission: 'Gestão de Vídeos'`, `rateLimit: { max: 30, window: 60000 }`).
 
 #### `/pages/api/admin/fetch-spotify.js`
 
 - **Caminho:** `/pages/api/admin/fetch-spotify.js`
 - **Arquivos acionados/relacionados:**
   - `lib/api/adminCrudHandler.js` — `createAdminHandler`.
+  - `lib/media/spotify.js` — `extractSpotifyId`.
   - `zod` (dependência externa) — `urlSchema`.
   - `lib/infra/logger.js` — `logger`.
   - APIs externas: `open.spotify.com/oembed`, `open.spotify.com/embed/track/{id}` e a página pública do Spotify.
 - **Propósito:** Busca metadados de música do Spotify.
-- **Funcionalidades:** estratégias em cascata (timeout de 8s cada):
+- **Funcionalidades:** valida `extractSpotifyId(url)` e consulta sempre `https://open.spotify.com/track/<id>` em cascata (timeout de 8s cada):
   1. **oEmbed oficial** (`open.spotify.com/oembed`) — retorna o título com precisão.
   2. **Extração do Iframe de Embed** (`open.spotify.com/embed/track/{id}`) — obtém o artista pelo JSON interno do HTML.
   3. **Scraping com User-Agent de Googlebot** — extrai o artista da meta description (`og:description`, padrão "Artista · Música · Ano").
-  - Retorna `{ title, artist }` com fallback "Artista não identificado".
+  - Decodifica entidades HTML no título/artista (`&quot;`, `&#39;`, `&amp;`), retorna `502` em erro de negócio (`BusinessError`) sem vazar `error.message` e `{ title, artist }` com fallback "Artista não identificado".
 
 #### `/pages/api/admin/fetch-ml.js`
 
@@ -707,12 +720,12 @@ Os três endpoints abaixo são usados pelo painel admin para **importar metadado
   - `lib/api/adminCrudHandler.js` — `createAdminHandler`.
   - `zod` (dependência externa) — `urlSchema`.
   - `lib/infra/logger.js` — `logger`.
-  - APIs externas: `api.mercadolibre.com/items/{id}`, `/items/{id}/description`, `/products/{id}` e a página pública do Mercado Livre.
-- **Propósito:** Busca dados de produto do Mercado Livre para importação facilitada.
-- **Funcionalidades:** decodifica a URL, extrai códigos `MLB` (regex `MLB[-_]?\d+`, remove duplicatas), prioriza `item_id` explícito (se presente) e tenta (timeout de 8s cada):
+  - APIs externas: `api.mercadolibre.com/items/{id}`, `/items/{id}/description`, `/products/{id}` e a página pública do Mercado Livre/Amazon/Shopee.
+- **Propósito:** Busca dados de produto do Mercado Livre, Amazon e Shopee para importação facilitada.
+- **Funcionalidades:** valida protocolo/host anti-SSRF (`detectStore` + `isPrivateOrLocalHost` bloqueando loopback/privadas/link-local), extrai códigos `MLB` (regex `MLB[-_]?\d+`, remove duplicatas), prioriza `item_id` explícito (se presente) e tenta (timeout de 8s cada):
   1. **API de Items** (`api.mercadolibre.com/items/{id}`) + descrição.
   2. **API de Products/Catálogo** (`api.mercadolibre.com/products/{id}`) com `buy_box_winner`.
-  3. **Scraping HTML** da página (com User-Agent real) — extrai meta tags `og:title`, `og:image`, `og:description`, `product:price:amount` e faz parse de preço.
+  3. **Scraping HTML controlado** (`scrapeFromHtml` restrito a `trustedHost: true`, com `redirect: 'manual'`, limite `MAX_REDIRECTS = 3` revalidando cada salto e leitura limitada a `2 MB` em `MAX_HTML_BYTES`) — extrai meta tags `og:title`, `og:image`, `og:description`, `product:price:amount` e faz parse de preço (retornando `422` em anti-bot ou `502` em erro de rede/redirecionamento não confiável).
   - Retorna `{ title, price, images, description }`; registra auditoria.
 
 ### Vendas Internas e Produtos Internos (pós-08/10/2026 — ADR-0037 / ADR-0044 / ADR-0045)
@@ -751,12 +764,11 @@ Os três endpoints abaixo são usados pelo painel admin para **importar metadado
   - `lib/infra/logger.js` — `logger`.
 - **Propósito:** Verificação de autenticação do token JWT.
 - **Funcionalidades:**
-  - GET apenas.
+  - GET apenas (`405` com header `Allow: ['GET']` e `Cache-Control: no-store, private` em todas as respostas).
   - **Não usa `withAuth`** — valida manualmente com `getAuthToken(req)` (prioriza header `Authorization: Bearer` com fallback para cookie `token`) e `verifyToken(token)`.
   - Retorna 401 se token ausente ou inválido/expirado.
   - **[Correção 21/10/2026]** Rate limit por IP: 60 req/min, chave `api:auth:check` (o IP vem de `getClientIP`, que aplica o modelo `TRUST_PROXY`).
-  - Sucesso: `{ success: true, data: { authenticated: true, user: { userId, username, role } }, message }`.
-  - ⚠️ **Ponto de atenção:** o 405 não retorna o header `Allow` (diferente de `login.js`/`refresh.js`).
+  - Sucesso: `{ success: true, data: { authenticated: true, user: { userId, username, role, permissions, permissionsLoaded } }, message }`.
 
 ### `/pages/api/auth/refresh.js`
 
@@ -766,11 +778,11 @@ Os três endpoints abaixo são usados pelo painel admin para **importar metadado
   - `lib/infra/logger.js` — `logger`.
 - **Propósito:** Renovação do access token via refresh token.
 - **Funcionalidades:**
-  - POST apenas (405 com header `Allow`).
+  - POST apenas (`405` com header `Allow: ['POST']` e `Cache-Control: no-store, private` em todas as respostas).
   - **[Correção 21/10/2026]** Rate limit por IP: 30 req/min, chave `api:auth:refresh` (o IP vem de `getClientIP`, que aplica o modelo `TRUST_PROXY`).
-  - Obtém refresh token do **cookie** (`getRefreshTokenCookie`) ou do **body** (`req.body.refreshToken`).
-  - Delega a rotação (revoga token atual e gera novo par) a `refreshAccessToken()` de `lib/auth/auth.js`.
-  - Sucesso: atualiza cookies e retorna `{ token, token_type, expires_in, refresh_token, refresh_token_expires_in, user }`.
+  - Obtém refresh token do **cookie HttpOnly** (`getRefreshTokenCookie`) primeiro ou do **body** (`req.body.refreshToken`, validado como `string`).
+  - Delega a rotação atômica de uso único (`UPDATE refresh_tokens ... RETURNING user_id`, checando usuário antes de emitir novo refresh token) a `refreshAccessToken()` de `lib/auth/auth.js`.
+  - Sucesso: atualiza cookies `token`/`refreshToken` e **omite `token` e `refresh_token` do corpo JSON padrão** (retornando `{ expires_in, user }`; aceita `?response=body` opt-in para expor apenas `{ token, token_type: 'Bearer' }`, nunca `refresh_token`).
   - Falha: limpa cookies antigos (`maxAge: 0`) e retorna 401.
 
 ### `/pages/api/auth/logout.js`
@@ -952,3 +964,4 @@ Já documentado na seção [2. API Pública](#2-api-pública) — serve de supor
 - **28/11/2026:** Inclusão dos arquivos da área do visitante e checkout diretamente na árvore de diretórios do topo, além da resiliência a `429`/`5xx` em `GET /api/customer/auth` nas páginas `/minha-conta` e `/checkout/[id]`, `Cache-Control: no-store, private` em `/api/checkout` e ativação completa de `customer_refresh_tokens` em `/api/customer/auth` (`ADR-0046`).
 - **28/11/2026 (Mercado Pago / Vendas Internas):** Sincronização documental das rotas `/pages/api/webhooks/mercadopago.js`, `/pages/api/admin/orders.js` e `/pages/api/admin/internal-products.js` na árvore e seções correspondentes, além do detalhamento de rate limit, idempotência, anti-replay, flag `MP_ENABLE_DEBIT_CARD`, estorno opt-in e expiração em `/api/checkout.js` (`ADR-0044` / `ADR-0045`).
 - **28/11/2026 (Design System / Ciclo 2):** Inclusão de `pages/404.js` e `pages/styles/NotFound.module.css` na árvore e seções 1/7 (substituição de estilos inline, `skip-link` e `noindex, follow`), atualização de `pages/design-system.js` (`AppIcon` e `noindex, nofollow`), `pages/blog/[slug].js` e `pages/blog/Blog.module.css` (migração de estilos inline, zoom via `<button>`, `skip-link`, `h1`→`h2` e contraste AA nos botões sociais — `DS-04`), `globals.css` (`.skip-link:focus` + `prefers-reduced-motion`), `Login.module.css` (`--border-radius-lg` + `var(--color-error-halo)`) e `CustomerPages.module.css` (raios `--border-radius-lg`, `border-color: var(--color-primary-500)` no foco e `.divider` em `--color-text-secondary`). Contagem física conferida via `find pages -type f`: **58 arquivos** no diretório.
+- **28–29/11/2026 (APIs / Ciclo 2 — `ADR-0047` e `PA-01`–`PA-03`):** Endurecimento transversal de `/api/auth/*` (`Cache-Control: no-store, private`, omissão de tokens no body padrão de `refresh.js` e `Allow` em `check.js`), `/api/settings` (remoção do bypass `editor`, `Object.hasOwn` e rate limit bloqueante), `/api/upload-image` (RBAC fail-closed e extensão via `sharp`), `/api/uploads/[...path]` (`realpath` + `CONTENT_TYPES`), `/api/cleanup-test-data` (`404` em produção, cargo `admin`, rate limit e auditoria), `/api/admin/stats` (`18 → 7` queries), `/api/admin/integrity` (`getRedisInstance()`, `fs.promises`, `getAvailableBackups`, mensagens sem `error.message` e rate limit `30/min`), `/api/admin/rate-limit` (`getRedisInstance()`, `getClientIP`, whitelist/CSV/chaves por endpoint e auditoria), `/api/admin/fetch-{youtube,spotify,ml}` (`502`/anti-SSRF/`redirect: 'manual'`/`2 MB`), `/api/admin/{users,roles}` (proteção contra renomeação do `admin` e `parsePositiveInt`), headers `Allow` em todos os `405` públicos e correção do contrato `void` em `pages/api/placeholder-image.js` (`res.end()` sem `return`, eliminando aviso em `next dev`).

@@ -25,6 +25,7 @@ describe('API Auth - Logout (/api/auth/logout)', () => {
     await handler(req, res);
     
     expect(res._getStatusCode()).toBe(200);
+    expect(res.getHeader('Cache-Control')).toBe('no-store, private');
     expect(res._getHeaders()['set-cookie'])
       .toEqual(expect.arrayContaining([expect.stringContaining('refreshToken=;')]));
     expect(res._getJSONData()).toEqual({ success: true, message: 'Deslogado com sucesso' });
@@ -43,6 +44,7 @@ describe('API Auth - Logout (/api/auth/logout)', () => {
       ['refresh-token-teste']
     );
     expect(res._getStatusCode()).toBe(200);
+    expect(res.getHeader('Cache-Control')).toBe('no-store, private');
     expect(res._getHeaders()['set-cookie'])
       .toEqual(expect.arrayContaining([
         expect.stringContaining('token=;'),
@@ -62,6 +64,7 @@ describe('API Auth - Logout (/api/auth/logout)', () => {
     await handler(req, res);
 
     expect(res._getStatusCode()).toBe(200);
+    expect(res.getHeader('Cache-Control')).toBe('no-store, private');
     expect(res._getHeaders()['set-cookie'])
       .toEqual(expect.arrayContaining([
         expect.stringContaining('token=;'),

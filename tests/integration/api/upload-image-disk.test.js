@@ -32,7 +32,12 @@ global.TextDecoder = TextDecoder;
 // ---------------------------------------------------------------------------
 
 jest.mock('../../../lib/auth/auth.js', () => ({
-  withAuth: (handler) => handler,
+  withAuth: (handler) => (req, res) => {
+    if (!req.user) {
+      req.user = { userId: 1, username: 'admin', role: 'admin' };
+    }
+    return handler(req, res);
+  },
 }));
 
 jest.mock('../../../lib/domain/settings.js', () => ({

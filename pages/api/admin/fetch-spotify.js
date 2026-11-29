@@ -116,7 +116,10 @@ async function handlePost(req, res) {
           const descMatch = html.match(/<meta\s+(?:property|name)="(?:og:)?description"\s+content="([^"]+)"/i);
 
           if (descMatch && descMatch[1]) {
-            const descContent = descMatch[1].replace(/"/g, '"').replace(/&#39;/g, "'").replace(/&/g, '&');
+            const descContent = descMatch[1]
+              .replace(/&quot;/g, '"')
+              .replace(/&#39;/g, "'")
+              .replace(/&amp;/g, '&');
             const parts = descContent.split('·');
             if (parts.length > 1) {
               artist = parts[0].trim();
@@ -132,13 +135,18 @@ async function handlePost(req, res) {
       throw new BusinessError('Não foi possível identificar a música. Verifique se o link é válido.');
     }
 
-    await req.adminUtils.logActivity('FETCH SPOTIFY', null, `Buscou dados da música: ${title}`);
+    const cleanTitle = title
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/&amp;/g, '&');
+
+    await req.adminUtils.logActivity('FETCH SPOTIFY', null, `Buscou dados da música: ${cleanTitle}`);
     // Retorna com Fallback
-    return res.status(200).json({ title, artist: artist || 'Artista não identificado' });
+    return res.status(200).json({ title: cleanTitle, artist: artist || 'Artista não identificado' });
   } catch (error) {
     // Erro de negócio: mensagem amigável, devolvida como está (sem log de erro).
     if (error instanceof BusinessError) {
-      return res.status(500).json({ error: error.message });
+      return res.status(502).json({ error: error.message });
     }
     // Erro inesperado: o detalhe cru fica só no log do servidor; o cliente
     // recebe a mensagem genérica (padrão do `adminCrudHandler.js`).

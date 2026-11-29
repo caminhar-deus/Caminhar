@@ -1,6 +1,8 @@
 import { promises as fs } from 'fs';
 import path from 'path';
 import { getSetting } from '../../lib/domain/settings.js';
+import { checkRateLimit } from '../../lib/cache/cache.js';
+import { getClientIP } from '../../lib/api/helpers.js';
 import { logger } from '../../lib/infra/logger.js';
 import { uploadRoots } from '../../lib/infra/storage.js';
 
@@ -8,6 +10,10 @@ export default async function handler(req, res) {
   if (req.method && req.method !== 'GET' && req.method !== 'HEAD') {
     res.setHeader('Allow', ['GET', 'HEAD']);
     return res.status(405).json({ error: 'Method Not Allowed', message: 'Método não permitido' });
+  }
+  const ip = getClientIP(req);
+  if (await checkRateLimit(ip, 'api:public:placeholder-image', 120, 60000)) {
+    return res.status(429).json({ error: 'Too Many Requests', message: 'Muitas requisições. Tente novamente mais tarde.' });
   }
   try {
     // Diretórios de upload: o ativo vive FORA de `public/` (snapshot do
@@ -93,9 +99,19 @@ export default async function handler(req, res) {
       res.setHeader('ETag', `"${filename}"`);
       res.setHeader('Last-Modified', stats.mtime.toUTCString());
 
-      // Revalidação: se o navegador já possui a versão atual, responde 304 sem reler o arquivo
+      // Revalidação: se o navegador já possui a versão atual, responde 304 sem reler o arquivo.
+      // Nota: `res.end(...)` retorna o próprio objeto `res` no Node/Next; não use
+      // `return res.status(...).end(...)` para evitar o aviso em dev
+      // ("API handler should not return a value, received object.").
       if (req.headers['if-none-match'] === `"${filename}"`) {
-        return res.status(304).end();
+        res.status(304).end();
+        return;
+      }
+
+      if (req.method === 'HEAD') {
+        res.setHeader('Content-Length', stats.size ?? 0);
+        res.status(200).end();
+        return;
       }
 
       // `turbopackIgnore`: o caminho é montado a partir do filename guardado no
@@ -103,7 +119,9 @@ export default async function handler(req, res) {
       // time. A marcação declara que o acesso é intencional. Ver
       // `lib/infra/storage.js` para o contexto.
       const imageBuffer = await fs.readFile(/*turbopackIgnore: true*/ imagePath);
-      res.send(imageBuffer);
+      res.setHeader('Content-Length', imageBuffer.length);
+      res.status(200).end(imageBuffer);
+      return;
     } else {
       // Serve a default placeholder image
       // For now, we'll create a simple SVG placeholder
@@ -121,7 +139,13 @@ export default async function handler(req, res) {
 
       res.setHeader('Content-Type', 'image/svg+xml');
       res.setHeader('Cache-Control', 'public, max-age=86400, immutable');
-      res.send(svg);
+      res.setHeader('Content-Length', Buffer.byteLength(svg, 'utf8'));
+      if (req.method === 'HEAD') {
+        res.status(200).end();
+        return;
+      }
+      res.status(200).end(svg);
+      return;
     }
   } catch (error) {
     logger.error('Placeholder', 'Erro ao servir imagem:', error);

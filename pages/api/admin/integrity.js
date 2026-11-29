@@ -1,5 +1,8 @@
 import { createAdminHandler } from '../../../lib/api/adminCrudHandler.js';
 import { query } from '../../../lib/infra/db.js';
+import { getRedisInstance } from '../../../lib/infra/redis.js';
+import { logger } from '../../../lib/infra/logger.js';
+import { getAvailableBackups } from '../../../scripts/backup.js';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
@@ -45,23 +48,19 @@ async function handleGet(req, res) {
       connections: dbInfo.rows[0]?.connections || 0,
     };
   } catch (error) {
+    logger.error('Integrity', 'Falha ao verificar banco de dados:', error);
     checks.database.status = 'error';
     checks.database.details = {
       connected: false,
-      error: error.message,
+      error: 'Erro ao consultar o banco de dados.',
     };
   }
 
   // ── 2. Verificação do Redis/Cache ─────────────────────────────
   const redisAvailable = !!(process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN);
-  if (redisAvailable) {
+  const redis = redisAvailable ? getRedisInstance() : null;
+  if (redis) {
     try {
-      const { Redis } = await import('@upstash/redis');
-      const redis = new Redis({
-        url: process.env.UPSTASH_REDIS_REST_URL,
-        token: process.env.UPSTASH_REDIS_REST_TOKEN,
-      });
-
       const pingResult = await redis.ping();
       checks.cache.status = pingResult === 'PONG' ? 'ok' : 'degraded';
       checks.cache.details = {
@@ -69,10 +68,11 @@ async function handleGet(req, res) {
         type: 'Upstash Redis',
       };
     } catch (error) {
+      logger.error('Integrity', 'Falha ao verificar Redis:', error);
       checks.cache.status = 'degraded';
       checks.cache.details = {
         connected: false,
-        error: error.message,
+        error: 'Erro ao consultar o serviço de cache.',
       };
     }
   } else {
@@ -96,28 +96,38 @@ async function handleGet(req, res) {
       const rel = path.relative(process.cwd(), dir);
       return rel && !rel.startsWith('..') && !path.isAbsolute(rel) ? `/${rel}` : dir;
     };
-    const existingDirs = [uploadsDir, legacyUploadsDir].filter((dir) => fs.existsSync(dir));
+    const existingDirs = [];
+    for (const dir of [uploadsDir, legacyUploadsDir]) {
+      try {
+        await fs.promises.access(dir);
+        existingDirs.push(dir);
+      } catch {
+        // Diretório ausente — não entra na lista ativa
+      }
+    }
 
     if (existingDirs.length > 0) {
-      const stats = fs.statfsSync(existingDirs[0]);
+      const stats = await fs.promises.statfs(existingDirs[0]);
 
-      // Calcula tamanho total dos uploads (ativo + legado)
+      // Calcula tamanho total dos uploads de forma assíncrona (ativo + legado)
       let totalFiles = 0;
       let totalSize = 0;
-      const calculateSize = (dir) => {
-        const entries = fs.readdirSync(dir, { withFileTypes: true });
+      const calculateSize = async (dir) => {
+        const entries = await fs.promises.readdir(dir, { withFileTypes: true });
         for (const entry of entries) {
           const fullPath = path.join(dir, entry.name);
           if (entry.isFile()) {
-            totalSize += fs.statSync(fullPath).size;
+            const fileStat = await fs.promises.stat(fullPath);
+            totalSize += fileStat.size;
           } else if (entry.isDirectory()) {
-            calculateSize(fullPath);
+            await calculateSize(fullPath);
           }
         }
       };
       for (const dir of existingDirs) {
-        totalFiles += fs.readdirSync(dir).length;
-        calculateSize(dir);
+        const rootEntries = await fs.promises.readdir(dir);
+        totalFiles += rootEntries.length;
+        await calculateSize(dir);
       }
 
       checks.storage.status = 'ok';
@@ -138,29 +148,52 @@ async function handleGet(req, res) {
       };
     }
   } catch (error) {
+    logger.error('Integrity', 'Falha ao verificar armazenamento:', error);
     checks.storage.status = 'warning';
-    checks.storage.details = { error: error.message };
+    checks.storage.details = { error: 'Erro ao verificar diretórios de armazenamento.' };
   }
 
   // ── 4. Verificação de Backup ─────────────────────────────────
   try {
     const backupsDir = path.join(process.cwd(), 'data', 'backups');
+    let dirExists = false;
+    try {
+      await fs.promises.access(backupsDir);
+      dirExists = true;
+    } catch {
+      dirExists = false;
+    }
 
-    if (fs.existsSync(backupsDir)) {
-      const backupFiles = fs.readdirSync(backupsDir)
-        .filter(f => f.endsWith('.sql') || f.endsWith('.dump') || f.endsWith('.gz') || f.endsWith('.enc'))
-        .map(f => ({
-          name: f,
-          size: formatBytes(fs.statSync(path.join(backupsDir, f)).size),
-          date: fs.statSync(path.join(backupsDir, f)).mtime.toISOString(),
-        }))
-        .sort((a, b) => new Date(b.date) - new Date(a.date));
+    if (dirExists) {
+      const availableBackups = await getAvailableBackups(100);
+      const backupEntries = [];
+      for (const entry of availableBackups) {
+        let entryDate = entry.date instanceof Date && !Number.isNaN(entry.date.getTime()) ? entry.date : null;
+        let entrySize = entry.size ?? 0;
+        if (!entryDate) {
+          try {
+            const fileStat = await fs.promises.stat(path.join(backupsDir, entry.filename));
+            entryDate = fileStat.mtime;
+            if (!entrySize) entrySize = fileStat.size;
+          } catch {
+            // Fallback seguro se o arquivo sumiu ou mock não tem stat
+          }
+        }
+        if (entryDate) {
+          backupEntries.push({
+            name: entry.filename,
+            size: formatBytes(entrySize),
+            date: entryDate.toISOString(),
+          });
+        }
+      }
+      backupEntries.sort((a, b) => new Date(b.date) - new Date(a.date));
 
-      const lastBackup = backupFiles.length > 0 ? backupFiles[0] : null;
+      const lastBackup = backupEntries.length > 0 ? backupEntries[0] : null;
 
       checks.backup.status = lastBackup ? 'ok' : 'warning';
       checks.backup.details = {
-        totalBackups: backupFiles.length,
+        totalBackups: backupEntries.length,
         lastBackup: lastBackup ? {
           name: lastBackup.name,
           size: lastBackup.size,
@@ -177,8 +210,9 @@ async function handleGet(req, res) {
       };
     }
   } catch (error) {
+    logger.error('Integrity', 'Falha ao verificar backups:', error);
     checks.backup.status = 'warning';
-    checks.backup.details = { error: error.message };
+    checks.backup.details = { error: 'Erro ao verificar diretório de backups.' };
   }
 
   // ── 5. Informações do Sistema ────────────────────────────────
@@ -244,4 +278,5 @@ export default createAdminHandler({
   permission: 'Segurança',
   handlers: { GET: handleGet },
   allowedMethods: ['GET'],
+  rateLimit: { max: 30, window: 60000 },
 });

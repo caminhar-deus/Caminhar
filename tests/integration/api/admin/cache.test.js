@@ -83,10 +83,23 @@ describe('API Admin - Cache (/api/admin/cache)', () => {
   it('deve limpar o cache com POST ou DELETE e retornar 200', async () => {
     getAuthToken.mockReturnValue('token');
     verifyToken.mockReturnValue({ role: 'admin' });
+    clearAllCache.mockResolvedValueOnce({ success: true });
     const { req, res } = createMocks({ method: 'POST' });
     await handler(req, res);
     expect(res._getStatusCode()).toBe(200);
-    expect(clearAllCache).toHaveBeenCalled();
+    expect(clearAllCache).toHaveBeenCalledWith({ confirm: true });
+  });
+
+  it('deve retornar 503 sem vazar erro interno se clearAllCache retornar success: false', async () => {
+    getAuthToken.mockReturnValue('token');
+    verifyToken.mockReturnValue({ role: 'admin' });
+    clearAllCache.mockResolvedValueOnce({ success: false, error: 'FLUSHDB blocked' });
+    const { req, res } = createMocks({ method: 'POST' });
+    await handler(req, res);
+    expect(res._getStatusCode()).toBe(503);
+    const body = res._getJSONData();
+    expect(body.success).toBe(false);
+    expect(JSON.stringify(body)).not.toContain('FLUSHDB blocked');
   });
 
   it('deve retornar 500 se o clearAllCache lançar erro', async () => {

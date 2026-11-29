@@ -29,12 +29,14 @@ jest.mock('../../../lib/cache/cache.js', () => ({
 
 import handler from '../../../pages/api/ip-diagnostico.js';
 import { getAuthToken, verifyToken } from '../../../lib/auth/auth.js';
+import { checkRateLimit } from '../../../lib/cache/cache.js';
 
 const TRUST_PROXY_ORIGINAL = process.env.TRUST_PROXY;
 
 describe('API - Diagnóstico de Topologia (/api/ip-diagnostico)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    checkRateLimit.mockResolvedValue(false);
     getAuthToken.mockReturnValue('fake-token');
     verifyToken.mockReturnValue({ userId: 1, username: 'admin', role: 'admin' });
     delete process.env.TRUST_PROXY;
@@ -63,6 +65,14 @@ describe('API - Diagnóstico de Topologia (/api/ip-diagnostico)', () => {
     const { req, res } = createMocks({ method: 'POST', body: { x: 1 } });
     await handler(req, res);
     expect(res._getStatusCode()).toBe(405);
+  });
+
+  it('deve retornar 429 quando rate limit do GET for excedido via createAdminHandler', async () => {
+    checkRateLimit.mockResolvedValueOnce(true);
+    const { req, res } = createMocks({ method: 'GET', socket: { remoteAddress: '203.0.113.9' } });
+    await handler(req, res);
+    expect(res._getStatusCode()).toBe(429);
+    expect(checkRateLimit).toHaveBeenCalledWith('203.0.113.9', 'api:admin:diagnóstico de ip', 10, 60000);
   });
 
   it('normaliza o socket IPv4-mapped sem TRUST_PROXY e não usa o header', async () => {

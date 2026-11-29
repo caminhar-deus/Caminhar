@@ -2,6 +2,8 @@ import { query } from '../../../lib/infra/db.js';
 import { getPaginatedDicas } from '../../../lib/domain/dicas.js';
 import { invalidateCache } from '../../../lib/cache/cache.js';
 import { createAdminHandler } from '../../../lib/api/adminCrudHandler.js';
+import { paginate } from '../../../lib/api/pagination.js';
+import { INVALID_PAGINATION_MESSAGE, INVALID_PARAMS_MESSAGE, parsePositiveInt } from '../../../lib/api/helpers.js';
 import { z } from 'zod';
 
 const dicaSchema = z.object({
@@ -21,9 +23,24 @@ async function handleGet(req, res) {
   // Desabilita cache para garantir que a lista administrativa esteja sempre atualizada
   res.setHeader('Cache-Control', 'no-store, max-age=0, must-revalidate');
 
-  const page = parseInt(req.query.page) || 1;
-  const limit = parseInt(req.query.limit) || 10;
+  let page;
+  let limit;
+  try {
+    ({ page, limit } = paginate(req.query.page, req.query.limit));
+  } catch (err) {
+    if (err.message === 'INVALID_PAGINATION_PARAMS') {
+      return res.status(400).json({ error: 'Bad Request', message: INVALID_PAGINATION_MESSAGE });
+    }
+    throw err;
+  }
+
+  if (req.query.search !== undefined && typeof req.query.search !== 'string') {
+    return res.status(400).json({ error: 'Bad Request', message: INVALID_PARAMS_MESSAGE });
+  }
   const search = req.query.search || '';
+  if (search.length > 200) {
+    return res.status(400).json({ error: 'Bad Request', message: INVALID_PARAMS_MESSAGE });
+  }
 
   const result = await getPaginatedDicas(page, limit, search);
 
@@ -31,7 +48,8 @@ async function handleGet(req, res) {
 }
 
 async function handlePost(req, res) {
-  const validation = dicaSchema.safeParse(req.body);
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const validation = dicaSchema.safeParse(body);
   if (!validation.success) {
     return res.status(400).json({
       message: 'Dados inválidos para criação de dica',
@@ -54,11 +72,15 @@ async function handlePost(req, res) {
 }
 
 async function handlePut(req, res) {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
   // Suporta atualização parcial: se faltarem campos obrigatórios,
   // busca os valores atuais do banco para fazer merge.
-  const id = req.body.id;
-  if (id === undefined) {
+  if (body.id === undefined || body.id === null || body.id === '') {
     return res.status(400).json({ message: 'ID é obrigatório' });
+  }
+  const id = parsePositiveInt(body.id);
+  if (!id) {
+    return res.status(400).json({ message: 'ID inválido' });
   }
 
   const existing = await query('SELECT * FROM dicas WHERE id = $1', [id]);
@@ -69,9 +91,9 @@ async function handlePut(req, res) {
   const current = existing.rows[0];
   const merged = {
     id,
-    name: req.body.name ?? current.name,
-    content: req.body.content ?? current.content,
-    published: req.body.published !== undefined ? req.body.published : current.published,
+    name: body.name ?? current.name,
+    content: body.content ?? current.content,
+    published: body.published !== undefined ? body.published : current.published,
   };
 
   const validation = dicaUpdateSchema.safeParse(merged);
@@ -94,13 +116,21 @@ async function handlePut(req, res) {
 }
 
 async function handleDelete(req, res) {
-  const id = req.body?.id ?? req.query?.id;
-  if (id === undefined || id === null || id === '') {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const rawId = body.id ?? req.query?.id;
+  if (rawId === undefined || rawId === null || rawId === '') {
     return res.status(400).json({ message: 'ID é obrigatório' });
+  }
+  const id = parsePositiveInt(rawId);
+  if (!id) {
+    return res.status(400).json({ message: 'ID inválido' });
   }
   const dicaQueryToDel = await query('SELECT name FROM dicas WHERE id = $1', [id]);
   const nameDica = dicaQueryToDel.rows[0]?.name || id;
-  await query('DELETE FROM dicas WHERE id = $1', [id]);
+  const delResult = await query('DELETE FROM dicas WHERE id = $1', [id]);
+  if (delResult?.rowCount === 0) {
+    return res.status(404).json({ message: 'Dica não encontrada' });
+  }
   // Invalida cache público para refletir mudanças imediatamente
   await invalidateCache('dicas:public:*');
   await req.adminUtils.logActivity('EXCLUIR DICA', id, `Removeu a dica: ${nameDica}`);

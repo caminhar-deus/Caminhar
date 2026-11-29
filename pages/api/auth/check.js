@@ -37,7 +37,10 @@ const CHECK_RATE_LIMIT = { key: 'api:auth:check', limit: 60, window: 60000 };
  * Integrado ao padrão do projeto: usa cookie httpOnly (web) ou Bearer token (API).
  */
 export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store, private');
+
   if (req.method !== 'GET') {
+    res.setHeader('Allow', ['GET']);
     return res.status(405).json({
       error: 'Method Not Allowed',
       message: 'Método não permitido - apenas GET é aceito',

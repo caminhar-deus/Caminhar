@@ -134,7 +134,7 @@ describe('API - Admin - Dicas (Edge Cases)', () => {
 
     db.query
       .mockResolvedValueOnce({ rows: [{ name: 'Dica X' }] }) // busca nome
-      .mockResolvedValueOnce({ rows: [] }); // delete
+      .mockResolvedValueOnce({ rowCount: 1, rows: [] }); // delete
 
     await handler(req, res);
 
@@ -149,7 +149,7 @@ describe('API - Admin - Dicas (Edge Cases)', () => {
 
     db.query
       .mockResolvedValueOnce({ rows: [] }) // busca nome não encontra
-      .mockResolvedValueOnce({ rows: [] }); // delete
+      .mockResolvedValueOnce({ rowCount: 1, rows: [] }); // delete
 
     await handler(req, res);
 
@@ -219,12 +219,26 @@ describe('API - Admin - Dicas (Edge Cases)', () => {
 
     db.query
       .mockResolvedValueOnce({ rows: [{ name: null }] })
-      .mockResolvedValueOnce({ rows: [] });
+      .mockResolvedValueOnce({ rowCount: 1, rows: [] });
 
     await handler(req, res);
 
     expect(res._getStatusCode()).toBe(200);
     expect(res._getJSONData()).toEqual({ success: true });
     expect(logActivity).toHaveBeenCalledWith('admin', 'EXCLUIR DICA', 'DICA', 9, 'Removeu a dica: 9', 'unknown');
+  });
+
+  it('deve retornar 404 sem auditar quando DELETE não encontra dica (rowCount 0)', async () => {
+    req.method = 'DELETE';
+    req.body = { id: 999 };
+
+    db.query
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rowCount: 0, rows: [] });
+
+    await handler(req, res);
+
+    expect(res._getStatusCode()).toBe(404);
+    expect(logActivity).not.toHaveBeenCalled();
   });
 });

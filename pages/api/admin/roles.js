@@ -2,6 +2,7 @@ import { query } from '../../../lib/infra/db';
 import { createRecord, updateRecords, deleteRecords } from '../../../lib/crud/crud';
 import { createAdminHandler } from '../../../lib/api/adminCrudHandler.js';
 import { getRolePermissions, permissionsList } from '../../../lib/domain/permissions.js';
+import { parsePositiveInt } from '../../../lib/api/helpers.js';
 import { logger } from '../../../lib/infra/logger.js';
 import { z } from 'zod';
 
@@ -69,7 +70,8 @@ async function handleGet(req, res) {
 }
 
 async function handlePost(req, res) {
-  const validation = roleSchema.safeParse(req.body);
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const validation = roleSchema.safeParse(body);
   if (!validation.success) {
     return res.status(400).json({
       message: 'Dados inválidos para criação de cargo',
@@ -86,10 +88,11 @@ async function handlePost(req, res) {
 }
 
 async function handlePut(req, res) {
-  const { id: Id, ...updateData } = req.body;
-  const updateId = typeof Id === 'string' ? parseInt(Id, 10) : Id;
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const { id: rawId, ...updateData } = body;
+  const updateId = parsePositiveInt(rawId);
 
-  const validation = roleUpdateSchema.partial().safeParse({ id: updateId, ...updateData });
+  const validation = roleUpdateSchema.safeParse({ ...updateData, id: updateId });
   if (!validation.success) {
     return res.status(400).json({
       message: 'Dados inválidos para atualização de cargo',
@@ -97,16 +100,37 @@ async function handlePut(req, res) {
     });
   }
 
-  if (updateData.permissions && Array.isArray(updateData.permissions)) updateData.permissions = JSON.stringify(updateData.permissions);
-  const updatedRoles = await updateRecords('roles', updateData, { id: updateId });
-  await req.adminUtils.logActivity('ATUALIZAR CARGO', updateId, `Atualizou o cargo: ${updateData.name || updateId}`);
+  const { id: validatedId, ...validatedPayload } = validation.data;
+
+  // Impede renomear o cargo protegido `admin` (§9 do doc privado)
+  if (validatedPayload.name !== undefined && validatedPayload.name !== 'admin') {
+    const targetQuery = await query('SELECT name FROM roles WHERE id = $1', [validatedId]);
+    if (targetQuery.rows[0]?.name === 'admin') {
+      return res.status(400).json({
+        error: 'Cargo admin protegido',
+        message: 'O cargo "admin" não pode ser renomeado.',
+      });
+    }
+  }
+
+  const dbPayload = { ...validatedPayload };
+  if (Array.isArray(dbPayload.permissions)) {
+    dbPayload.permissions = JSON.stringify(dbPayload.permissions);
+  }
+
+  const updatedRoles = await updateRecords('roles', dbPayload, { id: validatedId });
+  await req.adminUtils.logActivity('ATUALIZAR CARGO', validatedId, `Atualizou o cargo: ${dbPayload.name || validatedId}`);
   // RETURNING * sobre a coluna TEXT → mesmo formato array do GET (mantém o
   // fallback `{}` quando nenhuma row foi atualizada).
   return res.status(200).json(normalizeRoleRows(updatedRoles)[0] || {});
 }
 
 async function handleDelete(req, res) {
-  const deleteId = req.body.id || parseInt(req.query.id);
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const deleteId = parsePositiveInt(body.id ?? req.query?.id);
+  if (!deleteId) {
+    return res.status(400).json({ error: 'Bad Request', message: 'ID inválido para exclusão de cargo' });
+  }
   const roleQueryToDel = await query('SELECT name FROM roles WHERE id = $1', [deleteId]);
   const roleName = roleQueryToDel.rows[0]?.name || deleteId;
 

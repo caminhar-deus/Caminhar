@@ -27,6 +27,7 @@ export default {
   collectCoverageFrom: [
     'lib/**/*.js',
     'pages/api/**/*.js',
+    'proxy.js',
     'components/**/*.js',
     'hooks/**/*.js',
     'utils/**/*.js',
@@ -57,6 +58,12 @@ export default {
       functions: 95,
       lines: 95,
       statements: 95
+    },
+    'lib/auth/': {
+      branches: 85,
+      functions: 90,
+      lines: 92,
+      statements: 92
     },
     'pages/api/admin/': {
       branches: 82,

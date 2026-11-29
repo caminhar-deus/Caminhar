@@ -140,6 +140,229 @@
 │   │       └── index.html
 │   ├── AdminCategories.js.html
 │   ├── AdminSales.js.html
+│   ├── Caminhar
+│   │   ├── components
+│   │   │   ├── Admin
+│   │   │   │   ├── AdminAudit.js.html
+│   │   │   │   ├── AdminCategories.js.html
+│   │   │   │   ├── AdminCrudBase.js.html
+│   │   │   │   ├── AdminDashboard.js.html
+│   │   │   │   ├── AdminDicas.js.html
+│   │   │   │   ├── AdminMusicas.js.html
+│   │   │   │   ├── AdminPosts.js.html
+│   │   │   │   ├── AdminProducts.js.html
+│   │   │   │   ├── AdminRolesTab.js.html
+│   │   │   │   ├── AdminSales.js.html
+│   │   │   │   ├── AdminUsers.js.html
+│   │   │   │   ├── AdminUsersTab.js.html
+│   │   │   │   ├── AdminVideos.js.html
+│   │   │   │   ├── CrudForm.js.html
+│   │   │   │   ├── CrudTable.js.html
+│   │   │   │   ├── Managers
+│   │   │   │   │   ├── BackupManager.js.html
+│   │   │   │   │   ├── CacheManager.js.html
+│   │   │   │   │   └── index.html
+│   │   │   │   ├── Tools
+│   │   │   │   │   ├── IntegrityCheck.js.html
+│   │   │   │   │   ├── RateLimitViewer.js.html
+│   │   │   │   │   └── index.html
+│   │   │   │   ├── fields
+│   │   │   │   │   ├── DateTimeBRField.js.html
+│   │   │   │   │   ├── ExternalDataButton.js.html
+│   │   │   │   │   ├── ImageUploadField.js.html
+│   │   │   │   │   ├── TextAreaField.js.html
+│   │   │   │   │   ├── TextField.js.html
+│   │   │   │   │   ├── ToggleField.js.html
+│   │   │   │   │   ├── UrlField.js.html
+│   │   │   │   │   └── index.html
+│   │   │   │   ├── index.html
+│   │   │   │   ├── index.js.html
+│   │   │   │   └── withAdminAuth.js.html
+│   │   │   ├── Features
+│   │   │   │   ├── Blog
+│   │   │   │   │   ├── BlogSection.js.html
+│   │   │   │   │   ├── PostCard.js.html
+│   │   │   │   │   └── index.html
+│   │   │   │   ├── ContentTabs
+│   │   │   │   │   ├── index.html
+│   │   │   │   │   └── index.js.html
+│   │   │   │   ├── Music
+│   │   │   │   │   ├── MusicCard.js.html
+│   │   │   │   │   ├── MusicGallery.js.html
+│   │   │   │   │   └── index.html
+│   │   │   │   ├── Products
+│   │   │   │   │   ├── ProductCard.js.html
+│   │   │   │   │   ├── ProductList.js.html
+│   │   │   │   │   └── index.html
+│   │   │   │   ├── Testimonials
+│   │   │   │   │   ├── index.html
+│   │   │   │   │   └── index.js.html
+│   │   │   │   └── Video
+│   │   │   │       ├── VideoCard.js.html
+│   │   │   │       ├── VideoGallery.js.html
+│   │   │   │       └── index.html
+│   │   │   ├── Layout
+│   │   │   │   ├── Container.js.html
+│   │   │   │   ├── Grid.js.html
+│   │   │   │   ├── Sidebar.js.html
+│   │   │   │   ├── Stack.js.html
+│   │   │   │   ├── index.html
+│   │   │   │   └── index.js.html
+│   │   │   ├── Performance
+│   │   │   │   ├── CriticalCSS.js.html
+│   │   │   │   ├── ImageOptimized.js.html
+│   │   │   │   ├── LazyIframe.js.html
+│   │   │   │   ├── PreloadResources.js.html
+│   │   │   │   ├── index.html
+│   │   │   │   ├── index.js.html
+│   │   │   │   └── styles
+│   │   │   │       ├── criticalCSSRaw.js.html
+│   │   │   │       └── index.html
+│   │   │   └── UI
+│   │   │       ├── Alert.js.html
+│   │   │       ├── Badge.js.html
+│   │   │       ├── BaseCard.js.html
+│   │   │       ├── Button.js.html
+│   │   │       ├── ImageLightbox.js.html
+│   │   │       ├── Input.js.html
+│   │   │       ├── Modal.js.html
+│   │   │       ├── Pagination.js.html
+│   │   │       ├── Select.js.html
+│   │   │       ├── Spinner.js.html
+│   │   │       ├── StateMessages.js.html
+│   │   │       ├── TextArea.js.html
+│   │   │       ├── Toast.js.html
+│   │   │       ├── icons.js.html
+│   │   │       ├── index.html
+│   │   │       └── index.js.html
+│   │   ├── hooks
+│   │   │   ├── AuthContext.js.html
+│   │   │   ├── AuthProvider.js.html
+│   │   │   ├── PerformanceContext.js.html
+│   │   │   ├── PerformanceProvider.js.html
+│   │   │   ├── index.html
+│   │   │   ├── index.js.html
+│   │   │   ├── useAdminAuth.js.html
+│   │   │   ├── useAdminCrud.js.html
+│   │   │   ├── useAdminInactivityTimeout.js.html
+│   │   │   ├── useApiFetch.js.html
+│   │   │   ├── useDebounce.js.html
+│   │   │   ├── usePerformance.js.html
+│   │   │   ├── usePerformanceMetrics.js.html
+│   │   │   └── useUnauthorized.js.html
+│   │   ├── index.html
+│   │   ├── lib
+│   │   │   ├── api
+│   │   │   │   ├── adminCrudHandler.js.html
+│   │   │   │   ├── helpers.js.html
+│   │   │   │   ├── index.html
+│   │   │   │   ├── pagination.js.html
+│   │   │   │   ├── permissions.js.html
+│   │   │   │   └── utils.js.html
+│   │   │   ├── auth
+│   │   │   │   ├── auth.js.html
+│   │   │   │   ├── customer-auth.js.html
+│   │   │   │   ├── google-id-token.js.html
+│   │   │   │   ├── index.html
+│   │   │   │   └── password-policy.js.html
+│   │   │   ├── cache
+│   │   │   │   ├── cache.js.html
+│   │   │   │   └── index.html
+│   │   │   ├── crud
+│   │   │   │   ├── crud.js.html
+│   │   │   │   └── index.html
+│   │   │   ├── domain
+│   │   │   │   ├── audit.js.html
+│   │   │   │   ├── categories.js.html
+│   │   │   │   ├── customers.js.html
+│   │   │   │   ├── dicas.js.html
+│   │   │   │   ├── images.js.html
+│   │   │   │   ├── index.html
+│   │   │   │   ├── musicas.js.html
+│   │   │   │   ├── orders.js.html
+│   │   │   │   ├── permissions.js.html
+│   │   │   │   ├── posts.js.html
+│   │   │   │   ├── products.js.html
+│   │   │   │   ├── query-schemas.js.html
+│   │   │   │   ├── settings.js.html
+│   │   │   │   ├── shared-pagination.js.html
+│   │   │   │   └── videos.js.html
+│   │   │   ├── infra
+│   │   │   │   ├── db.js.html
+│   │   │   │   ├── index.html
+│   │   │   │   ├── logger.js.html
+│   │   │   │   ├── redis.js.html
+│   │   │   │   └── storage.js.html
+│   │   │   ├── media
+│   │   │   │   ├── index.html
+│   │   │   │   ├── spotify.js.html
+│   │   │   │   └── youtube.js.html
+│   │   │   ├── payment
+│   │   │   │   ├── index.html
+│   │   │   │   ├── mercadopago.js.html
+│   │   │   │   ├── payment-status-messages.js.html
+│   │   │   │   └── reconcile-orders.js.html
+│   │   │   └── seo
+│   │   │       ├── config.js.html
+│   │   │       └── index.html
+│   │   ├── pages
+│   │   │   └── api
+│   │   │       ├── admin
+│   │   │       │   ├── audit.js.html
+│   │   │       │   ├── backups.js.html
+│   │   │       │   ├── cache.js.html
+│   │   │       │   ├── categories.js.html
+│   │   │       │   ├── dicas.js.html
+│   │   │       │   ├── fetch-ml.js.html
+│   │   │       │   ├── fetch-spotify.js.html
+│   │   │       │   ├── fetch-youtube.js.html
+│   │   │       │   ├── index.html
+│   │   │       │   ├── integrity.js.html
+│   │   │       │   ├── internal-products.js.html
+│   │   │       │   ├── musicas.js.html
+│   │   │       │   ├── orders.js.html
+│   │   │       │   ├── posts.js.html
+│   │   │       │   ├── rate-limit.js.html
+│   │   │       │   ├── roles.js.html
+│   │   │       │   ├── stats.js.html
+│   │   │       │   ├── users.js.html
+│   │   │       │   └── videos.js.html
+│   │   │       ├── auth
+│   │   │       │   ├── check.js.html
+│   │   │       │   ├── index.html
+│   │   │       │   ├── login.js.html
+│   │   │       │   ├── logout.js.html
+│   │   │       │   └── refresh.js.html
+│   │   │       ├── checkout.js.html
+│   │   │       ├── cleanup-test-data.js.html
+│   │   │       ├── customer
+│   │   │       │   ├── auth.js.html
+│   │   │       │   ├── index.html
+│   │   │       │   └── orders.js.html
+│   │   │       ├── dicas.js.html
+│   │   │       ├── index.html
+│   │   │       ├── ip-diagnostico.js.html
+│   │   │       ├── musicas.js.html
+│   │   │       ├── placeholder-image.js.html
+│   │   │       ├── posts.js.html
+│   │   │       ├── products.js.html
+│   │   │       ├── settings.js.html
+│   │   │       ├── status.js.html
+│   │   │       ├── upload-image.js.html
+│   │   │       ├── uploads
+│   │   │       │   ├── [...path].js.html
+│   │   │       │   └── index.html
+│   │   │       ├── videos.js.html
+│   │   │       └── webhooks
+│   │   │           ├── index.html
+│   │   │           └── mercadopago.js.html
+│   │   ├── proxy.js.html
+│   │   └── utils
+│   │       ├── adminSession.js.html
+│   │       ├── csvExport.js.html
+│   │       ├── index.html
+│   │       ├── reorder.js.html
+│   │       └── resolve-next.js.html
 │   ├── UI
 │   │   ├── Input.js.html
 │   │   ├── Select.js.html
@@ -286,6 +509,229 @@
 │   │   │       └── index.html
 │   │   ├── AdminCategories.js.html
 │   │   ├── AdminSales.js.html
+│   │   ├── Caminhar
+│   │   │   ├── components
+│   │   │   │   ├── Admin
+│   │   │   │   │   ├── AdminAudit.js.html
+│   │   │   │   │   ├── AdminCategories.js.html
+│   │   │   │   │   ├── AdminCrudBase.js.html
+│   │   │   │   │   ├── AdminDashboard.js.html
+│   │   │   │   │   ├── AdminDicas.js.html
+│   │   │   │   │   ├── AdminMusicas.js.html
+│   │   │   │   │   ├── AdminPosts.js.html
+│   │   │   │   │   ├── AdminProducts.js.html
+│   │   │   │   │   ├── AdminRolesTab.js.html
+│   │   │   │   │   ├── AdminSales.js.html
+│   │   │   │   │   ├── AdminUsers.js.html
+│   │   │   │   │   ├── AdminUsersTab.js.html
+│   │   │   │   │   ├── AdminVideos.js.html
+│   │   │   │   │   ├── CrudForm.js.html
+│   │   │   │   │   ├── CrudTable.js.html
+│   │   │   │   │   ├── Managers
+│   │   │   │   │   │   ├── BackupManager.js.html
+│   │   │   │   │   │   ├── CacheManager.js.html
+│   │   │   │   │   │   └── index.html
+│   │   │   │   │   ├── Tools
+│   │   │   │   │   │   ├── IntegrityCheck.js.html
+│   │   │   │   │   │   ├── RateLimitViewer.js.html
+│   │   │   │   │   │   └── index.html
+│   │   │   │   │   ├── fields
+│   │   │   │   │   │   ├── DateTimeBRField.js.html
+│   │   │   │   │   │   ├── ExternalDataButton.js.html
+│   │   │   │   │   │   ├── ImageUploadField.js.html
+│   │   │   │   │   │   ├── TextAreaField.js.html
+│   │   │   │   │   │   ├── TextField.js.html
+│   │   │   │   │   │   ├── ToggleField.js.html
+│   │   │   │   │   │   ├── UrlField.js.html
+│   │   │   │   │   │   └── index.html
+│   │   │   │   │   ├── index.html
+│   │   │   │   │   ├── index.js.html
+│   │   │   │   │   └── withAdminAuth.js.html
+│   │   │   │   ├── Features
+│   │   │   │   │   ├── Blog
+│   │   │   │   │   │   ├── BlogSection.js.html
+│   │   │   │   │   │   ├── PostCard.js.html
+│   │   │   │   │   │   └── index.html
+│   │   │   │   │   ├── ContentTabs
+│   │   │   │   │   │   ├── index.html
+│   │   │   │   │   │   └── index.js.html
+│   │   │   │   │   ├── Music
+│   │   │   │   │   │   ├── MusicCard.js.html
+│   │   │   │   │   │   ├── MusicGallery.js.html
+│   │   │   │   │   │   └── index.html
+│   │   │   │   │   ├── Products
+│   │   │   │   │   │   ├── ProductCard.js.html
+│   │   │   │   │   │   ├── ProductList.js.html
+│   │   │   │   │   │   └── index.html
+│   │   │   │   │   ├── Testimonials
+│   │   │   │   │   │   ├── index.html
+│   │   │   │   │   │   └── index.js.html
+│   │   │   │   │   └── Video
+│   │   │   │   │       ├── VideoCard.js.html
+│   │   │   │   │       ├── VideoGallery.js.html
+│   │   │   │   │       └── index.html
+│   │   │   │   ├── Layout
+│   │   │   │   │   ├── Container.js.html
+│   │   │   │   │   ├── Grid.js.html
+│   │   │   │   │   ├── Sidebar.js.html
+│   │   │   │   │   ├── Stack.js.html
+│   │   │   │   │   ├── index.html
+│   │   │   │   │   └── index.js.html
+│   │   │   │   ├── Performance
+│   │   │   │   │   ├── CriticalCSS.js.html
+│   │   │   │   │   ├── ImageOptimized.js.html
+│   │   │   │   │   ├── LazyIframe.js.html
+│   │   │   │   │   ├── PreloadResources.js.html
+│   │   │   │   │   ├── index.html
+│   │   │   │   │   ├── index.js.html
+│   │   │   │   │   └── styles
+│   │   │   │   │       ├── criticalCSSRaw.js.html
+│   │   │   │   │       └── index.html
+│   │   │   │   └── UI
+│   │   │   │       ├── Alert.js.html
+│   │   │   │       ├── Badge.js.html
+│   │   │   │       ├── BaseCard.js.html
+│   │   │   │       ├── Button.js.html
+│   │   │   │       ├── ImageLightbox.js.html
+│   │   │   │       ├── Input.js.html
+│   │   │   │       ├── Modal.js.html
+│   │   │   │       ├── Pagination.js.html
+│   │   │   │       ├── Select.js.html
+│   │   │   │       ├── Spinner.js.html
+│   │   │   │       ├── StateMessages.js.html
+│   │   │   │       ├── TextArea.js.html
+│   │   │   │       ├── Toast.js.html
+│   │   │   │       ├── icons.js.html
+│   │   │   │       ├── index.html
+│   │   │   │       └── index.js.html
+│   │   │   ├── hooks
+│   │   │   │   ├── AuthContext.js.html
+│   │   │   │   ├── AuthProvider.js.html
+│   │   │   │   ├── PerformanceContext.js.html
+│   │   │   │   ├── PerformanceProvider.js.html
+│   │   │   │   ├── index.html
+│   │   │   │   ├── index.js.html
+│   │   │   │   ├── useAdminAuth.js.html
+│   │   │   │   ├── useAdminCrud.js.html
+│   │   │   │   ├── useAdminInactivityTimeout.js.html
+│   │   │   │   ├── useApiFetch.js.html
+│   │   │   │   ├── useDebounce.js.html
+│   │   │   │   ├── usePerformance.js.html
+│   │   │   │   ├── usePerformanceMetrics.js.html
+│   │   │   │   └── useUnauthorized.js.html
+│   │   │   ├── index.html
+│   │   │   ├── lib
+│   │   │   │   ├── api
+│   │   │   │   │   ├── adminCrudHandler.js.html
+│   │   │   │   │   ├── helpers.js.html
+│   │   │   │   │   ├── index.html
+│   │   │   │   │   ├── pagination.js.html
+│   │   │   │   │   ├── permissions.js.html
+│   │   │   │   │   └── utils.js.html
+│   │   │   │   ├── auth
+│   │   │   │   │   ├── auth.js.html
+│   │   │   │   │   ├── customer-auth.js.html
+│   │   │   │   │   ├── google-id-token.js.html
+│   │   │   │   │   ├── index.html
+│   │   │   │   │   └── password-policy.js.html
+│   │   │   │   ├── cache
+│   │   │   │   │   ├── cache.js.html
+│   │   │   │   │   └── index.html
+│   │   │   │   ├── crud
+│   │   │   │   │   ├── crud.js.html
+│   │   │   │   │   └── index.html
+│   │   │   │   ├── domain
+│   │   │   │   │   ├── audit.js.html
+│   │   │   │   │   ├── categories.js.html
+│   │   │   │   │   ├── customers.js.html
+│   │   │   │   │   ├── dicas.js.html
+│   │   │   │   │   ├── images.js.html
+│   │   │   │   │   ├── index.html
+│   │   │   │   │   ├── musicas.js.html
+│   │   │   │   │   ├── orders.js.html
+│   │   │   │   │   ├── permissions.js.html
+│   │   │   │   │   ├── posts.js.html
+│   │   │   │   │   ├── products.js.html
+│   │   │   │   │   ├── query-schemas.js.html
+│   │   │   │   │   ├── settings.js.html
+│   │   │   │   │   ├── shared-pagination.js.html
+│   │   │   │   │   └── videos.js.html
+│   │   │   │   ├── infra
+│   │   │   │   │   ├── db.js.html
+│   │   │   │   │   ├── index.html
+│   │   │   │   │   ├── logger.js.html
+│   │   │   │   │   ├── redis.js.html
+│   │   │   │   │   └── storage.js.html
+│   │   │   │   ├── media
+│   │   │   │   │   ├── index.html
+│   │   │   │   │   ├── spotify.js.html
+│   │   │   │   │   └── youtube.js.html
+│   │   │   │   ├── payment
+│   │   │   │   │   ├── index.html
+│   │   │   │   │   ├── mercadopago.js.html
+│   │   │   │   │   ├── payment-status-messages.js.html
+│   │   │   │   │   └── reconcile-orders.js.html
+│   │   │   │   └── seo
+│   │   │   │       ├── config.js.html
+│   │   │   │       └── index.html
+│   │   │   ├── pages
+│   │   │   │   └── api
+│   │   │   │       ├── admin
+│   │   │   │       │   ├── audit.js.html
+│   │   │   │       │   ├── backups.js.html
+│   │   │   │       │   ├── cache.js.html
+│   │   │   │       │   ├── categories.js.html
+│   │   │   │       │   ├── dicas.js.html
+│   │   │   │       │   ├── fetch-ml.js.html
+│   │   │   │       │   ├── fetch-spotify.js.html
+│   │   │   │       │   ├── fetch-youtube.js.html
+│   │   │   │       │   ├── index.html
+│   │   │   │       │   ├── integrity.js.html
+│   │   │   │       │   ├── internal-products.js.html
+│   │   │   │       │   ├── musicas.js.html
+│   │   │   │       │   ├── orders.js.html
+│   │   │   │       │   ├── posts.js.html
+│   │   │   │       │   ├── rate-limit.js.html
+│   │   │   │       │   ├── roles.js.html
+│   │   │   │       │   ├── stats.js.html
+│   │   │   │       │   ├── users.js.html
+│   │   │   │       │   └── videos.js.html
+│   │   │   │       ├── auth
+│   │   │   │       │   ├── check.js.html
+│   │   │   │       │   ├── index.html
+│   │   │   │       │   ├── login.js.html
+│   │   │   │       │   ├── logout.js.html
+│   │   │   │       │   └── refresh.js.html
+│   │   │   │       ├── checkout.js.html
+│   │   │   │       ├── cleanup-test-data.js.html
+│   │   │   │       ├── customer
+│   │   │   │       │   ├── auth.js.html
+│   │   │   │       │   ├── index.html
+│   │   │   │       │   └── orders.js.html
+│   │   │   │       ├── dicas.js.html
+│   │   │   │       ├── index.html
+│   │   │   │       ├── ip-diagnostico.js.html
+│   │   │   │       ├── musicas.js.html
+│   │   │   │       ├── placeholder-image.js.html
+│   │   │   │       ├── posts.js.html
+│   │   │   │       ├── products.js.html
+│   │   │   │       ├── settings.js.html
+│   │   │   │       ├── status.js.html
+│   │   │   │       ├── upload-image.js.html
+│   │   │   │       ├── uploads
+│   │   │   │       │   ├── [...path].js.html
+│   │   │   │       │   └── index.html
+│   │   │   │       ├── videos.js.html
+│   │   │   │       └── webhooks
+│   │   │   │           ├── index.html
+│   │   │   │           └── mercadopago.js.html
+│   │   │   ├── proxy.js.html
+│   │   │   └── utils
+│   │   │       ├── adminSession.js.html
+│   │   │       ├── csvExport.js.html
+│   │   │       ├── index.html
+│   │   │       ├── reorder.js.html
+│   │   │       └── resolve-next.js.html
 │   │   ├── UI
 │   │   │   ├── Input.js.html
 │   │   │   ├── Select.js.html
@@ -801,6 +1247,7 @@
 │   │   ├── 0044-mercadopago-hardening-webhook-idempotency-and-modality-isolation.md
 │   │   ├── 0045-mercadopago-refund-expiration-debit-flag-and-go-live.md
 │   │   ├── 0046-customer-refresh-tokens-activation-and-revocation.md
+│   │   ├── 0047-api-hardening-auth-refresh-uploads-rate-limit-and-cors.md
 │   │   ├── README.md
 │   │   └── template.md
 │   ├── ai-memory-error.md
@@ -1622,6 +2069,7 @@
 │       │   └── verify-mp-webhook.test.js
 │       ├── settings.cache.test.js
 │       ├── tests-hygiene
+│       │   ├── api-handler-return.test.js
 │       │   ├── console-no-global-assignment.test.js
 │       │   ├── css-tokens.test.js
 │       │   ├── jest-config.test.js
@@ -1649,4 +2097,4 @@
     ├── reorder.js
     └── resolve-next.js
 
-229 directories, 1421 files
+301 directories, 1797 files

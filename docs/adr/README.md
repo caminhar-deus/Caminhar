@@ -56,6 +56,7 @@ apoio, não a fonte oficial; a decisão não é duplicada como página de memór
 | [0044](0044-mercadopago-hardening-webhook-idempotency-and-modality-isolation.md) | Endurecimento do webhook Mercado Pago, isolamento estrito de modalidade e idempotência de checkout | Aceito | 2026-11-26 |
 | [0045](0045-mercadopago-refund-expiration-debit-flag-and-go-live.md) | Controle comercial de debit_card, estorno opt-in via Orders API, expiração de pedidos abandonados e preflight de produção HTTPS | Aceito | 2026-11-26 |
 | [0046](0046-customer-refresh-tokens-activation-and-revocation.md) | Ativação, rotação e revogação server-side em `customer_refresh_tokens` | Aceito | 2026-11-28 |
+| [0047](0047-api-hardening-auth-refresh-uploads-rate-limit-and-cors.md) | Endurecimento transversal das APIs (refresh atômico, uploads seguros, rate limit, CORS e RBAC fail-closed) | Aceito | 2026-11-28 |
 
 ## Quando criar um ADR
 

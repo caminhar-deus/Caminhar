@@ -38,7 +38,12 @@ jest.mock('../../../lib/domain/audit.js', () => ({
 
 // Mock do middleware de autenticação
 jest.mock('../../../lib/auth/auth.js', () => ({
-  withAuth: (handler) => handler,
+  withAuth: (handler) => (req, res) => {
+    if (!req.user) {
+      req.user = { userId: 1, username: 'admin', role: 'admin' };
+    }
+    return handler(req, res);
+  },
 }));
 
 // Mock do domínio de settings
@@ -49,6 +54,7 @@ jest.mock('../../../lib/domain/settings.js', () => ({
 import handler from '../../../pages/api/upload-image.js';
 import formidable from 'formidable';
 import fs from 'fs';
+import sharp from 'sharp';
 import { query } from '../../../lib/infra/db.js';
 import { logActivity } from '../../../lib/domain/audit.js';
 import { updateSetting } from '../../../lib/domain/settings.js';
@@ -56,6 +62,9 @@ import { updateSetting } from '../../../lib/domain/settings.js';
 describe('API de Upload de Imagem (/api/upload-image)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    sharp.mockReturnValue({
+      metadata: jest.fn().mockResolvedValue({ width: 800, height: 600, format: 'jpeg' }),
+    });
     fs.existsSync.mockReturnValue(true);
     fs.promises.rename.mockResolvedValue(undefined);
     fs.promises.unlink.mockResolvedValue(undefined);
@@ -196,6 +205,9 @@ describe('API de Upload de Imagem (/api/upload-image)', () => {
   });
 
   test('Deve salvar o arquivo no diretório correto com o nome gerado corretamente', async () => {
+    sharp.mockReturnValueOnce({
+      metadata: jest.fn().mockResolvedValue({ width: 800, height: 600, format: 'png' }),
+    });
     const mockFile = {
       originalFilename: 'teste-nome.png',
       filepath: '/tmp/teste-nome.png',
@@ -405,5 +417,52 @@ describe('API de Upload de Imagem (/api/upload-image)', () => {
     const { req, res } = createMocks({ method: 'POST', socket: { remoteAddress: clientIp } });
     await handler(req, res);
     expect(res._getStatusCode()).toBe(429);
+  });
+
+  test('Deve negar acesso (403 fail-closed) quando usuário não possui cargo', async () => {
+    const { req, res } = createMocks({
+      method: 'POST',
+      socket: { remoteAddress: '203.0.113.31' },
+    });
+    req.user = { userId: 5, username: 'sem_cargo' };
+
+    await handler(req, res);
+    expect(res._getStatusCode()).toBe(403);
+    expect(fs.promises.rename).not.toHaveBeenCalled();
+  });
+
+  test('Deve rejeitar formato spoofado (ex: svg) pelo sharp, remover temp e retornar 400', async () => {
+    sharp.mockReturnValueOnce({
+      metadata: jest.fn().mockResolvedValue({ width: 100, height: 100, format: 'svg' }),
+    });
+    const mockFile = {
+      originalFilename: 'evil.png',
+      filepath: '/tmp/evil.png',
+      newFilename: 'evil.png',
+      mimetype: 'image/png',
+      size: 512,
+    };
+    formidable.mockImplementation(() => ({
+      parse: jest.fn((req, cb) => {
+        cb(null, { type: 'post' }, { image: [mockFile] });
+      }),
+    }));
+
+    const { req, res } = createMocks({
+      method: 'POST',
+      socket: { remoteAddress: '203.0.113.32' },
+    });
+
+    await handler(req, res);
+    expect(res._getStatusCode()).toBe(400);
+    expect(fs.promises.unlink).toHaveBeenCalledWith('/tmp/evil.png');
+    expect(fs.promises.rename).not.toHaveBeenCalled();
+  });
+
+  test('Deve retornar 405 com header Allow: [POST] para método inválido', async () => {
+    const { req, res } = createMocks({ method: 'GET' });
+    await handler(req, res);
+    expect(res._getStatusCode()).toBe(405);
+    expect(res._getHeaders().allow).toEqual(['POST']);
   });
 });

@@ -315,6 +315,29 @@ describe('API Admin - Gestão de Cargos (/api/admin/roles)', () => {
       expect(JSON.stringify(res._getJSONData())).toContain('Permissão Inventada');
       expect(updateRecords).not.toHaveBeenCalled();
     });
+
+    it('deve retornar 400 impedindo a renomeação do cargo admin e IDs inválidos', async () => {
+      query.mockImplementation(async (sql) => {
+        if (sql.includes('SELECT permissions FROM roles')) return { rows: [{ permissions: ['Segurança', 'Usuários'] }] };
+        if (sql.includes('SELECT name FROM roles')) return { rows: [{ name: 'admin' }] };
+        return { rows: [] };
+      });
+
+      const renameAdmin = createMocks({
+        method: 'PUT',
+        body: { id: 1, name: 'administrador_alterado', permissions: ['Segurança'] },
+      });
+      await handler(renameAdmin.req, renameAdmin.res);
+      expect(renameAdmin.res._getStatusCode()).toBe(400);
+      expect(updateRecords).not.toHaveBeenCalled();
+
+      const putWithoutId = createMocks({
+        method: 'PUT',
+        body: { name: 'SemId', permissions: ['Visão Geral'] },
+      });
+      await handler(putWithoutId.req, putWithoutId.res);
+      expect(putWithoutId.res._getStatusCode()).toBe(400);
+    });
   });
 
   describe('DELETE - Excluir Cargo', () => {

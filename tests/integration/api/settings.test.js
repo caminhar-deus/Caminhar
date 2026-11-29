@@ -130,12 +130,19 @@ describe('API Administrativa de Configurações (/api/settings)', () => {
       expect(res2._getStatusCode()).toBe(401);
     });
 
-    it('deve retornar 403 no GET ?key= quando cargo não for admin/editor nem possuir Configuração de Cabeçalho', async () => {
+    it('deve retornar 403 no GET ?key= quando cargo (inclusive editor sem permissão) não for admin nem possuir Configuração de Cabeçalho', async () => {
       verifyToken.mockReturnValueOnce({ userId: 2, username: 'viewer', role: 'viewer' });
 
       const { req, res } = createMocks({ method: 'GET', query: { key: 'site_title' } });
       await handler(req, res);
       expect(res._getStatusCode()).toBe(403);
+      expect(getSetting).not.toHaveBeenCalled();
+
+      verifyToken.mockReturnValueOnce({ userId: 4, username: 'editor_user', role: 'editor' });
+      query.mockResolvedValueOnce({ rows: [{ permissions: ['Posts/Artigos'] }] });
+      const editorAttempt = createMocks({ method: 'GET', query: { key: 'site_title' } });
+      await handler(editorAttempt.req, editorAttempt.res);
+      expect(editorAttempt.res._getStatusCode()).toBe(403);
       expect(getSetting).not.toHaveBeenCalled();
     });
 
@@ -171,13 +178,24 @@ describe('API Administrativa de Configurações (/api/settings)', () => {
       });
     });
 
-    it('deve retornar 404 no GET ?key= quando chave desconhecida não existir no banco nem no fallback', async () => {
+    it('deve retornar 404 no GET ?key= quando chave desconhecida ou propriedade de Object.prototype não existir', async () => {
       getSetting.mockResolvedValueOnce(null);
 
       const { req, res } = createMocks({ method: 'GET', query: { key: 'chave_inexistente' } });
       await handler(req, res);
 
       expect(res._getStatusCode()).toBe(404);
+
+      getSetting.mockResolvedValueOnce(null);
+      const protoRes = createMocks({ method: 'GET', query: { key: 'toString' } });
+      await handler(protoRes.req, protoRes.res);
+      expect(protoRes.res._getStatusCode()).toBe(404);
+    });
+
+    it('deve retornar 400 no GET ?key= quando key vier como array ou inválida', async () => {
+      const { req, res } = createMocks({ method: 'GET', query: { key: ['a', 'b'] } });
+      await handler(req, res);
+      expect(res._getStatusCode()).toBe(400);
     });
 
     it('deve retornar 500 no GET ?key= se ocorrer erro ao consultar o banco', async () => {

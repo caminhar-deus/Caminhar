@@ -31,7 +31,12 @@ export const config = {
   },
 };
 
-const ALLOWED_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp', '.gif'];
+const SHARP_FORMAT_TO_EXT = {
+  jpeg: '.jpg',
+  png: '.png',
+  webp: '.webp',
+  gif: '.gif',
+};
 const MAX_WIDTH = 1920;
 const MAX_HEIGHT = 1920;
 const ALLOWED_MIMETYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
@@ -58,6 +63,7 @@ function ehErroDeTamanho(error) {
 
 async function handler(req, res) {
   if (req.method !== 'POST') {
+    res.setHeader('Allow', ['POST']);
     return res.status(405).json({ error: 'Method Not Allowed', message: 'Método não permitido' });
   }
 
@@ -66,20 +72,19 @@ async function handler(req, res) {
     return res.status(429).json({ error: 'Too Many Requests', message: 'Muitas requisições. Tente novamente mais tarde.' });
   }
 
-  if (req.user?.role) {
-    const uploadPerm = await checkRolePermission(req.user.role, [
-      'Posts/Artigos',
-      'Gestão de Vídeos',
-      'Gestão de Produtos',
-      'Gestão de Vendas',
-      'Configuração de Cabeçalho',
-    ]);
-    if (!uploadPerm.allowed) {
-      if (uploadPerm.reason === 'error') {
-        logger.error('Upload', 'Falha ao verificar permissões no upload-image (fail-closed):', uploadPerm.error);
-      }
-      return res.status(403).json({ error: 'Forbidden', message: 'Acesso negado - sem permissão para upload de imagens' });
+  // Checagem RBAC incondicional (fail-closed mesmo se req.user.role estiver ausente)
+  const uploadPerm = await checkRolePermission(req.user?.role, [
+    'Posts/Artigos',
+    'Gestão de Vídeos',
+    'Gestão de Produtos',
+    'Gestão de Vendas',
+    'Configuração de Cabeçalho',
+  ]);
+  if (!uploadPerm.allowed) {
+    if (uploadPerm.reason === 'error') {
+      logger.error('Upload', 'Falha ao verificar permissões no upload-image (fail-closed):', uploadPerm.error);
     }
+    return res.status(403).json({ error: 'Forbidden', message: 'Acesso negado - sem permissão para upload de imagens' });
   }
 
   try {
@@ -147,6 +152,15 @@ async function handler(req, res) {
       });
     }
 
+    // Validação do formato real detectado pelo sharp (impede SVG/HTML disfarçado)
+    if (!metadata?.format || !Object.hasOwn(SHARP_FORMAT_TO_EXT, metadata.format)) {
+      await safeUnlink(imageFile.filepath);
+      return res.status(400).json({
+        error: 'Bad Request',
+        message: 'Formato de imagem não suportado. Envie um arquivo JPG, PNG, WebP ou GIF válido.',
+      });
+    }
+
     // Validação de dimensões máximas.
     // `Number()` é defensivo: se `metadata` vier sem `width`/`height`, a
     // comparação crua (`undefined > 1920` → `false`) deixaria passar. Medido que
@@ -163,8 +177,8 @@ async function handler(req, res) {
     // Check upload type to decide filename prefix
     const uploadType = Array.isArray(fields.uploadType) ? fields.uploadType[0] : fields.uploadType;
 
-    if (uploadType === 'setting_home_image' && req.user?.role) {
-      const headerPerm = await checkRolePermission(req.user.role, 'Configuração de Cabeçalho');
+    if (uploadType === 'setting_home_image') {
+      const headerPerm = await checkRolePermission(req.user?.role, 'Configuração de Cabeçalho');
       if (!headerPerm.allowed) {
         if (headerPerm.reason === 'error') {
           logger.error('Upload', 'Falha ao verificar permissão de cabeçalho no upload-image (fail-closed):', headerPerm.error);
@@ -176,9 +190,8 @@ async function handler(req, res) {
 
     const prefix = uploadType === 'setting_home_image' ? 'hero-image-' : 'post-image-';
 
-    // Gera nome aleatório seguro com UUID + extensão validada
-    const ext = path.extname(imageFile.originalFilename || imageFile.newFilename || '.jpg').toLowerCase();
-    const safeExt = ALLOWED_EXTENSIONS.includes(ext) ? ext : '.jpg';
+    // Gera nome aleatório seguro com UUID + extensão derivada do formato real (sharp)
+    const safeExt = SHARP_FORMAT_TO_EXT[metadata.format];
     const newFilename = `${prefix}${crypto.randomUUID()}${safeExt}`;
     const newPath = path.join(uploadDir, newFilename);
     await fs.promises.rename(imageFile.filepath, newPath);

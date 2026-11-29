@@ -51,8 +51,10 @@ function resolveInside(baseDir, relativePath) {
 
 /**
  * Procura o arquivo no diretório novo e, se não existir, no legado.
+ * Garante isolamento contra path traversal e symlinks fora da raiz (`realpath`),
+ * além de whitelist explícita de extensões (`CONTENT_TYPES`).
  * @param {string} relativePath - Caminho relativo vindo da URL.
- * @returns {Promise<{filepath: string, stats: fs.Stats}|null>}
+ * @returns {Promise<{filepath: string, contentType: string, stats: fs.Stats}|null>}
  */
 async function findFile(relativePath) {
   for (const root of [uploadsRoot(), legacyUploadsRoot()]) {
@@ -61,10 +63,25 @@ async function findFile(relativePath) {
     try {
       // `turbopackIgnore`: o nome do arquivo vem da URL, então o caminho é
       // dinâmico por definição e não é resolvível em build time. A marcação declara
-      // que o acesso é intencional; a proteção contra path traversal é a validação
-      // em `resolveInside`, acima. Ver `lib/infra/storage.js` para o contexto.
-      const stats = await fs.promises.stat(/*turbopackIgnore: true*/ candidate);
-      if (stats.isFile()) return { filepath: candidate, stats };
+      // que o acesso é intencional; a proteção contra path traversal e symlinks é
+      // feita por `resolveInside` + `realpath`. Ver `lib/infra/storage.js` para o contexto.
+      const [realRoot, realCandidate] = await Promise.all([
+        fs.promises.realpath(root),
+        fs.promises.realpath(/*turbopackIgnore: true*/ candidate),
+      ]);
+      if (realCandidate !== realRoot && !realCandidate.startsWith(realRoot + path.sep)) {
+        continue;
+      }
+
+      const ext = path.extname(realCandidate).toLowerCase();
+      if (!Object.hasOwn(CONTENT_TYPES, ext)) {
+        continue;
+      }
+
+      const stats = await fs.promises.stat(/*turbopackIgnore: true*/ realCandidate);
+      if (stats.isFile()) {
+        return { filepath: realCandidate, contentType: CONTENT_TYPES[ext], stats };
+      }
     } catch {
       // Não existe neste root — tenta o próximo (fallback legado).
     }
@@ -144,8 +161,7 @@ async function handler(req, res) {
       return res.status(404).json({ error: 'Not Found', message: 'Arquivo não encontrado' });
     }
 
-    const contentType = CONTENT_TYPES[path.extname(found.filepath).toLowerCase()]
-      || 'application/octet-stream';
+    const { contentType } = found;
     const etag = weakEtagFromStats(found.stats);
 
     // Headers de validação/cache vão também no 304 (RFC 9110 §15.4.5).

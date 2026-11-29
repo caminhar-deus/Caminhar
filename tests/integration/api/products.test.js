@@ -758,5 +758,26 @@ describe('API Pública/Admin - Produtos (/api/products)', () => {
       await handler({ method: 'GET' }, resTop500);
       expect(resTop500._getStatusCode()).toBe(500);
     });
+
+    it('deve validar filtros públicos, emitir Cache-Control no GET público e header Allow no 405 (API-AC-05)', async () => {
+      getPaginatedProducts.mockResolvedValueOnce({ data: [], pagination: { page: 1, limit: 10, total: 0 } });
+      const okPublic = createMocks({ method: 'GET', query: { public: 'true' } });
+      await handler(okPublic.req, okPublic.res);
+      expect(okPublic.res._getStatusCode()).toBe(200);
+      expect(okPublic.res._getHeaders()['cache-control']).toBe('public, s-maxage=60, stale-while-revalidate=300');
+
+      const badMinPrice = createMocks({ method: 'GET', query: { public: 'true', minPrice: 'abc' } });
+      await handler(badMinPrice.req, badMinPrice.res);
+      expect(badMinPrice.res._getStatusCode()).toBe(400);
+
+      const arraySearch = createMocks({ method: 'GET', query: { public: 'true', search: ['x', 'y'] } });
+      await handler(arraySearch.req, arraySearch.res);
+      expect(arraySearch.res._getStatusCode()).toBe(400);
+
+      const method405 = createMocks({ method: 'PATCH' });
+      await handler(method405.req, method405.res);
+      expect(method405.res._getStatusCode()).toBe(405);
+      expect(method405.res._getHeaders().allow).toEqual(['GET', 'POST', 'PUT', 'DELETE']);
+    });
   });
 });

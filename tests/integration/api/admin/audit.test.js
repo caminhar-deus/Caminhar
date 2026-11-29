@@ -145,6 +145,20 @@ describe('API Admin - Auditoria (/api/admin/audit)', () => {
       expect(res._getStatusCode()).toBe(500);
       consoleSpy.mockRestore();
     });
+
+    it('deve retornar 400 quando startDate/endDate ou paginação forem inválidos (API-AC-05)', async () => {
+      const badDate = createMocks({ method: 'GET', query: { startDate: '2026-02-31' } });
+      await handler(badDate.req, badDate.res);
+      expect(badDate.res._getStatusCode()).toBe(400);
+
+      const arrayDate = createMocks({ method: 'GET', query: { endDate: ['2026-01-01', '2026-01-02'] } });
+      await handler(arrayDate.req, arrayDate.res);
+      expect(arrayDate.res._getStatusCode()).toBe(400);
+
+      const arrayPage = createMocks({ method: 'GET', query: { page: ['1', '2'] } });
+      await handler(arrayPage.req, arrayPage.res);
+      expect(arrayPage.res._getStatusCode()).toBe(400);
+    });
   });
 
   describe('Tratamento de Erros e Rotas', () => {

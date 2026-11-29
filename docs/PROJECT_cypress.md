@@ -311,7 +311,7 @@ Executa a validação visual, responsiva nos 4 viewports obrigatórios (`375×81
 3. Visitante (`/entrar`), `/login?reason=inactivity` e `/404` nos 4 viewports, validando guard `@media (prefers-reduced-motion: reduce)` nas folhas de estilo carregadas, foco duplo em `#customer-email` (`outline` + `box-shadow`), `skip-link` e alvo `≥ 44px` no link de retorno da página 404
 4. Painel Administrativo (`/admin`) validando empilhamento vertical de `.statColumns` (`Pagamento` acima de `Andamento`) em `375×812` e fluxo de busca + botão `"Limpar busca"` em `Gestão de Vendas` sem overflow horizontal
 
-**Observação:** Utiliza `cy.intercept()` para sessão de visitante, catálogo de produtos, verificação auth/stats do `/admin` e listagens de `Gestão de Vendas`, mantendo o artigo `/blog/mulher-virtuosa` sobre o post fixture semeado pelo `scripts/e2e-isolated.js`. A execução ao vivo desta spec aguarda ambiente com runtime Docker (`npm run test:e2e:isolated`) ou execução na CI (`.github/workflows/e2e.yml`).
+**Observação:** Utiliza `cy.intercept()` para sessão de visitante, catálogo de produtos, verificação auth/stats do `/admin` e listagens de `Gestão de Vendas`, mantendo o artigo `/blog/mulher-virtuosa` sobre o post fixture semeado pelo `scripts/e2e-isolated.js`. Validação confirmada na CI em `28/11/2026`: workflow `E2E Isolated (Cypress)` (`.github/workflows/e2e.yml`), Run `#197` (`ID: 46189108173`), commit `67a13f4d`, `conclusion: "success"`, `2026-11-28T20:57:59Z`.
 
 ---
 

@@ -40,8 +40,12 @@ export default async function handler(req, res) {
 async function handleGet(req, res) {
   const { key } = req.query;
 
-  // Se tem parâmetro key, exige autenticação (comportamento do v1)
-  if (key) {
+  // Se tem parâmetro key, exige autenticação e permissão explícita (fail-closed)
+  if (key !== undefined) {
+    if (typeof key !== 'string' || key.trim().length === 0 || key.length > 100) {
+      return res.status(400).json({ error: 'Bad Request', message: INVALID_PARAMS_MESSAGE });
+    }
+
     const token = getAuthToken(req);
     if (!token) {
       return res.status(401).json({ error: 'Unauthorized', message: 'Autenticação necessária' });
@@ -52,13 +56,12 @@ async function handleGet(req, res) {
       return res.status(401).json({ error: 'Unauthorized', message: 'Token inválido ou expirado' });
     }
 
-    // Verifica permissões (admin/editor ou cargo com permissão de cabeçalho)
-    if (decoded.role !== 'admin' && decoded.role !== 'editor') {
-      const permissionCheck = await checkRolePermission(decoded.role, 'Configuração de Cabeçalho');
-      if (!permissionCheck.allowed) {
-        return res.status(403).json({ error: 'Forbidden', message: 'Acesso negado - permissões insuficientes' });
-      }
+    const permissionCheck = await checkRolePermission(decoded.role, 'Configuração de Cabeçalho');
+    if (!permissionCheck.allowed) {
+      return res.status(403).json({ error: 'Forbidden', message: 'Acesso negado - permissões insuficientes' });
     }
+
+    res.setHeader('Cache-Control', 'no-store, private');
 
     try {
       const value = await getOrSetCache(`settings:${key}`, () => getSetting(key), SETTINGS_CACHE_TTL);
@@ -79,7 +82,7 @@ async function handleGet(req, res) {
         musicas_per_page: '10',
       };
 
-      if (DEFAULT_VALUES[key] !== undefined) {
+      if (Object.hasOwn(DEFAULT_VALUES, key)) {
         const responseData = { success: true, data: { key, value: DEFAULT_VALUES[key] }, fromDefault: true };
         return res.status(200).json(req.query.response === 'v1' ? { ...responseData, timestamp: new Date().toISOString() } : responseData);
       }

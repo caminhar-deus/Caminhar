@@ -39,10 +39,12 @@ describe('API Auth Check (/api/auth/check)', () => {
     checkRateLimit.mockResolvedValue(false);
   });
 
-  it('deve retornar 405 para métodos diferentes de GET', async () => {
+  it('deve retornar 405 com header Allow e Cache-Control no-store para métodos diferentes de GET', async () => {
     const { req, res } = createMocks({ method: 'POST' });
     await handler(req, res);
     expect(res._getStatusCode()).toBe(405);
+    expect(res.getHeader('Allow')).toEqual(['GET']);
+    expect(res.getHeader('Cache-Control')).toBe('no-store, private');
   });
 
   it('deve retornar 429 quando o rate limit por IP for excedido', async () => {

@@ -6,6 +6,10 @@ import handler from '../../../pages/api/admin/stats';
 jest.mock('../../../lib/infra/db', () => ({
   query: jest.fn(),
 }));
+jest.mock('../../../lib/cache/cache.js', () => ({
+  checkRateLimit: jest.fn().mockResolvedValue(false),
+  invalidateCache: jest.fn(),
+}));
 jest.mock('../../../lib/auth/auth', () => {
   const getAuthToken = jest.fn();
   const verifyToken = jest.fn();
@@ -29,10 +33,27 @@ jest.mock('../../../lib/auth/auth', () => {
 
 import { query } from '../../../lib/infra/db';
 import { getAuthToken, verifyToken } from '../../../lib/auth/auth';
+import { checkRateLimit } from '../../../lib/cache/cache.js';
 
 describe('API de Estatísticas (/api/admin/stats)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    checkRateLimit.mockResolvedValue(false);
+  });
+
+  it('deve retornar 429 quando exceder rate limit no GET via createAdminHandler', async () => {
+    getAuthToken.mockReturnValue('valid-token');
+    verifyToken.mockReturnValue({ userId: 1, role: 'admin' });
+    checkRateLimit.mockResolvedValueOnce(true);
+
+    const { req, res } = createMocks({ method: 'GET', socket: { remoteAddress: '203.0.113.5' } });
+    await handler(req, res);
+
+    expect(res._getStatusCode()).toBe(429);
+    expect(checkRateLimit).toHaveBeenCalledWith('203.0.113.5', 'api:admin:stats', 30, 60000);
+    // Apenas a checagem de RBAC roda no passo 4 antes do rate limit (passo 5); o handler de contagens não executa
+    expect(query).not.toHaveBeenCalledWith(expect.stringContaining('FROM posts'), expect.anything());
+    expect(query).not.toHaveBeenCalledWith(expect.stringContaining('FROM posts'));
   });
 
   it('deve retornar 401 se o usuário não estiver autenticado', async () => {
@@ -99,21 +120,13 @@ describe('API de Estatísticas (/api/admin/stats)', () => {
     getAuthToken.mockReturnValue('valid-token');
     verifyToken.mockReturnValue({ userId: 1, role: 'admin' });
 
-    // Mock da função query para retornar valores específicos para cada contagem
+    // Mock da função query para retornar valores específicos para cada contagem consolidada
     query.mockImplementation(async (sql) => {
-      // Foco nas contagens de usuários
-      if (sql.includes('WHERE last_login_at >= CURRENT_DATE')) {
-        return { rows: [{ count: '5' }] }; // 5 usuários logados hoje
+      if (sql.includes('FROM users')) {
+        return { rows: [{ total: '10', today: '5', month: '22', year: '150' }] };
       }
-      if (sql.includes("date_trunc('month', CURRENT_DATE)")) {
-        return { rows: [{ count: '22' }] }; // 22 usuários logados no mês
-      }
-      if (sql.includes("date_trunc('year', CURRENT_DATE)")) {
-        return { rows: [{ count: '150' }] }; // 150 usuários logados no ano
-      }
-      // Retorno padrão para as outras queries de contagem
       if (sql.includes('SELECT COUNT(*)')) {
-        return { rows: [{ count: '10' }] };
+        return { rows: [{ total: '10', count: '10' }] };
       }
       return { rows: [] };
     });
@@ -127,8 +140,8 @@ describe('API de Estatísticas (/api/admin/stats)', () => {
     // Verifica o status da resposta
     expect(res._getStatusCode()).toBe(200);
 
-    // Verifica se a função query foi chamada várias vezes (devido ao Promise.all)
-    expect(query).toHaveBeenCalled();
+    // Verifica consolidação: 1 query de RBAC (roles) + 7 queries consolidadas (1 por tabela)
+    expect(query).toHaveBeenCalledTimes(8);
 
     const stats = res._getJSONData();
 

@@ -2,7 +2,7 @@
 
 > Documento central para acompanhamento progressivo do fluxo de desenvolvimento, manutenção, segurança, performance, validação e evolução das APIs do Projeto **O Caminhar com Deus** (`/home/gus/projetos/Caminhar`).
 > Cada ciclo semanal é acumulado neste arquivo sem apagar o histórico relevante dos ciclos anteriores, atualizando o status das ações apenas diante de evidências verificáveis.
-> **Restrição desta execução (23/11/2026):** rotina exclusiva de auditoria, validação e planejamento. **Nenhum código-fonte, configuração, teste ou documento normativo/de arquitetura foi modificado.**
+> **Restrição do Ciclo 1 (23/11/2026):** rotina exclusiva de auditoria, validação e planejamento. **Nenhum código-fonte, configuração, teste ou documento normativo/de arquitetura foi modificado no Ciclo 1.** As implementações do plano (`API-AC-01` a `API-AC-08`) e a correção subsequente em runtime (`PA-01`–`PA-03`) ocorreram no **Ciclo 2 (28–29/11/2026)**.
 
 ---
 
@@ -25,19 +25,20 @@
 | Ciclo | Data de Execução | Período Analisado (Últimos 7 Dias) | Resumo do Ciclo |
 |---|---|---|---|
 | **Ciclo 1** | 23/11/2026, 13:00:13 BRT | 16/11/2026 13:00:13 BRT → 23/11/2026 13:00:13 BRT (168 h) | Primeira auditoria estrutural completa das 38 rotas em `pages/api/` e camadas de suporte (`proxy.js`, `next.config.js`, `lib/api/`, `lib/auth/`, `lib/cache/`, `lib/infra/`, `lib/media/`, `lib/payment/`, `lib/domain/`). Analisados 37 commits da janela + alterações pré-existentes de 23/11 no working tree. Planejadas **8 ações** (`API-AC-01` a `API-AC-08`): 2 Críticas, 3 Altas, 1 Média-Alta e 2 Médias. |
+| **Ciclo 2** | 28–29/11/2026 | 21/11/2026 → 29/11/2026 (confronto pós-entregas MP/Visitante + execução integral) | Confronto das 8 ações (`API-AC-01` a `API-AC-08`) contra o repositório em 28/11, execução de todos os deltas remanescentes (`ADR-0047`, `jest.config.js` e recalibração de `scripts/bench/`), correção de retorno `void` em `/api/placeholder-image` eliminando o aviso em `npm run dev` (`PA-01`–`PA-03`, `29/11/2026`), criação da guarda estática `tests/unit/tests-hygiene/api-handler-return.test.js` e sincronização da documentação de API/arquitetura (`250` suítes aprovadas, `12 *.db.test.js` aguardando PostgreSQL real no CI). |
 
 ### Painel de Acompanhamento das Ações
 
 | ID | Título Resumido | Prioridade | Dependência Técnica | Status | Ciclo de Origem |
 |---|---|---|---|---|---|
-| `API-AC-01` | Blindagem de auth/cookies (`URIError`), `POST /api/auth/refresh` (`refresh_token` no body + rotação atômica) e brute force case-insensitive em `login.js` | **Crítica** | Nenhuma (executar primeiro) | **Pendente** | Ciclo 1 (23/11/2026) |
-| `API-AC-02` | Proteção de `POST /api/webhooks/mercadopago` (rate limit, anti-replay temporal `ts`, dados autoritativos da API e corrida `!current`) | **Crítica** | Independente de `API-AC-01` (prioridade imediata) | **Pendente** | Ciclo 1 (23/11/2026) |
-| `API-AC-03` | Fechamento de brechas RBAC, isolamento Modalidade A×B, proteção do usuário/cargo `admin`, integridade de uploads (`fs.realpath` / CSP `/api/uploads/*`) e `cleanup-test-data.js` | **Alta** | Após `API-AC-01`; coordena com `API-AC-06` em `internal-products.js` | **Pendente** | Ciclo 1 (23/11/2026) |
-| `API-AC-04` | Suporte a rate limit em `GET` no `createAdminHandler`, correção do bug `automaticDeserialization` e lógica de bloqueio/whitelist em `rate-limit.js` + `lib/cache/cache.js` | **Alta** | Pré-requisito para rate limit efetivo em `GET` de `API-AC-06` | **Pendente** | Ciclo 1 (23/11/2026) |
-| `API-AC-05` | Correção de crashes `TypeError` (body nulo / query duplicada / IDs inválidos), auditoria `"undefined"` em `musicas.js`/`users.js` e sucesso falso em `admin/cache.js` | **Alta** | Independente (executar antes ou em conjunto com `API-AC-06`) | **Pendente** | Ciclo 1 (23/11/2026) |
-| `API-AC-06` | Performance e erros seguros em rotas irmãs (`placeholder-image.js`, `integrity.js`, `stats.js`), migração de `orders.js`/`internal-products.js` para `createAdminHandler` e refinamento de `fetch-*` | **Média-Alta** | Após `API-AC-03` e `API-AC-04` | **Pendente** | Ciclo 1 (23/11/2026) |
-| `API-AC-07` | Saneamento de CORS em `next.config.js`, consistência de header `Allow` em `405` e endurecimento residual de `/api/customer/auth` + corrida `23505` em `customers.js` | **Média** | Após `API-AC-01` | **Pendente** | Ciclo 1 (23/11/2026) |
-| `API-AC-08` | Thresholds de cobertura de APIs em `jest.config.js`, suítes `*.db.test.js` faltantes, validação remota do CI (`test-db-coverage.yml`, `npm audit`) e alinhamento de inventários `PROJECT_*.md` | **Média** | Executar por último (consolida guardas de `API-AC-01` a `API-AC-07`) | **Pendente** | Ciclo 1 (23/11/2026) |
+| `API-AC-01` | Blindagem de auth/cookies (`URIError`), `POST /api/auth/refresh` (`refresh_token` no body + rotação atômica) e brute force case-insensitive em `login.js` | **Crítica** | Nenhuma (executar primeiro) | **Concluída (28/11/2026)** *(SQL em `lib/auth/auth.js` sujeito a confirmação em PostgreSQL real no CI — `ADR-0039`)* | Ciclo 1 (23/11/2026) |
+| `API-AC-02` | Proteção de `POST /api/webhooks/mercadopago` (rate limit, anti-replay temporal `ts`, dados autoritativos da API e corrida `!current`) | **Crítica** | Independente de `API-AC-01` (prioridade imediata) | **Concluída (28/11/2026)** *(já implementada em `ed8de005`/`4751bd49`; `Allow: ['POST']` no `405` adicionado em 28/11)* | Ciclo 1 (23/11/2026) |
+| `API-AC-03` | Fechamento de brechas RBAC, isolamento Modalidade A×B, proteção do usuário/cargo `admin`, integridade de uploads (`fs.realpath` / CSP `/api/uploads/*`) e `cleanup-test-data.js` | **Alta** | Após `API-AC-01`; coordena com `API-AC-06` em `internal-products.js` | **Concluída (28/11/2026)** | Ciclo 1 (23/11/2026) |
+| `API-AC-04` | Suporte a rate limit em `GET` no `createAdminHandler`, correção do bug `automaticDeserialization` e lógica de bloqueio/whitelist em `rate-limit.js` + `lib/cache/cache.js` | **Alta** | Pré-requisito para rate limit efetivo em `GET` de `API-AC-06` | **Concluída (28/11/2026)** | Ciclo 1 (23/11/2026) |
+| `API-AC-05` | Correção de crashes `TypeError` (body nulo / query duplicada / IDs inválidos), auditoria `"undefined"` em `musicas.js`/`users.js` e sucesso falso em `admin/cache.js` | **Alta** | Independente (executar antes ou em conjunto com `API-AC-06`) | **Concluída (28/11/2026)** | Ciclo 1 (23/11/2026) |
+| `API-AC-06` | Performance e erros seguros em rotas irmãs (`placeholder-image.js`, `integrity.js`, `stats.js`), migração de `orders.js`/`internal-products.js` para `createAdminHandler` e refinamento de `fetch-*` | **Média-Alta** | Após `API-AC-03` e `API-AC-04` | **Concluída (28/11/2026; `PA-01`–`PA-03` em 29/11)** *(queries de `stats.js` sujeitas a confirmação em PostgreSQL real no CI — `ADR-0039`)* | Ciclo 1 (23/11/2026) |
+| `API-AC-07` | Saneamento de CORS em `next.config.js`, consistência de header `Allow` em `405` e endurecimento residual de `/api/customer/auth` + corrida `23505` em `customers.js` | **Média** | Após `API-AC-01` | **Concluída (28/11/2026)** | Ciclo 1 (23/11/2026) |
+| `API-AC-08` | Thresholds de cobertura de APIs em `jest.config.js`, suítes `*.db.test.js` faltantes, validação remota do CI (`test-db-coverage.yml`, `npm audit`) e alinhamento de inventários `PROJECT_*.md` | **Média** | Executar por último (consolida guardas de `API-AC-01` a `API-AC-07`) | **Concluída (28–29/11/2026)** *(restando apenas execução das `12` suítes `*.db.test.js` em PostgreSQL real no CI `test-db-coverage.yml`)* | Ciclo 1 (23/11/2026) |
 
 ---
 
@@ -601,3 +602,33 @@ Revisão executada antes do registro definitivo deste documento frente aos 10 cr
 8. **Sequência técnica:** a ordem `API-AC-01 → 02 → 03 → 04 → 05 → 06 → 07 → 08` resolve primeiro vulnerabilidades críticas transversais (`parseCookie`/auth/webhook), depois o mecanismo compartilhado (`createAdminHandler` `GET` rate limit em `API-AC-04`) antes dos consumidores (`API-AC-06`), e fecha com thresholds/CI (`API-AC-08`).
 9. **Critérios de validação:** cada ação especifica comandos objetivos, cenários negativos/de borda e critérios mensuráveis de aceitação.
 10. **Ausência de escopo desnecessário:** foram descartadas refatorações fora de escopo (ex.: mover `/api/products` para `/api/admin/products` — contrário ao `ADR-0017`; remover `?response=body` de `/api/auth/login` — contrário ao `ADR-0011`; alterar o modelo de cargo `admin` — contrário ao `ADR-0010`; adicionar dependências npm — contrário ao `ADR-0042`).
+
+---
+
+## 7. Confronto em 28/11/2026, Execução do Plano de Ação e Avaliação Final (Ciclo 2)
+
+### 7.1 Confronto contra o estado real do repositório (28/11/2026)
+
+Antes de executar as alterações de `28/11/2026`, cada item das `8` ações (`API-AC-01` a `API-AC-08`) registradas em `23/11/2026` foi confrontado linha a linha contra os commits recentes (`24/11` a `28/11`, incluindo `ed8de005`, `30f83199`, `4751bd49`, `ff57a203`, `e975f207`, `548100db`, `0618d3ab`) e os arquivos vigentes no disco:
+
+| Ação | Situação no confronto (28/11/2026) | Delta efetivamente restante |
+|---|---|---|
+| `API-AC-01` | Lado do visitante (`customer-auth.js`, `customer/auth.js`, `customer/orders.js`, `customers.js`), guarda de `login.js` e `login.test.js` **já implementados**. | Restavam hardening do lado admin em `lib/auth/auth.js` (`parseCookie`, `HS256`, consumo atômico de refresh token, user check) e `pages/api/auth/{refresh,login,logout,check}.js` (`no-store`, remoção de tokens no JSON padrão, `Allow`). |
+| `API-AC-02` | **Já 100% implementada** em commits anteriores (`ed8de005` / `4751bd49`). | Apenas inclusão do header `Allow: ['POST']` no `405` (realocado para `API-AC-07`). |
+| `API-AC-03` | Isolamento de modalidade em `products.js` / `internal-products.js` **já implementado**. | Restavam hardening de `admin/users.js`, `admin/roles.js`, `upload-image.js` (`sharp` format + fail-closed), `uploads/[...path].js` (`realpath` + `CONTENT_TYPES`), `next.config.js` (`/api/uploads/:path*`), `settings.js` (remoção do bypass `editor`, `Object.hasOwn`) e `cleanup-test-data.js`. |
+| `API-AC-04` | Base de `trustedProxyHops` e `checkRateLimit` em pipeline já presentes. | Restavam suporte a `GET-only` / `rateLimit.methods` em `adminCrudHandler.js`, bloqueio de `DISABLE_RATE_LIMIT` em produção (`lib/cache/cache.js` + `scripts/check-env.js`), `normalizedIp` em faixa privada e refatoração de `pages/api/admin/rate-limit.js`. |
+| `API-AC-05` | `admin/orders.js` já migrado e validado. | Restavam guarda contra poluição por array em `lib/api/pagination.js`, validação estrita e body guards nas `10` rotas REST restantes (`admin/{musicas,cache,audit,dicas,categories,posts,videos,internal-products}.js`, `posts.js` e `products.js`). |
+| `API-AC-06` | `fetch-spotify` / `fetch-ml` já tinham parte das validações de URL/SSRF. | Restavam `HEAD` binário/SVG e rate limit em `placeholder-image.js`, `integrity.js` (`getRedisInstance()`, `fs.promises`, `getAvailableBackups`, mensagens sem `error.message`, rate limit), consolidação `18 → 7` em `stats.js`, SSRF/status `502` em `fetch-youtube.js`, entidades/status `502` em `fetch-spotify.js` e `redirect: 'manual'` + teto `2 MB` em `fetch-ml.js`. |
+| `API-AC-07` | Controles de `customer/auth.js` e `customers.js` **já implementados** (`e975f207`/`0618d3ab`). | Restavam limpeza dos blocos CORS em `next.config.js` e headers `Allow` nos retornos `405` das rotas fora do `createAdminHandler`. |
+| `API-AC-08` | Suítes `.db.test.js` faltantes (`audit`, `categories`, `dicas`, `images`), `schema-sources.test.js`, `Audit Dependencies` no `test-coverage.yml` e `validateMercadoPagoEnv` **já concluídos**. | Restavam incluir `proxy.js` em `collectCoverageFrom` e calibrar o threshold de `lib/auth/` em `jest.config.js`, recalibrar os gabaritos de `scripts/bench/` e documentar o ciclo (`ADR-0047`, `CHANGELOG.md`, `ARQUITETURA_SITE_PRIVADO.md`). |
+
+### 7.2 Execução, recalibração e validação
+
+Todos os deltas remanescentes identificados acima foram executados em sequência incremental (`API-AC-01 → 04 → 03 → 05 → 06 → 07 → 08`), com registro arquitetural no [ADR-0047](adr/0047-api-hardening-auth-refresh-uploads-rate-limit-and-cors.md), atualização de `docs/ARQUITETURA_SITE_PRIVADO.md`, recalibração das âncoras em `scripts/bench/` (`tests/unit/scripts/bench-ground-truth.test.js` verde com `14/14` asserções) e ampliação das suítes unitárias e de integração.
+
+- **Correção complementar de runtime em `29/11/2026` (`PA-01`–`PA-03`):**
+  - Ao rodar `npm run dev`, a migração de `res.send(imageBuffer)` para `return res.status(...).end(...)` em `pages/api/placeholder-image.js` disparava o aviso `API handler should not return a value, received object.` no `api-resolver.js` do Next.js (porque `ServerResponse.prototype.end()` devolve `this` no runtime real, enquanto `node-mocks-http` retornava `undefined`).
+  - Removidos os `5` retornos de `res.status(...).end(...)` em `pages/api/placeholder-image.js` (mantendo `res.end(...)` seguido de `return;`), adicionada asserção estilo `ServerResponse` real (`buildNodeLikeRes()`, `resolves.toBeUndefined()` e `sendCalls === 0`) em `tests/integration/api/placeholder-image.test.js`, criada a guarda estática [`tests/unit/tests-hygiene/api-handler-return.test.js`](../tests/unit/tests-hygiene/api-handler-return.test.js) proibindo `return res...end/write/redirect(` em `pages/api/`, `lib/api/` e `lib/auth/`, e validado contra o `apiResolver` real em modo dev (`0` avisos) + `npm run test:coverage` (`250` aprovadas, `12` `.db` puladas localmente, cobertura global `95,93%` L).
+
+- **Status consolidado do plano (`28–29/11/2026`):** **todas as `8` ações (`API-AC-01` a `API-AC-08`) e a correção `PA-01`–`PA-03` estão encerradas no código, nos testes e na documentação sincronizada (`docs/ARQUITETURA_SITE_{PUBLICO,PRIVADO}.md`, `docs/PROJECT_{pages,lib,raiz,scripts,tests}.md`, `CHANGELOG.md` e `README.md`)**, ressalvando-se apenas a confirmação física em PostgreSQL real no workflow de CI `test-db-coverage.yml` (`ADR-0039`) para as consultas SQL alteradas em `lib/auth/auth.js` e `pages/api/admin/stats.js` (uma vez que o sandbox local não possui runtime Docker/PostgreSQL em execução).
+

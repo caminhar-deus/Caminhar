@@ -102,6 +102,23 @@ export function validateGoogleEnv(env = process.env) {
   return warnings;
 }
 
+/**
+ * Valida variáveis de segurança operacional para produção.
+ */
+export function validateSecurityEnv(env = process.env) {
+  const warnings = [];
+  const nodeEnv = String(env.NODE_ENV || '').trim();
+  const disableRateLimit = String(env.DISABLE_RATE_LIMIT || '').trim().toLowerCase();
+
+  if (nodeEnv === 'production' && disableRateLimit === 'true') {
+    warnings.push(
+      'DISABLE_RATE_LIMIT=true está definido com NODE_ENV=production; o bypass é ignorado em produção, mas essa variável não deve permanecer configurada.'
+    );
+  }
+
+  return warnings;
+}
+
 const REQUIRED_VARS = [
   'DATABASE_URL', // Necessário para conexão com PostgreSQL
   'JWT_SECRET'    // Necessário para segurança da autenticação
@@ -145,6 +162,10 @@ export function checkEnv(env = process.env) {
 
   for (const mpWarning of validateMercadoPagoEnv(env)) {
     console.warn('\x1b[33m%s\x1b[0m', `⚠️  Aviso: ${mpWarning}`);
+  }
+
+  for (const secWarning of validateSecurityEnv(env)) {
+    console.warn('\x1b[33m%s\x1b[0m', `⚠️  Aviso: ${secWarning}`);
   }
 
   console.log('\x1b[32m%s\x1b[0m', '✅ Ambiente validado com sucesso.\n');

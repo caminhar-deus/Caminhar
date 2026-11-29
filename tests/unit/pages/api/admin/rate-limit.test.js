@@ -18,12 +18,10 @@ const mockRedisInstance = {
   srem: jest.fn()
 };
 
-jest.mock('@upstash/redis', () => ({
-  Redis: function() { return mockRedisInstance; }
-}));
+let mockActiveRedisInstance = mockRedisInstance;
 
 jest.mock('../../../../../lib/infra/redis.js', () => ({
-  getRedisInstance: jest.fn(),
+  getRedisInstance: jest.fn(() => mockActiveRedisInstance),
   redisGet: jest.fn(),
   redisSet: jest.fn(),
   redisDel: jest.fn(),
@@ -31,6 +29,15 @@ jest.mock('../../../../../lib/infra/redis.js', () => ({
   redisIncr: jest.fn(),
   redisExpire: jest.fn(),
   redisFlushdb: jest.fn(),
+}));
+
+jest.mock('../../../../../lib/domain/audit.js', () => ({
+  logActivity: jest.fn().mockResolvedValue(true),
+}));
+
+jest.mock('../../../../../lib/cache/cache.js', () => ({
+  checkRateLimit: jest.fn().mockResolvedValue(false),
+  invalidateCache: jest.fn(),
 }));
 
 jest.mock('../../../../../lib/auth/auth.js', () => ({
@@ -46,6 +53,10 @@ describe('API - Admin - Rate Limit', () => {
 
   beforeEach(() => {
     jest.resetModules();
+    jest.clearAllMocks();
+    mockActiveRedisInstance = mockRedisInstance;
+    mockRedisInstance.smembers.mockResolvedValue([]);
+    mockRedisScan.mockResolvedValue(['0', []]);
     process.env = { ...originalEnv };
     process.env.UPSTASH_REDIS_REST_URL = 'http://fake-redis';
     process.env.UPSTASH_REDIS_REST_TOKEN = 'fake-token';
@@ -58,7 +69,7 @@ describe('API - Admin - Rate Limit', () => {
   const getHandler = () => require('../../../../../pages/api/admin/rate-limit.js').default;
 
   it('deve retornar 501 se o Redis não estiver configurado', async () => {
-    delete process.env.UPSTASH_REDIS_REST_URL;
+    mockActiveRedisInstance = null;
     const handler = getHandler();
     const { req, res } = createMocks({ method: 'GET' });
     await handler(req, res);

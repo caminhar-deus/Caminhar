@@ -71,12 +71,27 @@ testPublicGetEndpoint(handler, {
       expect(res._getJSONData()).toEqual({ error: 'Bad Request', message: 'Parâmetros de paginação inválidos' });
     });
 
-    it('deve retornar 400 se o parâmetro search exceder 200 caracteres', async () => {
+    it('deve retornar 400 se o parâmetro search exceder 200 caracteres ou vier como array', async () => {
       const { req, res } = cm({ method: 'GET', query: { search: 'a'.repeat(201) } });
       await h(req, res);
 
       expect(res._getStatusCode()).toBe(400);
       expect(res._getJSONData()).toEqual({ error: 'Bad Request', message: 'Parâmetros inválidos.' });
+
+      const arraySearch = cm({ method: 'GET', query: { search: ['a', 'b'] } });
+      await h(arraySearch.req, arraySearch.res);
+      expect(arraySearch.res._getStatusCode()).toBe(400);
+
+      const arrayPage = cm({ method: 'GET', query: { page: ['1', '2'] } });
+      await h(arrayPage.req, arrayPage.res);
+      expect(arrayPage.res._getStatusCode()).toBe(400);
+    });
+
+    it('deve enviar header Allow: [GET] em respostas 405', async () => {
+      const { req, res } = cm({ method: 'POST' });
+      await h(req, res);
+      expect(res._getStatusCode()).toBe(405);
+      expect(res._getHeaders().allow).toEqual(['GET']);
     });
 
     it('deve retornar 500 em caso de erro interno no servidor ou banco de dados', async () => {
