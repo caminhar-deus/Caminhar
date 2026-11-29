@@ -116,7 +116,7 @@ A pasta `/hooks` contém **12 arquivos** que implementam custom hooks React e se
 
 **Funcionalidades:**
 - **Configuração (`ApiFetchOptions`):** Aceita `url`, `options` (opções do fetch nativo), `deps` (dependências extras), `transform` (função de transformação), `initialData` (valor inicial), `staleTime` (cache em ms), `onError` (callback).
-- **Estabilização de options:** Usa `optionsRef` (`useRef`) e um estado `optionsKey` (contador) que é incrementado via `useEffect` quando o conteúdo serializado de `options` muda. Isso evita que o `fetchData` seja recriado a cada render por mudanças de referência em `options`.
+- **Estabilização de options:** Usa `optionsRef` e `lastSerializedOptionsRef` (`useRef`), atualizando `optionsRef.current` sincronamente apenas quando `JSON.stringify(options)` muda — evitando recriação desnecessária de `fetchData` por troca de referência e eliminando o render/fetch duplo que ocorria antes com `useState`/`useEffect`.
 - **`fetchData()`:** Função memoizada via `useCallback` que:
   - Verifica `navigator.onLine` antes de executar o fetch. Se off-line, define erro "Sem conexão com a internet", chama `onError` e interrompe (early return).
   - Executa `fetch(url, options)`.
@@ -127,7 +127,7 @@ A pasta `/hooks` contém **12 arquivos** que implementam custom hooks React e se
   - Aplica `transform` se fornecida.
   - Retorna `{ data, loading, error, requestId, refetch, setData }`.
 - **Reconexão automática:** Registra listener para evento `'online'` no `window`. Se o erro atual for de conectividade (mensagem contém "Sem conexão"), dispara `fetchData()` automaticamente ao restabelecer a conexão. O listener é removido no cleanup do `useEffect` e possui proteção SSR (`typeof window`).
-- **Cache simples (`staleTime`):** Se configurado, compara o timestamp do último fetch com o tempo decorrido. Se estiver dentro do período fresco, pula a requisição e mantém os dados em cache.
+- **Cache simples por chave (`staleTime`):** Se configurado, compara a chave completa da requisição (`${url || ''}::${serializedOptions}` em `lastFetchedKeyRef`) e o timestamp do último fetch bem-sucedido (`lastFetchRef`). Só pula a requisição quando a **mesma URL e mesmas options** estão dentro do período fresco (invalidando eventuais requisições anteriores em voo via `requestSeqRef`); mudanças de URL/filtros/página/options ou falhas sempre disparam novo fetch.
 - **`setData`:** Função exposta para definir dados manualmente (útil para atualizações otimistas fora do hook).
 - **Documentação:** O JSDoc do hook inclui a tag `@note Hook compartilhado entre componentes públicos e administrativos — uso não se limita ao admin.`, explicitando que o hook não é exclusivo da área administrativa.
 
