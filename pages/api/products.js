@@ -2,6 +2,7 @@ import { logActivity } from '../../lib/domain/audit';
 import { getAuthToken, verifyToken } from '../../lib/auth/auth';
 import { checkRateLimit, invalidateCache, getOrSetCache } from '../../lib/cache/cache';
 import { getPaginatedProducts, getAllProducts, createProduct, updateProduct, deleteProduct, normalizePrice, getProductCategories } from '../../lib/domain/products.js';
+import { normalizeProductCategory } from '../../lib/api/utils.js';
 import { updateRecords } from '../../lib/crud/crud.js';
 import { paginate } from '../../lib/api/pagination.js';
 import { getClientIP, INVALID_PAGINATION_MESSAGE, INVALID_PARAMS_MESSAGE, parsePositiveInt } from '../../lib/api/helpers.js';
@@ -47,8 +48,15 @@ const productFieldSchemas = {
   // aplica o default "geral" do domínio (como o doc §4.5 promete) e o update
   // pula o campo em vez de gravar string vazia no banco (a facet de
   // categorias da vitrine listaria um bucket vazio).
-  category: z.string().trim().optional()
-    .transform((value) => (value && value.length > 0 ? value : undefined)),
+  category: z.preprocess(
+    (value) => {
+      if (value === undefined || value === null) return undefined;
+      if (typeof value !== 'string') return value;
+      const normalized = normalizeProductCategory(value);
+      return normalized.length > 0 ? normalized : undefined;
+    },
+    z.string().max(100, 'Categoria deve ter no máximo 100 caracteres').optional()
+  ),
   link: z.string().trim().min(1, 'Link do marketplace é obrigatório').url('URL inválida'),
   published: z.boolean().optional(),
 };
@@ -84,12 +92,13 @@ async function handlePublicGet(req, res) {
       return res.status(400).json({ error: 'Bad Request', message: INVALID_PARAMS_MESSAGE });
     }
     const search = req.query.search || '';
-    const category = req.query.category || '';
+    const rawCategory = req.query.category || '';
     const minPriceParsed = parsePriceFilter(req.query.minPrice);
     const maxPriceParsed = parsePriceFilter(req.query.maxPrice);
-    if (search.length > 200 || category.length > 200 || !minPriceParsed.valid || !maxPriceParsed.valid) {
+    if (search.length > 200 || rawCategory.length > 200 || !minPriceParsed.valid || !maxPriceParsed.valid) {
       return res.status(400).json({ error: 'Bad Request', message: INVALID_PARAMS_MESSAGE });
     }
+    const category = normalizeProductCategory(rawCategory);
 
     // Extrai filtros opcionais da query string
     const filters = {
@@ -100,8 +109,8 @@ async function handlePublicGet(req, res) {
       ...(modality ? { modality } : {}),
     };
 
-    // Inclui filtros, modalidade E sort na cache key para evitar resultados incorretos em cache hits
-    const cacheKey = `products:public:${page}:${limit}:${sort}:${filters.search}:${filters.minPrice}:${filters.maxPrice}:${filters.category}:${modality || 'all'}`;
+    // Inclui filtros, modalidade E sort na cache key com encode e normalização de caixa da categoria
+    const cacheKey = `products:public:${page}:${limit}:${sort}:${encodeURIComponent(filters.search)}:${filters.minPrice}:${filters.maxPrice}:${encodeURIComponent(filters.category.toLowerCase())}:${modality || 'all'}`;
 
     // Rate limit ANTES do cache — garante proteção mesmo em cache hits
     const ip = getClientIP(req);

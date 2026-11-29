@@ -300,4 +300,30 @@ describeIf('Produtos — Integração com PostgreSQL Real', () => {
     const countResult = await tx.query("SELECT COUNT(*) FROM products WHERE name LIKE 'Produto%'");
     expect(parseInt(countResult.rows[0].count, 10)).toBe(1);
   });
+
+  it('deve deduplicar categorias publicadas sem diferenciar caixa/espaços e filtrar por LOWER(BTRIM(category)) em ambas modalidades', async () => {
+    await insertTestProduct({ name: 'Bíblia A', price: '89.90', category: 'Livros', published: true });
+    await insertTestProduct({ name: 'Bíblia B', price: '79.90', category: ' livros ', published: true });
+    await insertTestProduct({ name: 'Terço Interno', price: '39.90', category: 'Terços', published: true });
+    await insertTestProduct({ name: 'Só Espaços', price: '19.90', category: '   ', published: true });
+    await insertTestProduct({ name: 'Rascunho', price: '29.90', category: 'Oculta', published: false });
+
+    const facet = await tx.query(
+      `SELECT DISTINCT ON (LOWER(BTRIM(category))) BTRIM(category) AS category
+       FROM products
+       WHERE published = true AND category IS NOT NULL AND BTRIM(category) <> ''
+       ORDER BY LOWER(BTRIM(category)) ASC, BTRIM(category) ASC`
+    );
+    const categories = facet.rows.map((r) => r.category);
+    expect(categories).toHaveLength(2);
+    expect(categories.map((c) => c.toLowerCase())).toEqual(['livros', 'terços']);
+
+    const filtered = await tx.query(
+      `SELECT name FROM products
+       WHERE published = true AND LOWER(BTRIM(category)) = LOWER(BTRIM($1))
+       ORDER BY id ASC`,
+      ['livros']
+    );
+    expect(filtered.rows.map((r) => r.name)).toEqual(['Bíblia A', 'Bíblia B']);
+  });
 });

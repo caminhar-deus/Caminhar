@@ -16,7 +16,6 @@ const SORT_OPTIONS = [
 ];
 
 export default function ProductList() {
-  const [currentPage, setCurrentPage] = useState(1);
   const [searchTerm, setSearchTerm] = useState('');
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
@@ -28,54 +27,72 @@ export default function ProductList() {
   const shouldScrollOnPageChange = useRef(false);
   const itemsPerPage = 12;
 
-  // Unifica filtros em um único objeto com um único debounce
-  // para evitar requisições desnecessárias ao backend
-  const filters = useMemo(
-    () => ({ search: searchTerm, minPrice, maxPrice, category, modality }),
-    [searchTerm, minPrice, maxPrice, category, modality]
+  // Debounce apenas nos campos digitáveis (busca e preço).
+  // Seletores discretos (Categoria, Modalidade e Ordenação) aplicam imediatamente.
+  const textFilters = useMemo(
+    () => ({ search: searchTerm, minPrice, maxPrice }),
+    [searchTerm, minPrice, maxPrice]
   );
-  const debouncedFilters = useDebounce(filters, 500);
+  const debouncedTextFilters = useDebounce(textFilters, 300);
 
-  // Reseta para página 1 quando os filtros debounced mudam
+  // Limpar um campo digitável (ex.: botão "×" ou "Limpar filtros") tem efeito imediato
+  const effectiveSearch = searchTerm === '' ? '' : debouncedTextFilters.search;
+  const effectiveMinPrice = minPrice === '' ? '' : debouncedTextFilters.minPrice;
+  const effectiveMaxPrice = maxPrice === '' ? '' : debouncedTextFilters.maxPrice;
+
+  // A página ativa fica vinculada aos filtros efetivos: qualquer mudança de
+  // filtro ou ordenação volta à página 1 no MESMO render (sem request extra em page > 1).
+  const filterKey = `${effectiveSearch}|${effectiveMinPrice}|${effectiveMaxPrice}|${category}|${modality}|${sortBy}`;
+  const [pageState, setPageState] = useState({ page: 1, filterKey: '|||||default' });
+  const currentPage = pageState.filterKey === filterKey ? pageState.page : 1;
+
   useEffect(() => {
     shouldScrollOnPageChange.current = false;
-    setCurrentPage(1);
-  }, [debouncedFilters]);
+  }, [filterKey]);
 
   // Verifica se há filtros ativos
   const hasActiveFilters = Boolean(
-    debouncedFilters.search
-    || debouncedFilters.minPrice
-    || debouncedFilters.maxPrice
-    || debouncedFilters.category
-    || debouncedFilters.modality
+    effectiveSearch
+    || effectiveMinPrice
+    || effectiveMaxPrice
+    || category
+    || modality
   );
 
   // Conta quantos filtros estão ativos
   const activeFilterCount = [
-    debouncedFilters.search,
-    debouncedFilters.minPrice,
-    debouncedFilters.maxPrice,
-    debouncedFilters.category,
-    debouncedFilters.modality,
+    effectiveSearch,
+    effectiveMinPrice,
+    effectiveMaxPrice,
+    category,
+    modality,
   ].filter(Boolean).length;
 
   const limparFiltros = () => {
+    shouldScrollOnPageChange.current = false;
     setSearchTerm('');
     setMinPrice('');
     setMaxPrice('');
     setCategory('');
     setModality('');
+    setPageState({ page: 1, filterKey: `|||||${sortBy}` });
   };
 
-  let url = `/api/products?page=${currentPage}&limit=${itemsPerPage}&public=true&sort=${sortBy}&search=${encodeURIComponent(debouncedFilters.search)}`;
-  if (debouncedFilters.minPrice) url += `&minPrice=${debouncedFilters.minPrice}`;
-  if (debouncedFilters.maxPrice) url += `&maxPrice=${debouncedFilters.maxPrice}`;
-  if (debouncedFilters.category) url += `&category=${encodeURIComponent(debouncedFilters.category)}`;
-  if (debouncedFilters.modality) url += `&modality=${encodeURIComponent(debouncedFilters.modality)}`;
+  const queryParams = new URLSearchParams({
+    page: String(currentPage),
+    limit: String(itemsPerPage),
+    public: 'true',
+    sort: sortBy,
+    search: effectiveSearch,
+  });
+  if (effectiveMinPrice) queryParams.set('minPrice', effectiveMinPrice);
+  if (effectiveMaxPrice) queryParams.set('maxPrice', effectiveMaxPrice);
+  if (category) queryParams.set('category', category);
+  if (modality) queryParams.set('modality', modality);
+  const url = `/api/products?${queryParams.toString()}`;
 
   const { data: responseData, loading, error } = useApiFetch(url, {
-    deps: [currentPage, debouncedFilters, sortBy],
+    deps: [currentPage, filterKey],
     staleTime: 5000,
     transform: (result) => {
       // A ordenação é do servidor (sort no endpoint público) — nada de
@@ -93,6 +110,13 @@ export default function ProductList() {
   const totalPages = responseData?.totalPages || 1;
   const totalItems = responseData?.total || 0;
   const categories = responseData?.categories || [];
+
+  // Preserva a categoria selecionada no <select> mesmo que o facet da API mude
+  // durante a navegação (evita o seletor exibir "Todas" com filtro ainda ativo).
+  const categoryOptions = useMemo(() => {
+    if (!category || categories.includes(category)) return categories;
+    return [category, ...categories];
+  }, [categories, category]);
 
   // Controla loading específico de paginação (troca de página)
   useEffect(() => {
@@ -116,14 +140,22 @@ export default function ProductList() {
     if (newPage === currentPage || newPage < 1 || newPage > totalPages) return;
     shouldScrollOnPageChange.current = true;
     setPageLoading(true);
-    setCurrentPage(newPage);
+    setPageState({ page: newPage, filterKey });
+  };
+
+  const handleCategoryChange = (e) => {
+    shouldScrollOnPageChange.current = false;
+    setCategory(e.target.value);
+  };
+
+  const handleModalityChange = (e) => {
+    shouldScrollOnPageChange.current = false;
+    setModality(e.target.value);
   };
 
   const handleSortChange = (e) => {
     shouldScrollOnPageChange.current = false;
     setSortBy(e.target.value);
-    // Trocar a ordenação sempre volta para a primeira página
-    setCurrentPage(1);
   };
 
   return (
@@ -192,7 +224,7 @@ export default function ProductList() {
           <select
             id="modality-filter-products"
             value={modality}
-            onChange={(e) => setModality(e.target.value)}
+            onChange={handleModalityChange}
             className={`${styles.sortSelect} ${pageLoading ? styles.sortSelectDisabled : ''}`}
             aria-label="Filtrar por modalidade"
             disabled={pageLoading}
@@ -204,18 +236,19 @@ export default function ProductList() {
         </div>
 
         {/* Seletor de categoria (facet da API) — antes da ordenação */}
-        {categories.length > 0 && (
+        {categoryOptions.length > 0 && (
           <div className={styles.sortWrapper}>
             <label htmlFor="category-filter-products" className={styles.sortLabel}>Categoria:</label>
             <select
               id="category-filter-products"
               value={category}
-              onChange={(e) => setCategory(e.target.value)}
+              onChange={handleCategoryChange}
               className={`${styles.sortSelect} ${pageLoading ? styles.sortSelectDisabled : ''}`}
+              aria-label="Filtrar por categoria"
               disabled={pageLoading}
             >
               <option value="">Todas</option>
-              {categories.map((cat) => (
+              {categoryOptions.map((cat) => (
                 <option key={cat} value={cat}>
                   {cat}
                 </option>
@@ -261,8 +294,8 @@ export default function ProductList() {
       {!loading && !error && products.length > 0 && (
         <div className={styles.searchInfo}>
           <span className={styles.resultCount}>
-            {debouncedFilters.search
-              ? `${totalItems} resultado${totalItems !== 1 ? 's' : ''} para "${debouncedFilters.search}"`
+            {effectiveSearch
+              ? `${totalItems} resultado${totalItems !== 1 ? 's' : ''} para "${effectiveSearch}"`
               : `Mostrando ${products.length} de ${totalItems} produto${totalItems !== 1 ? 's' : ''}`}
           </span>
         </div>

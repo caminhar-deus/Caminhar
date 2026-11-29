@@ -189,6 +189,24 @@ describe('Domain - Produtos (lib/domain/products.js)', () => {
         category: 'geral',
       }));
     });
+
+    it('deve normalizar espaços extras na categoria ao criar e atualizar produto', async () => {
+      query.mockResolvedValueOnce({ rows: [{ max_pos: 0 }] });
+      createRecord.mockResolvedValueOnce({ id: 15 });
+
+      await createProduct({ name: 'Bíblia', price: 50, category: '  Livros   Católicos  ' });
+      expect(createRecord).toHaveBeenCalledWith('products', expect.objectContaining({
+        category: 'Livros Católicos',
+      }));
+
+      updateRecords.mockResolvedValueOnce([{ id: 15, category: 'Terços Artesanais' }]);
+      await updateProduct(15, { category: '  Terços   Artesanais ' });
+      expect(updateRecords).toHaveBeenCalledWith(
+        'products',
+        expect.objectContaining({ category: 'Terços Artesanais' }),
+        { id: 15 }
+      );
+    });
   });
 
   describe('updateProduct()', () => {

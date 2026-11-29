@@ -260,4 +260,29 @@ describe('Componente Front-End - AdminProducts', () => {
       unsubscribe();
     }
   });
+
+  it('mapItemToFormData e validationSchema: normaliza category null para string vazia e valida limite de 100 caracteres', () => {
+    render(<AdminProducts />);
+
+    const mapped = passedProps.mapItemToFormData({
+      id: 10,
+      name: 'Bíblia',
+      price: 89.9,
+      image_url: 'https://img.jpg',
+      link: 'https://loja.com/biblia',
+      category: null,
+    });
+    expect(mapped.category).toBe('');
+    expect(mapped.price).toBe('R$ 89,90');
+
+    const ok = passedProps.validationSchema.safeParse(mapped);
+    expect(ok.success).toBe(true);
+
+    const tooLong = passedProps.validationSchema.safeParse({
+      ...mapped,
+      category: 'c'.repeat(101),
+    });
+    expect(tooLong.success).toBe(false);
+    expect(tooLong.error.flatten().fieldErrors.category[0]).toContain('100 caracteres');
+  });
 });

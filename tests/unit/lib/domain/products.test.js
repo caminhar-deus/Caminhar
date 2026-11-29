@@ -202,23 +202,38 @@ describe('Domínio - Products (lib/domain/products.js)', () => {
   });
 
   describe('getProductCategories e campos de modalidade/frete/ordenação', () => {
-    it('deve retornar as categorias distintas dos produtos publicados', async () => {
-      query.mockResolvedValueOnce({ rows: [{ category: 'livros' }, { category: 'terços' }] });
+    it('deve retornar as categorias distintas dos produtos publicados deduplicadas sem diferenciar caixa/espaços', async () => {
+      query.mockResolvedValueOnce({ rows: [{ category: 'Livros' }, { category: 'Terços' }] });
       const categories = await getProductCategories();
-      expect(categories).toEqual(['livros', 'terços']);
+      expect(categories).toEqual(['Livros', 'Terços']);
+      expect(query).toHaveBeenCalledWith(
+        expect.stringContaining('SELECT DISTINCT ON (LOWER(BTRIM(category))) BTRIM(category) AS category')
+      );
+      expect(query).toHaveBeenCalledWith(
+        expect.stringContaining("BTRIM(category) <> ''")
+      );
     });
 
-    it('deve filtrar por category e modality em getPaginatedProducts', async () => {
+    it('deve filtrar por category (case-insensitive e com trim) e modality em getPaginatedProducts', async () => {
       query
         .mockResolvedValueOnce({ rows: [{ count: '1' }] })
         .mockResolvedValueOnce({ rows: [{ id: 10, name: 'Terço Interno', price: '50.00' }] });
 
-      await getPaginatedProducts(1, 12, { category: 'terços', modality: 'internal' }, 'price_desc');
+      await getPaginatedProducts(1, 12, { category: '  terços  ', modality: 'internal' }, 'price_desc');
       const sql = query.mock.calls[0][0];
-      expect(sql).toContain('category = $1');
+      expect(sql).toContain('LOWER(BTRIM(category)) = LOWER(BTRIM($1))');
       expect(sql).toContain('modality = $2');
       expect(query.mock.calls[0][1]).toEqual(['terços', 'internal', 12, 0]);
       expect(query.mock.calls[1][0]).toContain('ORDER BY price DESC, id DESC');
+    });
+
+    it('deve ignorar category composta apenas por espaços em getPaginatedProducts', async () => {
+      query
+        .mockResolvedValueOnce({ rows: [{ count: '2' }] })
+        .mockResolvedValueOnce({ rows: [] });
+
+      await getPaginatedProducts(1, 12, { category: '   ' });
+      expect(query.mock.calls[0][0]).not.toContain('category');
     });
 
     it('deve propagar campos completos em createProduct e updateProduct (modality, stock, shipping_type, shipping_cost, published)', async () => {

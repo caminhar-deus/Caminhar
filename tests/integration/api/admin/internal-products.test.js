@@ -257,6 +257,46 @@ describe('API Admin - Produtos Internos (/api/admin/internal-products)', () => {
         })
       );
     });
+
+    it('deve normalizar espaços múltiplos na categoria e rejeitar categoria acima de 100 caracteres (400)', async () => {
+      createProduct.mockResolvedValueOnce({
+        id: 17,
+        name: 'Terço Artesanal',
+        price: 35,
+        image_url: 'https://exemplo.com/terco.jpg',
+        category: 'Terços Artesanais',
+        modality: 'internal',
+      });
+
+      const { req: okReq, res: okRes } = createMocks({
+        method: 'POST',
+        body: {
+          name: 'Terço Artesanal',
+          price: 35,
+          image_url: 'https://exemplo.com/terco.jpg',
+          category: '  Terços   Artesanais  ',
+        },
+      });
+
+      await handler(okReq, okRes);
+      expect(okRes._getStatusCode()).toBe(201);
+      expect(createProduct).toHaveBeenCalledWith(
+        expect.objectContaining({ category: 'Terços Artesanais', modality: 'internal' })
+      );
+
+      const { req: longReq, res: longRes } = createMocks({
+        method: 'POST',
+        body: {
+          name: 'Terço Artesanal',
+          price: 35,
+          image_url: 'https://exemplo.com/terco.jpg',
+          category: 'x'.repeat(101),
+        },
+      });
+      await handler(longReq, longRes);
+      expect(longRes._getStatusCode()).toBe(400);
+      expect(JSON.parse(longRes._getData()).errors.category[0]).toContain('100 caracteres');
+    });
   });
 
   describe('PUT - Atualização e Reordenação', () => {

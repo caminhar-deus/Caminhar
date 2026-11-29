@@ -462,6 +462,7 @@ pages/api/admin/integrity.js → scripts/backup.js
 pages/api/admin/internal-products.js → lib/api/adminCrudHandler.js
 pages/api/admin/internal-products.js → lib/api/helpers.js
 pages/api/admin/internal-products.js → lib/api/pagination.js
+pages/api/admin/internal-products.js → lib/api/utils.js
 pages/api/admin/internal-products.js → lib/cache/cache.js
 pages/api/admin/internal-products.js → lib/crud/crud.js
 pages/api/admin/internal-products.js → lib/domain/audit.js
@@ -576,6 +577,7 @@ pages/api/posts.js → lib/infra/logger.js
 pages/api/products.js → lib/api/helpers.js
 pages/api/products.js → lib/api/pagination.js
 pages/api/products.js → lib/api/permissions.js
+pages/api/products.js → lib/api/utils.js
 pages/api/products.js → lib/auth/auth.js
 pages/api/products.js → lib/cache/cache.js
 pages/api/products.js → lib/crud/crud.js
@@ -1163,6 +1165,8 @@ tests/unit/components/Features/Music/MusicGallery.test.js → components/Feature
 tests/unit/components/Features/Music/MusicGallery.test.js → tests/helpers/index.js
 tests/unit/components/Features/Products/ProductCard.test.js → components/Features/Products/ProductCard.js
 tests/unit/components/Features/Products/ProductCard.test.js → tests/helpers/index.js
+tests/unit/components/Features/Products/ProductList.category.test.js → components/Features/Products/ProductList.js
+tests/unit/components/Features/Products/ProductList.category.test.js → tests/helpers/index.js
 tests/unit/components/Features/Products/ProductList.test.js → components/Features/Products/ProductList.js
 tests/unit/components/Features/Products/ProductList.test.js → tests/helpers/index.js
 tests/unit/components/Features/Testimonials/index.test.js → components/Features/Testimonials/index.js

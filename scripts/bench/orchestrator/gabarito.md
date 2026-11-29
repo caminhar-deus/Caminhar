@@ -38,7 +38,7 @@ quando a âncora mudou — o número velho deixa de pontuar antes de virar erro.
 > **Recalibrado de novo em 28/11/2026**: após o Ciclo 2 de endurecimento das APIs (`API-AC-01` a
 > `API-AC-07`), as âncoras no código foram atualizadas para `lib/api/adminCrudHandler.js:311`,
 > `pages/api/upload-image.js:232`, `pages/api/settings.js:145,192`, `pages/api/cleanup-test-data.js:49`,
-> `pages/api/products.js` (`requireAuth` em `:167`, usos em `:417,423,428,433`), `pages/api/auth/check.js`
+> `pages/api/products.js` (`requireAuth` em `:176`, usos em `:426,432,437,442`), `pages/api/auth/check.js`
 > (`:68`, `:77`), `pages/api/status.js` (`:28`, `:35`, `:40`), `pages/api/uploads/[...path].js`
 > (`:171-176`, `:188`) e `next.config.js` (`:78`, `:102-107`, `:108-113`).
 
@@ -60,7 +60,7 @@ quando a âncora mudou — o número velho deixa de pontuar antes de virar erro.
 | Admin via factory | 19 | `lib/api/adminCrudHandler.js:311` (`withAuth(handler)`), alcançado por `createAdminHandler` em cada rota |
 | `withAuth` direto | 2 | `pages/api/cleanup-test-data.js:49`, `pages/api/upload-image.js:232` |
 | `withAuth` parcial | 1 | `pages/api/settings.js` — GET público, POST (`:145`) e PUT (`:192`) com `withAuth` |
-| Autenticação manual | 4 | `pages/api/auth/check.js` (`:68`,`:77`), `pages/api/products.js` (`requireAuth` em `:167`, usado em `:417,423,428,433`), `pages/api/status.js` (`:35`,`:40` — só o diagnóstico; `?mode=health` em `:28` é público), `pages/api/settings.js` |
+| Autenticação manual | 4 | `pages/api/auth/check.js` (`:68`,`:77`), `pages/api/products.js` (`requireAuth` em `:176`, usado em `:426,432,437,442`), `pages/api/status.js` (`:35`,`:40` — só o diagnóstico; `?mode=health` em `:28` é público), `pages/api/settings.js` |
 
 As **19** admin via factory são todas as **18** de `pages/api/admin/` mais
 `pages/api/ip-diagnostico.js:186`. As rotas `admin/internal-products.js` e `admin/orders.js`

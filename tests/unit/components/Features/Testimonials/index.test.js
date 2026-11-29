@@ -126,4 +126,41 @@ describe('Componentes Features - Testimonials', () => {
     unmount();
     expect(removeEventListenerSpy.mock.calls.some(call => call[0] === 'resize')).toBe(true);
   });
+
+  it('deve buscar a página 2 ao paginar em menos de 60 segundos (regressão staleTime por URL)', async () => {
+    global.fetch
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          success: true,
+          data: [{ id: 1, name: 'Autor P1', content: 'Dica da Página 1' }],
+          pagination: { page: 1, limit: 6, total: 7, totalPages: 2 },
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          success: true,
+          data: [{ id: 7, name: 'Autor P2', content: 'Dica da Página 2' }],
+          pagination: { page: 2, limit: 6, total: 7, totalPages: 2 },
+        }),
+      });
+
+    render(<Testimonials />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/"Dica da Página 1"/)).toBeInTheDocument();
+      expect(screen.getByLabelText('Próxima página')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByLabelText('Próxima página'));
+
+    await waitFor(() => {
+      expect(screen.getByText(/"Dica da Página 2"/)).toBeInTheDocument();
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/dicas?page=1&limit=6', expect.any(Object));
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/dicas?page=2&limit=6', expect.any(Object));
+  });
 });

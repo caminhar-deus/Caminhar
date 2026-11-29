@@ -338,4 +338,118 @@ describe('Hook - useApiFetch (requestId e retry de 503)', () => {
       }
     });
   });
+
+  describe('staleTime por chave de requisição', () => {
+    it('deve sempre disparar novo fetch quando a URL muda dentro do staleTime (ex.: troca de categoria < 5s)', async () => {
+      fetchMock
+        .mockResolvedValueOnce(makeResponse({ status: 200, body: { data: ['todos'] } }))
+        .mockResolvedValueOnce(makeResponse({ status: 200, body: { data: ['terços'] } }))
+        .mockResolvedValueOnce(makeResponse({ status: 200, body: { data: ['livros'] } }))
+        .mockResolvedValueOnce(makeResponse({ status: 200, body: { data: ['todos-de-novo'] } }));
+
+      const { result, rerender } = renderHook(
+        ({ url }) => useApiFetch(url, { staleTime: 5000 }),
+        { initialProps: { url: '/api/products?public=true&category=' } }
+      );
+
+      await waitFor(() => expect(result.current.data).toEqual({ data: ['todos'] }));
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      // Troca imediata (< 5s): precisa disparar novo fetch
+      rerender({ url: '/api/products?public=true&category=ter%C3%A7os' });
+      await waitFor(() => expect(result.current.data).toEqual({ data: ['terços'] }));
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+
+      // Nova troca imediata (< 5s): precisa disparar novo fetch
+      rerender({ url: '/api/products?public=true&category=livros' });
+      await waitFor(() => expect(result.current.data).toEqual({ data: ['livros'] }));
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+
+      // Voltar para URL inicial dentro dos 5s também precisa disparar novo fetch
+      rerender({ url: '/api/products?public=true&category=' });
+      await waitFor(() => expect(result.current.data).toEqual({ data: ['todos-de-novo'] }));
+      expect(fetchMock).toHaveBeenCalledTimes(4);
+    });
+
+    it('deve pular o fetch quando a MESMA URL e options re-disparam dentro do staleTime', async () => {
+      fetchMock.mockResolvedValueOnce(makeResponse({ status: 200, body: { data: ['fresco'] } }));
+
+      const { result, rerender } = renderHook(
+        ({ dep }) => useApiFetch('/api/products?public=true', { deps: [dep], staleTime: 5000 }),
+        { initialProps: { dep: 1 } }
+      );
+
+      await waitFor(() => expect(result.current.data).toEqual({ data: ['fresco'] }));
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      // Mesma URL + mesmas options dentro de 5s -> mantém cache fresco sem novo fetch
+      rerender({ dep: 2 });
+      await waitFor(() => expect(result.current.loading).toBe(false));
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(result.current.data).toEqual({ data: ['fresco'] });
+    });
+
+    it('deve disparar novo fetch dentro do staleTime quando options mudam ou após falha anterior', async () => {
+      const onError = jest.fn();
+      fetchMock
+        .mockResolvedValueOnce(makeResponse({ status: 200, body: { data: ['v1'] } }))
+        .mockResolvedValueOnce(makeResponse({ status: 500, body: { message: 'Falhou' } }))
+        .mockResolvedValueOnce(makeResponse({ status: 200, body: { data: ['v2'] } }));
+
+      const { result, rerender } = renderHook(
+        ({ headers, dep }) => useApiFetch('/api/products?public=true', {
+          options: { headers },
+          deps: [dep],
+          staleTime: 5000,
+          onError,
+        }),
+        { initialProps: { headers: { 'X-Test': '1' }, dep: 1 } }
+      );
+
+      await waitFor(() => expect(result.current.data).toEqual({ data: ['v1'] }));
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      // Mudança de options dentro do staleTime deve buscar novamente (aqui falha com 500)
+      rerender({ headers: { 'X-Test': '2' }, dep: 1 });
+      await waitFor(() => expect(result.current.error).toBe('Falhou'));
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+
+      // Após erro, re-tentar a mesma chave dentro do staleTime não pode pular o fetch
+      rerender({ headers: { 'X-Test': '2' }, dep: 2 });
+      await waitFor(() => expect(result.current.data).toEqual({ data: ['v2'] }));
+      expect(result.current.error).toBeNull();
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+    });
+
+    it('não deve deixar requisição anterior em voo sobrescrever estado quando retorna para URL anterior em < staleTime', async () => {
+      let resolveSlow;
+      fetchMock
+        .mockResolvedValueOnce(makeResponse({ status: 200, body: { data: ['A'] } }))
+        .mockImplementationOnce(() => new Promise((resolve) => { resolveSlow = resolve; }))
+        .mockResolvedValueOnce(makeResponse({ status: 200, body: { data: ['A-atual'] } }));
+
+      const { result, rerender } = renderHook(
+        ({ url }) => useApiFetch(url, { staleTime: 5000 }),
+        { initialProps: { url: '/api/products?category=A' } }
+      );
+
+      await waitFor(() => expect(result.current.data).toEqual({ data: ['A'] }));
+
+      // Dispara B (fica pendente em voo)
+      rerender({ url: '/api/products?category=B' });
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+
+      // Volta para A antes de B terminar
+      rerender({ url: '/api/products?category=A' });
+      await waitFor(() => expect(result.current.data).toEqual({ data: ['A-atual'] }));
+
+      // B atrasada resolve por último e deve ser ignorada
+      await act(async () => {
+        resolveSlow(makeResponse({ status: 200, body: { data: ['B-atrasada'] } }));
+        await Promise.resolve();
+      });
+
+      expect(result.current.data).toEqual({ data: ['A-atual'] });
+    });
+  });
 });

@@ -49,7 +49,7 @@ import handler from '../../../pages/api/products.js';
 import { getPaginatedProducts, getAllProducts, createProduct, updateProduct, deleteProduct, getProductCategories } from '../../../lib/domain/products.js';
 import { updateRecords } from '../../../lib/crud/crud.js';
 import { getAuthToken, verifyToken } from '../../../lib/auth/auth.js';
-import { checkRateLimit, invalidateCache } from '../../../lib/cache/cache.js';
+import { checkRateLimit, invalidateCache, getOrSetCache } from '../../../lib/cache/cache.js';
 import { logActivity } from '../../../lib/domain/audit.js';
 import { query } from '../../../lib/infra/db.js';
 
@@ -778,6 +778,82 @@ describe('API Pública/Admin - Produtos (/api/products)', () => {
       await handler(method405.req, method405.res);
       expect(method405.res._getStatusCode()).toBe(405);
       expect(method405.res._getHeaders().allow).toEqual(['GET', 'POST', 'PUT', 'DELETE']);
+    });
+
+    it('deve normalizar category no GET público, usar cacheKey segura/case-insensitive e validar limite de 100 chars no POST/PUT', async () => {
+      getOrSetCache.mockClear();
+      getPaginatedProducts
+        .mockResolvedValueOnce({ data: [], pagination: { total: 0 } })
+        .mockResolvedValueOnce({ data: [], pagination: { total: 0 } });
+
+      const reqUpper = createMocks({
+        method: 'GET',
+        query: { public: 'true', category: '  Terços: Especiais  ' },
+      });
+      await handler(reqUpper.req, reqUpper.res);
+      expect(reqUpper.res._getStatusCode()).toBe(200);
+      expect(getPaginatedProducts).toHaveBeenCalledWith(
+        1,
+        10,
+        { search: '', minPrice: '', maxPrice: '', category: 'Terços: Especiais' },
+        'default'
+      );
+
+      const reqLower = createMocks({
+        method: 'GET',
+        query: { public: 'true', category: 'terços: especiais' },
+      });
+      await handler(reqLower.req, reqLower.res);
+      expect(reqLower.res._getStatusCode()).toBe(200);
+
+      // Mesma cacheKey normalizada (case-insensitive) e com ':' encodado
+      const key1 = getOrSetCache.mock.calls[0][0];
+      const key2 = getOrSetCache.mock.calls[1][0];
+      expect(key1).toBe(key2);
+      expect(key1).toContain(encodeURIComponent('terços: especiais'));
+
+      // POST/PUT: normaliza espaços internos, tolera null e rejeita > 100 caracteres
+      getAuthToken.mockReturnValue('valid-token');
+      verifyToken.mockReturnValue({ username: 'admin', role: 'admin' });
+      query.mockResolvedValue({ rows: [{ permissions: '["Gestão de Produtos"]' }] });
+
+      createProduct.mockResolvedValueOnce({ id: 50, name: 'Terço' });
+      const postNormalized = createMocks({
+        method: 'POST',
+        body: {
+          name: 'Terço',
+          price: '39,90',
+          image_url: 'https://img.jpg',
+          link: 'https://loja.com/terco',
+          category: '  Terços   Artesanais  ',
+        },
+      });
+      await handler(postNormalized.req, postNormalized.res);
+      expect(postNormalized.res._getStatusCode()).toBe(201);
+      expect(createProduct).toHaveBeenCalledWith(expect.objectContaining({ category: 'Terços Artesanais' }));
+
+      const postTooLong = createMocks({
+        method: 'POST',
+        body: {
+          name: 'Terço',
+          price: '39,90',
+          image_url: 'https://img.jpg',
+          link: 'https://loja.com/terco',
+          category: 'a'.repeat(101),
+        },
+      });
+      await handler(postTooLong.req, postTooLong.res);
+      expect(postTooLong.res._getStatusCode()).toBe(400);
+      expect(postTooLong.res._getJSONData().errors.category[0]).toContain('100 caracteres');
+
+      updateProduct.mockResolvedValueOnce({ id: 50, name: 'Terço Editado' });
+      const putNullCategory = createMocks({
+        method: 'PUT',
+        body: { id: 50, name: 'Terço Editado', category: null },
+      });
+      await handler(putNullCategory.req, putNullCategory.res);
+      expect(putNullCategory.res._getStatusCode()).toBe(200);
+      expect(updateProduct.mock.calls.at(-1)[1].category).toBeUndefined();
     });
   });
 });

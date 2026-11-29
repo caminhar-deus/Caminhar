@@ -1076,4 +1076,54 @@ describe('Componente Front-End - AdminSales', () => {
       expect(String(global.fetch.mock.calls.at(-1)[0])).not.toContain('search=Maria');
     });
   });
+
+  it('Produtos Internos: converte category null para string vazia ao editar e exibe hint de categoria', async () => {
+    global.fetch.mockImplementation(async (url) => {
+      if (String(url).includes('/api/admin/internal-products')) {
+        return {
+          ok: true,
+          json: async () => ({
+            data: [
+              {
+                id: 99,
+                name: 'Terço Artesanal',
+                price: 49.9,
+                stock: 5,
+                shipping_type: 'free',
+                shipping_cost: 0,
+                image_url: 'https://img.com/terco.jpg',
+                category: null,
+                published: true,
+              },
+            ],
+            pagination: { page: 1, totalPages: 1, total: 1 },
+          }),
+        };
+      }
+      return {
+        ok: true,
+        json: async () => ({
+          data: [],
+          pagination: { page: 1, totalPages: 1, total: 0 },
+        }),
+      };
+    });
+
+    render(<AdminSales initialSubTab="internal-products" />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Terço Artesanal')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Editar' }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText('Usada pelo filtro de categoria da vitrine. Sem categoria, o produto fica em "geral".')
+      ).toBeInTheDocument();
+    });
+
+    const categoryInput = screen.getByLabelText(/Categoria/i);
+    expect(categoryInput).toHaveValue('');
+  });
 });

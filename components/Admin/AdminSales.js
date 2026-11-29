@@ -66,7 +66,7 @@ const internalProductSchema = z.object({
     (value) => (value === '' || value === undefined || value === null ? 0 : normalizePrice(value) ?? 0),
     z.number().min(0, 'Custo de frete não pode ser negativo')
   ),
-  category: z.string().optional(),
+  category: z.string().trim().max(100, 'Categoria deve ter no máximo 100 caracteres').optional(),
   published: z.boolean().optional(),
 });
 
@@ -134,6 +134,7 @@ const internalProductFields = [
     component: TextField,
     label: 'Categoria',
     placeholder: 'Ex: geral, livros, terços',
+    hint: 'Usada pelo filtro de categoria da vitrine. Sem categoria, o produto fica em "geral".',
     gridColumn: 'span 2',
   },
   {
@@ -896,6 +897,7 @@ export default function AdminSales({ readOnly = false, initialSubTab = 'orders' 
           itemsPerPage={10}
           mapItemToFormData={(item) => ({
             ...item,
+            category: item.category ?? '',
             price:
               item.price !== null && item.price !== undefined && item.price !== ''
                 ? `R$ ${Number(item.price).toFixed(2).replace('.', ',')}`

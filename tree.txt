@@ -1895,6 +1895,7 @@
 │       │   │   │   └── MusicGallery.test.js
 │       │   │   ├── Products
 │       │   │   │   ├── ProductCard.test.js
+│       │   │   │   ├── ProductList.category.test.js
 │       │   │   │   └── ProductList.test.js
 │       │   │   ├── Testimonials
 │       │   │   │   └── index.test.js
@@ -2086,6 +2087,7 @@
 │   ├── hero-image-7bbe6c61-f987-4bf8-8fd1-323b64866f7e.webp
 │   ├── hero-image-92be74dc-8a4f-4015-9b25-89ba9a7cb7cc.webp
 │   ├── hero-image-c56bdc10-2a0e-4ed7-a1c2-186ae5b7ad23.webp
+│   ├── post-image-02107457-4df4-4c73-83cc-448b1eb7b23f.png
 │   ├── post-image-1676f90c-ea50-4930-978d-3c35cf0f4138.png
 │   ├── post-image-255714e9-57d2-46f8-8a97-b8e02b170861.png
 │   ├── post-image-30e1fee4-bb39-4a82-9fcb-af4de5fb01a7.png
@@ -2097,4 +2099,4 @@
     ├── reorder.js
     └── resolve-next.js
 
-301 directories, 1797 files
+301 directories, 1799 files

@@ -79,8 +79,8 @@ export const useApiFetch = (url, config = {}) => {
   // componentes públicos) e o `requestId` não pode ser embutido nele sem mudar o
   // tipo. Este valor acompanha o erro atual e é quem leva o ID até a UI.
   const [requestId, setRequestId] = useState(null);
-  const [optionsKey, setOptionsKey] = useState(0);
   const lastFetchRef = useRef(0);
+  const lastFetchedKeyRef = useRef(null);
   const optionsRef = useRef(options);
   const isMountedRef = useRef(true);
   const requestSeqRef = useRef(0);
@@ -92,25 +92,33 @@ export const useApiFetch = (url, config = {}) => {
     };
   }, []);
 
-  // Estabiliza a referência de options: só atualiza quando o conteúdo serializado mudar
+  // Estabiliza a referência de options pelo conteúdo serializado sem disparar
+  // render/fetch extra via useState + useEffect.
   const serializedOptions = JSON.stringify(options);
-  useEffect(() => {
-    if (optionsRef.current !== options) {
-      optionsRef.current = options;
-      setOptionsKey((prev) => prev + 1);
-    }
-  }, [serializedOptions]);
+  const lastSerializedOptionsRef = useRef(serializedOptions);
+  if (lastSerializedOptionsRef.current !== serializedOptions) {
+    lastSerializedOptionsRef.current = serializedOptions;
+    optionsRef.current = options;
+  }
+
+  // Chave única de frescor (URL + options): staleTime só reaproveita dados da
+  // MESMA requisição, nunca de filtros/páginas/parâmetros diferentes.
+  const requestKey = `${url || ''}::${serializedOptions}`;
 
   const fetchData = useCallback(async () => {
     const seq = ++requestSeqRef.current;
     const isCurrent = () => isMountedRef.current && seq === requestSeqRef.current;
 
     if (!url || String(url).trim() === '') {
+      lastFetchedKeyRef.current = null;
+      lastFetchRef.current = 0;
       setLoading(false);
       return;
     }
 
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      lastFetchedKeyRef.current = null;
+      lastFetchRef.current = 0;
       setRequestId(null);
       setError('Sem conexão com a internet');
       setLoading(false);
@@ -118,6 +126,11 @@ export const useApiFetch = (url, config = {}) => {
         onError(new Error('Sem conexão com a internet'));
       }
       return;
+    }
+
+    if (lastFetchedKeyRef.current !== requestKey) {
+      lastFetchedKeyRef.current = null;
+      lastFetchRef.current = 0;
     }
 
     setLoading(true);
@@ -184,9 +197,12 @@ export const useApiFetch = (url, config = {}) => {
       }
 
       setData(result);
+      lastFetchedKeyRef.current = requestKey;
       lastFetchRef.current = Date.now();
     } catch (err) {
       if (!isCurrent()) return;
+      lastFetchedKeyRef.current = null;
+      lastFetchRef.current = 0;
       const errorMessage = err.message || 'Erro desconhecido ao buscar dados';
       // `error` continua STRING (contrato dos componentes públicos). O ID de
       // correlação, se o `Error` trouxer, vai para um estado próprio — é o
@@ -202,7 +218,7 @@ export const useApiFetch = (url, config = {}) => {
         setLoading(false);
       }
     }
-  }, [url, optionsKey, ...deps]);
+  }, [url, requestKey, ...deps]);
 
   useEffect(() => {
     const handleOnline = () => {
@@ -215,9 +231,14 @@ export const useApiFetch = (url, config = {}) => {
       window.addEventListener('online', handleOnline);
     }
 
-    if (staleTime && lastFetchRef.current > 0) {
+    if (
+      staleTime &&
+      lastFetchRef.current > 0 &&
+      lastFetchedKeyRef.current === requestKey
+    ) {
       const elapsed = Date.now() - lastFetchRef.current;
       if (elapsed < staleTime) {
+        requestSeqRef.current += 1;
         setLoading(false);
         return;
       }
@@ -229,7 +250,7 @@ export const useApiFetch = (url, config = {}) => {
         window.removeEventListener('online', handleOnline);
       }
     };
-  }, [fetchData, staleTime]);
+  }, [fetchData, staleTime, requestKey]);
 
   return { data, loading, error, requestId, refetch: fetchData, setData };
 };

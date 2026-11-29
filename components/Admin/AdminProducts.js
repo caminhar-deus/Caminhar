@@ -28,7 +28,7 @@ const productSchema = z.object({
   link: z.string().min(1, 'Link do marketplace é obrigatório').url('URL inválida'),
   // Paridade com a API: opcional; string vazia é aceita aqui e o servidor
   // aplica o default "geral" (o campo sempre existe no formulário).
-  category: z.string().optional(),
+  category: z.string().trim().max(100, 'Categoria deve ter no máximo 100 caracteres').optional(),
   published: z.boolean().optional()
 });
 
@@ -195,6 +195,7 @@ export default function AdminProducts() {
       // o schema normaliza de volta para número.
       mapItemToFormData={(item) => ({
         ...item,
+        category: item.category ?? '',
         price:
           item.price !== null && item.price !== undefined && item.price !== ''
             ? `R$ ${Number(item.price).toFixed(2).replace('.', ',')}`

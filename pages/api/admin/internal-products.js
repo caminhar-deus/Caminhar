@@ -11,6 +11,7 @@ import {
   deleteProduct,
   normalizePrice,
 } from '../../../lib/domain/products.js';
+import { normalizeProductCategory } from '../../../lib/api/utils.js';
 import { updateRecords } from '../../../lib/crud/crud.js';
 
 const SALES_PERMISSION = 'Gestão de Vendas';
@@ -24,11 +25,15 @@ const internalProductFieldSchemas = {
     .refine((value) => value !== null, 'Valor inválido — use um preço como 89,90')
     .refine((value) => value !== 0, 'Valor deve ser maior que zero'),
   image_url: z.string().trim().min(1, 'Ao menos uma imagem é obrigatória'),
-  category: z
-    .string()
-    .trim()
-    .optional()
-    .transform((value) => (value && value.length > 0 ? value : undefined)),
+  category: z.preprocess(
+    (value) => {
+      if (value === undefined || value === null) return undefined;
+      if (typeof value !== 'string') return value;
+      const normalized = normalizeProductCategory(value);
+      return normalized.length > 0 ? normalized : undefined;
+    },
+    z.string().max(100, 'Categoria deve ter no máximo 100 caracteres').optional()
+  ),
   stock: z
     .union([z.number(), z.string()])
     .optional()
