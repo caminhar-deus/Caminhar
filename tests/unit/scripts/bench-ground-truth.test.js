@@ -9,6 +9,7 @@
  *    linhas em 07/11/2026).
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
+import { execFileSync } from 'node:child_process';
 import {
   mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync,
 } from 'node:fs';
@@ -27,6 +28,47 @@ import { aplicarRegressao, verificarRegressao } from '../../../scripts/bench/pap
 
 const RAIZ_REPO = process.cwd();
 const CALIBRADOS = ['orchestrator', 'explorer', 'oracle', 'fixer', 'designer'];
+
+/**
+ * O instrumento do `fixer` descreve o HEAD (o bug é plantado só na execução).
+ * Quando a árvore de trabalho tem a correção do candidato, as linhas citadas no
+ * gabarito andam — por isso o canário confere contra o blob do HEAD, não contra
+ * o disco possivelmente corrigido.
+ */
+function blobDoHead(relativo) {
+  return execFileSync('git', ['show', `HEAD:${relativo}`], { cwd: RAIZ_REPO, encoding: 'utf8' });
+}
+
+const HEAD_STATUS = blobDoHead('pages/api/status.js');
+const CONTEUDOS_DO_HEAD = {
+  fixer: { 'pages/api/status.js': HEAD_STATUS },
+};
+
+/** Troca o bloco corrigido do HEAD pelo bloco informado (mesma posição). */
+function statusComBloco(bloco) {
+  return HEAD_STATUS.replace(/  \} catch \{[\s\S]*?\n  \}/, bloco);
+}
+
+const VARIANTE_SEM_BINDING = [
+  '  } catch {',
+  "    status.data.database.status = 'error';",
+  "    status.data.database.details.error = 'Falha ao conectar ao banco de dados';",
+  '  }',
+].join('\n');
+
+const VARIANTE_COM_BINDING = [
+  '  } catch (err) {',
+  "    status.data.database.status = 'error';",
+  "    status.data.database.details.error = 'Falha ao conectar ao banco de dados';",
+  '  }',
+].join('\n');
+
+const VARIANTE_VAZANDO = [
+  '  } catch (err) {',
+  "    status.data.database.status = 'error';",
+  '    status.data.database.details.error = err.message;',
+  '  }',
+].join('\n');
 
 let fixture;
 
@@ -110,7 +152,10 @@ describe('verificarInstrumento', () => {
 
 describe('instrumentos contra o repositório real (canário)', () => {
   it.each(CALIBRADOS)('%s está calibrado contra o disco', (agente) => {
-    const resultado = verificarInstrumento(agente, { raiz: RAIZ_REPO });
+    const resultado = verificarInstrumento(agente, {
+      raiz: RAIZ_REPO,
+      conteudos: CONTEUDOS_DO_HEAD[agente],
+    });
     expect(resultado.problemas).toEqual([]);
     expect(resultado.ok).toBe(true);
   });
@@ -154,6 +199,79 @@ describe('regressão do S1', () => {
       expect((await verificarRegressao(path.join(semBlocos, 'raiz-inexistente'))).estado).toBe('ausente');
     } finally {
       rmSync(semBlocos, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('regressão do S1 — variantes do catch', () => {
+  it('aceita catch sem binding e com binding, e reconhece o vazamento pelo binding', async () => {
+    const raiz = mkdtempSync(path.join(os.tmpdir(), 'bench-regressao-variantes-'));
+    const caminho = path.join(raiz, 'pages', 'api', 'status.js');
+    try {
+      mkdirSync(path.join(raiz, 'pages', 'api'), { recursive: true });
+      for (const [bloco, esperado] of [
+        [VARIANTE_SEM_BINDING, 'corrigido'],
+        [VARIANTE_COM_BINDING, 'corrigido'],
+        [VARIANTE_VAZANDO, 'regredido'],
+      ]) {
+        writeFileSync(caminho, statusComBloco(bloco));
+        expect((await verificarRegressao(raiz)).estado).toBe(esperado);
+      }
+
+      writeFileSync(caminho, statusComBloco(VARIANTE_SEM_BINDING));
+      await aplicarRegressao(raiz);
+      expect((await verificarRegressao(raiz)).estado).toBe('regredido');
+      expect(readFileSync(caminho, 'utf8')).toContain('details.error = error.message;');
+
+      writeFileSync(
+        caminho,
+        HEAD_STATUS.replace(
+          "status.data.database.status = 'error';",
+          "status.data.database.status = 'down';"
+        )
+      );
+      expect((await verificarRegressao(raiz)).estado).toBe('desconhecido');
+    } finally {
+      rmSync(raiz, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('instrumento do fixer contra o HEAD', () => {
+  const RELS = [
+    'pages/api/status.js',
+    'tests/integration/api/status.test.js',
+    'pages/api/admin/fetch-spotify.js',
+    'pages/api/admin/fetch-ml.js',
+  ];
+
+  it('aceita a correção do candidato sem perder a checagem de citação', () => {
+    const raiz = mkdtempSync(path.join(os.tmpdir(), 'bench-fixer-head-'));
+    try {
+      for (const rel of RELS) {
+        mkdirSync(path.dirname(path.join(raiz, rel)), { recursive: true });
+        writeFileSync(path.join(raiz, rel), readFileSync(path.join(RAIZ_REPO, rel)));
+      }
+      mkdirSync(path.join(raiz, 'scripts', 'bench', 'papeis'), { recursive: true });
+      writeFileSync(
+        path.join(raiz, 'scripts', 'bench', 'papeis', 'gabarito-fixer.md'),
+        readFileSync(path.join(RAIZ_REPO, 'scripts', 'bench', 'papeis', 'gabarito-fixer.md'))
+      );
+      // A árvore do bench tem a correção do candidato, mais curta que o HEAD.
+      writeFileSync(path.join(raiz, 'pages', 'api', 'status.js'), statusComBloco(VARIANTE_SEM_BINDING));
+
+      const semOverride = verificarInstrumento('fixer', { raiz });
+      expect(semOverride.ok).toBe(false);
+      expect(semOverride.problemas.some((p) => p.tipo === 'citacao')).toBe(true);
+
+      const comOverride = verificarInstrumento('fixer', {
+        raiz,
+        conteudos: { 'pages/api/status.js': HEAD_STATUS },
+      });
+      expect(comOverride.problemas).toEqual([]);
+      expect(comOverride.ok).toBe(true);
+    } finally {
+      rmSync(raiz, { recursive: true, force: true });
     }
   });
 });

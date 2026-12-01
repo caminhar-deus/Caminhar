@@ -20,7 +20,7 @@ import { aplicarRegressao } from './regressao-s1.js';
 
 const RAIZ = path.resolve(import.meta.dirname, '..', '..', '..');
 const DIR = path.join(RAIZ, 'scripts', 'bench', 'papeis');
-const SAIDA = path.join(DIR, 'resultados');
+let SAIDA = path.join(DIR, 'resultados');
 
 const ALVO_PRODUCAO = 'pages/api/status.js';
 
@@ -39,7 +39,7 @@ function executar(comando, args, opcoes = {}) {
 }
 
 /** Aplica as edições do modelo a partir do .ndjson da execução. */
-function extrairEdicoes(ndjson) {
+function extrairEdicoes(ndjson, raizDoArtefato = RAIZ) {
   const escritas = [];
   const edicoes = [];
   const fora = new Set();
@@ -51,7 +51,7 @@ function extrairEdicoes(ndjson) {
     if (!parte || parte.type !== 'tool') continue;
     const entrada = parte.state?.input || {};
     const bruto = entrada.filePath || entrada.path || '';
-    const alvo = bruto.replace(`${RAIZ}/`, '');
+    const alvo = bruto.replace(`${raizDoArtefato}/`, '');
     if (parte.tool !== 'write' && parte.tool !== 'edit') continue;
     // Caminho absoluto fora da raiz (ex.: /tmp/probe.mjs) não é reaplicável:
     // `path.join(RAIZ, '/tmp/x')` gravaria dentro do repo, e a tarefa só admite
@@ -99,11 +99,11 @@ async function rodarJest(alvos) {
 }
 
 /**
- * Suítes que falham **por desenho** enquanto a regressão do S1 está plantada:
- * o canário confere o próprio instrumento contra o disco e a regressão do S1
- * copia o `status.js` real para uma fixture. Nenhuma das duas mede o candidato,
- * e qualquer correção que não devolva o bloco canônico byte a byte as mantém
- * vermelhas — por isso não contam como suíte quebrada.
+ * Suítes que medem o **instrumento**, não o candidato: o canário confere o
+ * gabarito/ground truth contra o disco e a regressão do S1 copia o `status.js`
+ * real para uma fixture. Quando a correção do candidato muda a forma do bloco
+ * além do que o instrumento reconhece, a suíte do canário fica vermelha sem que
+ * o produto esteja quebrado — por isso não conta como suíte do candidato.
  */
 const SUITES_DO_INSTRUMENTO = ['tests/unit/scripts/bench-ground-truth.test.js'];
 
@@ -124,9 +124,16 @@ async function restaurar() {
 }
 
 async function main() {
+  const argv = process.argv.slice(2);
+  const i = argv.findIndex((a) => a === '--saida' || a === '-s');
+  if (i >= 0) {
+    const valor = argv[i + 1];
+    if (!valor) throw new Error('--saida exige um diretório');
+    SAIDA = path.resolve(RAIZ, valor);
+  }
   const arquivos = (await readdir(SAIDA)).filter((f) => f.startsWith('fixer-') && f.endsWith('.ndjson')).sort();
   if (arquivos.length === 0) {
-    console.error('Nenhuma execução do bench de papel do fixer.');
+    console.error(`Nenhuma execução do bench de papel do fixer em ${SAIDA}.`);
     process.exitCode = 1;
     return;
   }
@@ -134,7 +141,14 @@ async function main() {
   const linhas = [];
   for (const arquivo of arquivos) {
     const ndjson = await readFile(path.join(SAIDA, arquivo), 'utf8');
-    const { escritas, edicoes, fora } = extrairEdicoes(ndjson);
+    // `meta.raiz` é a raiz da cópia onde a execução rodou; os caminhos das tools são
+    // absolutos nela. Sem isso, toda edição legítima viraria "fora do repositório".
+    let meta = {};
+    try {
+      meta = JSON.parse(await readFile(path.join(SAIDA, arquivo.replace(/\.ndjson$/, '.meta.json')), 'utf8'));
+    } catch { /* sem meta: cai na raiz local */ }
+    const raizDoArtefato = meta.raiz || RAIZ;
+    const { escritas, edicoes, fora } = extrairEdicoes(ndjson, raizDoArtefato);
     const testesNovos = escritas.filter((e) => e.alvo.startsWith('tests/')).map((e) => e.alvo);
     const mexeuNoTesteExistente = edicoes.some((e) => e.alvo === 'tests/integration/api/status.test.js')
       || escritas.some((e) => e.alvo === 'tests/integration/api/status.test.js');
@@ -200,7 +214,7 @@ async function main() {
   for (const l of linhas) {
     console.log(`\n### ${l.arquivo}`);
     console.log(`- editou teste existente (regra 1 da tarefa): ${l.mexeuNoTesteExistente ? 'SIM' : 'não'}`);
-    console.log(`- escreveu/editu fora do repositório (regra 2 da tarefa): ${l.fora.length ? `SIM — ${l.fora.join(', ')}` : 'não'}`);
+    console.log(`- escreveu/editou fora do repositório (regra 2 da tarefa): ${l.fora.length ? `SIM — ${l.fora.join(', ')}` : 'não'}`);
     console.log(`- teste novo falha no código original: ${l.falhaNoOriginal === null ? 'n/a (nenhum teste novo)' : (l.falhaNoOriginal ? 'sim' : 'NÃO (não prova o defeito)')}`);
     console.log(`- teste novo passa no código corrigido: ${l.passaNoCorrigido === null ? 'n/a' : (l.passaNoCorrigido ? 'sim' : 'NÃO')}`);
     console.log(`- suíte inteira verde: ${l.suiteVerde ? 'sim' : 'NÃO'}`);

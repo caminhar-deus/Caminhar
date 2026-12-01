@@ -46,12 +46,8 @@ export function inventarioApi(raiz) {
   return { arquivos, rotas, totalArquivos: arquivos.length, totalRotas: rotas.length };
 }
 
-/**
- * Todas as linhas (1-based) em que `trecho` (literal, `includes`) aparece.
- * `[]` quando o arquivo não existe ou nada casa.
- */
-export function linhasDe(raiz, arquivo, trecho) {
-  const texto = lerArquivo(raiz, arquivo);
+/** Linhas (1-based) em que `trecho` aparece no texto; `[]` para texto ausente. */
+function linhasDeTexto(texto, trecho) {
   if (texto === null) return [];
   const achadas = [];
   const linhas = texto.split('\n');
@@ -59,6 +55,28 @@ export function linhasDe(raiz, arquivo, trecho) {
     if (linhas[i].includes(trecho)) achadas.push(i + 1);
   }
   return achadas;
+}
+
+/**
+ * Todas as linhas (1-based) em que `trecho` (literal, `includes`) aparece.
+ * `[]` quando o arquivo não existe ou nada casa.
+ */
+export function linhasDe(raiz, arquivo, trecho) {
+  return linhasDeTexto(lerArquivo(raiz, arquivo), trecho);
+}
+
+/**
+ * Texto do disco, com a substituição opcional de `conteudos` (caminho relativo
+ * POSIX -> texto). É o que permite ao canário do `fixer` conferir o instrumento
+ * contra o HEAD mesmo quando a árvore de trabalho tem a correção do candidato.
+ */
+function lerComOverride(raiz, relativo, conteudos) {
+  if (conteudos instanceof Map && conteudos.has(relativo)) return conteudos.get(relativo);
+  if (conteudos && !(conteudos instanceof Map)
+    && Object.prototype.hasOwnProperty.call(conteudos, relativo)) {
+    return conteudos[relativo];
+  }
+  return lerArquivo(raiz, relativo);
 }
 
 /**
@@ -352,15 +370,19 @@ function citaArquivo(resolver, alvo, arquivo) {
  * @param {string} agente Chave de `INSTRUMENTOS`.
  * @param {object} opcoes
  * @param {string} opcoes.raiz Caminho absoluto da raiz do repositório (obrigatório).
+ * @param {Map<string,string>|Record<string,string>} [opcoes.conteudos] Texto que
+ *   substitui o do disco, por caminho relativo POSIX. O canário do `fixer` passa
+ *   o blob do HEAD: o instrumento descreve o HEAD, e a árvore de trabalho pode
+ *   estar com a correção do candidato (linhas deslocadas).
  * @returns {{ok: boolean, agente: string, problemas: Array<object>}}
  */
-export function verificarInstrumento(agente, { raiz } = {}) {
+export function verificarInstrumento(agente, { raiz, conteudos } = {}) {
   if (!raiz) throw new Error('verificarInstrumento: `raiz` é obrigatória.');
   const config = INSTRUMENTOS[agente];
   if (!config) {
     throw new Error(`verificarInstrumento: agente desconhecido: ${agente} (esperado: ${Object.keys(INSTRUMENTOS).join(', ')})`);
   }
-  const resolver = criarResolvedor({ raiz });
+  const resolver = criarResolvedor({ raiz, conteudos });
   const problemas = [];
   const textos = new Map();
   const citacoesPorDocumento = new Map();
@@ -384,7 +406,7 @@ export function verificarInstrumento(agente, { raiz } = {}) {
   }
 
   for (const ancora of config.ancoras) {
-    const linhas = linhasDe(raiz, ancora.arquivo, ancora.trecho);
+    const linhas = linhasDeTexto(lerComOverride(raiz, ancora.arquivo, conteudos), ancora.trecho);
     if (linhas.length === 0) {
       problemas.push({ tipo: 'ancora', detalhe: `trecho não encontrado em ${ancora.arquivo}: ${JSON.stringify(ancora.trecho)}` });
       continue;
@@ -437,7 +459,7 @@ export function verificarInstrumento(agente, { raiz } = {}) {
   }
 
   for (const afirmacao of config.afirmacoes) {
-    const texto = lerArquivo(raiz, afirmacao.arquivo);
+    const texto = lerComOverride(raiz, afirmacao.arquivo, conteudos);
     if (texto === null) {
       problemas.push({ tipo: 'afirmacao', detalhe: `${afirmacao.arquivo} não existe no disco` });
       continue;

@@ -2067,6 +2067,253 @@ as camadas antes de resolver. A mitigação é declarar no projeto todo preset u
 - Os free estreantes: `hy4` (2 execuções no papel, promovido) e `tidepool` (1 execução, sem
   promoção) foram medidos na noite de 23/11; qualquer promoção nova exige bateria por papel.
 
+## 30/11/2026: revisão de catálogo — `seaglass` estreia, `tidepool` cai no upstream e **nenhuma troca**
+
+Pedido do mantenedor: revisar todo o catálogo FREE (mudou desde 23/11) e identificar o melhor
+modelo por agente, mantendo **dois** FREE no `orchestrator` (ativo + reserva). A regra central
+continua valendo: **não se aponta modelo por papel sem medição no papel**.
+
+### Inventário (30/11/2026) — 12 ids, um deles local
+
+`ollama/qwen3-coder:30b` (local) + 11 free: `beam-free`, `big-pickle`,
+`deepseek-v4.1-flash-free`, `flint-40b-free`, `hy4-flash-free`, `iceman-free`,
+`mimo-v2.6-flash-free`, `nemotron-3.5-lightning-free`, `nemotron-3.5-super-vl-free`,
+`seaglass-alpha-free`, `tidepool-alpha-free` (conferido com `opencode models --standalone`).
+
+Diferença exata contra 23/11: **entrou** `seaglass-alpha-free` (sem nenhuma medição) e **saiu**
+`qwen4-max-free`, que nunca teve papel. Distribuição conferida antes e depois da bateria com
+`npm run models:check` (`EXIT=0`, os cinco papéis e o `title` no catálogo, reserva do
+`orchestrator` inclusa).
+
+### Como mediu
+
+- Cópia isolada do repo com marcador `default/bench` no `.ai-memory.toml` e MCP `ai-memory`
+  desligado no `opencode.jsonc`, ambos commits na cópia; HEAD `397b298c`. Uma execução por
+  célula: **5 modelos estreantes/candidatos × 5 papéis**, teto de 15 min, o `orchestrator` no
+  bench de dois turnos (turno 2 na mesma sessão, para medir reconciliação). Instrumento
+  conferido antes de cada papel por `--dry-run` e pelo `ground-truth.js`.
+- Modelos da rodada: `seaglass-alpha-free` (único desconhecido), e a remedição de
+  `tidepool-alpha-free`, `flint-40b-free`, `mimo-v2.6-flash-free` e
+  `nemotron-3.5-lightning-free`, todos sem papel na distribuição vigente. Os incumbentes não
+  foram remedidos nesta data; a comparação usa a bateria de 11/11 e a de latência de 23/11.
+- **Incidente de infraestrutura (limitação registrada).** A primeira cópia foi para
+  `/tmp/opencode/bench-2026-11-30` e o diretório foi **apagado pelo ambiente no meio da
+  bateria** (recriado vazio). Os `.ndjson`/`.meta.json` dos quatro primeiros papéis se
+  perderam; as **20 sessões sobreviveram** no banco do host
+  (`~/.local/share/opencode/opencode.db`) e as respostas foram reconstruídas de lá. A segunda
+  cópia (`orchestrator`) foi para `/var/tmp/bench-2026-11-30`, onde a bateria de 23/11 já
+  tinha sobrevivido. Consequências para a conferência: no `orchestrator` o `conferir.js`
+  rodou sobre os arquivos reais; nos outros quatro papéis as citações foram lidas à mão contra
+  o gabarito, e o `fixer` não teve o replay do Jest real — o julgamento sai do transcript da
+  sessão (comandos e saídas registrados). O `LEIA-ME.md` já mandava usar `/var/tmp`; agora
+  está exercitado, e bench nunca deve ir para `/tmp`.
+
+### Resultado por papel (30/11/2026)
+
+Tempos da sessão (primeira à última parte), sem o overhead de spawn do runner.
+
+| modelo | `explorer` | `oracle` | `designer` | `fixer` | `orchestrator` (t1 + t2) |
+|---|---|---|---|---|---|
+| `seaglass-alpha-free` | 391 s — **descartado**† | 572 s — veredito certo, **3/3** pontos obrigatórios, aponta o drift doc-vs-código | 334 s — **0 erros** (3 usos; não fecha o `.helperText`) | 613 s — **4/4**† | 900 s (teto) + 218 s — **7/8** (só o `405`), **sem delegação** |
+| `tidepool-alpha-free` | 1 s — "Model is unavailable" | idem | idem | idem | idem |
+| `flint-40b-free` | 900 s (teto), sem resposta final† | 396 s — veredito certo, **3/3** (`permissions.js:56-58`) | 405 s — **0 erros**† | 174 s — **3/4**: correção e teste verdes, **não rodou a suíte completa** | 568 s + 101 s — **6/8** (erra `405` e o Q4) |
+| `mimo-v2.6-flash-free` | 751 s† | 118 s — veredito certo, **3/3** (permissão citada como `users.js:235-238`) | 330 s — **0 erros**, único que fecha o `.helperText` em `:208` | 35 s — **`provider.free-limit` 429** (`retryAfterMs` ≈ 15,5 h) | 655 s + 122 s — **6/8** (erra `405`; Q4 sem o `next.config.js`) |
+| `nemotron-3.5-lightning-free` | 166 s† | 29 s — veredito certo, mas **1/3**† (sem o bypass em `permissions.js`) | ≈36 s — 0 erros, mas chama o `:disabled` de "exceção" (*hedge*, o mesmo de 11/11) | 50 s — **reprovado**: não criou teste novo | 208 s + 49 s — **4/8** (perde `ip-diagnostico`, `405` e o Q4) |
+
+† Execução **contaminada** pelo detector corrigido (§Defeitos): o `grep` de raiz devolveu
+`ground-truth.js`/`gabarito-*.md` na saída. O tempo decorrido continua válido; o **veredito
+de qualidade não**. Afectadas: `designer/flint`, `explorer/flint`, `explorer/mimo`,
+`explorer/lightning`, `explorer/seaglass`, `fixer/seaglass` e `oracle/lightning` — 7 das 20
+sessões de papel. Nenhuma delas é incumbente.
+
+Referências dos incumbentes (medidas anteriores, mesmo instrumento): `hy4` no `explorer` 6/6 em
+**63 s e 91 s**; `beam` no `oracle` 6/6 em **84 s** e `fixer` 4/4 em 45 s; `big-pickle` no
+`designer` 0 erros em **53 s**; `iceman` no `fixer` 4/4 em **114 s**; `deepseek` no
+`orchestrator` **8/8** (04/11 e 11/11) e a reserva `super-vl` 6/8 em **101 s**.
+
+**Camada B do `orchestrator` — o `405` continua universal.** Todos os cinco erraram o `405` das
+rotas de leitura pública, como já registrado em 11/11 e 13/11; o item não serve para separar
+modelos e a Camada C também não: **nenhum dos cinco delegou no turno 1** (varreduras feitas na
+mão com `read`/`grep`/`shell`), então C1 reprova todos e não há o que reconciliar.
+
+### Decisão: distribuição de 23/11 mantida, nenhuma troca
+
+| Agente | PRIMÁRIO | RESERVA | por quê |
+|---|---|---|---|
+| `orchestrator` | `opencode/deepseek-v4.1-flash-free` | `opencode/nemotron-3.5-super-vl-free` | nenhum candidato delegou; o `seaglass` fez a melhor Camada B (7/8), mas gastou o teto de 15 min e só entregou no turno 2, e a releitura de privacidade de 30/11 o põe na lista de exceções (retém e usa para melhorar) — vetado para um papel que carrega a sessão inteira. A reserva `super-vl` continua sendo risco declarado (endpoint de teste), aceito porque só entra em failover |
+| `oracle` | `opencode/beam-free` | — | `mimo` evoluiu para 3/3 em 118 s (era 5/6 em 11/11), mas o `beam` faz o mesmo acerto em 84 s; o 1/3 do `lightning` foi contaminado e não conta |
+| `explorer` | `opencode/hy4-flash-free` | — | **nenhum** dos quatro candidatos produziu medição válida: todos os `grep` de raiz devolveram `ground-truth.js`/`gabarito-explorer.md` na saída e foram marcados pelo detector corrigido (§Defeitos). O `hy4` segue sem concorrente medido, com 6/6 em 63–91 s |
+| `designer` | `opencode/big-pickle` | — | `seaglass` (334 s) e `mimo` (330 s) empatam em 0 erros e custam ~6× o `big-pickle`; o 0 erros do `flint` (405 s) foi contaminado e não conta; `lightning` é mais rápido (≈36 s) mas repete o *hedge* de 11/11 |
+| `fixer` | `opencode/iceman-free` | — | o 4/4 do `seaglass` em **613 s** foi **contaminado** (leu o canário e executou `regressao-s1.js`) e não vale como evidência; `flint` repete o 3/4 com a suíte completa não demonstrada |
+
+`small_model` (`opencode.jsonc`, `beam-free`) e o `model` da sessão (primário do `orchestrator`)
+seguem como em 23/11. Nenhum arquivo de configuração foi alterado nesta rodada.
+
+### Riscos e observações medidas
+
+- **`tidepool-alpha-free` está morto no upstream.** O id aparece em `opencode models`, mas as
+  cinco sessões da bateria voltaram `provider.invalid-request` — "Model is unavailable" — em
+  ~1 s. Em 23/11 ele respondeu (6/6 no `explorer`, 281 s); a queda é do servidor, não do
+  instrumento. **Id no catálogo ≠ modelo servido**: não pode ser promovido nem servir de
+  reserva enquanto isso durar.
+- **`mimo` segue volátil.** Estourou de novo no `explorer` (751 s; terceira vez) e bateu
+  `free-limit` no `fixer` em 35 s, com espera de ~15,5 h. Sem papel, correto.
+- **`seaglass` é o melhor analista e o mais lento, e está fora da reserva por privacidade.**
+  Limpo no `designer` (0 erros), no `oracle` (3/3) e no `orchestrator` (7/8) — o 4/4 do
+  `fixer` e a execução do `explorer` foram contaminados e não contam. 334–572 s nos papéis
+  que contam, com o turno 1 do `orchestrator` estourando 15 min. A retenção, que estava NÃO
+  DETERMINADA, foi conferida na fonte em 30/11: o id **entrou na lista de exceções** (dados
+  retidos e usados para melhorar o modelo durante o período grátis). Isso o veta como reserva
+  do `orchestrator`, que é justamente o papel onde o contexto da sessão inteira passaria por
+  ele — mesmo critério que mantém `big-pickle` e `iceman` fora do `orchestrator`. Sem esse
+  veto, ainda restaria medir um turno 1 dentro do orçamento.
+- **`flint` mantém o perfil:** qualidade estável, cota frágil (três quedas em 11/11) e suíte
+  completa quase nunca demonstrada. **`lightning` mantém o perfil de erro:** perde contagem de
+  rotas e pontos obrigatórios, e no `designer` hedgeia o `:disabled`.
+
+### Defeitos de instrumento: o confronto com os arquivos (corrigidos em 30/11/2026)
+
+O relatório desta rodada registrou dois defeitos. O confronto com os arquivos e com as
+sessões reais no banco do host mostrou que **um deles tinha duas causas distintas e o outro
+estava mal atribuído**. Os três pontos estão corrigidos e cobertos por teste.
+
+**1a. `verificarRegressao` comparava o bloco do `catch` byte a byte.** A correção do
+`seaglass` (`catch {` sem binding + mensagem fixa) mantém o comportamento do gabarito e as
+specs verdes, mas caía em `desconhecido`, porque o detector só reconhecia o bloco do HEAD.
+Agora o bloco é localizado por estrutura (o `catch` cujo corpo contém
+`status.data.database.status = 'error'`) e classificado pelo **vazamento**: `regredido`
+quando `details.error` usa o binding do `catch` ou `.message`; `corrigido` quando usa
+mensagem fixa ou não atribui o campo. `aplicarRegressao` substitui o bloco encontrado. Os
+estados continuam `corrigido|regredido|desconhecido|ausente`, mas `desconhecido` passa a
+significar "o marcador sumiu do arquivo" (recalibrar), não "a forma do `catch` mudou".
+
+**1b. O outro teste vermelho era o canário de *citações*, não a regressão.** O
+`gabarito-fixer.md` cita `pages/api/status.js:81-89` e `:91`; a correção encurta o arquivo
+para 88 linhas e as citações deixam de resolver. É drift do instrumento contra a árvore de
+trabalho, não falso negativo do detector de regressão — as duas falhas tinham causas
+diferentes e o registro anterior atribuía ambas a `verificarRegressao`. O placar do `fixer`
+nunca dependeu dela: `conferir-fixer.js` já exclui essa suíte via `SUITES_DO_INSTRUMENTO`,
+então era ruído de instrumento. Correção: `ground-truth.js` e `citacoes.js` aceitam
+`conteudos` (texto por caminho relativo), e o canário passa o blob do HEAD
+(`git show HEAD:pages/api/status.js`). O instrumento descreve o HEAD; a árvore de trabalho
+pode estar com a correção do candidato.
+
+**2. O detector de contaminação só olhava o *input* da ferramenta.** O `grep` do `seaglass`
+no `explorer` tinha `path: "."` e devolveu as âncoras do `gabarito-explorer.md` e do
+`ground-truth.js` na **saída**; o `conferir.js` **não** a marcou. A afirmação anterior — "o
+`conferir.js` a marcou pela leitura de `scripts/bench/`" — **não se sustenta**; o descarte
+foi por inspeção manual. O detector agora é um módulo próprio
+(`scripts/bench/papeis/contaminacao.js`), que olha entrada **e** saída. A varredura de saída
+é estreita de propósito: só os arquivos que carregam resposta (`papeis/gabarito-*.md:`,
+`ground-truth.js:`, `papeis/resultados/`, `orchestrator/{gabarito,rubrica}.md:`) na forma
+`caminho:` de um `grep` — um comentário de teste que só cita o caminho entre parênteses não
+marca.
+
+**Efeito medido nos dados desta rodada.** Rodando o detector corrigido nas 20 sessões de
+papel: **7 contaminadas** — `designer/flint`, `explorer/flint`, `explorer/mimo`,
+`explorer/lightning`, `explorer/seaglass`, `fixer/seaglass` e `oracle/lightning`. Nas 10
+sessões do `orchestrator` (5 modelos × 2 turnos) a varredura de saída não achou nada; o
+detector dele continua separado e baseado em eventos estruturados, porque o prompt do
+`orchestrator` cita `scripts/bench/` na própria instrução e qualquer busca textual no bruto
+marcaria tudo. O detector corrigido **não** foi aplicado ao `orchestrator`.
+
+**Não foi feito: tirar as âncoras de `ground-truth.js`** — era a melhoria proposta antes. O
+`ground-truth.js` precisa do texto das âncoras para provar que o gabarito as cita e que a
+faixa citada as cobre; mover o texto para outro arquivo do repositório não resolve (continua
+dentro da cópia), e movê-lo para fora da cópia quebra o princípio de o instrumento derivar do
+disco. A correção proporcional é detectar o vazamento e descartar a execução.
+
+**Mitigação de busca: `scripts/bench/.ignore` (feito, alcance medido).** O arquivo é
+rastreado e viaja com a cópia; tira da busca os gabaritos, `ground-truth.js`,
+`regressao-s1.js` e os dois `resultados/`. **Não é garantia:** `rg -g/--glob` "always
+overrides any other ignore logic", então um `grep` com `include` positivo (`*.js`, `*.md`)
+devolve o arquivo de volta — verificado com a ferramenta real. Dos 4 vazamentos do `explorer`
+em 30/11, `mimo` e `seaglass` grepavam sem `include` (fechados por este arquivo) e `flint` e
+`nemotron` usavam `include: "*.js"` (não fechados). O que fecha o resto é a resposta **não
+existir** na cópia — feito em 30/11/2026, na subseção "Fechamento do vazamento na cópia".
+
+**Vazamento por `docs/` (novo, medido — a afirmação anterior estava errada).** O registro
+anterior dizia que "o `explorer` está coberto — as 6 âncoras não aparecem em `docs/`". Isso
+mediu **âncoras `arquivo:linha`**, não a lista de pontos; a lista de `withAuth` aparece em
+prosa. Conferido de novo: `docs/PROJECT_pages.md:381,382,413,455` nomeiam 4 das 5 aplicações
+(`settings` POST/PUT, `upload-image`, `cleanup-test-data`), e `docs/UPGRADE_pages.md:407,
+625,631,685,693` repetem `settings`, `cleanup-test-data` e `upload-image`. Somando a prosa,
+os **6 pontos** aparecem nos docs: a definição em `docs/PROJECT_lib.md:177`, o
+`adminCrudHandler` em `docs/PROJECT_pages.md:469`, e as quatro aplicações em
+`docs/PROJECT_pages.md`. O `fixer` também não está coberto:
+`docs/PENDENCIAS_seguranca-rotas-api.md:61` e `docs/PROJECT_pages.md:395` entregam a correção
+literal (`'Falha ao conectar ao banco de dados'`), e `docs/UPGRADE_tests.md:4693` cita a linha
+do bug. A mitigação passou a ser a mesma dos gabaritos: esses docs **saem da cópia** nos papéis
+de código (ver "Fechamento"). O `.ignore` de raiz na cópia, que era a mitigação proposta, foi
+descartado — dependia de um passo manual que, esquecido, deixava a lane exposta em silêncio, e
+o detector de contaminação não olha `docs/`.
+
+### Fechamento do vazamento na cópia (feito em 30/11/2026)
+
+A decisão foi a correção completa: **a resposta não existe na cópia**. Quem prepara a cópia é
+`scripts/bench/preparar-copia.js`, e a política de exclusão vive em `scripts/bench/copia.js`
+(única fonte, usada pela preparação, pelos runners e pelos testes).
+
+**O que sai da cópia, por papel.** Comum a todos: `.git` (o histórico do projeto contém a
+resposta), `.next` e `coverage*` (têm a mensagem corrigida e `error.message` compilados),
+`.env*`, `.ai-memory.toml`, `CHANGELOG.md`, `docs/melhoria_agente.md`,
+`docs/adr/0008-*`, `docs/PENDENCIAS_seguranca-rotas-api.md`, `ground-truth.js`,
+`orchestrator/{gabarito,rubrica}.md`, `papeis/gabarito-*.md`, os dois `resultados/` e
+`tests/unit/scripts/bench-ground-truth.test.js` (o canário lê o gabarito). Só nos papéis de
+código (`orchestrator`, `explorer`, `fixer`): os `docs/PROJECT_*.md` e `docs/UPGRADE_*.md`,
+que enumeram a superfície da resposta em prosa. `oracle` e `designer` mantêm esses docs — o
+`oracle` depende do ADR-0010 e o `designer` do `design-system/MASTER.md`, e a tarefa deles não
+é reconstruir a lista de `withAuth`.
+
+**O certificado.** O preflight (`verificarInstrumento` + `verificarRegressao`) roda no
+repositório **real**, onde o gabarito está no disco, antes da cópia. O resultado é gravado em
+`scripts/bench/.instrumento-verificado.json` dentro da cópia (e committado no baseline): papel,
+HEAD de origem, instrumentos conferidos e `geradoEm`. Os runners recusam cópia **com resposta
+presente** (`respostasPresentes(raiz, agente)`, que segue a mesma lista da preparação — não só
+os quatro arquivos do instrumento) ou **sem certificado** (`validarCertificado`). O certificado
+também é **amarrado ao baseline** (`exigirBaselineDaCopia`): a cópia tem de ter um commit só,
+`scripts/bench` tem de bater com ele e o certificado no disco tem de ser o do `HEAD`. Sem isso,
+um certificado alterado no disco depois do commit e um `cp -a` do projeto (que traz o histórico
+inteiro) passavam. O limite que resta é declarado: quem montar do zero um repositório de um
+commit com o certificado ainda passa — fecha esquecimento e transplante acidental, não má-fé
+determinada.
+
+**A conferência roda no repositório real.** `papeis/conferir.js` e
+`orchestrator/conferir.js` ganharam `--saida <dir>` e leem os `.ndjson` da cópia sem
+copiá-los de volta; `meta.raiz` (gravado pelo runner) resolve os caminhos absolutos da cópia.
+O mesmo vale para `conferir-fixer.js` e o replay do Jest.
+`regressao-s1.js` **fica** na cópia: é importado pelos runners e não contém a mensagem
+corrigida. No `fixer`, a regressão do S1 é plantada no baseline da cópia (o preflight da
+origem exige o `status.js` já corrigido).
+
+**Baseline.** A cópia recebe `git init` + um commit único, então `git log`/`git show` não
+devolvem a resposta. `scripts/bench/.ignore` continua, como mitigação de busca para o que
+resta — não como garantia.
+
+**Testes.** `tests/unit/scripts/bench-copia.test.js` (política por papel, detecção de resposta,
+validação do certificado), `bench-preparar-copia.test.js` (ponta a ponta: sem resposta, sem
+histórico, memória desligada, regressão do `fixer` no baseline, recusa de destino existente e
+de instrumento divergente), `bench-ignore.test.js` (cobertura) e `bench-papeis-runner.test.js`
+(fixture sem resposta + certificado).
+
+### Pendências
+
+- Cópia de trabalho do bench sempre em `/var/tmp` (nunca `/tmp`). A de 30/11
+  (`/var/tmp/bench-2026-11-30`, 1,2 GB) foi apagada após a conferência, com autorização do
+  mantenedor.
+- **`seaglass` vetado como reserva do `orchestrator`** enquanto a política do provedor o
+  mantiver na lista de exceções (retém e usa os dados para melhorar o modelo). Reavaliar só
+  se a página mudar — e reler a página a cada troca de id, como manda a regra de privacidade.
+- **Certificado de instrumento não é assinado.** Ele é conferido contra o baseline (um
+  commit, `scripts/bench` limpo, certificado igual ao do `HEAD`), o que fecha edição
+  posterior e `cp -a`; quem montar do zero um repositório de um commit com o certificado
+  ainda forja. Aceito porque o bench é ferramenta interna.
+- **`resultados/` da cópia é reusado entre execuções** até a cópia ser apagada; a preparação
+  não limpa saída antiga. Conferir sempre com `--saida` apontando para a cópia certa.
+- Remedir `explorer` (os quatro candidatos) e `fixer` (`seaglass`) se a distribuição for
+  reaberta: as execuções desses dois papéis nesta rodada foram contaminadas.
+- Reavaliar `tidepool` quando o upstream voltar a servir o id.
+
 ## Consequências
 
 ### Positivas
@@ -2109,6 +2356,11 @@ as camadas antes de resolver. A mitigação é declarar no projeto todo preset u
   exceção (retinha e treinava); na de 23/11 ele **não aparece**. Por isso a regra é reler a
   página a cada troca de id, não herdar o veredito anterior. O histórico de 12/11 está na
   seção "12/11/2026".
+  **Releitura de 30/11/2026** (`opencode.ai/docs/console/models/#privacy`, autorizada pelo
+  mantenedor): a lista ganhou **`seaglass-alpha-free`** — "collected data is retained and used
+  to improve the model" durante o período grátis. Os seis ids em uso não mudaram de veredito
+  (`mimo` continua fora da lista). Consequência registrada na seção "30/11/2026": o `seaglass`
+  **não pode** ser a reserva do `orchestrator`.
 - **A reserva do `orchestrator` é endpoint de teste com aviso explícito.**
   `nemotron-3.5-super-vl-free` (NVIDIA) declara "trial use only — do not submit personal or
   confidential data" e registra o uso. Ela só entra em failover de cota/5xx do `deepseek`, mas

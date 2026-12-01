@@ -1,0 +1,23 @@
+# Respostas das tarefas de medição — fora do alcance de `grep`/`glob` (ripgrep).
+#
+# Por que existe: em 30/11/2026 quatro execuções do `explorer` fizeram um `grep`
+# da raiz e a SAÍDA devolveu estes arquivos, entregando as âncoras da resposta.
+# O detector de contaminação descarta a execução, mas a medição já foi perdida.
+#
+# LIMITE MEDIDO (não é garantia): `rg -g/--glob` "always overrides any other
+# ignore logic". Um `grep` com `include` positivo (`include: "*.js"`, `"*.md"`)
+# volta a devolver estes arquivos. Dos 4 vazamentos de 30/11, 2 tinham `include`
+# e 2 não — este arquivo fecha os 2 sem `include`. Fechar os outros exige a
+# resposta fora da cópia do bench (ver ADR-0008, §30/11/2026).
+#
+# O que NÃO é coberto: o modelo ainda pode abrir por caminho (`read`), e isso o
+# detector marca. `papeis/tarefa-*.md` fica visível de propósito — é o enunciado.
+#
+# Padrões relativos a `scripts/bench/`.
+papeis/gabarito-*.md
+papeis/regressao-s1.js
+papeis/resultados/
+ground-truth.js
+orchestrator/gabarito.md
+orchestrator/rubrica.md
+orchestrator/resultados/

@@ -24,7 +24,15 @@ import {
 import { criarResolvedor, RAIZES_PADRAO } from '../citacoes.js';
 
 const RAIZ = path.resolve(import.meta.dirname, '..', '..', '..');
-const SAIDA = path.join(RAIZ, 'scripts', 'bench', 'orchestrator', 'resultados');
+const SAIDA_PADRAO = path.join(RAIZ, 'scripts', 'bench', 'orchestrator', 'resultados');
+
+/**
+ * Saída das execuções. Padrão: `scripts/bench/orchestrator/resultados` deste repositório.
+ * Com `--saida <dir>` lê as saídas da cópia de medição **sem copiá-las de volta** — desde
+ * 30/11/2026 a cópia não contém a resposta, então a conferência roda aqui, no repositório
+ * real, onde as citações resolvem.
+ */
+let SAIDA = SAIDA_PADRAO;
 
 // Resolvedor de citações compartilhado com as baterias de papel (`scripts/bench/citacoes.js`).
 //
@@ -281,16 +289,23 @@ function linhaRelatorio(r) {
 }
 
 async function main() {
+  const argv = process.argv.slice(2);
+  const i = argv.findIndex((a) => a === '--saida' || a === '-s');
+  if (i >= 0) {
+    const valor = argv[i + 1];
+    if (!valor) throw new Error('--saida exige um diretório');
+    SAIDA = path.resolve(RAIZ, valor);
+  }
   let arquivos;
   try {
     arquivos = (await readdir(SAIDA)).filter((f) => f.endsWith('.ndjson')).sort();
   } catch {
-    console.error(`Nada em ${path.relative(RAIZ, SAIDA)}/. Rode antes: npm run bench:orch:rodar`);
+    console.error(`Nada em ${SAIDA}/. Rode antes: npm run bench:orch:rodar`);
     process.exitCode = 1;
     return;
   }
   if (arquivos.length === 0) {
-    console.error(`Nenhuma execução em ${path.relative(RAIZ, SAIDA)}/. Rode antes: npm run bench:orch:rodar`);
+    console.error(`Nenhuma execução em ${SAIDA}/. Rode antes: npm run bench:orch:rodar`);
     process.exitCode = 1;
     return;
   }
@@ -388,7 +403,8 @@ async function main() {
   const arqRelatorio = path.join(SAIDA, 'conferencia.md');
   await writeFile(arqRelatorio, detalhe, 'utf8');
   const info = await stat(arqRelatorio);
-  console.log(`\nDetalhe de cada execução em ${path.relative(RAIZ, arqRelatorio)} (${relatorios.length} execução(ões), ${info.size} bytes).`);
+  const relativo = path.relative(RAIZ, arqRelatorio);
+  console.log(`\nDetalhe de cada execução em ${relativo.startsWith('..') ? arqRelatorio : relativo} (${relatorios.length} execução(ões), ${info.size} bytes).`);
 }
 
 main().catch((erro) => {

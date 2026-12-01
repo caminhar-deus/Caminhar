@@ -24,13 +24,13 @@
  *   node scripts/bench/papeis/rodar.js --agente oracle --modelo opencode/glm-5.3-flash-free
  *   node scripts/bench/papeis/rodar.js --agente oracle --dry-run
  *
- * Antes de qualquer spawn (inclusive `opencode models`), o runner confere o
- * instrumento do papel contra o disco por `scripts/bench/ground-truth.js`:
- * citação que não resolve, âncora que sumiu ou contagem divergente bloqueiam a
- * bateria. Os cinco instrumentos estão calibrados (o designer foi recalibrado em
- * 06/11/2026 e teve as linhas reconferidas em 07/11/2026). O runner também valida
+ * Antes de qualquer spawn (inclusive `opencode models`), o runner confere a cópia:
+ * ela não pode conter a resposta da tarefa e precisa trazer o certificado de que o
+ * instrumento do papel foi verificado contra o disco no repositório real
+ * (`scripts/bench/preparar-copia.js`, com `ground-truth.js`). O runner também valida
  * os argumentos, detecta colisão de nome de saída e, no `fixer`, exige a regressão
- * do S1 no estado esperado antes de plantar o bug.
+ * do S1 no estado esperado antes de plantar o bug (na cópia do fixer ela já vem
+ * plantada no baseline).
  *
  * Em execução real (sem `--dry-run`), a árvore fora de `scripts/bench` precisa
  * estar limpa: o runner restaura o repositório ao HEAD depois de cada execução
@@ -49,7 +49,7 @@
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
-import { exigirInstrumentoValido } from '../ground-truth.js';
+import { exigirInstrumentoNaCopia } from '../copia.js';
 import {
   caminhoDaTrava, concluirExecucao, exigirArvoreLimpa, exigirSemExecucaoPendente,
   registrarExecucao, restaurarArvore,
@@ -225,9 +225,10 @@ async function main() {
   if (!opts.dryRun) await exigirSemExecucaoPendente(RAIZ);
   const cabecaInicial = opts.dryRun ? null : await exigirArvoreLimpa(RAIZ);
 
-  // Fail-fast antes de qualquer spawn (inclusive `opencode models`): um instrumento
-  // que já não descreve o disco produz nota sem significado e queima cota à toa.
-  exigirInstrumentoValido(opts.agente, { raiz: RAIZ });
+  // Fail-fast antes de qualquer spawn (inclusive `opencode models`): a cópia
+  // precisa estar sem a resposta e com o certificado de que o instrumento foi
+  // conferido no repositório real (a resposta não existe aqui para conferir).
+  exigirInstrumentoNaCopia(opts.agente, RAIZ);
   if (opts.agente === 'fixer') {
     const regressao = await verificarRegressao(RAIZ);
     if (regressao.estado === 'ausente' || regressao.estado === 'desconhecido') {
@@ -359,6 +360,7 @@ async function main() {
       agente: opts.agente,
       modelo,
       repeticao: n,
+      raiz: RAIZ,
       tarefa: path.relative(RAIZ, caminhoTarefa),
       sessionID,
       codigoSaida: codigo,
@@ -420,8 +422,8 @@ async function main() {
 
   await concluirExecucao(RAIZ);
 
-  console.log(`\nConferir com: node scripts/bench/papeis/conferir.js`);
-  console.log('Depois, pontuar contra scripts/bench/papeis/gabarito-<papel>.md.');
+  console.log(`\nConferir com: node scripts/bench/papeis/conferir.js --saida ${SAIDA}`);
+  console.log('Depois, pontuar contra scripts/bench/papeis/gabarito-<papel>.md (no repositório real).');
 }
 
 main().catch((erro) => {

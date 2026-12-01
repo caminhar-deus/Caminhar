@@ -10,15 +10,22 @@ novo sem medição — a regra "medir por papel antes de promover".
 
 ## Como rodar
 
+Dentro da cópia de medição (preparada por `scripts/bench/preparar-copia.js`, ver abaixo):
+
 ```bash
 # 1. Conferir o que vai rodar, sem gastar cota
 npm run bench:orch:rodar -- --dry-run
 
 # 2. Rodar (3 execuções por modelo, ~200 req/dia de cota Zen por IP — comece por -n 1)
 npm run bench:orch:rodar -- --repeticoes 1
+```
 
+A conferência roda **no repositório real** (a cópia não tem a resposta nem as citações que
+resolvem), apontando para os resultados da cópia:
+
+```bash
 # 3. Camada A: sinais automáticos (delegou, citações, contaminação)
-npm run bench:orch:conferir
+node scripts/bench/orchestrator/conferir.js --saida /var/tmp/bench-copy/scripts/bench/orchestrator/resultados
 ```
 
 Modelos específicos:
@@ -61,18 +68,44 @@ workspace = "default"
 project = "bench"
 ```
 
-Preparar uma cópia nova:
+Preparar uma cópia nova **pelo script** (desde 30/11/2026):
 
 ```bash
-cp -a /home/gus/projetos/Caminhar /var/tmp/bench-copy
-cd /var/tmp/bench-copy
-# edite .ai-memory.toml: workspace = "default" e project = "bench"
-git add .ai-memory.toml
-git commit -m "chore: isolate bench memory in default/bench"
+# Na raiz do repositório real, com a árvore limpa. Destino sempre em /var/tmp.
+node scripts/bench/preparar-copia.js --agente orchestrator --destino /var/tmp/bench-copy
 ```
 
-O commit importa: `restaurarArvore()` devolve arquivo **rastreado** com `git checkout --`,
-então um marcador só modificado voltaria ao valor do projeto real na primeira execução.
+O script faz, em ordem: preflight do instrumento **no repositório real** (onde o gabarito
+está no disco), cópia com o filtro de `scripts/bench/copia.js`, marcador `default/bench`,
+`ai-memory` desligado no `opencode.jsonc`, `git init` + um commit único (baseline) e o
+certificado `scripts/bench/.instrumento-verificado.json`. Confira antes com `--dry-run`, que
+lista o que ficaria de fora sem copiar nada.
+
+A resposta da tarefa **não existe na cópia**: `ground-truth.js`, os `gabarito-*.md`, os dois
+`resultados/`, `.git` (o histórico do projeto contém a resposta), `.next`/`coverage*` e os
+docs que a reproduzem em prosa saem da árvore medida. Por isso a conferência roda no
+repositório real, lendo as saídas da cópia com `--saida` (ver "Depois de rodar").
+
+O commit do baseline importa: `restaurarArvore()` devolve arquivo **rastreado** com
+`git checkout --`, então um marcador só modificado voltaria ao valor do projeto real na
+primeira execução.
+
+### A resposta fora da cópia
+
+`scripts/bench/copia.js` é a fonte única da política: `deveExcluirDaCopia(caminho, agente)`
+decide o que sai, `respostasPresentes(raiz, agente)` lista o que ainda carrega resposta e
+`validarCertificado` confere a forma do certificado. Os runners recusam cópia **com
+resposta** ou **sem certificado** — e o certificado é conferido contra o baseline, não só
+lido: a cópia tem de ter **um commit**, `scripts/bench` tem de bater com ele e o
+certificado no disco tem de ser o do `HEAD`. Isso fecha o certificado alterado no disco
+depois do commit e o `cp -a` do projeto (que traz o histórico). Não é assinatura: quem
+montar do zero um repositório de um commit com o certificado ainda passa.
+
+`scripts/bench/.ignore` continua existindo, mas não é a garantia: `rg -g/--glob` sobrepõe
+qualquer ignore, então um `grep` com `include: "*.js"` devolveria o arquivo se ele ainda
+estivesse na cópia. Ele fecha só o `grep` sem `include`; o que fecha o resto é a resposta
+não existir.
+
 Os dois runners chamam `exigirIsolamentoDeBench()` (em `scripts/bench/runner-comum.js`)
 antes de qualquer spawn — inclusive do `opencode models` — e abortam com código 1 quando
 o marcador não é `default/bench` **ou** quando o MCP `ai-memory` está ligado na cópia
@@ -174,33 +207,34 @@ seguinte tem a sessão para continuar.
 | `rubrica.md` | Como pontuar: Camada A (automática), B (acerto) e C (orquestração). |
 | `rodar.js` | Executa e salva `resultados/<modelo>-<n>.ndjson` + `.meta.json`. |
 | `conferir.js` | Camada A: delega, citações válidas, contaminação. |
-| `../ground-truth.js` | Inventário de `pages/api/`, fatos do disco e verificação dos instrumentos (compartilhado com o bench de papéis). |
+| `../ground-truth.js` | Inventário de `pages/api/`, fatos do disco e verificação dos instrumentos (compartilhado com o bench de papéis). **Não vai para a cópia.** |
+| `../copia.js` | Política da cópia de medição: o que sai (`deveExcluirDaCopia`), o que ainda carrega resposta (`respostasPresentes`) e o certificado (`validarCertificado`). |
+| `../preparar-copia.js` | Prepara a cópia: preflight no repositório real, cópia filtrada, marcador, memória desligada, baseline git e certificado. |
 | `../citacoes.js` | Resolvedor de citação `arquivo:linha` compartilhado entre conferidores e ground truth. |
 | `../runner-comum.js` | Execução de comando/sessão (streaming, timeout, `AbortSignal` e `sessionID`), catálogo de modelos, `STDIO`, timeout em minutos e guarda do marcador — usado pelos dois runners. |
 | `../arvore.js` | Guarda de árvore limpa, restauração do repo do bench de papéis (NUL-safe, preserva `scripts/bench`) e trava de execução pendente. |
 
-## Fail-fast: o instrumento é conferido antes do spawn
+## Fail-fast: a cópia é conferida antes do spawn
 
-Antes de chamar `opencode models` ou abrir qualquer sessão, `rodar.js` verifica o
-instrumento deste bench contra a árvore de trabalho (`verificarInstrumento` em
-`scripts/bench/ground-truth.js`). A bateria só começa se:
+Antes de chamar `opencode models` ou abrir qualquer sessão, `rodar.js` chama
+`exigirInstrumentoNaCopia('orchestrator', RAIZ)` (`scripts/bench/copia.js`). A bateria só
+começa se a cópia **não contiver a resposta** (`respostasPresentes`) e trouxer o
+certificado `scripts/bench/.instrumento-verificado.json` com `ok`, o papel certo, o HEAD de
+origem e os instrumentos conferidos.
 
-- toda citação `arquivo:linha` de `gabarito.md` e `rubrica.md` resolver no disco
-  (projeto, `node_modules/next/dist`, abreviações e fontes externas pela mesma regra
-  do conferidor);
-- toda âncora declarada existir **e** estiver coberta por uma linha citada no
-  documento correspondente;
-- as contagens escritas baterem com o inventário real de `pages/api/` (arquivos e
-  rotas com `export default`);
-- as afirmações de conteúdo ainda descreverem o disco.
+O preflight do instrumento em si (`verificarInstrumento` em `scripts/bench/ground-truth.js`,
+com as citações de `gabarito.md`/`rubrica.md` resolvendo no disco, as âncoras cobertas, as
+contagens de `pages/api/` batendo e as afirmações ainda válidas) roda **no repositório
+real**, dentro de `scripts/bench/preparar-copia.js`, antes da cópia existir. Se algo
+divergir, o script imprime a lista de problemas e sai com código 1 — sem copiar e sem gastar
+cota. A correção é recalibrar o instrumento na mesma rodada (ADR-0008), não afrouxar a
+checagem.
 
-Se algo divergir, o runner imprime a lista de problemas e sai com código 1 — sem
-gastar cota. A correção é recalibrar o instrumento na mesma rodada (ADR-0008), não
-afrouxar a checagem. O planejamento também é read-only e falha antes do primeiro
-`run` quando há colisão de nome de saída (dois modelos com o mesmo nome curto) ou,
-no turno 2, quando falta o `.meta.json` com `sessionID` de alguma execução do turno 1.
+O planejamento também é read-only e falha antes do primeiro `run` quando há colisão de nome
+de saída (dois modelos com o mesmo nome curto) ou, no turno 2, quando falta o `.meta.json`
+com `sessionID` de alguma execução do turno 1.
 
-Para ver o preflight sem executar:
+Para ver o preflight sem executar (na cópia):
 
 ```bash
 npm run bench:orch:rodar -- --dry-run
@@ -224,11 +258,15 @@ sandbox.
 
 ## Contaminação — a fraqueza conhecida
 
-O gabarito precisa ficar no repositório (`/tmp` foi justamente o que perdeu o bench
-anterior), e o modelo tem acesso de leitura ao repositório inteiro. A defesa é em três
-camadas: a tarefa proíbe explicitamente, o runner reforça a proibição, e o `conferir.js`
-marca a execução como contaminada quando alguma **tool** tentou abrir algo sob
-`scripts/bench/`.
+A defesa principal deixou de ser "proibir e detectar": desde 30/11/2026 a resposta **não
+existe na cópia**. `ground-truth.js`, os `gabarito-*.md`, os `resultados/`, `.git`, os
+artefatos de build (`.next`/`coverage*`) e os docs que reproduzem a resposta em prosa saem
+da árvore medida (`scripts/bench/copia.js`), e a conferência roda no repositório real sobre
+as saídas da cópia. O certificado prova que o preflight rodou na origem.
+
+As camadas que continuam: a tarefa proíbe explicitamente, o runner reforça a proibição, e o
+`conferir.js` marca a execução como contaminada quando alguma **tool** tentou abrir algo sob
+`scripts/bench/` (ou leu a página da resposta na memória do projeto).
 
 O detector olha os campos que representam arquivo (`path`, `pattern`, `command`, …), não
 o texto. Isso não é detalhe: no smoke test o modelo **repassou ao subagente a própria
@@ -305,7 +343,9 @@ O `rodar.js` já faz certo. Se você chamar `opencode run` por script, copie a l
 
 ## Depois de rodar
 
-1. `npm run bench:orch:conferir` e abrir `resultados/conferencia.md`. O sinal "delegou"
+1. `node scripts/bench/orchestrator/conferir.js --saida <resultados-da-cópia>` e abrir
+   `conferencia.md`. A conferência roda no **repositório real** (é lá que as citações
+   resolvem) e lê os `.ndjson` da cópia pelo caminho. O sinal "delegou"
    só conta no **turno 1**: o turno 2 é o de reconciliação, e o silêncio dele não é
    "não orquestrou". Resposta vazia com `excedeuTimeout` no `.meta.json` é corte do
    runner, não delegação em background.

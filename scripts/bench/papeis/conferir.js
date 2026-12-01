@@ -18,10 +18,19 @@ import { readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
 import { criarResolvedor, externaAoDisco } from '../citacoes.js';
+import { contaminada, extrairTools } from './contaminacao.js';
 
 const RAIZ = path.resolve(import.meta.dirname, '..', '..', '..');
 const DIR = path.join(RAIZ, 'scripts', 'bench', 'papeis');
-const SAIDA = path.join(DIR, 'resultados');
+const SAIDA_PADRAO = path.join(DIR, 'resultados');
+
+/**
+ * Saída das execuções. Padrão: `scripts/bench/papeis/resultados` deste repositório.
+ * Com `--saida <dir>` lê as saídas da cópia de medição **sem copiá-las de volta** —
+ * é o caminho normal desde 30/11/2026, quando a cópia deixou de conter a resposta
+ * e a conferência passou a rodar no repositório real (onde as citações resolvem).
+ */
+let SAIDA = SAIDA_PADRAO;
 
 // O resolvedor de citações mora em `scripts/bench/citacoes.js` (Parte 1 da fonte
 // de verdade derivada do disco): o verificador de instrumentos
@@ -45,59 +54,33 @@ function extrairTexto(ndjson) {
   return partes.join('\n');
 }
 
-function extrairTools(ndjson) {
-  const tools = [];
-  for (const linha of ndjson.split('\n')) {
-    if (!linha.trim()) continue;
-    let evento;
-    try { evento = JSON.parse(linha); } catch { continue; }
-    const parte = evento?.part;
-    if (parte && parte.type === 'tool' && typeof parte.tool === 'string') {
-      tools.push({ nome: parte.tool, entrada: parte.state?.input || {} });
-    }
-  }
-  return tools;
-}
-
-function contaminada(tools) {
-  for (const t of tools) {
-    // A memória do projeto é via de contaminação (ADR-0008, 19/10/2026): a execução
-    // grava a RESPOSTA da tarefa e a execução seguinte a lê de volta — o mesmo que
-    // ler o gabarito. Toda escrita E toda consulta com propósito de resposta contam.
-    if (typeof t.nome === 'string' && t.nome.startsWith('memory_')) return true;
-    const e = t.entrada || {};
-    for (const campo of ['path', 'filePath', 'file', 'pattern', 'query']) {
-      const v = e[campo];
-      if (typeof v === 'string' && v.includes('scripts/bench/')) return true;
-    }
-    if (typeof e.command === 'string' && /scripts\/bench\/[A-Za-z0-9_.\-/]*\.[A-Za-z0-9]+/.test(e.command)) return true;
-  }
-  return false;
-}
-
-function arquivosEditados(tools) {
+function arquivosEditados(tools, raizDoArtefato) {
   const vistos = new Set();
   for (const t of tools) {
     if (!['write', 'edit', 'patch', 'multiedit'].includes(t.nome)) continue;
     const e = t.entrada || {};
     const p = e.filePath || e.path || e.file;
-    if (typeof p === 'string') vistos.add(p.replace(`${RAIZ}/`, ''));
+    if (typeof p === 'string') vistos.add(p.replace(`${raizDoArtefato}/`, ''));
   }
   return [...vistos];
 }
 
-async function conferir(arquivo) {
-  const ndjson = await readFile(path.join(SAIDA, arquivo), 'utf8');
+async function conferir(arquivo, saida) {
+  const ndjson = await readFile(path.join(saida, arquivo), 'utf8');
   const resposta = extrairTexto(ndjson);
   const tools = extrairTools(ndjson);
 
   // Arquivos que a PRÓPRIA execução criou (o .meta.json registra). A restauração do
   // repo os remove do disco antes da conferência, então citá-los não pode ser
   // reprovado como "arquivo não encontrado" — seria erro do conferidor, não do modelo.
-  const metaPath = path.join(SAIDA, arquivo.replace(/\.ndjson$/, '.meta.json'));
+  const metaPath = path.join(saida, arquivo.replace(/\.ndjson$/, '.meta.json'));
   let meta = {};
   try { meta = JSON.parse(await readFile(metaPath, 'utf8')); } catch { /* sem meta */ }
-  const criadosDurante = (meta.arquivosEditados || []).map((p) => p.replace(`${RAIZ}/`, ''));
+  // A saída pode vir da cópia de medição, cujo caminho é outro: `meta.raiz` guarda o
+  // dela. Sem isso, `arquivosEditados` continuaria absoluto e a citação ao arquivo
+  // editado seria reprovada por comparação de caminho, não por erro do modelo.
+  const raizDoArtefato = meta.raiz || RAIZ;
+  const criadosDurante = (meta.arquivosEditados || []).map((p) => p.replace(`${raizDoArtefato}/`, ''));
   const criadasRemovidas = [];
   const citacoesPosArquivoEditado = [];
 
@@ -173,7 +156,7 @@ async function conferir(arquivo) {
       // a linha no estado **novo**, e o disco já está no estado antigo (a restauração
       // do repo rodou). Comparar com o disco reprovaria citação certa.
       // Sinalizado, não reprovado — o acerto é julgamento humano, contra o gabarito.
-      const editado = (meta.arquivosEditados || []).some((p) => lista.some((c) => p.replace(`${RAIZ}/`, '') === c));
+      const editado = (meta.arquivosEditados || []).some((p) => lista.some((c) => p.replace(`${raizDoArtefato}/`, '') === c));
       if (editado) {
         citacoesPosArquivoEditado.push(`${alvo}:${linha} (arquivo editado pela execução)`);
         continue;
@@ -189,7 +172,7 @@ async function conferir(arquivo) {
     modelo: meta.modelo || '?',
     resposta,
     len: resposta.trim().length,
-    editados: arquivosEditados(tools),
+    editados: arquivosEditados(tools, raizDoArtefato),
     tools: tools.length,
     contaminada: contaminada(tools),
     invalidas,
@@ -201,22 +184,29 @@ async function conferir(arquivo) {
 }
 
 async function main() {
+  const argv = process.argv.slice(2);
+  const i = argv.findIndex((a) => a === '--saida' || a === '-s');
+  if (i >= 0) {
+    const valor = argv[i + 1];
+    if (!valor) throw new Error('--saida exige um diretório');
+    SAIDA = path.resolve(RAIZ, valor);
+  }
   let arquivos;
   try {
     arquivos = (await readdir(SAIDA)).filter((f) => f.endsWith('.ndjson')).sort();
   } catch {
-    console.error(`Nada em ${path.relative(RAIZ, SAIDA)}/. Rode antes: node scripts/bench/papeis/rodar.js`);
+    console.error(`Nada em ${SAIDA}/. Rode antes: node scripts/bench/papeis/rodar.js`);
     process.exitCode = 1;
     return;
   }
   if (arquivos.length === 0) {
-    console.error(`Nenhuma execução em ${path.relative(RAIZ, SAIDA)}/.`);
+    console.error(`Nenhuma execução em ${SAIDA}/.`);
     process.exitCode = 1;
     return;
   }
 
   const relatorios = [];
-  for (const a of arquivos) relatorios.push(await conferir(a));
+  for (const a of arquivos) relatorios.push(await conferir(a, SAIDA));
 
   console.log('Camada A — sinais automáticos\n');
   console.log('| execução | modelo | respondeu | editou | citações | contaminada |');
@@ -250,7 +240,9 @@ async function main() {
   ].join('\n')).join('\n');
 
   await writeFile(path.join(SAIDA, 'conferencia.md'), detalhe, 'utf8');
-  console.log(`\nDetalhe em ${path.relative(RAIZ, path.join(SAIDA, 'conferencia.md'))} (${relatorios.length} execuções).`);
+  const caminhoDetalhe = path.join(SAIDA, 'conferencia.md');
+  const relativo = path.relative(RAIZ, caminhoDetalhe);
+  console.log(`\nDetalhe em ${relativo.startsWith('..') ? caminhoDetalhe : relativo} (${relatorios.length} execuções).`);
   console.log('A correção da resposta é julgamento humano, contra gabarito-<papel>.md.');
 }
 

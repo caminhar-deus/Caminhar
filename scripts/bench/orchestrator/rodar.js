@@ -16,9 +16,9 @@
  *   npm run bench:orch:rodar -- --turno 2
  *   npm run bench:orch:rodar -- --dry-run
  *
- * Antes de qualquer spawn (inclusive `opencode models`), o instrumento é conferido
- * contra o disco por `scripts/bench/ground-truth.js`: citação que não resolve,
- * âncora que sumiu e contagem que não bate com `pages/api/` bloqueiam a bateria.
+ * Antes de qualquer spawn (inclusive `opencode models`), a cópia é conferida: ela
+ * não pode conter a resposta e precisa trazer o certificado de que o instrumento foi
+ * verificado contra o disco no repositório real (`scripts/bench/preparar-copia.js`).
  * O planejamento também é read-only e valida colisão de nome de saída e, no turno
  * 2, a existência do `.meta.json` de TODAS as sessões antes da primeira execução —
  * sem isso, uma bateria longa morria na metade por um arquivo que faltava.
@@ -32,7 +32,7 @@ import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { exigirInstrumentoValido } from '../ground-truth.js';
+import { exigirInstrumentoNaCopia } from '../copia.js';
 import {
   catalogo, classificarExistencia, exigirIsolamentoDeBench, executar, executarSessao,
   lerTimeoutMin, resumirArgs, timeoutEmMs,
@@ -186,8 +186,10 @@ async function main() {
   await exigirIsolamentoDeBench(RAIZ);
   const opts = parseArgs(process.argv.slice(2));
 
-  // Fail-fast antes de qualquer spawn — inclusive o `opencode models`.
-  exigirInstrumentoValido('orchestrator', { raiz: RAIZ });
+  // Fail-fast antes de qualquer spawn — inclusive o `opencode models`. A cópia não
+  // tem a resposta: ela foi conferida contra o disco no repositório real e o
+  // certificado registra isso (ver scripts/bench/preparar-copia.js).
+  exigirInstrumentoNaCopia('orchestrator', RAIZ);
 
   const tarefa = await readFile(ARQ_TAREFA, 'utf8');
   if (!tarefa.trim()) throw new Error(`Tarefa vazia em ${ARQ_TAREFA}`);

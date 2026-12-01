@@ -19,7 +19,7 @@
 import { describe, it, expect, afterAll } from '@jest/globals';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import {
-  chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync,
+  chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync,
 } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -46,9 +46,11 @@ function copiarDoProjeto(raiz, relativo) {
 }
 
 /**
- * Fixture mínima que passa no preflight do designer: o runner copiado de
- * `scripts/bench` resolve o próprio `RAIZ` e confere os instrumentos no disco.
- * `resultados/` fica fora da cópia para o teste não herdar `.ndjson` antigo.
+ * Fixture mínima de uma **cópia de medição**: como o bench real desde 30/11/2026,
+ * ela não contém a resposta da tarefa (`scripts/bench/preparar-copia.js`) e traz o
+ * certificado de que o instrumento foi conferido no repositório real. Sem isso o
+ * runner recusa antes do spawn e este E2E não chegaria ao caminho testado.
+ * `resultados/` fica fora para o teste não herdar `.ndjson` antigo.
  */
 function criarFixture(scriptOpencode) {
   const raiz = mkdtempSync(path.join(os.tmpdir(), 'bench-papeis-e2e-'));
@@ -58,6 +60,18 @@ function criarFixture(scriptOpencode) {
     recursive: true,
     filter: (origem) => path.basename(origem) !== 'resultados',
   });
+
+  for (const relativo of [
+    'scripts/bench/ground-truth.js',
+    'scripts/bench/orchestrator/gabarito.md',
+    'scripts/bench/orchestrator/rubrica.md',
+  ]) {
+    rmSync(path.join(raiz, relativo), { force: true });
+  }
+  const papeis = path.join(raiz, 'scripts', 'bench', 'papeis');
+  for (const arquivo of readdirSync(papeis)) {
+    if (/^gabarito-.*\.md$/.test(arquivo)) rmSync(path.join(papeis, arquivo), { force: true });
+  }
 
   for (const relativo of [
     'design-system/MASTER.md',
@@ -83,6 +97,21 @@ function criarFixture(scriptOpencode) {
     'scripts/bench/orchestrator/resultados/*\nscripts/bench/papeis/resultados/*\n'
   );
   writeFileSync(path.join(raiz, 'tracked.txt'), 'base\n');
+
+  // Certificado de instrumento: a resposta não está na cópia, então o runner não
+  // tem como conferir o gabarito aqui — a prova é o certificado gravado pelo
+  // `preparar-copia.js` depois do preflight no repositório real.
+  writeFileSync(
+    path.join(raiz, 'scripts', 'bench', '.instrumento-verificado.json'),
+    JSON.stringify({
+      ok: true,
+      geradoPor: 'scripts/bench/preparar-copia.js',
+      agente: 'designer',
+      origem: { raiz: RAIZ_PROJETO, head: 'fixture', branch: 'main' },
+      instrumentos: { designer: { ok: true, problemas: 0 } },
+      geradoEm: '2026-11-30T00:00:00.000Z',
+    })
+  );
 
   const bin = path.join(raiz, 'bin');
   mkdirSync(bin, { recursive: true });

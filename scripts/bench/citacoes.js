@@ -40,11 +40,20 @@ export function externaAoDisco(alvo) {
  * @param {boolean} [opcoes.incluirNextDist] Se `false`, não varre
  *   `node_modules/next/dist` (resolvedor de reserva desligado — útil para teste
  *   unitário que não quer depender do pacote instalado).
+ * @param {Map<string,string>|Record<string,string>} [opcoes.conteudos] Texto que
+ *   substitui o do disco, por caminho relativo POSIX. Usado pelo canário do
+ *   `fixer`: o instrumento descreve o HEAD, e a árvore de trabalho pode estar com
+ *   a correção do candidato (linhas deslocadas). Não altera a travessia do índice
+ *   nem `ehArquivo` — só `linhasDe` e `conteudoDe`.
  */
-export function criarResolvedor({ raiz, raizes = RAIZES_PADRAO, incluirNextDist = true }) {
+export function criarResolvedor({ raiz, raizes = RAIZES_PADRAO, incluirNextDist = true, conteudos }) {
   if (!raiz) {
     throw new Error('criarResolvedor: `raiz` é obrigatória (o módulo não lê `import.meta`, para continuar importável pelo Jest/Babel-CJS).');
   }
+
+  const sobrescritos = conteudos instanceof Map
+    ? new Map(conteudos)
+    : new Map(Object.entries(conteudos ?? {}));
 
   let indicePorNome = null;
   let caminhosProjetoMemo = null;
@@ -164,6 +173,10 @@ export function criarResolvedor({ raiz, raizes = RAIZES_PADRAO, incluirNextDist 
   }
 
   function linhasDe(caminhoRelativo) {
+    if (sobrescritos.has(caminhoRelativo)) {
+      const texto = sobrescritos.get(caminhoRelativo);
+      return texto === null ? 0 : texto.split('\n').length;
+    }
     if (!linhasMemo.has(caminhoRelativo)) {
       try {
         linhasMemo.set(caminhoRelativo, readFileSync(path.join(raiz, caminhoRelativo), 'utf8').split('\n').length);
@@ -176,6 +189,7 @@ export function criarResolvedor({ raiz, raizes = RAIZES_PADRAO, incluirNextDist 
 
   /** Texto do arquivo (memoizado). `null` quando não existe/no disco. */
   function conteudoDe(caminhoRelativo) {
+    if (sobrescritos.has(caminhoRelativo)) return sobrescritos.get(caminhoRelativo);
     if (!conteudoMemo.has(caminhoRelativo)) {
       try {
         conteudoMemo.set(caminhoRelativo, readFileSync(path.join(raiz, caminhoRelativo), 'utf8'));
