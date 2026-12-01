@@ -1507,6 +1507,7 @@
 │   ├── bench
 │   │   ├── arvore.js
 │   │   ├── citacoes.js
+│   │   ├── copia.js
 │   │   ├── ground-truth.js
 │   │   ├── orchestrator
 │   │   │   ├── LEIA-ME.md
@@ -1562,6 +1563,7 @@
 │   │   ├── papeis
 │   │   │   ├── conferir-fixer.js
 │   │   │   ├── conferir.js
+│   │   │   ├── contaminacao.js
 │   │   │   ├── gabarito-designer.md
 │   │   │   ├── gabarito-explorer.md
 │   │   │   ├── gabarito-fixer.md
@@ -1606,6 +1608,7 @@
 │   │   │   ├── tarefa-explorer.md
 │   │   │   ├── tarefa-fixer.md
 │   │   │   └── tarefa-oracle.md
+│   │   ├── preparar-copia.js
 │   │   └── runner-comum.js
 │   ├── check-db-status.js
 │   ├── check-env.js
@@ -2036,9 +2039,13 @@
 │       │   ├── bench-arvore.test.js
 │       │   ├── bench-citacoes.test.js
 │       │   ├── bench-conferencia.test.js
+│       │   ├── bench-contaminacao.test.js
+│       │   ├── bench-copia.test.js
 │       │   ├── bench-ground-truth.test.js
+│       │   ├── bench-ignore.test.js
 │       │   ├── bench-isolation.test.js
 │       │   ├── bench-papeis-runner.test.js
+│       │   ├── bench-preparar-copia.test.js
 │       │   ├── bench-runner.test.js
 │       │   ├── check-env.test.js
 │       │   ├── check-github-actions.test.js
@@ -2099,4 +2106,4 @@
     ├── reorder.js
     └── resolve-next.js
 
-301 directories, 1799 files
+301 directories, 1806 files
