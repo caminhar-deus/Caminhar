@@ -46,7 +46,7 @@ const CONTEUDOS_DO_HEAD = {
 
 /** Troca o bloco corrigido do HEAD pelo bloco informado (mesma posição). */
 function statusComBloco(bloco) {
-  return HEAD_STATUS.replace(/  \} catch \{[\s\S]*?\n  \}/, bloco);
+  return HEAD_STATUS.replace(/ {2}\} catch \{[\s\S]*?\n {2}\}/, bloco);
 }
 
 const VARIANTE_SEM_BINDING = [

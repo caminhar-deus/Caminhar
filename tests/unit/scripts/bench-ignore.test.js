@@ -31,11 +31,14 @@ function padraoParaRegex(padrao) {
     const base = padrao.slice(0, -1).replace(/[.+^${}()|[\]\\]/g, '\\$&');
     return new RegExp(`^${base}(/|$)`);
   }
+  // `**` é traduzido antes de `*` sem sentinela de controle (`\u0000` violava
+  // `no-control-regex`): separa nos `**`, traduz cada trecho e junta com `.*`.
   const corpo = padrao
-    .replace(/[.+^${}()|[\]\\]/g, '\\$&')
-    .replace(/\*\*/g, '\u0000')
-    .replace(/\*/g, '[^/]*')
-    .replace(/\u0000/g, '.*');
+    .split('**')
+    .map((parte) => parte
+      .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+      .replace(/\*/g, '[^/]*'))
+    .join('.*');
   return new RegExp(`^${corpo}$`);
 }
 
@@ -112,6 +115,16 @@ describe('scripts/bench/.ignore', () => {
 
     const descobertos = respostas.filter((f) => !coberto(f));
     expect(descobertos).toEqual([]);
+  });
+
+  it('traduz `*`, `**` e diretório com barra final', () => {
+    expect(padraoParaRegex('papeis/gabarito-*.md').test('papeis/gabarito-fixer.md')).toBe(true);
+    expect(padraoParaRegex('papeis/gabarito-*.md').test('papeis/sub/gabarito-fixer.md')).toBe(false);
+    expect(padraoParaRegex('**/.vitepress/dist').test('a/.vitepress/dist')).toBe(true);
+    expect(padraoParaRegex('**/.vitepress/dist').test('a/b/.vitepress/dist')).toBe(true);
+    expect(padraoParaRegex('**/.vitepress/dist').test('a/.vitepress/cache')).toBe(false);
+    expect(padraoParaRegex('papeis/resultados/').test('papeis/resultados')).toBe(true);
+    expect(padraoParaRegex('papeis/resultados/').test('papeis/resultados/x.ndjson')).toBe(true);
   });
 
   it('não esconde o enunciado nem os instrumentos de conferência', () => {
