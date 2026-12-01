@@ -1152,6 +1152,9 @@ tests/unit/pages/login.test.js → tests/mocks/next-setup.js
 tests/unit/pages/minha-conta.test.js → pages/minha-conta.js
 tests/unit/pages/minha-conta.test.js → tests/helpers/index.js
 tests/unit/pages/minha-conta.test.js → tests/mocks/next-setup.js
+tests/unit/proxy.test.js → lib/api/helpers.js
+tests/unit/proxy.test.js → lib/cache/cache.js
+tests/unit/proxy.test.js → lib/infra/logger.js
 tests/unit/scripts/bench-papeis-runner.test.js → tests/helpers/esperar-arquivo.js
 tests/unit/scripts/bench-runner.test.js → tests/helpers/esperar-arquivo.js
 tests/unit/scripts/reset-password.test.js → lib/auth/auth.js

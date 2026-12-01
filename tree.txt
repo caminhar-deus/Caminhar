@@ -990,6 +990,7 @@
 │   │   │   └── minha-conta.js.html
 │   │   ├── prettify.css
 │   │   ├── prettify.js
+│   │   ├── proxy.js.html
 │   │   ├── scripts
 │   │   │   ├── check-env.js.html
 │   │   │   └── index.html
@@ -1124,6 +1125,7 @@
 │   │   └── minha-conta.js.html
 │   ├── prettify.css
 │   ├── prettify.js
+│   ├── proxy.js.html
 │   ├── scripts
 │   │   ├── check-env.js.html
 │   │   └── index.html
@@ -2034,6 +2036,7 @@
 │       │   ├── index.test.js
 │       │   ├── login.test.js
 │       │   └── minha-conta.test.js
+│       ├── proxy.test.js
 │       ├── scripts
 │       │   ├── backup.test.js
 │       │   ├── bench-arvore.test.js
@@ -2106,4 +2109,4 @@
     ├── reorder.js
     └── resolve-next.js
 
-301 directories, 1806 files
+301 directories, 1809 files

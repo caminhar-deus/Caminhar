@@ -53,6 +53,12 @@ export default {
       lines: 90,
       statements: 90
     },
+    'proxy.js': {
+      branches: 90,
+      functions: 100,
+      lines: 95,
+      statements: 95
+    },
     'lib/domain/': {
       branches: 82,
       functions: 95,
