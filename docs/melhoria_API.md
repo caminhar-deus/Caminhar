@@ -251,7 +251,7 @@ Confrontando os registros de `16/11` a `23/11/2026` contra o código-fonte atual
 2. **Divergência documental em `pages/api/uploads/[...path].js` (`API-AC-03`):** `ARQUITETURA_SITE_PUBLICO.md` §1 já afirma `fs.realpath` e whitelist de extensões; confirmar com o dono a lista exata de extensões permitidas (ex.: somente imagens `CONTENT_TYPES` sem `.svg` ou mantendo `.svg` com CSP sandbox também em `/api/uploads/:path*`).
 3. **Destino de `pages/api/cleanup-test-data.js` (`API-AC-03`):** nenhum consumidor em `load-tests/`, `scripts/` ou `pages/` chama esta rota hoje (apenas testes de integração e âncora do canário `bench-ground-truth`); confirmar com o dono se ela deve ser bloqueada em produção (`NODE_ENV === 'production' → 404`), migrada para `createAdminHandler` com auditoria ou removida.
 4. **Execução remota do GitHub Actions pós-`19/11` e `22/11` (`API-AC-08`):** confirmar status real de `test-db-coverage.yml` (inclusive `customers.db.test.js` após `f161227`), `test-coverage.yml` e `e2e.yml` assim que houver acesso à API do GitHub.
-5. **Avisos pendentes em `_lint/report.md` do `ai-memory`:** investigar os 20 avisos sinalizados no `SessionStart` em sessão com permissão ao MCP `ai-memory`.
+5. **Avisos pendentes em `_lint/report.md` do `ai-memory`:** investigar os 20 avisos sinalizados no `SessionStart` em sessão com permissão ao MCP `ai-memory`. *(Resolvida em 23–24/11/2026 — ver `docs/melhoria_agente.md` §25.4.)*
 
 ---
 

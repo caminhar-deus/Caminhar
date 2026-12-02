@@ -748,7 +748,7 @@ Além dos itens `V1`–`V12` do Ciclo 1 (preservados), ficam validados com evid�
 2. **Smoke test manual pós-`f161227` (`H4`):** validar em navegador real (local e produção) o fluxo `/entrar` → Google → `/minha-conta` → reload → logout, confirmando origens autorizadas e tela de consentimento publicada no Google Cloud Console.
 3. **Decisão de produto sobre UX pós-`MG-02` (`H6`):** definir com o dono se `/minha-conta` deve exibir indicação de conta vinculada ao Google e se haverá fluxo futuro de criação/redefinição de senha para clientes cuja senha local foi anulada no vínculo inicial.
 4. **Decisões arquiteturais adiadas (`H1`, `H7`):** avaliar se compensa adicionar `nonce` no fluxo GIS (`H1`) e qual será o destino da tabela `customer_refresh_tokens` criada na migration `023` sem uso atual (`H7`).
-5. **Saúde da memória (`_lint/report.md`):** o `SessionStart` acusou 20 avisos em `_lint/report.md` (não legíveis por negativa do MCP `ai-memory`); revisar em sessão com MCP liberado.
+5. **Saúde da memória (`_lint/report.md`):** o `SessionStart` acusou 20 avisos em `_lint/report.md` (não legíveis por negativa do MCP `ai-memory`); revisar em sessão com MCP liberado. *(Resolvida em 23–24/11/2026 — ver `docs/melhoria_agente.md` §25.4.)*
 
 **Processos sem evidência suficiente neste ciclo**
 - Execuções remotas de GitHub Actions da janela; logs de runtime em servidor real; histórico de sessões do OpenCode e conversas anteriores do Antigravity; valores de `.env`/`.env.local` e configurações do Console do Google Cloud.
