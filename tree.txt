@@ -1818,7 +1818,9 @@
 │   │   ├── auth
 │   │   │   └── auth.test.js
 │   │   └── domain
+│   │       ├── admin-stats.db.test.js
 │   │       ├── audit.db.test.js
+│   │       ├── auth-refresh.db.test.js
 │   │       ├── categories.db.test.js
 │   │       ├── customers.db.test.js
 │   │       ├── dicas.db.test.js
@@ -2109,4 +2111,4 @@
     ├── reorder.js
     └── resolve-next.js
 
-301 directories, 1809 files
+301 directories, 1811 files

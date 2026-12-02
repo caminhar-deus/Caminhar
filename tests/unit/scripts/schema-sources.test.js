@@ -33,6 +33,119 @@ function columnsFromJson(table) {
   return schema.columns.map((col) => col.name);
 }
 
+/**
+ * Lista arquivos `.js` recursivamente a partir de um diretório relativo à raiz do repo.
+ * @param {string} relDir
+ * @returns {string[]}
+ */
+function listJsFiles(relDir) {
+  const absDir = path.resolve(__dirname, '../../../', relDir);
+  const results = [];
+  for (const entry of readdirSync(absDir, { withFileTypes: true })) {
+    const relPath = `${relDir}/${entry.name}`;
+    if (entry.isDirectory()) {
+      results.push(...listJsFiles(relPath));
+    } else if (entry.isFile() && entry.name.endsWith('.js')) {
+      results.push(relPath);
+    }
+  }
+  return results.sort();
+}
+
+/**
+ * Extrai o conteúdo interno de cláusulas `FILTER (WHERE ...)` balanceando parênteses.
+ * @param {string} sql
+ * @returns {string[]}
+ */
+function extractFilterWhereClauses(sql) {
+  const clauses = [];
+  for (const match of sql.matchAll(/\bFILTER\s*\(\s*WHERE\s+/gi)) {
+    const openIdx = sql.indexOf('(', match.index);
+    let depth = 0;
+    let closeIdx = -1;
+    for (let i = openIdx; i < sql.length; i += 1) {
+      if (sql[i] === '(') depth += 1;
+      else if (sql[i] === ')') {
+        depth -= 1;
+        if (depth === 0) {
+          closeIdx = i;
+          break;
+        }
+      }
+    }
+    if (closeIdx > openIdx) {
+      const innerStart = match.index + match[0].length;
+      clauses.push(sql.slice(innerStart, closeIdx));
+    }
+  }
+  return clauses;
+}
+
+/**
+ * Valida comandos `INSERT`/`UPDATE` (e opcionalmente `DELETE`/`RETURNING`) contra `EXPECTED_SCHEMA`.
+ * @param {string} relPath
+ * @param {string} source
+ * @param {{ checkDeleteAndReturning?: boolean }} [options]
+ * @returns {number} quantidade de comandos inspecionados
+ */
+function assertSqlStatementsMatchSchema(relPath, source, { checkDeleteAndReturning = false } = {}) {
+  let inspected = 0;
+
+  for (const match of source.matchAll(/\bINSERT\s+INTO\s+([a-z_][a-z0-9_]*)\s*\(([^)]+)\)/gi)) {
+    const table = match[1];
+    expect({ relPath, table, hasExpectedSchema: Boolean(EXPECTED_SCHEMA[table]) })
+      .toEqual({ relPath, table, hasExpectedSchema: true });
+    inspected += 1;
+    const columns = match[2].split(',').map((col) => col.trim()).filter(Boolean);
+    for (const column of columns) {
+      expect({ relPath, table, column, valid: EXPECTED_SCHEMA[table].includes(column) })
+        .toEqual({ relPath, table, column, valid: true });
+    }
+  }
+
+  for (const match of source.matchAll(/\bUPDATE\s+([a-z_][a-z0-9_]*)\s+SET\s+([\s\S]*?)\s+WHERE\b([^\n`'"]*)/gi)) {
+    const table = match[1];
+    expect({ relPath, table, hasExpectedSchema: Boolean(EXPECTED_SCHEMA[table]) })
+      .toEqual({ relPath, table, hasExpectedSchema: true });
+    inspected += 1;
+    let setClause = match[2];
+    while (/\([^()]*\)/.test(setClause)) {
+      setClause = setClause.replace(/\([^()]*\)/g, '');
+    }
+    const assignments = setClause.split(',').map((part) => part.trim()).filter(Boolean);
+    for (const assignment of assignments) {
+      const column = assignment.split(/\s*=\s*/)[0].trim();
+      expect({ relPath, table, column, valid: EXPECTED_SCHEMA[table].includes(column) })
+        .toEqual({ relPath, table, column, valid: true });
+    }
+
+    if (checkDeleteAndReturning && match[3]) {
+      const returningMatch = match[3].match(/\bRETURNING\s+([a-z0-9_,\s*]+)/i);
+      if (returningMatch) {
+        const retCols = returningMatch[1]
+          .split(',')
+          .map((col) => col.trim())
+          .filter((col) => Boolean(col) && col !== '*');
+        for (const column of retCols) {
+          expect({ relPath, table, column, source: 'RETURNING', valid: EXPECTED_SCHEMA[table].includes(column) })
+            .toEqual({ relPath, table, column, source: 'RETURNING', valid: true });
+        }
+      }
+    }
+  }
+
+  if (checkDeleteAndReturning) {
+    for (const match of source.matchAll(/\bDELETE\s+FROM\s+([a-z_][a-z0-9_]*)\b/gi)) {
+      const table = match[1];
+      expect({ relPath, table, source: 'DELETE', hasExpectedSchema: Boolean(EXPECTED_SCHEMA[table]) })
+        .toEqual({ relPath, table, source: 'DELETE', hasExpectedSchema: true });
+      inspected += 1;
+    }
+  }
+
+  return inspected;
+}
+
 describe('Consistência das fontes de schema (JSONs × tableSchemas × PUBLIC_SELECT_FIELDS × EXPECTED_SCHEMA)', () => {
   const contentTables = ['posts', 'musicas', 'videos', 'products', 'dicas'];
 
@@ -147,11 +260,7 @@ describe('Consistência das fontes de schema (JSONs × tableSchemas × PUBLIC_SE
   });
 
   it('consultas INSERT/UPDATE e chamadas CRUD/paginate em TODOS os módulos lib/domain/*.js referenciam apenas tabelas e colunas válidas (prevenção estática ADR-0039)', () => {
-    const domainDir = path.resolve(__dirname, '../../../lib/domain');
-    const domainFiles = readdirSync(domainDir)
-      .filter((name) => name.endsWith('.js'))
-      .sort()
-      .map((name) => `lib/domain/${name}`);
+    const domainFiles = listJsFiles('lib/domain');
 
     expect(domainFiles.length).toBeGreaterThanOrEqual(10);
 
@@ -160,35 +269,7 @@ describe('Consistência das fontes de schema (JSONs × tableSchemas × PUBLIC_SE
 
     for (const relPath of domainFiles) {
       const source = readFileSync(path.resolve(__dirname, '../../../', relPath), 'utf8');
-
-      for (const match of source.matchAll(/\bINSERT\s+INTO\s+([a-z_][a-z0-9_]*)\s*\(([^)]+)\)/gi)) {
-        const table = match[1];
-        expect({ relPath, table, hasExpectedSchema: Boolean(EXPECTED_SCHEMA[table]) })
-          .toEqual({ relPath, table, hasExpectedSchema: true });
-        inspectedStatements += 1;
-        const columns = match[2].split(',').map((col) => col.trim()).filter(Boolean);
-        for (const column of columns) {
-          expect({ relPath, table, column, valid: EXPECTED_SCHEMA[table].includes(column) })
-            .toEqual({ relPath, table, column, valid: true });
-        }
-      }
-
-      for (const match of source.matchAll(/\bUPDATE\s+([a-z_][a-z0-9_]*)\s+SET\s+([\s\S]*?)\s+WHERE\b/gi)) {
-        const table = match[1];
-        expect({ relPath, table, hasExpectedSchema: Boolean(EXPECTED_SCHEMA[table]) })
-          .toEqual({ relPath, table, hasExpectedSchema: true });
-        inspectedStatements += 1;
-        let setClause = match[2];
-        while (/\([^()]*\)/.test(setClause)) {
-          setClause = setClause.replace(/\([^()]*\)/g, '');
-        }
-        const assignments = setClause.split(',').map((part) => part.trim()).filter(Boolean);
-        for (const assignment of assignments) {
-          const column = assignment.split(/\s*=\s*/)[0].trim();
-          expect({ relPath, table, column, valid: EXPECTED_SCHEMA[table].includes(column) })
-            .toEqual({ relPath, table, column, valid: true });
-        }
-      }
+      inspectedStatements += assertSqlStatementsMatchSchema(relPath, source);
 
       for (const match of source.matchAll(/\b(?:createRecord|updateRecords|deleteRecords|upsertRecord|paginate)\s*\(\s*['"]([a-z_][a-z0-9_]*)['"]/g)) {
         const table = match[1];
@@ -209,5 +290,40 @@ describe('Consistência das fontes de schema (JSONs × tableSchemas × PUBLIC_SE
 
     expect(inspectedStatements).toBeGreaterThan(0);
     expect(inspectedCrudCalls).toBeGreaterThan(0);
+  });
+
+  it('consultas SQL fora de lib/domain/ (lib/auth/, lib/api/, pages/api/) referenciam apenas tabelas e colunas válidas em EXPECTED_SCHEMA (OC-17 / ADR-0039)', () => {
+    const outsideFiles = ['lib/auth', 'lib/api', 'pages/api'].flatMap((dir) => listJsFiles(dir));
+    expect(outsideFiles.length).toBeGreaterThanOrEqual(15);
+
+    let inspectedWriteStatements = 0;
+    let inspectedFilterTables = 0;
+
+    for (const relPath of outsideFiles) {
+      const source = readFileSync(path.resolve(__dirname, '../../../', relPath), 'utf8');
+      inspectedWriteStatements += assertSqlStatementsMatchSchema(relPath, source, {
+        checkDeleteAndReturning: true,
+      });
+
+      for (const queryMatch of source.matchAll(/`SELECT[\s\S]*?\bFILTER\s*\(\s*WHERE\b[\s\S]*?\bFROM\s+([a-z_][a-z0-9_]*)\s*`/gi)) {
+        const table = queryMatch[1];
+        expect({ relPath, table, source: 'FILTER', hasExpectedSchema: Boolean(EXPECTED_SCHEMA[table]) })
+          .toEqual({ relPath, table, source: 'FILTER', hasExpectedSchema: true });
+        inspectedFilterTables += 1;
+
+        for (const clause of extractFilterWhereClauses(queryMatch[0])) {
+          const withoutLiterals = clause.replace(/'[^']*'/g, '');
+          const withoutFunctionArgs = withoutLiterals.replace(/\b[a-z_][a-z0-9_]*\([^()]*\)/gi, '');
+          for (const colMatch of withoutFunctionArgs.matchAll(/\b([a-z_][a-z0-9_]*)\s*(?:=|>=|<=|>|<|\bIN\b|\bIS\b)/gi)) {
+            const column = colMatch[1];
+            expect({ relPath, table, column, source: 'FILTER', valid: EXPECTED_SCHEMA[table].includes(column) })
+              .toEqual({ relPath, table, column, source: 'FILTER', valid: true });
+          }
+        }
+      }
+    }
+
+    expect(inspectedWriteStatements).toBeGreaterThanOrEqual(8);
+    expect(inspectedFilterTables).toBeGreaterThanOrEqual(7);
   });
 });

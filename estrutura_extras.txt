@@ -1066,8 +1066,14 @@ tests/integration/api/webhooks/mercadopago.test.js → lib/cache/cache.js
 tests/integration/api/webhooks/mercadopago.test.js → lib/domain/orders.js
 tests/integration/api/webhooks/mercadopago.test.js → lib/payment/mercadopago.js
 tests/integration/api/webhooks/mercadopago.test.js → pages/api/webhooks/mercadopago.js
+tests/integration/domain/admin-stats.db.test.js → pages/api/admin/stats.js
+tests/integration/domain/admin-stats.db.test.js → tests/helpers/db-test.js
 tests/integration/domain/audit.db.test.js → lib/domain/audit.js
 tests/integration/domain/audit.db.test.js → tests/helpers/db-test.js
+tests/integration/domain/auth-refresh.db.test.js → lib/auth/auth.js
+tests/integration/domain/auth-refresh.db.test.js → lib/domain/permissions.js
+tests/integration/domain/auth-refresh.db.test.js → scripts/migrations/018-seed-default-roles.js
+tests/integration/domain/auth-refresh.db.test.js → tests/helpers/db-test.js
 tests/integration/domain/categories.db.test.js → lib/domain/categories.js
 tests/integration/domain/categories.db.test.js → tests/helpers/db-test.js
 tests/integration/domain/customers.db.test.js → lib/auth/customer-auth.js
