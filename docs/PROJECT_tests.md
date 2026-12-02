@@ -225,15 +225,24 @@ Testes de endpoints administrativos com autenticação.
 
 ### 4.5 Domínio com Banco Real (`/tests/integration/domain/`)
 
-Testes de integração com PostgreSQL real via Testcontainers (arquivos `*.db.test.js`).
+Testes de integração com PostgreSQL real via Testcontainers (`14` arquivos `*.db.test.js`, **`115` testes**).
 
 | Arquivo | Propósito |
 |---------|-----------|
-| `musicas.db.test.js` | Operações de músicas com banco real (create, update, delete, constraints) |
-| `posts.db.test.js` | Operações de posts com banco real (full-text search, transações) |
-| `products.db.test.js` | Operações de produtos com banco real (paginação, filtros) |
-| `settings.db.test.js` | Operações de configurações com banco real (json_object_agg) |
-| `videos.db.test.js` | Operações de vídeos com banco real (validação de URL) |
+| `admin-stats.db.test.js` | As `7` queries `COUNT(*) FILTER` de `/api/admin/stats` em banco real (`1` teste) |
+| `audit.db.test.js` | `logActivity` sobre a tabela `activity_logs` com `entity_id` `BIGINT` (`2` testes) |
+| `auth-refresh.db.test.js` | Ciclo completo de `refresh_tokens`, `users` e `roles.permissions` em `lib/auth/auth.js` (`3` testes) |
+| `categories.db.test.js` | Operações de `categories` e `post_categories` (`name ASC`, `slug UNIQUE`, `ON DELETE CASCADE`) (`4` testes) |
+| `customers.db.test.js` | Clientes/visitantes (`customers`, migração `023`, `google_id`, `address_json`, constraints) (`8` testes) |
+| `dicas.db.test.js` | `getPaginatedDicas` (`id ASC`, busca `ILIKE`, defaults da tabela `dicas`) (`2` testes) |
+| `images.db.test.js` | `saveImage` (`images`, FK opcional `user_id`, validação Zod) (`2` testes) |
+| `musicas.db.test.js` | Operações de músicas com banco real (`create`, `update`, `delete`, constraints) (`19` testes) |
+| `orders.db.test.js` | Pedidos e webhooks (`orders`, `payment_webhook_events`, `FOR UPDATE`, reserva/devolução de estoque, idempotência) (`8` testes) |
+| `permissions.db.test.js` | Fronteira `roles.permissions` (`TEXT` JSON normalizado por `getRolePermissions`) (`3` testes) |
+| `posts.db.test.js` | Operações de posts com banco real (`full-text search`, transações) (`15` testes) |
+| `products.db.test.js` | Operações de produtos com banco real (paginação, filtros, modalidades, `LOWER(BTRIM(category))`) (`18` testes) |
+| `settings.db.test.js` | Operações de configurações com banco real (`json_object_agg`) (`11` testes) |
+| `videos.db.test.js` | Operações de vídeos com banco real (validação de URL) (`19` testes) |
 
 ---
 
@@ -503,6 +512,7 @@ Testes de integração com PostgreSQL real via Testcontainers (arquivos `*.db.te
 | `init-table.test.js` | Utilitários de schema de tabelas |
 | `migrate.test.js` | Gerenciador de migrações |
 | `reset-password.test.js` | Reset de senha — importa o script sob teste e mocka `scripts/db/connection.js`, `lib/auth/auth.js` (dynamic import compilado para `require`) e `load-env`; 7 testes sobre `resetPassword(targetUser, newPassword)` exportada, incluindo o teste da guarda de CLI |
+| `schema-sources.test.js` | Guarda estática anti-schema-drift (`ADR-0039` / `OC-17`): valida `tableSchemas`, `PUBLIC_SELECT_FIELDS`, `scripts/schemas/*.json` e queries SQL (`INSERT`, `UPDATE`, `DELETE`, `RETURNING`, `SELECT ... FILTER`) em `lib/domain/`, `lib/auth/`, `lib/api/` e `pages/api/` contra `EXPECTED_SCHEMA` |
 | `seed-all.test.js` | Seed de todos os dados — importa o script sob teste e mocka `scripts/db/connection.js`, os 4 seeds e `child_process` (`execSync` do `--clean`); 7 testes cobrindo `checkDatabaseReady`, `runSeed` (inclusive a validação de "não exporta função de seed"), `seedAll({ seedsDir })`, `main()` e a guarda de CLI |
 | `seed-settings.test.js` | Seed de configurações — cobre os 5 caminhos da função exportada `seedSettings()`: inserção das 5 chaves em ordem, idempotência (nenhum INSERT quando a chave já existe), falha parcial (rejeita com `1 de 5` e as demais chaves ainda são consultadas), falha total (`5 de 5` com todas as chaves na mensagem) e resolução no caminho feliz. Importa `scripts/seed-settings.js` com `jest.resetModules()` e mocka `scripts/db/connection.js` — o módulo que o script usa, e não `lib/infra/db.js` |
 | `validate-schema.test.js` | Validação de schema do banco (mock condicional por SQL cobre tabelas e colunas existentes; valida `result === true` no cenário de sucesso, sem falso alerta de "Tabela faltando"; mock de `load-env` pelo registro CJS — o `.env` real não é carregado —, isolamento aguardado com `jest.isolateModulesAsync` e `console.log`/`console.error` silenciados por spies) |
@@ -600,3 +610,5 @@ As suítes `clear-db`, `clear-musicas`, `reset-password` e `seed-all` agora **im
 > **Acréscimo de 29/11/2026 (Filtro de Categoria em Produtos Religiosos e `useApiFetch` `staleTime`):** criada a suíte no seam real [`tests/unit/components/Features/Products/ProductList.category.test.js`](../tests/unit/components/Features/Products/ProductList.category.test.js) (com `useApiFetch` e `useDebounce` reais) e ampliadas `useApiFetch.test.js`, `Testimonials/index.test.js`, `products.test.js` (API e domínio), `internal-products.test.js`, `products.db.test.js`, `AdminProducts.test.js` e `AdminSales.test.js`, com validação remota na CI em `29/11/2026` sobre o commit `e5c8bc6a` (`Lint & Test Coverage Gate` Run `#206` / ID `46323857197`, `Test Coverage Gate (banco real)` Run `#191` / ID `46323857139` e `E2E Isolated (Cypress)` Run `#200` / ID `46323857047`, todos `success` em `2026-11-29T23:32:19–20Z`). Contagem física total conferida em `29/11/2026`: **296 arquivos `.js` em `tests/`**, sendo **263 arquivos `*.test.js`** (`187` em `tests/unit/`, `73` em `tests/integration/` — dos quais `12` são `*.db.test.js` — mais `3` em `tests/examples/` e `tests/mocks/`).
 >
 > **Acréscimo de 01/12/2026 (Cobertura unitária dedicada de `proxy.js`):** criada [`tests/unit/proxy.test.js`](../tests/unit/proxy.test.js) (`18` casos em `@jest-environment node`), cobrindo `config.matcher`, bypass de rotas não protegidas, variações de `/api/auth/login`, extração/normalização de IP com `TRUST_PROXY`, fallback `UNKNOWN_IP`, bloqueio HTTP `429` (`logger.warn`) e o ramo defensivo `untrustedForwarded`, além de adicionado o threshold `'proxy.js'` (`90/100/95/95`) em `jest.config.js`. Contagem física total conferida em `01/12/2026`: **301 arquivos `.js` em `tests/`**, sendo **268 arquivos `*.test.js`** (`192` em `tests/unit/`, `73` em `tests/integration/` — dos quais `12` são `*.db.test.js` — mais `3` em `tests/examples/` e `tests/mocks/`).
+>
+> **Acréscimo de 02/12/2026 (Ciclo 4 / `OC-17` — Cobertura de SQL fora de `lib/domain/`):** expandida [`tests/unit/scripts/schema-sources.test.js`](../tests/unit/scripts/schema-sources.test.js) para validar `INSERT`, `UPDATE`, `DELETE`, `RETURNING` e `SELECT ... FILTER (WHERE ...)` em `lib/auth/`, `lib/api/` e `pages/api/` contra `EXPECTED_SCHEMA`, e criadas [`tests/integration/domain/auth-refresh.db.test.js`](../tests/integration/domain/auth-refresh.db.test.js) (`3` testes sobre `refresh_tokens`, `users` e `roles`) e [`tests/integration/domain/admin-stats.db.test.js`](../tests/integration/domain/admin-stats.db.test.js) (`1` teste cobrindo as `7` queries `COUNT(*) FILTER` de `/api/admin/stats`), com validação remota na CI em `02/12/2026` sobre o commit `4279296d` (`Lint & Test Coverage Gate` Run `#212` / ID `46804403376`, `Test Coverage Gate (banco real)` Run `#197` / ID `46804403318` e `E2E Isolated (Cypress)` Run `#206` / ID `46804403294`, todos `success`). Contagem física total conferida em `02/12/2026`: **303 arquivos `.js` em `tests/`**, sendo **270 arquivos `*.test.js`** (`192` em `tests/unit/`, `75` em `tests/integration/` — dos quais `14` são `*.db.test.js` somando `115` testes em PostgreSQL real — mais `3` em `tests/examples/` e `tests/mocks/`).

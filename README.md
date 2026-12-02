@@ -40,8 +40,8 @@ O **Caminhar com Deus** é uma aplicação web desenvolvida com Next.js (Pages R
 - **SEO completo** com Open Graph, Twitter Cards e Schema.org JSON-LD
 - **Cache** com Redis (Upstash) + fallback em memória local
 - **Backup automatizado** do PostgreSQL com criptografia AES-256-GCM e compressão gzip
-- **Testes automatizados** com **268** arquivos de teste Jest (`192` unitários e `73` de integração — incluindo `12` `*.db.test.js` com PostgreSQL real via Testcontainers — além de `3` exemplos/mocks), **7** specs Cypress (**35** cenários E2E) e **38** arquivos de testes de carga (**31** scripts k6 + `7` helpers)
-- **CI/CD** com GitHub Actions (4 arquivos de workflow em `.github/workflows/`: lint/cobertura em `pull_request`, `push` para `main` e `workflow_dispatch`, E2E isolado do Cypress em `push` para `main` e `workflow_dispatch`, testes de carga e o reutilizável `test-base.yml`)
+- **Testes automatizados** com **270** arquivos de teste Jest (`192` unitários e `75` de integração — incluindo `14` `*.db.test.js` com `115` testes em PostgreSQL real via Testcontainers — além de `3` exemplos/mocks), **7** specs Cypress (**35** cenários E2E) e **38** arquivos de testes de carga (**31** scripts k6 + `7` helpers)
+- **CI/CD** com GitHub Actions (5 arquivos de workflow em `.github/workflows/`: lint/cobertura em `pull_request`, `push` para `main` e `workflow_dispatch`, cobertura com PostgreSQL real em `test-db-coverage.yml` nos mesmos gatilhos, E2E isolado do Cypress em `push` para `main` e `workflow_dispatch`, testes de carga e o reutilizável `test-base.yml`)
 - **Middlewares de proteção:** Rate limiting, DDoS, Content Security Policy, CORS
 
 ---
@@ -61,7 +61,7 @@ Documentação dos **29 arquivos** na raiz do projeto, agrupados por contexto:
 - **Configuração Principal:** `package.json` (**79** scripts, ES Modules), `next.config.js` (headers de segurança e CORS), `next-sitemap.config.js` (sitemap XML + rotas dinâmicas do banco), `proxy.js` (Rate limiting e proteção DDoS com Redis)
 - **Testes:** `jest.config.js` (thresholds globais: branches 80%, functions 85%, lines/statements 90%, além de limites por diretório), `jest.config.db.js` (testes com PostgreSQL via Testcontainers), `jest.setup.js`, `jest.teardown.js`, `babel.jest.config.js`, `cypress.config.js`
 - **Qualidade:** `eslint.config.js` (Flat Config), `jsconfig.json` (aliases de importação), `knip.json` (análise de código morto)
-- **CI/CD:** nenhum arquivo de workflow na raiz — os quatro workflows (`test-coverage.yml`, `e2e.yml`, `load-tests.yml` e o reutilizável `test-base.yml`) ficam em `.github/workflows/`, único diretório lido pelo GitHub Actions
+- **CI/CD:** nenhum arquivo de workflow na raiz — os cinco workflows (`test-coverage.yml`, `test-db-coverage.yml`, `e2e.yml`, `load-tests.yml` e o reutilizável `test-base.yml`) ficam em `.github/workflows/`, único diretório lido pelo GitHub Actions
 
 ---
 
@@ -158,7 +158,7 @@ Componentes React organizados em 6 categorias:
 
 **Arquivo:** [`docs/PROJECT_tests.md`](/docs/PROJECT_tests.md)
 
-**186 arquivos de teste** organizados em duas categorias:
+**270 arquivos de teste** (`303` arquivos `.js` em `tests/` incluindo infraestrutura) organizados em duas categorias:
 
 - **Jest (jsdom):** Testes unitários e de integração com Jest 30 + React Testing Library + node-mocks-http
 - **Jest (node):** Testes de integração com PostgreSQL real via Testcontainers
@@ -169,7 +169,7 @@ Componentes React organizados em 6 categorias:
 - Matchers customizados: toBeISODate, toBeValidJSON, toHaveHeader, toHaveProperties, toHaveStatus
 - Mocks: db, auth, cache, fetch, next
 
-**Distribuição:** 56 testes de integração (API pública, admin, autenticação, domínio/BD real) + 127 testes unitários (componentes, lib, domínio, páginas, scripts) + 3 entre exemplos (`tests/examples/`) e mocks (`tests/mocks/`)
+**Distribuição:** 75 testes de integração (API pública, admin, autenticação, domínio/BD real com `14` `*.db.test.js` / `115` testes) + 192 testes unitários (componentes, lib, domínio, páginas, scripts, workflows, carga e higiene) + 3 entre exemplos (`tests/examples/`) e mocks (`tests/mocks/`)
 
 ---
 
@@ -272,7 +272,7 @@ Decisões já registradas: Pages Router em vez de App Router, PostgreSQL sem ORM
 | **Testes Unitários/Integração** | Jest 30 + React Testing Library |
 | **Testes E2E** | Cypress 16 |
 | **Testes de Carga** | k6 (Grafana Labs) |
-| **CI/CD** | GitHub Actions (4 arquivos de workflow em `.github/workflows/`, sendo 1 reutilizável) |
+| **CI/CD** | GitHub Actions (5 arquivos de workflow em `.github/workflows/`, sendo 1 reutilizável) |
 | **Análise Estática** | Knip (código morto), ESLint 10 |
 | **SEO** | next-sitemap, Schema.org JSON-LD |
 
