@@ -92,6 +92,8 @@ export default function ProductList() {
   const url = `/api/products?${queryParams.toString()}`;
 
   const { data: responseData, loading, error } = useApiFetch(url, {
+    // Evita cache privado stale do navegador após alterações no painel preservando 304/CDN
+    options: { cache: 'no-cache' },
     deps: [currentPage, filterKey],
     staleTime: 5000,
     transform: (result) => {

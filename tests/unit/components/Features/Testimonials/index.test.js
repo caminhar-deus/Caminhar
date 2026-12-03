@@ -160,7 +160,15 @@ describe('Componentes Features - Testimonials', () => {
     });
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/dicas?page=1&limit=6', expect.any(Object));
-    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/dicas?page=2&limit=6', expect.any(Object));
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      '/api/dicas?page=1&limit=6',
+      expect.objectContaining({ cache: 'no-cache' })
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      '/api/dicas?page=2&limit=6',
+      expect.objectContaining({ cache: 'no-cache' })
+    );
   });
 });

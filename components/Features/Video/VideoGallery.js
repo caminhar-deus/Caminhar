@@ -33,6 +33,8 @@ export default function VideoGallery() {
   });
 
   const { data: responseData, loading, error, refetch } = useApiFetch(`/api/videos?${params.toString()}`, {
+    // Evita cache privado stale do navegador após mutações no painel preservando 304/CDN
+    options: { cache: 'no-cache' },
     deps: [currentPage, debouncedSearchTerm, sortBy],
   });
 

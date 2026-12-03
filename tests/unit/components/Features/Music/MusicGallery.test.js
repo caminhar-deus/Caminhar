@@ -46,6 +46,11 @@ describe('Componente Front-End - MusicGallery', () => {
       expect(screen.getByText('Hino da Vitória')).toBeInTheDocument();
     });
 
+    expect(global.fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/api/musicas?'),
+      expect.objectContaining({ cache: 'no-cache' })
+    );
+
     // Live region da paginação (MASTER §7 / decisão D4)
     const pageInfo = screen.getByText('Página 1 de 2');
     expect(pageInfo).toHaveAttribute('aria-live', 'polite');

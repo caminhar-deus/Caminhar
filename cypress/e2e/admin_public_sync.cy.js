@@ -32,6 +32,7 @@ describe('Fluxo Real Admin ↔ Site Público (sem cy.intercept)', () => {
     cy.get('#crud-form input[type="checkbox"][name="published"]').should('not.be.checked');
     cy.get('#crud-form').contains('button[type="submit"]', 'Salvar').click();
 
+    cy.contains('Item criado com sucesso!').should('be.visible');
     cy.contains('tr', dicaName).should('be.visible').and('contain.text', 'Rascunho');
 
     // Confirma que rascunho não vaza para o público antes da publicação
@@ -45,8 +46,12 @@ describe('Fluxo Real Admin ↔ Site Público (sem cy.intercept)', () => {
     cy.visit('/admin');
     cy.get('#admin-tab-dicas').click();
     cy.contains('tr', dicaName).contains('button', 'Rascunho').click();
+    cy.contains('Status alterado com sucesso!').should('be.visible');
     cy.contains('tr', dicaName).should('contain.text', 'Publicado');
 
+    cy.request('/api/dicas?page=1&limit=6')
+      .its('body.data')
+      .should('satisfy', (rows) => Array.isArray(rows) && rows.some((r) => r.name === dicaName));
     cy.visit('/');
     cy.contains('Dicas do Dia').should('be.visible');
     cy.contains(dicaName).should('be.visible');
@@ -58,6 +63,7 @@ describe('Fluxo Real Admin ↔ Site Público (sem cy.intercept)', () => {
     cy.contains('tr', dicaName).contains('button', 'Excluir').click();
     cy.contains('Confirmar exclusão').should('be.visible');
     cy.contains('button', 'Sim, excluir').click();
+    cy.contains('Item excluído com sucesso!').should('be.visible');
     cy.contains('tr', dicaName).should('not.exist');
 
     cy.request('/api/dicas?page=1&limit=6')

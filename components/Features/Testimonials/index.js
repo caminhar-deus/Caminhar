@@ -9,6 +9,8 @@ export default function Testimonials() {
   const itemsPerPage = 6;
 
   const { data: apiDicas } = useApiFetch(`/api/dicas?page=${currentPage}&limit=${itemsPerPage}`, {
+    // Impede o cache HTTP privado do navegador de servir resposta antiga via stale-while-revalidate após alterações no painel
+    options: { cache: 'no-cache' },
     initialData: { data: [], pagination: { totalPages: 1 } },
     transform: (result) => {
       if (result && result.success && Array.isArray(result.data)) {

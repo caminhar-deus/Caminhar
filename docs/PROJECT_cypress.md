@@ -319,26 +319,26 @@ Executa a validação visual, responsiva nos 4 viewports obrigatórios (`375×81
 
 ### `/cypress/e2e/admin_public_sync.cy.js`
 
-**Localização:** `cypress/e2e/admin_public_sync.cy.js` — 2 cenários (74 linhas)
+**Localização:** `cypress/e2e/admin_public_sync.cy.js` — 2 cenários (80 linhas)
 
 **Propósito:**
 Valida a integração real ponta a ponta entre autenticação administrativa (`/login` → `/admin`), criação e alternância de publicação de dica e reflexo automático no site público (`/` — seção *Dicas do Dia*), sem `cy.intercept()` e sem `Cypress.env()`.
 
 **Cenários:**
 1. Redirecionamento de visitante não autenticado em `/admin` para `/login` exibindo os campos `#login-usuario` e `#login-senha`
-2. Autenticação real com usuário `admin` semeado por `scripts/e2e-isolated.js`, criação de dica como `Rascunho`, confirmação de ocultação em `/api/dicas` e `/`, publicação via tabela, validação pública em `Dicas do Dia`, exclusão definitiva e logout retornando a `/login`
+2. Autenticação real com usuário `admin` semeado por `scripts/e2e-isolated.js`, criação de dica como `Rascunho` (aguardando toast real de persistência), confirmação de ocultação em `/api/dicas` e `/`, publicação via tabela (aguardando toast pós-PUT `'Status alterado com sucesso!'` e confirmação em `/api/dicas` antes de validar em `/` com `cache: 'no-cache'`), validação pública em `Dicas do Dia`, exclusão definitiva (aguardando toast de exclusão) e logout retornando a `/login`
 
 ---
 
 ### `/cypress/e2e/customer_products_real.cy.js`
 
-**Localização:** `cypress/e2e/customer_products_real.cy.js` — 2 cenários (85 linhas)
+**Localização:** `cypress/e2e/customer_products_real.cy.js` — 2 cenários (91 linhas)
 
 **Propósito:**
 Valida o catálogo real de `Produtos Religiosos` (modalidades `external` e `internal` semeadas por `scripts/e2e-isolated.js`) e o fluxo completo de cadastro, sessão e checkout autenticado do visitante sem `cy.intercept()`.
 
 **Cenários:**
-1. Exibição dos produtos `Bíblia de Estudo E2E` (`Loja parceira`) e `Terço São Bento E2E` (`Venda direta`) na aba `#produtos-tab` e aplicação dos filtros reais `#modality-filter-products` e `#category-filter-products`
+1. Exibição dos produtos `Bíblia de Estudo E2E` (`Loja parceira`) e `Terço São Bento E2E` (`Venda direta`) na aba `#produtos-tab` (com asserções escopadas aos cards `[itemtype="https://schema.org/Product"]`) e aplicação dos filtros reais `#modality-filter-products` e `#category-filter-products` (aguardando habilitação após recarga)
 2. Redirecionamento de `/minha-conta` sem sessão para `/entrar`, cadastro real de novo visitante (`Criar conta`), consulta de `/minha-conta`, logout real, reautenticação (`Já tenho conta`) e abertura do checkout interno autenticado (`/checkout/<id>`) para `Terço São Bento E2E`
 
 ---
@@ -386,7 +386,7 @@ Valida o catálogo real de `Produtos Religiosos` (modalidades `external` e `inte
 | Total de comandos customizados | 7 |
 | Arquivos de suporte | 2 (`commands.js`, `e2e.js`) |
 | Arquivos de fixture | 1 (`posts.json`) |
-| Total de linhas (todos os testes) | 971 |
+| Total de linhas (todos os testes) | 983 |
 | Diretórios de artefatos | 2 (`videos/`, `screenshots/` — gerados por execução e fora do Git) |
 
 ---

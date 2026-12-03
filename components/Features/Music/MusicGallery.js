@@ -28,6 +28,8 @@ export default function MusicGallery() {
   const { data: musicasResponse, loading, error } = useApiFetch(
     `/api/musicas?public=true&page=${currentPage}&limit=12&search=${debouncedSearchTerm}&sort=${sortBy}`,
     {
+      // Evita cache privado stale do navegador após mutações no painel preservando 304/CDN
+      options: { cache: 'no-cache' },
       deps: [currentPage, debouncedSearchTerm, sortBy],
     }
   );

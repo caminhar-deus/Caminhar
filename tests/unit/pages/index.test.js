@@ -75,6 +75,7 @@ describe('pages/index.js — banner hero vem da configuração do painel', () =>
       expect(screen.getByAltText('Caminhar com Deus')).toHaveAttribute('src', '/uploads/x.webp');
     });
     expect(sessionStorage.getItem('home_settings')).toBeNull();
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/settings', { cache: 'no-cache' });
   });
 
   it('rejeita URL com esquema perigoso na setting e mantém o fallback (defesa em profundidade)', async () => {

@@ -8,6 +8,8 @@ export default function BlogSection({ limit }) {
   // (PLANO_ACAO F2.1, D-01/D-02).
   const url = `/api/posts?response=v1${limit ? `&limit=${limit}` : ''}`;
   const { data: responseData, loading } = useApiFetch(url, {
+    // Revalida com a origem sem servir cache privado obsoleto (stale-while-revalidate) após publicações no painel
+    options: { cache: 'no-cache' },
     transform: (result) => {
       // Formato esperado (v1): { success: true, data: [...], pagination: {...} }
       if (result.success && Array.isArray(result.data)) {

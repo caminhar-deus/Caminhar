@@ -5,9 +5,14 @@ describe('Vitrine Pública de Produtos e Conta do Visitante (Real End-to-End, se
 
     cy.contains('h3', 'Bíblia de Estudo E2E').should('be.visible');
     cy.contains('h3', 'Terço São Bento E2E').should('be.visible');
-    cy.contains('Loja parceira').should('be.visible');
-    cy.contains('Link para Amazon').should('be.visible');
-    cy.contains('Venda direta').should('be.visible');
+    cy.contains('[itemtype="https://schema.org/Product"]', 'Bíblia de Estudo E2E').within(() => {
+      cy.contains('span', 'Loja parceira').should('be.visible');
+      cy.contains('a', 'Link para Amazon').should('be.visible');
+    });
+    cy.contains('[itemtype="https://schema.org/Product"]', 'Terço São Bento E2E').within(() => {
+      cy.contains('span', 'Venda direta').should('be.visible');
+      cy.get('a[href^="/checkout/"]').should('be.visible');
+    });
 
     // Filtro por modalidade internal
     cy.get('#modality-filter-products').select('internal');
@@ -22,7 +27,8 @@ describe('Vitrine Pública de Produtos e Conta do Visitante (Real End-to-End, se
 
     // Limpa modalidade e filtra por categoria
     cy.get('#modality-filter-products').select('');
-    cy.get('#category-filter-products').select('Terços');
+    cy.contains('h3', 'Terço São Bento E2E').should('be.visible');
+    cy.get('#category-filter-products').should('not.be.disabled').select('Terços');
     cy.contains('h3', 'Terço São Bento E2E').should('be.visible');
     cy.contains('h3', 'Bíblia de Estudo E2E').should('not.exist');
   });

@@ -21,7 +21,7 @@ export default function Home() {
     // só atrasava a visualização de mudanças feitas no painel.
     const loadSettings = async () => {
       try {
-        const response = await fetch('/api/settings');
+        const response = await fetch('/api/settings', { cache: 'no-cache' });
         if (response.ok) {
           const settings = await response.json();
           setTitle(settings.site_title || 'O Caminhar com Deus');

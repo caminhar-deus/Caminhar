@@ -64,6 +64,10 @@ describe('Componente Front-End - BlogSection', () => {
       expect(screen.getByText('Reflexões & Estudos')).toBeInTheDocument();
       expect(screen.getAllByTestId('post-card')).toHaveLength(3);
     });
+    expect(global.fetch).toHaveBeenCalledWith(
+      '/api/posts?response=v1',
+      expect.objectContaining({ cache: 'no-cache' })
+    );
   });
 
   it('deve respeitar a propriedade limit e mostrar botão de ver todos se houverem mais posts', async () => {

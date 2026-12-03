@@ -1141,8 +1141,10 @@
 │       └── resolve-next.js.html
 ├── cypress
 │   ├── e2e
+│   │   ├── admin_public_sync.cy.js
 │   │   ├── blog.cy.js
 │   │   ├── checkout.cy.js
+│   │   ├── customer_products_real.cy.js
 │   │   ├── design_responsive_a11y.cy.js
 │   │   ├── home.cy.js
 │   │   ├── image_zoom.cy.js
@@ -1385,6 +1387,7 @@
 │   ├── diag-actions-cron.log
 │   ├── eslint.log
 │   ├── github-actions-snapshot.json
+│   ├── job-144649175626.log
 │   └── tests-output.log
 ├── next-sitemap.config.js
 ├── next.config.js
@@ -1639,6 +1642,7 @@
 │   │   └── connection.js
 │   ├── db-shell.js
 │   ├── diagnostics
+│   │   ├── check-db-suites-ran.js
 │   │   ├── check-github-actions.js
 │   │   ├── check-jest-console-noise.js
 │   │   ├── check-model-catalog.js
@@ -1653,7 +1657,8 @@
 │   │   ├── lsp-reusable-workflow.js
 │   │   ├── model-catalog.js
 │   │   ├── repro-reusable-workflow.js
-│   │   └── run-with-log.js
+│   │   ├── run-with-log.js
+│   │   └── summarize-npm-audit.js
 │   ├── e2e-isolated.js
 │   ├── generate-load-report.js
 │   ├── init-backup.js
@@ -1962,8 +1967,10 @@
 │       │   └── videos.test.js
 │       ├── github-workflows
 │       │   ├── k6-version-pin.test.js
-│       │   └── test-coverage-comment.test.js
+│       │   ├── test-coverage-comment.test.js
+│       │   └── test-db-coverage-guard.test.js
 │       ├── hooks
+│       │   ├── AuthProvider.test.js
 │       │   ├── PerformanceProvider.test.js
 │       │   ├── useAdminCrud.test.js
 │       │   ├── useAdminInactivityTimeout.test.js
@@ -2073,6 +2080,7 @@
 │       │   ├── date-format.test.js
 │       │   ├── db
 │       │   │   └── connection.test.js
+│       │   ├── e2e-isolated.test.js
 │       │   ├── expire-abandoned-orders.test.js
 │       │   ├── init-table.test.js
 │       │   ├── migrate.test.js
@@ -2082,6 +2090,7 @@
 │       │   ├── seed-all.test.js
 │       │   ├── seed-settings.test.js
 │       │   ├── summarize-k6-reports.test.js
+│       │   ├── summarize-npm-audit.test.js
 │       │   ├── utils
 │       │   │   ├── cleanup.test.js
 │       │   │   ├── constants.test.js
@@ -2121,4 +2130,4 @@
     ├── reorder.js
     └── resolve-next.js
 
-301 directories, 1821 files
+301 directories, 1830 files

@@ -914,11 +914,13 @@ tests/unit/components/Admin/ImageUploadField.test.js → tests/helpers/index.js
 tests/unit/components/Admin/Managers/BackupManager.test.js → components/Admin/Managers/BackupManager.js
 tests/unit/components/Admin/Managers/BackupManager.test.js → tests/helpers/index.js
 tests/unit/components/Admin/Managers/CacheManager.test.js → components/Admin/Managers/CacheManager.js
+tests/unit/components/Admin/Managers/CacheManager.test.js → utils/adminSession.js
 tests/unit/components/Admin/Managers/CacheManager.test.js → tests/helpers/index.js
 tests/unit/components/Admin/TextAreaField.test.js → components/Admin/fields/TextAreaField.js
 tests/unit/components/Admin/TextField.test.js → components/Admin/fields/TextField.js
 tests/unit/components/Admin/ToggleField.test.js → components/Admin/fields/ToggleField.js
 tests/unit/components/Admin/Tools/IntegrityCheck.test.js → components/Admin/Tools/IntegrityCheck.js
+tests/unit/components/Admin/Tools/IntegrityCheck.test.js → utils/adminSession.js
 tests/unit/components/Admin/Tools/IntegrityCheck.test.js → tests/helpers/console.js
 tests/unit/components/Admin/Tools/IntegrityCheck.test.js → tests/mocks/fetch.js
 tests/unit/components/Admin/Tools/RateLimitViewer.test.js → components/Admin/Tools/RateLimitViewer.js
@@ -999,6 +1001,9 @@ tests/unit/domain/videos.test.js → lib/crud/crud.js
 tests/unit/domain/videos.test.js → lib/domain/videos.js
 tests/unit/domain/videos.test.js → lib/infra/db.js
 tests/unit/domain/videos.test.js → tests/mocks/db-module.js
+tests/unit/hooks/AuthProvider.test.js → hooks/AuthContext.js
+tests/unit/hooks/AuthProvider.test.js → hooks/AuthProvider.js
+tests/unit/hooks/AuthProvider.test.js → tests/helpers/index.js
 tests/unit/hooks/PerformanceProvider.test.js → hooks/AuthContext.js
 tests/unit/hooks/PerformanceProvider.test.js → hooks/PerformanceProvider.js
 tests/unit/hooks/PerformanceProvider.test.js → hooks/usePerformance.js

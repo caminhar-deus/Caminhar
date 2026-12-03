@@ -218,12 +218,20 @@ describe('Componente Front-End - VideoGallery', () => {
       ['alpha', 'A-Z'],
       ['alpha_desc', 'Z-A'],
     ]);
-    expect(global.fetch).toHaveBeenNthCalledWith(1, expect.stringContaining('sort=recent'), expect.any(Object));
+    expect(global.fetch).toHaveBeenNthCalledWith(
+      1,
+      expect.stringContaining('sort=recent'),
+      expect.objectContaining({ cache: 'no-cache' })
+    );
 
     await act(async () => { fireEvent.change(select, { target: { value: 'positioned' } }); });
 
     await waitFor(() =>
-      expect(global.fetch).toHaveBeenNthCalledWith(2, expect.stringContaining('sort=positioned'), expect.any(Object))
+      expect(global.fetch).toHaveBeenNthCalledWith(
+        2,
+        expect.stringContaining('sort=positioned'),
+        expect.objectContaining({ cache: 'no-cache' })
+      )
     );
     // Trocar a ordenação volta para a página 1
     expect(global.fetch).toHaveBeenNthCalledWith(2, expect.stringContaining('page=1'), expect.any(Object));

@@ -126,12 +126,15 @@ describe('ProductList — integração real (useApiFetch + useDebounce + filtro 
       expect(screen.getByText('Imagem de São José')).toBeInTheDocument();
     });
 
-    // Nenhuma requisição foi suprimida pelo staleTime
+    // Nenhuma requisição foi suprimida pelo staleTime e todas pedem revalidação ao navegador
     const calledUrls = fetchMock.mock.calls.map(([calledUrl]) => calledUrl);
     expect(calledUrls).toHaveLength(4);
     expect(calledUrls[1]).toContain('category=Ter%C3%A7os');
     expect(calledUrls[2]).toContain('category=Livros');
     expect(calledUrls[3]).not.toContain('category=');
+    for (const [, fetchOpts] of fetchMock.mock.calls) {
+      expect(fetchOpts).toEqual(expect.objectContaining({ cache: 'no-cache' }));
+    }
   });
 
   it('estando na página 2, selecionar uma categoria deve buscar diretamente page=1 sem requisição intermediária em page=2', async () => {
