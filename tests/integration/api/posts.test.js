@@ -48,6 +48,7 @@ testPublicGetEndpoint(handler, {
       expect(responseData.data).toHaveLength(2);
       expect(getRecentPosts).toHaveBeenCalledWith(10, 1, ''); // limit, page, search
       expect(getOrSetCache).toHaveBeenCalledWith('posts:list:1:10', expect.any(Function), 7200);
+      expect(checkRateLimit).toHaveBeenCalledWith(expect.any(String), 'api:public:posts:list', 300);
     });
 
     it('deve repassar os parâmetros de paginação e busca corretamente', async () => {
@@ -61,6 +62,7 @@ testPublicGetEndpoint(handler, {
 
       expect(getRecentPosts).toHaveBeenCalledWith(20, 3, 'teste');
       expect(getOrSetCache).toHaveBeenCalledWith('posts:search:3:20:teste', expect.any(Function), 1800);
+      expect(checkRateLimit).toHaveBeenCalledWith(expect.any(String), 'api:public:posts:search', 100);
     });
 
     it('deve retornar 400 se os parâmetros de paginação forem inválidos (ex: negativos ou acima de 100)', async () => {

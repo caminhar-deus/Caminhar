@@ -490,6 +490,7 @@ pages/api/admin/posts.js → lib/domain/posts.js
 pages/api/admin/posts.js → lib/infra/db.js
 pages/api/admin/rate-limit.js → lib/api/adminCrudHandler.js
 pages/api/admin/rate-limit.js → lib/api/helpers.js
+pages/api/admin/rate-limit.js → lib/api/rate-limit-keys.js
 pages/api/admin/rate-limit.js → lib/infra/logger.js
 pages/api/admin/rate-limit.js → lib/infra/redis.js
 pages/api/admin/roles.js → lib/api/adminCrudHandler.js
@@ -898,6 +899,7 @@ tests/integration/api/admin/rate-limit.test.js → lib/domain/audit.js
 tests/integration/api/admin/rate-limit.test.js → lib/infra/db.js
 tests/integration/api/admin/rate-limit.test.js → lib/infra/redis.js
 tests/integration/api/admin/rate-limit.test.js → pages/api/admin/rate-limit.js
+tests/integration/api/admin/rate-limit.test.js → tests/helpers/index.js
 tests/integration/api/admin/rate-limit.test.js → tests/mocks/db-module.js
 tests/integration/api/admin/roles.test.js → lib/auth/auth.js
 tests/integration/api/admin/roles.test.js → lib/crud/crud.js
@@ -1456,6 +1458,7 @@ tests/unit/scripts/validate-schema.test.js → scripts/utils/load-env.js
 tests/unit/scripts/validate-schema.test.js → scripts/validate-schema.js
 tests/unit/scripts/verify-mp-webhook.test.js → scripts/maintenance/verify-mp-webhook.js
 tests/unit/settings.cache.test.js → tests/mocks/db-module.js
+tests/unit/tests-hygiene/rate-limit-keys.test.js → lib/api/rate-limit-keys.js
 tests/unit/utils/adminSession.test.js → utils/adminSession.js
 tests/unit/utils/csvExport.test.js → utils/csvExport.js
 tests/unit/utils/reorder.test.js → utils/adminSession.js

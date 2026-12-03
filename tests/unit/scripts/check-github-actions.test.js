@@ -11,6 +11,8 @@ import {
   buildActionsSnapshot,
   buildRunsApiPath,
   evaluateActionsSnapshot,
+  evaluateLocalLogFreshness,
+  evaluateScheduledWorkflowCadence,
   extractErrorLinesFromJobLog,
   fetchRecentWorkflowRuns,
   formatLogMetaEnd,
@@ -18,6 +20,7 @@ import {
   parseDiagnosticsCliArgs,
   parseLogMeta,
   partitionFailedRuns,
+  summarizeCronLogHealth,
   summarizeEslintLog,
   summarizeJestLog,
   summarizeRunsByWorkflow,
@@ -254,6 +257,7 @@ describe('github-actions-helper e run-with-log', () => {
         writeSnapshotPath: null,
         fromSnapshotPath: null,
         maxAgeHours: DEFAULT_MAX_SNAPSHOT_AGE_HOURS,
+        includeResolved: false,
       });
 
       expect(
@@ -263,17 +267,20 @@ describe('github-actions-helper e run-with-log', () => {
           '--from-snapshot=logs/read.json',
           '--max-snapshot-age-hours',
           '12',
+          '--include-resolved',
         ])
       ).toEqual({
         writeSnapshotPath: 'logs/custom.json',
         fromSnapshotPath: 'logs/read.json',
         maxAgeHours: 12,
+        includeResolved: true,
       });
 
       expect(parseDiagnosticsCliArgs(['--write-snapshot', '--from-snapshot'])).toEqual({
         writeSnapshotPath: DEFAULT_ACTIONS_SNAPSHOT_REL,
         fromSnapshotPath: DEFAULT_ACTIONS_SNAPSHOT_REL,
         maxAgeHours: DEFAULT_MAX_SNAPSHOT_AGE_HOURS,
+        includeResolved: false,
       });
     });
 
@@ -678,9 +685,105 @@ describe('github-actions-helper e run-with-log', () => {
         expect(outMixed).toContain('Falha no Run #20');
         expect(outMixed).not.toContain('Falha no Run #10');
         expect(outMixed).toContain('1 falha(s) histórica(s) já superada(s)');
+
+        // Caso 3: --include-resolved exibe detalhes de resolvedFailedRunDetails sem quebrar padrão
+        const snapWithResolvedDetails = buildActionsSnapshot({
+          repo: 'caminhar-deus/Caminhar',
+          capturedAt: new Date().toISOString(),
+          sevenDaysAgo: new Date(Date.now() - 86400000).toISOString(),
+          runsResult: {
+            totalCount: 2,
+            pagesFetched: 1,
+            truncated: false,
+            recentRuns: runs.slice(0, 2),
+          },
+          resolvedFailedRunDetails: [
+            {
+              runId: 10,
+              jobs: [
+                {
+                  id: 1,
+                  name: 'lint',
+                  status: 'completed',
+                  conclusion: 'failure',
+                  failedSteps: [{ number: 3, name: 'Run ESLint' }],
+                  tailErrors: ['error no-control-regex'],
+                },
+              ],
+            },
+          ],
+        });
+        expect(snapWithResolvedDetails.resolvedFailedRunDetails).toHaveLength(1);
+        const snap3 = path.join(logsDir, 'resolved-details.json');
+        fs.writeFileSync(snap3, JSON.stringify(snapWithResolvedDetails), 'utf8');
+
+        const outWithResolved = execFileSync(
+          process.execPath,
+          [diagScriptPath, '--from-snapshot', 'logs/resolved-details.json', '--include-resolved'],
+          { cwd: tmpDir, env: { ...process.env, GITHUB_TOKEN: '' }, encoding: 'utf8' }
+        );
+        expect(outWithResolved).toContain('FALHAS HISTÓRICAS SUPERADAS NA JANELA (1 falha(s))');
+        expect(outWithResolved).toContain('Run ESLint');
+        expect(outWithResolved).toContain('error no-control-regex');
       } finally {
         fs.rmSync(tmpDir, { recursive: true, force: true });
       }
+    });
+
+    it('evaluateScheduledWorkflowCadence detecta execução saudável, atraso alto, fallback manual e inatividade', () => {
+      const now = new Date('2026-12-02T23:30:00Z');
+      const healthy = evaluateScheduledWorkflowCadence(
+        [
+          { id: 1, run_number: 50, name: 'Load Tests (k6)', event: 'schedule', conclusion: 'success', created_at: '2026-12-02T05:30:00Z' },
+        ],
+        { now }
+      );
+      expect(healthy.warnings).toEqual([]);
+      expect(healthy.maxDelayHours).toBeCloseTo(1.216, 2);
+
+      const delayedAndManual = evaluateScheduledWorkflowCadence(
+        [
+          { id: 2, run_number: 59, name: 'Load Tests (k6)', event: 'schedule', conclusion: 'success', created_at: '2026-12-01T22:43:16Z' },
+          { id: 3, run_number: 60, name: 'Load Tests (k6)', event: 'workflow_dispatch', conclusion: 'success', created_at: '2026-12-02T23:10:06Z' },
+        ],
+        { now }
+      );
+      expect(delayedAndManual.warnings).toHaveLength(2);
+      expect(delayedAndManual.warnings[0]).toContain('workflow_dispatch');
+      expect(delayedAndManual.warnings[1]).toContain('+18.4h');
+
+      const staleOrMissing = evaluateScheduledWorkflowCadence(
+        [
+          { id: 4, run_number: 40, name: 'Load Tests (k6)', event: 'schedule', conclusion: 'success', created_at: '2026-11-30T10:00:00Z' },
+        ],
+        { now }
+      );
+      expect(staleOrMissing.warnings[0]).toContain('> limite de 30h');
+
+      expect(evaluateScheduledWorkflowCadence([], { now }).warnings[0]).toContain('Nenhuma execução');
+    });
+
+    it('evaluateLocalLogFreshness e summarizeCronLogHealth detectam SHA defasado e rotação necessária', () => {
+      expect(evaluateLocalLogFreshness({ gitSha: '90b7e1d9' }, '90b7e1d9')).toEqual({
+        checked: true,
+        stale: false,
+        logSha: '90b7e1d9',
+        headSha: '90b7e1d9',
+      });
+      expect(evaluateLocalLogFreshness({ gitSha: '4368c67d' }, '90b7e1d9').stale).toBe(true);
+      expect(evaluateLocalLogFreshness({ gitSha: 'unknown' }, '90b7e1d9').checked).toBe(false);
+
+      expect(summarizeCronLogHealth('AUDITORIA DO GITHUB ACTIONS\nok', 1024)).toEqual({
+        runCount: 1,
+        byteSize: 1024,
+        needsRotation: false,
+      });
+      expect(
+        summarizeCronLogHealth(
+          'AUDITORIA DO GITHUB ACTIONS\nAUDITORIA DO GITHUB ACTIONS\nAUDITORIA DO GITHUB ACTIONS\n',
+          4096
+        ).needsRotation
+      ).toBe(true);
     });
   });
 

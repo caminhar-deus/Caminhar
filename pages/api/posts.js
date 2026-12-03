@@ -60,7 +60,11 @@ async function handleGet(req, res) {
 
       // Verifica rate limit dentro do callback de cache para evitar latência desnecessária
       // em hits de cache (quando o rate limit já foi verificado anteriormente)
-      const isLimited = await checkRateLimit(ip, 'api:public:posts', search ? 100 : 300);
+      const isLimited = await checkRateLimit(
+        ip,
+        search ? 'api:public:posts:search' : 'api:public:posts:list',
+        search ? 100 : 300
+      );
       if (isLimited) {
         throw new Error('RATE_LIMIT_EXCEEDED');
       }

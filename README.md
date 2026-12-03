@@ -40,7 +40,7 @@ O **Caminhar com Deus** é uma aplicação web desenvolvida com Next.js (Pages R
 - **SEO completo** com Open Graph, Twitter Cards e Schema.org JSON-LD
 - **Cache** com Redis (Upstash) + fallback em memória local
 - **Backup automatizado** do PostgreSQL com criptografia AES-256-GCM e compressão gzip
-- **Testes automatizados** com **270** arquivos de teste Jest (`192` unitários e `75` de integração — incluindo `14` `*.db.test.js` com `115` testes em PostgreSQL real via Testcontainers — além de `3` exemplos/mocks), **7** specs Cypress (**35** cenários E2E) e **38** arquivos de testes de carga (**31** scripts k6 + `7` helpers)
+- **Testes automatizados** com **271** arquivos de teste Jest (`193` unitários e `75` de integração — incluindo `14` `*.db.test.js` com `115` testes em PostgreSQL real via Testcontainers — além de `3` exemplos/mocks), **7** specs Cypress (**35** cenários E2E) e **38** arquivos de testes de carga (**31** scripts k6 + `7` helpers)
 - **CI/CD** com GitHub Actions (5 arquivos de workflow em `.github/workflows/`: lint/cobertura em `pull_request`, `push` para `main` e `workflow_dispatch`, cobertura com PostgreSQL real em `test-db-coverage.yml` nos mesmos gatilhos, E2E isolado do Cypress em `push` para `main` e `workflow_dispatch`, testes de carga e o reutilizável `test-base.yml`)
 - **Middlewares de proteção:** Rate limiting, DDoS, Content Security Policy, CORS
 
@@ -158,7 +158,7 @@ Componentes React organizados em 6 categorias:
 
 **Arquivo:** [`docs/PROJECT_tests.md`](/docs/PROJECT_tests.md)
 
-**270 arquivos de teste** (`303` arquivos `.js` em `tests/` incluindo infraestrutura) organizados em duas categorias:
+**271 arquivos de teste** (`304` arquivos `.js` em `tests/` incluindo infraestrutura) organizados em duas categorias:
 
 - **Jest (jsdom):** Testes unitários e de integração com Jest 30 + React Testing Library + node-mocks-http
 - **Jest (node):** Testes de integração com PostgreSQL real via Testcontainers
@@ -169,7 +169,7 @@ Componentes React organizados em 6 categorias:
 - Matchers customizados: toBeISODate, toBeValidJSON, toHaveHeader, toHaveProperties, toHaveStatus
 - Mocks: db, auth, cache, fetch, next
 
-**Distribuição:** 75 testes de integração (API pública, admin, autenticação, domínio/BD real com `14` `*.db.test.js` / `115` testes) + 192 testes unitários (componentes, lib, domínio, páginas, scripts, workflows, carga e higiene) + 3 entre exemplos (`tests/examples/`) e mocks (`tests/mocks/`)
+**Distribuição:** 75 testes de integração (API pública, admin, autenticação, domínio/BD real com `14` `*.db.test.js` / `115` testes) + 193 testes unitários (componentes, lib, domínio, páginas, scripts, workflows, carga e higiene) + 3 entre exemplos (`tests/examples/`) e mocks (`tests/mocks/`)
 
 ---
 

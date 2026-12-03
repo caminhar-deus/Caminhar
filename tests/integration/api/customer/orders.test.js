@@ -186,13 +186,19 @@ describe('API Visitante/Cliente - Meus Pedidos (/api/customer/orders)', () => {
       throw new Error('DB/cookie parser crash');
     });
 
-    const { req, res } = createMocks({ method: 'GET' });
-    await handler(req, res);
+    const errSpy = filterConsoleError(['Erro ao consultar compras do visitante']);
+    try {
+      const { req, res } = createMocks({ method: 'GET' });
+      await handler(req, res);
 
-    expect(res._getStatusCode()).toBe(500);
-    expect(res._getHeaders()['cache-control']).toBe('no-store, private');
-    const data = JSON.parse(res._getData());
-    expect(data.message).toBe('Erro ao carregar o histórico de compras.');
-    expect(data.message).not.toContain('DB/cookie parser crash');
+      expect(res._getStatusCode()).toBe(500);
+      expect(res._getHeaders()['cache-control']).toBe('no-store, private');
+      const data = JSON.parse(res._getData());
+      expect(data.message).toBe('Erro ao carregar o histórico de compras.');
+      expect(data.message).not.toContain('DB/cookie parser crash');
+      expect(errSpy).toHaveBeenCalled();
+    } finally {
+      errSpy.mockRestore();
+    }
   });
 });

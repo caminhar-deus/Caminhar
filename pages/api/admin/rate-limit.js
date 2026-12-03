@@ -1,6 +1,11 @@
 import { createAdminHandler } from '../../../lib/api/adminCrudHandler.js';
 import { z } from 'zod';
 import { getClientIP } from '../../../lib/api/helpers.js';
+import {
+  ENDPOINT_LIMITS,
+  extractIpAndLimit,
+  normalizeRateLimitIp,
+} from '../../../lib/api/rate-limit-keys.js';
 import { logger } from '../../../lib/infra/logger.js';
 import { getRedisInstance, redisScan } from '../../../lib/infra/redis.js';
 
@@ -8,45 +13,8 @@ const ipSchema = z.object({
   ip: z.string().trim().min(1, 'IP é obrigatório'),
 });
 
-const DEFAULT_MAX_ATTEMPTS = 5;
 const SCAN_COUNT = 100;
 const MAX_SCAN_KEYS = 2000;
-
-/**
- * Limites reais configurados por prefixo de endpoint em `rate_limit:<endpoint>:<ip>`.
- * Ordenados dos prefixos mais específicos para os mais genéricos.
- */
-const ENDPOINT_LIMITS = [
-  ['api:auth:login:username:', 10],
-  ['api:auth:login:', 5],
-  ['api:auth:refresh:', 30],
-  ['api:auth:check:', 60],
-  ['api:public:settings:', 600],
-  ['api:public:posts:', 100],
-  ['api:public:videos:', 300],
-  ['api:public:musicas:', 60],
-  ['api:public:dicas:', 60],
-  ['api:public:products:', 60],
-  ['api:public:placeholder-image:', 120],
-  ['api:public:checkout:get:', 60],
-  ['api:public:checkout:', 15],
-  ['api:customer:session:', 120],
-  ['api:customer:orders:', 60],
-  ['api:customer:profile:', 30],
-  ['api:customer:logout:', 30],
-  ['api:customer:auth:', 20],
-  ['api:webhooks:mercadopago:', 120],
-  ['api:admin:backups:', 10],
-  ['api:admin:cache:', 10],
-  ['api:admin:diagnóstico de ip:', 10],
-  ['api:admin:cleanup-test-data:', 10],
-  ['api:admin:orders:get:', 60],
-  ['api:admin:post:', 300],
-  ['api:admin:musica:', 300],
-  ['api:admin:video:', 300],
-  ['api:admin:categoria:', 300],
-  ['api:admin:', 30],
-];
 
 // Cache em memória do resultado agregado de IPs bloqueados.
 // Evita refazer a varredura SCAN + pipeline no Redis a cada polling do
@@ -124,26 +92,34 @@ async function scanRateLimitKeys() {
 
 /**
  * Remove a chave legada `rate_limit:<ip>` e quaisquer chaves prefixadas por endpoint
- * (`rate_limit:<endpoint>:<ip>`) associadas ao IP informado.
+ * (`rate_limit:<endpoint>:<ip>`) associadas ao IP informado (comparação exata normalizada).
  */
 async function deleteRateLimitKeysForIp(ip) {
+  const normalizedTarget = normalizeRateLimitIp(ip);
   const legacyKey = `rate_limit:${ip}`;
+  const normalizedLegacyKey = `rate_limit:${normalizedTarget}`;
+
   const delResult = await redisSafe((r) => r.del(legacyKey));
   if (delResult === null) {
     return null;
   }
 
-  const normalizedTarget = ip.replace(/^::ffff:/, '');
+  if (normalizedLegacyKey !== legacyKey) {
+    await redisSafe((r) => r.del(normalizedLegacyKey));
+  }
+
   const scannedKeys = await scanRateLimitKeys().catch(() => []);
   const extraKeys = scannedKeys.filter((key) => {
-    if (key === 'rate_limit:whitelist' || key === 'rate_limit:audit_logs' || key === legacyKey) {
+    if (
+      key === 'rate_limit:whitelist' ||
+      key === 'rate_limit:audit_logs' ||
+      key === legacyKey ||
+      key === normalizedLegacyKey
+    ) {
       return false;
     }
-    return (
-      key.endsWith(`:${ip}`) ||
-      key.endsWith(`:${normalizedTarget}`) ||
-      key.endsWith(`:::ffff:${normalizedTarget}`)
-    );
+    const { ip: keyIp } = extractIpAndLimit(key, ENDPOINT_LIMITS);
+    return normalizeRateLimitIp(keyIp) === normalizedTarget;
   });
 
   if (extraKeys.length > 0) {
@@ -151,33 +127,6 @@ async function deleteRateLimitKeysForIp(ip) {
   }
 
   return delResult;
-}
-
-/**
- * Extrai o IP do cliente e o limite real associado a uma chave `rate_limit:*`.
- */
-function extractIpAndLimit(redisKey) {
-  const raw = String(redisKey || '').replace(/^rate_limit:/, '');
-
-  for (const [prefix, configuredLimit] of ENDPOINT_LIMITS) {
-    if (raw.startsWith(prefix)) {
-      return {
-        ip: raw.slice(prefix.length) || raw,
-        limit: configuredLimit,
-      };
-    }
-  }
-
-  // Fallback defensivo para endpoints não listados explicitamente (ex.: `api:outro:1.2.3.4`)
-  if (raw.startsWith('api:')) {
-    const parts = raw.split(':');
-    const lastSegment = parts[parts.length - 1];
-    if (lastSegment) {
-      return { ip: lastSegment, limit: DEFAULT_MAX_ATTEMPTS };
-    }
-  }
-
-  return { ip: raw, limit: DEFAULT_MAX_ATTEMPTS };
 }
 
 /**
@@ -326,7 +275,7 @@ async function handleGet(req, res) {
   // Carrega a whitelist para nunca exibir IPs whitelisted como bloqueados
   const whitelistRaw = await redisSafe((r) => r.smembers('rate_limit:whitelist'), []);
   const whitelistSet = new Set(
-    (Array.isArray(whitelistRaw) ? whitelistRaw : []).map((w) => String(w).replace(/^::ffff:/, ''))
+    (Array.isArray(whitelistRaw) ? whitelistRaw : []).map((w) => normalizeRateLimitIp(w))
   );
 
   // Pipeline para buscar valores e TTLs em uma única requisição (performance)
@@ -344,8 +293,8 @@ async function handleGet(req, res) {
     const key = counterKeys[i];
     const count = Number(results[i * 2] ?? 0);
     const ttlSeconds = Number(results[(i * 2) + 1] ?? 0);
-    const { ip, limit } = extractIpAndLimit(key);
-    const normalizedIp = ip.replace(/^::ffff:/, '');
+    const { ip, limit } = extractIpAndLimit(key, ENDPOINT_LIMITS);
+    const normalizedIp = normalizeRateLimitIp(ip);
 
     if (whitelistSet.has(ip) || whitelistSet.has(normalizedIp)) {
       continue;
@@ -386,17 +335,18 @@ async function handlePost(req, res) {
   }
 
   const { ip } = validation.data;
+  const normalizedIp = normalizeRateLimitIp(ip);
 
   try {
-    const saddResult = await redisSafe((r) => r.sadd('rate_limit:whitelist', ip));
+    const saddResult = await redisSafe((r) => r.sadd('rate_limit:whitelist', normalizedIp));
     if (saddResult === null) {
       return res.status(503).json({ message: 'Redis temporariamente indisponível (limite de requisições excedido). Tente novamente mais tarde.' });
     }
     await deleteRateLimitKeysForIp(ip);
-    await logAudit('Adicionado à Whitelist', ip, req.user?.username);
-    await req.adminUtils?.logActivity?.('ADICIONAR WHITELIST RATE LIMIT', null, `Adicionou IP à whitelist: ${ip}`)?.catch?.(() => {});
+    await logAudit('Adicionado à Whitelist', normalizedIp, req.user?.username);
+    await req.adminUtils?.logActivity?.('ADICIONAR WHITELIST RATE LIMIT', null, `Adicionou IP à whitelist: ${normalizedIp}`)?.catch?.(() => {});
     invalidateBlockedIpsCache();
-    return res.status(200).json({ message: `IP ${ip} adicionado à whitelist com sucesso` });
+    return res.status(200).json({ message: `IP ${normalizedIp} adicionado à whitelist com sucesso` });
   } catch (error) {
     logger.error('RateLimit', 'Erro ao adicionar à whitelist:', error.message);
     return res.status(503).json({ message: 'Erro ao processar operação. Redis temporariamente indisponível.' });
@@ -416,17 +366,21 @@ async function handleDelete(req, res) {
     return res.status(400).json({ message: 'IP é obrigatório' });
   }
   const cleanIp = ip.trim();
+  const normalizedCleanIp = normalizeRateLimitIp(cleanIp);
 
   try {
     if (type === 'whitelist') {
-      const sremResult = await redisSafe((r) => r.srem('rate_limit:whitelist', cleanIp));
+      const sremTargets = normalizedCleanIp && normalizedCleanIp !== cleanIp
+        ? [cleanIp, normalizedCleanIp]
+        : [cleanIp];
+      const sremResult = await redisSafe((r) => r.srem('rate_limit:whitelist', ...sremTargets));
       if (sremResult === null) {
         return res.status(503).json({ message: 'Redis temporariamente indisponível (limite de requisições excedido). Tente novamente mais tarde.' });
       }
-      await logAudit('Removido da Whitelist', cleanIp, req.user?.username);
-      await req.adminUtils?.logActivity?.('REMOVER WHITELIST RATE LIMIT', null, `Removeu IP da whitelist: ${cleanIp}`)?.catch?.(() => {});
+      await logAudit('Removido da Whitelist', normalizedCleanIp || cleanIp, req.user?.username);
+      await req.adminUtils?.logActivity?.('REMOVER WHITELIST RATE LIMIT', null, `Removeu IP da whitelist: ${normalizedCleanIp || cleanIp}`)?.catch?.(() => {});
       invalidateBlockedIpsCache();
-      return res.status(200).json({ message: `IP ${cleanIp} removido da whitelist` });
+      return res.status(200).json({ message: `IP ${normalizedCleanIp || cleanIp} removido da whitelist` });
     }
 
     const delResult = await deleteRateLimitKeysForIp(cleanIp);

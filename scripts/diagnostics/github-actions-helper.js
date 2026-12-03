@@ -46,16 +46,22 @@ export function buildRunsApiPath({ repo, sinceDateIso, page = 1, perPage = 100 }
 /**
  * Interpreta argumentos de linha de comando do script `check-github-actions.js`.
  * @param {string[]} [argv=[]]
- * @returns {{writeSnapshotPath: string|null, fromSnapshotPath: string|null, maxAgeHours: number}}
+ * @returns {{writeSnapshotPath: string|null, fromSnapshotPath: string|null, maxAgeHours: number, includeResolved: boolean}}
  */
 export function parseDiagnosticsCliArgs(argv = []) {
   let writeSnapshotPath = null;
   let fromSnapshotPath = null;
   let maxAgeHours = DEFAULT_MAX_SNAPSHOT_AGE_HOURS;
+  let includeResolved = false;
 
   const args = Array.isArray(argv) ? argv : [];
   for (let i = 0; i < args.length; i += 1) {
     const arg = String(args[i]);
+
+    if (arg === '--include-resolved') {
+      includeResolved = true;
+      continue;
+    }
 
     if (arg === '--write-snapshot') {
       const next = args[i + 1];
@@ -112,6 +118,7 @@ export function parseDiagnosticsCliArgs(argv = []) {
     writeSnapshotPath,
     fromSnapshotPath,
     maxAgeHours,
+    includeResolved,
   };
 }
 
@@ -398,6 +405,7 @@ export function buildActionsSnapshot({
   sevenDaysAgo,
   runsResult,
   failedRunDetails = [],
+  resolvedFailedRunDetails = [],
 }) {
   return {
     schemaVersion: 1,
@@ -414,6 +422,148 @@ export function buildActionsSnapshot({
       ? sanitizeWorkflowRun(runsResult.latestRunOverall)
       : null,
     failedRunDetails: Array.isArray(failedRunDetails) ? failedRunDetails : [],
+    resolvedFailedRunDetails: Array.isArray(resolvedFailedRunDetails) ? resolvedFailedRunDetails : [],
+  };
+}
+
+/**
+ * Avalia cadência, atraso de agendamento e lacunas temporais de um workflow agendado (ex.: Load Tests (k6)).
+ */
+export function evaluateScheduledWorkflowCadence(
+  recentRuns = [],
+  {
+    workflowName = 'Load Tests (k6)',
+    now = new Date(),
+    maxAgeHours = 30,
+    scheduledHourUtc = 4,
+    scheduledMinuteUtc = 17,
+    highDelayHours = 12,
+  } = {}
+) {
+  const wfRuns = (Array.isArray(recentRuns) ? recentRuns : [])
+    .filter((run) => run && typeof run === 'object' && run.name === workflowName)
+    .sort(compareRunRecency);
+
+  const nowMs = new Date(now).getTime();
+  const latestRun = wfRuns[0] || null;
+  const scheduleRuns = wfRuns.filter((run) => run.event === 'schedule');
+  const manualRuns = wfRuns.filter((run) => run.event !== 'schedule');
+
+  const latestCreatedMs = latestRun?.created_at ? Date.parse(latestRun.created_at) : NaN;
+  const ageHoursSinceLatest = Number.isFinite(latestCreatedMs) && Number.isFinite(nowMs)
+    ? Math.max(0, (nowMs - latestCreatedMs) / (1000 * 60 * 60))
+    : null;
+
+  const latestSchedule = scheduleRuns[0] || null;
+  const latestSchedCreatedMs = latestSchedule?.created_at ? Date.parse(latestSchedule.created_at) : NaN;
+  const latestScheduleAgeHours = Number.isFinite(latestSchedCreatedMs) && Number.isFinite(nowMs)
+    ? Math.max(0, (nowMs - latestSchedCreatedMs) / (1000 * 60 * 60))
+    : null;
+
+  let maxDelayHours = null;
+  for (const run of scheduleRuns) {
+    const createdMs = Date.parse(run.created_at);
+    if (!Number.isFinite(createdMs)) continue;
+    const d = new Date(createdMs);
+    const schedMs = Date.UTC(
+      d.getUTCFullYear(),
+      d.getUTCMonth(),
+      d.getUTCDate(),
+      scheduledHourUtc,
+      scheduledMinuteUtc,
+      0
+    );
+    if (createdMs >= schedMs) {
+      const delayHours = (createdMs - schedMs) / (1000 * 60 * 60);
+      if (maxDelayHours === null || delayHours > maxDelayHours) {
+        maxDelayHours = delayHours;
+      }
+    }
+  }
+
+  const warnings = [];
+  if (wfRuns.length === 0) {
+    warnings.push(`Nenhuma execução de "${workflowName}" registrada nos últimos 7 dias.`);
+  } else {
+    if (ageHoursSinceLatest !== null && ageHoursSinceLatest > maxAgeHours) {
+      warnings.push(
+        `Última execução de "${workflowName}" há ${ageHoursSinceLatest.toFixed(1)}h (> limite de ${maxAgeHours}h).`
+      );
+    }
+    if (latestRun.event !== 'schedule') {
+      const schedInfo = latestScheduleAgeHours !== null
+        ? ` (último schedule há ${latestScheduleAgeHours.toFixed(1)}h)`
+        : '';
+      warnings.push(
+        `Última execução de "${workflowName}" (#${latestRun.run_number ?? '?'}) foi "${latestRun.event}", não "schedule"${schedInfo}.`
+      );
+    }
+    if (maxDelayHours !== null && maxDelayHours >= highDelayHours) {
+      const schedLabel = `${String(scheduledHourUtc).padStart(2, '0')}:${String(scheduledMinuteUtc).padStart(2, '0')} UTC`;
+      warnings.push(
+        `Maior atraso de agendamento de "${workflowName}" na janela: +${maxDelayHours.toFixed(1)}h sobre ${schedLabel}.`
+      );
+    }
+  }
+
+  return {
+    workflowName,
+    total: wfRuns.length,
+    scheduleCount: scheduleRuns.length,
+    manualCount: manualRuns.length,
+    latestRun: latestRun
+      ? {
+          id: latestRun.id ?? null,
+          run_number: latestRun.run_number ?? null,
+          event: latestRun.event ?? null,
+          conclusion: latestRun.conclusion ?? null,
+          created_at: latestRun.created_at ?? null,
+        }
+      : null,
+    ageHoursSinceLatest,
+    latestScheduleAgeHours,
+    maxDelayHours,
+    warnings,
+  };
+}
+
+/**
+ * Compara o commit SHA gravado nos metadados `[log-meta]` com o `HEAD` atual do repositório.
+ */
+export function evaluateLocalLogFreshness(meta, currentHeadSha) {
+  const logSha = meta?.gitSha ? String(meta.gitSha).trim().toLowerCase() : null;
+  const headSha = currentHeadSha ? String(currentHeadSha).trim().toLowerCase() : null;
+
+  if (!logSha || logSha === 'unknown' || !headSha || headSha === 'unknown') {
+    return { checked: false, stale: false, logSha, headSha };
+  }
+
+  const matches = logSha === headSha || headSha.startsWith(logSha) || logSha.startsWith(headSha);
+  return {
+    checked: true,
+    stale: !matches,
+    logSha,
+    headSha,
+  };
+}
+
+/**
+ * Avalia acúmulo e necessidade de rotação de `logs/diag-actions-cron.log`.
+ */
+export function summarizeCronLogHealth(
+  content,
+  byteSize = null,
+  { maxBytes = 100 * 1024, maxRunsBeforeWarn = 2 } = {}
+) {
+  const text = String(content || '');
+  const size = byteSize === null ? Buffer.byteLength(text, 'utf8') : byteSize;
+  const runCount = (text.match(/AUDITORIA DO GITHUB ACTIONS/g) || []).length;
+  const needsRotation = size > maxBytes || runCount > maxRunsBeforeWarn;
+
+  return {
+    runCount,
+    byteSize: size,
+    needsRotation,
   };
 }
 

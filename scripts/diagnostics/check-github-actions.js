@@ -9,14 +9,18 @@
 import fs from 'fs';
 import path from 'path';
 import https from 'https';
+import { execFileSync } from 'node:child_process';
 import {
   DEFAULT_ACTIONS_SNAPSHOT_REL,
   buildActionsSnapshot,
   evaluateActionsSnapshot,
+  evaluateLocalLogFreshness,
+  evaluateScheduledWorkflowCadence,
   extractErrorLinesFromJobLog,
   fetchRecentWorkflowRuns,
   parseDiagnosticsCliArgs,
   partitionFailedRuns,
+  summarizeCronLogHealth,
   summarizeEslintLog,
   summarizeJestLog,
   summarizeRunsByWorkflow,
@@ -44,6 +48,17 @@ if (!token) {
   }
 }
 
+function resolveCurrentGitSha() {
+  try {
+    return execFileSync('git', ['rev-parse', '--short', 'HEAD'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim() || null;
+  } catch {
+    return null;
+  }
+}
+
 function formatMetaSummary(meta) {
   const parts = [];
   if (meta?.startedAt) parts.push(`início=${meta.startedAt}`);
@@ -52,7 +67,7 @@ function formatMetaSummary(meta) {
   return parts.length > 0 ? parts.join(' | ') : 'sem metadados [log-meta]';
 }
 
-function printJestSummary(label, filePath) {
+function printJestSummary(label, filePath, currentHeadSha = null) {
   if (!fs.existsSync(filePath)) {
     console.log(`ℹ️ ${path.relative(process.cwd(), filePath)} não encontrado.`);
     return;
@@ -61,8 +76,12 @@ function printJestSummary(label, filePath) {
   try {
     const content = fs.readFileSync(filePath, 'utf8');
     const summary = summarizeJestLog(content);
+    const freshness = evaluateLocalLogFreshness(summary.meta, currentHeadSha);
     console.log(`📄 ${label} (${path.relative(process.cwd(), filePath)}):`);
     console.log(`   Metadados: ${formatMetaSummary(summary.meta)}`);
+    if (freshness.stale) {
+      console.log(`   ⚠️ Log defasado: sha=${freshness.logSha} (HEAD atual=${freshness.headSha})`);
+    }
     if (summary.suitesLine) console.log(`   ${summary.suitesLine}`);
     if (summary.testsLine) console.log(`   ${summary.testsLine}`);
     if (summary.timeLine) console.log(`   ${summary.timeLine}`);
@@ -83,11 +102,12 @@ function printJestSummary(label, filePath) {
 function printLocalLogsAndWorkflows() {
   const logsDir = path.resolve(process.cwd(), 'logs');
   const workflowsDir = path.resolve(process.cwd(), '.github', 'workflows');
+  const currentHeadSha = resolveCurrentGitSha();
 
   // 1. Inspeciona logs/tests-output.log e logs/coverage-output.log
-  printJestSummary('Última Execução Local de Testes', path.join(logsDir, 'tests-output.log'));
+  printJestSummary('Última Execução Local de Testes', path.join(logsDir, 'tests-output.log'), currentHeadSha);
   console.log('');
-  printJestSummary('Última Execução Local de Cobertura', path.join(logsDir, 'coverage-output.log'));
+  printJestSummary('Última Execução Local de Cobertura', path.join(logsDir, 'coverage-output.log'), currentHeadSha);
 
   // 2. Inspeciona logs/eslint.log
   const eslintLogPath = path.join(logsDir, 'eslint.log');
@@ -96,8 +116,12 @@ function printLocalLogsAndWorkflows() {
       const stats = fs.statSync(eslintLogPath);
       const content = fs.readFileSync(eslintLogPath, 'utf8');
       const eslintSummary = summarizeEslintLog(content, stats.size);
+      const freshness = evaluateLocalLogFreshness(eslintSummary.meta, currentHeadSha);
       console.log(`\n📄 Análise Estática Local (logs/eslint.log):`);
       console.log(`   Metadados: ${formatMetaSummary(eslintSummary.meta)}`);
+      if (freshness.stale) {
+        console.log(`   ⚠️ Log defasado: sha=${freshness.logSha} (HEAD atual=${freshness.headSha})`);
+      }
       if (eslintSummary.clean) {
         console.log('   ✅ 0 erros e 0 avisos (arquivo limpo)');
       } else {
@@ -110,7 +134,25 @@ function printLocalLogsAndWorkflows() {
     }
   }
 
-  // 3. Inspeciona .github/workflows/
+  // 3. Inspeciona acúmulo em logs/diag-actions-cron.log
+  const cronLogPath = path.join(logsDir, 'diag-actions-cron.log');
+  if (fs.existsSync(cronLogPath)) {
+    try {
+      const stats = fs.statSync(cronLogPath);
+      const content = fs.readFileSync(cronLogPath, 'utf8');
+      const cronHealth = summarizeCronLogHealth(content, stats.size);
+      if (cronHealth.needsRotation) {
+        const sizeKb = (cronHealth.byteSize / 1024).toFixed(1);
+        console.log(
+          `\n⚠️ Rotação recomendada em logs/diag-actions-cron.log: ${cronHealth.runCount} execução(ões) acumulada(s) (${sizeKb} KB). Prefira sobrescrita ou rotação periódica.`
+        );
+      }
+    } catch (e) {
+      console.log(`   Erro ao ler diag-actions-cron.log: ${e.message}`);
+    }
+  }
+
+  // 4. Inspeciona .github/workflows/
   if (fs.existsSync(workflowsDir)) {
     try {
       const workflows = fs.readdirSync(workflowsDir).filter((f) => f.endsWith('.yml') || f.endsWith('.yaml'));
@@ -251,6 +293,37 @@ async function collectFailedRunDetails(failedRuns) {
   return details;
 }
 
+function printRunJobDetails(runs, detailsByRunId) {
+  for (const run of runs) {
+    console.log(`------------------------------------------------------`);
+    console.log(`🔎 Falha no Run #${run.run_number} (ID: ${run.id}) — Workflow: "${run.name}"`);
+    console.log(`Commit: ${run.head_commit?.id?.slice(0, 7)} — "${run.head_commit?.message?.split('\n')[0]}"`);
+    console.log(`Data: ${run.created_at} | URL: ${run.html_url}`);
+
+    const jobs = detailsByRunId.get(run.id) || [];
+    if (jobs.length === 0) {
+      console.log('  ℹ️ Detalhes de jobs/steps indisponíveis neste snapshot.');
+    }
+    for (const job of jobs) {
+      const jobIcon = job.conclusion === 'success' ? '✅' : job.conclusion === 'failure' ? '❌' : '⚠️';
+      console.log(`  ${jobIcon} Job: "${job.name}" (Status: ${job.status}, Conclusão: ${job.conclusion})`);
+
+      if (job.conclusion === 'failure') {
+        for (const step of job.failedSteps || []) {
+          console.log(`     ↳ Step que falhou: "${step.name}" (Step #${step.number})`);
+        }
+        if (job.tailErrors && job.tailErrors.length > 0) {
+          console.log(`     📄 Amostra de erros no log (últimas linhas relevantes):`);
+          for (const line of job.tailErrors) {
+            console.log(`        ${line}`);
+          }
+        }
+      }
+    }
+    console.log('');
+  }
+}
+
 function printRunsReport({
   recentRuns,
   latestRunOverall,
@@ -258,6 +331,9 @@ function printRunsReport({
   pagesFetched,
   truncated,
   failedRunDetails = [],
+  resolvedFailedRunDetails = [],
+  includeResolved = false,
+  referenceNow = new Date(),
 }) {
   console.log(`Total de execuções retornadas pelo filtro na API: ${totalCount}`);
   console.log(`Páginas consultadas: ${pagesFetched}`);
@@ -305,6 +381,15 @@ function printRunsReport({
     console.log('');
   }
 
+  const k6Cadence = evaluateScheduledWorkflowCadence(recentRuns, { now: referenceNow });
+  if (k6Cadence.total > 0 && k6Cadence.warnings.length > 0) {
+    console.log(`⏱️ Alertas de cadência (${k6Cadence.workflowName}):`);
+    for (const warning of k6Cadence.warnings) {
+      console.log(`  ⚠️ ${warning}`);
+    }
+    console.log('');
+  }
+
   console.log('📋 Lista das execuções dos últimos 7 dias:');
   for (const run of recentRuns) {
     const icon = run.conclusion === 'success' ? '✅' : run.conclusion === 'failure' ? '❌' : '⚠️';
@@ -318,33 +403,9 @@ function printRunsReport({
     console.log(`======================================================`);
     console.log(`❌ INVESTIGAÇÃO DETALHADA DAS FALHAS ATIVAS (${activeFailedRuns.length} falha(s)):`);
     console.log(`======================================================\n`);
+    printRunJobDetails(activeFailedRuns, detailsByRunId);
 
-    for (const run of activeFailedRuns) {
-      console.log(`------------------------------------------------------`);
-      console.log(`🔎 Falha no Run #${run.run_number} (ID: ${run.id}) — Workflow: "${run.name}"`);
-      console.log(`Commit: ${run.head_commit?.id?.slice(0, 7)} — "${run.head_commit?.message?.split('\n')[0]}"`);
-      console.log(`Data: ${run.created_at} | URL: ${run.html_url}`);
-
-      const jobs = detailsByRunId.get(run.id) || [];
-      for (const job of jobs) {
-        const jobIcon = job.conclusion === 'success' ? '✅' : job.conclusion === 'failure' ? '❌' : '⚠️';
-        console.log(`  ${jobIcon} Job: "${job.name}" (Status: ${job.status}, Conclusão: ${job.conclusion})`);
-
-        if (job.conclusion === 'failure') {
-          for (const step of job.failedSteps || []) {
-            console.log(`     ↳ Step que falhou: "${step.name}" (Step #${step.number})`);
-          }
-          if (job.tailErrors && job.tailErrors.length > 0) {
-            console.log(`     📄 Amostra de erros no log (últimas linhas relevantes):`);
-            for (const line of job.tailErrors) {
-              console.log(`        ${line}`);
-            }
-          }
-        }
-      }
-      console.log('');
-    }
-    if (resolvedFailedRuns.length > 0) {
+    if (resolvedFailedRuns.length > 0 && !includeResolved) {
       console.log(
         `ℹ️ ${resolvedFailedRuns.length} falha(s) histórica(s) já superada(s) por execução mais recente foram omitidas.`
       );
@@ -356,14 +417,27 @@ function printRunsReport({
   } else {
     console.log('✅ Nenhuma falha identificada nas execuções dos últimos 7 dias!');
   }
+
+  if (includeResolved && resolvedFailedRuns.length > 0) {
+    const resolvedDetails = resolvedFailedRunDetails.length > 0 ? resolvedFailedRunDetails : failedRunDetails;
+    const resolvedByRunId = new Map(resolvedDetails.map((entry) => [entry.runId, entry.jobs || []]));
+    console.log(`\n======================================================`);
+    console.log(`📜 FALHAS HISTÓRICAS SUPERADAS NA JANELA (${resolvedFailedRuns.length} falha(s)):`);
+    console.log(`======================================================\n`);
+    printRunJobDetails(resolvedFailedRuns, resolvedByRunId);
+  }
 }
 
-function handleContingency(motivo, defaultSnapshotAbsPath, maxAgeHours) {
+function handleContingency(motivo, defaultSnapshotAbsPath, maxAgeHours, includeResolved = false) {
   const snapEval = tryReadLocalSnapshot(defaultSnapshotAbsPath, maxAgeHours);
   if (snapEval.valid && !snapEval.stale) {
     console.log(`⚠️ API ao vivo indisponível (${motivo}).`);
     console.log(`📦 FONTE REMOTA: SNAPSHOT LOCAL PRÉ-COLETADO (${path.relative(process.cwd(), defaultSnapshotAbsPath)}, capturado em ${snapEval.snapshot.capturedAt}, idade=${snapEval.ageHours.toFixed(1)}h)\n`);
-    printRunsReport(snapEval.snapshot);
+    printRunsReport({
+      ...snapEval.snapshot,
+      includeResolved,
+      referenceNow: snapEval.snapshot.capturedAt ? new Date(snapEval.snapshot.capturedAt) : new Date(),
+    });
     console.log('');
     printLocalLogsAndWorkflows();
     return;
@@ -403,7 +477,11 @@ async function main() {
       console.log(`⚠️ Aviso: ${snapEval.reason}`);
     }
     console.log('');
-    printRunsReport(snapEval.snapshot);
+    printRunsReport({
+      ...snapEval.snapshot,
+      includeResolved: cli.includeResolved,
+      referenceNow: snapEval.snapshot.capturedAt ? new Date(snapEval.snapshot.capturedAt) : new Date(),
+    });
     console.log('');
     printLocalLogsAndWorkflows();
     return;
@@ -413,7 +491,8 @@ async function main() {
     handleContingency(
       'GITHUB_TOKEN não encontrado no ambiente nem em .env.local.',
       defaultSnapshotAbsPath,
-      cli.maxAgeHours
+      cli.maxAgeHours,
+      cli.includeResolved
     );
     return;
   }
@@ -429,13 +508,15 @@ async function main() {
       handleContingency(
         `Erro ao consultar runs da API (HTTP ${runsResult.statusCode})`,
         defaultSnapshotAbsPath,
-        cli.maxAgeHours
+        cli.maxAgeHours,
+        cli.includeResolved
       );
       return;
     }
 
-    const { activeFailedRuns } = partitionFailedRuns(runsResult.recentRuns);
+    const { activeFailedRuns, resolvedFailedRuns } = partitionFailedRuns(runsResult.recentRuns);
     const failedRunDetails = await collectFailedRunDetails(activeFailedRuns);
+    const resolvedFailedRunDetails = await collectFailedRunDetails(resolvedFailedRuns.slice(0, 5));
 
     if (cli.writeSnapshotPath) {
       const writeAbsPath = path.resolve(process.cwd(), cli.writeSnapshotPath);
@@ -446,6 +527,7 @@ async function main() {
         sevenDaysAgo: SEVEN_DAYS_AGO,
         runsResult,
         failedRunDetails,
+        resolvedFailedRunDetails,
       });
       fs.writeFileSync(writeAbsPath, `${JSON.stringify(snapshotPayload, null, 2)}\n`, 'utf8');
       console.log(`💾 Snapshot salvo em ${path.relative(process.cwd(), writeAbsPath)}\n`);
@@ -454,7 +536,11 @@ async function main() {
     printRunsReport({
       ...runsResult,
       failedRunDetails,
+      resolvedFailedRunDetails,
+      includeResolved: cli.includeResolved,
     });
+    console.log('');
+    printLocalLogsAndWorkflows();
   } catch (err) {
     if (
       err.code === 'EAI_AGAIN'
@@ -466,7 +552,8 @@ async function main() {
       handleContingency(
         `Rede indisponível ou isolamento de sandbox (${err.code || err.message})`,
         defaultSnapshotAbsPath,
-        cli.maxAgeHours
+        cli.maxAgeHours,
+        cli.includeResolved
       );
       return;
     }

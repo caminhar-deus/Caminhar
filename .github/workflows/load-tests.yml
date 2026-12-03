@@ -75,6 +75,14 @@ on:
     # atraso; o #16 foi o primeiro a validar a correção — ver
     # `docs/PROJECT_load-tests.md`, registro dos runs #15 e #16.)
     #
+    # ATUALIZAÇÃO (02/12/2026): a tendência de diminuição observada em out/2026
+    # não se manteve. Na janela 26/11–02/12/2026 (runs #54–#59 via `schedule`),
+    # o atraso sobre 04:17 UTC aumentou para **+8h49 a +18h26** (#59 criado em
+    # 2026-12-01T22:43:16Z = 19:43 BRT), e em 02/12/2026 não houve disparo por
+    # `schedule` até 23:10 UTC (coberto manualmente via `workflow_dispatch` no
+    # run #60, ID 46992054176). O diagnóstico em
+    # `scripts/diagnostics/check-github-actions.js` monitora lacunas > 30h.
+    #
     # Origem do atraso: não é o `concurrency` group nem a fila de runners deste
     # repo — o `created_at` do run já nasce horas depois do horário do cron, ou
     # seja, o run é criado atrasado antes de qualquer step deste workflow. Isso

@@ -1728,6 +1728,18 @@ Mesmo código e mesmo número de iterações, −85% no p95 quando a região mud
 
 ---
 
+### Atualização de cadência — janela 26/11–02/12/2026 (Runs `#54`–`#60`)
+
+Na auditoria semanal de `02/12/2026` (`docs/retorno_da_semana.md`, `OCOR-2026-12-02-04`), os 7 runs executados concluíram com `success`, porém a tendência antiga de redução de atrasos do `schedule` (`cron: '17 4 * * *'`) não se manteve:
+
+- **Runs `#54`–`#57` (`26/11`–`29/11`):** atraso entre `+8h49` e `+9h40` sobre `04:17 UTC`.
+- **Run `#58` (`30/11`):** atraso de `+11h17` (`15:33:56Z`).
+- **Run `#59` (`01/12`):** atraso de `+18h26` (`22:43:16Z`).
+- **`02/12/2026`:** nenhum disparo automático por `schedule` até `23:10 UTC`, coberto manualmente via `workflow_dispatch` no **Run `#60`** (`ID 46992054176`, `23:10:06Z`, `success`).
+- **Mitigação local aplicada:** nota factual atualizada em `.github/workflows/load-tests.yml` (mantendo o `cron` e os jobs inalterados) e alerta automático de cadência (`evaluateScheduledWorkflowCadence`, limiar `> 30h` e atrasos `>= 12h`) adicionado em `scripts/diagnostics/check-github-actions.js` e `github-actions-helper.js`.
+
+---
+
 ### `scripts/run-all-load-tests-sequentially.js`
 
 **Localização:** `/scripts/run-all-load-tests-sequentially.js`
@@ -2031,6 +2043,6 @@ Mesmo código e mesmo número de iterações, −85% no p95 quando a região mud
 
 ---
 
-> **Data da análise:** 23/09/2026 (análise anterior: 01/08/2026; **última atualização pontual:** 28/11/2026 — inclusão de `security/mercadopago-security-test.js` e limpeza Redis MP em `scripts/clear-test-auth-locks.js`, `ADR-0044`)
+> **Data da análise:** 23/09/2026 (análise anterior: 01/08/2026; **última atualização pontual:** 02/12/2026 — atualização de cadência `schedule` #54–#60 em `.github/workflows/load-tests.yml` e monitor em `check-github-actions.js`; atualização anterior em 28/11/2026 com `security/mercadopago-security-test.js`, `ADR-0044`)
 > **Total de scripts analisados:** **38 arquivos** na pasta `load-tests/` (**31 scripts k6** + **7 helpers**) + 13 arquivos relacionados fora da pasta
 > **Processo:** cada arquivo foi analisado individualmente e validado por releitura (análise → atualização → releitura → validação), conforme processo obrigatório de auditoria

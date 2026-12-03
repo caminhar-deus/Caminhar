@@ -1,5 +1,6 @@
 import { jest, describe, it, expect, beforeEach, beforeAll, afterAll } from '@jest/globals';
 import { createMocks } from 'node-mocks-http';
+import { filterConsoleError, filterConsoleWarn } from '../../../helpers/index.js';
 
 // Mocks the Redis instance methods
 const mockSmembers = jest.fn();
@@ -240,6 +241,67 @@ describe('API Admin - Rate Limit (/api/admin/rate-limit)', () => {
       const { req, res } = getAuthenticatedMocks({ method: 'GET' });
       await handler(req, res);
       expect(res._getStatusCode()).toBe(200);
+      expect(JSON.parse(res._getData())).toEqual([]);
+    });
+
+    it('deve extrair IP real em rotas admin (backup, user) e IPv6, e diferenciar posts list (300) vs search (100)', async () => {
+      mockRedisScan.mockResolvedValueOnce([
+        '0',
+        [
+          'rate_limit:api:admin:backup:192.168.0.10',
+          'rate_limit:api:admin:user:203.0.113.10',
+          'rate_limit:api:public:posts:list:198.51.100.2',
+          'rate_limit:api:public:posts:search:198.51.100.3',
+          'rate_limit:api:auth:login:2001:db8::1',
+        ],
+      ]);
+      mockSmembers.mockResolvedValueOnce([]);
+      mockPipelineExec.mockResolvedValueOnce([
+        11, 60, // backup > 10 (bloqueado)
+        31, 60, // user > 30 (bloqueado)
+        150, 60, // posts:list <= 300 (não bloqueado)
+        101, 60, // posts:search > 100 (bloqueado)
+        6, 120, // login IPv6 > 5 (bloqueado)
+      ]);
+
+      const { req, res } = getAuthenticatedMocks({ method: 'GET' });
+      await handler(req, res);
+      expect(res._getStatusCode()).toBe(200);
+      expect(JSON.parse(res._getData())).toEqual([
+        { ip: '192.168.0.10', count: 11, ttl: 1 },
+        { ip: '203.0.113.10', count: 31, ttl: 1 },
+        { ip: '198.51.100.3', count: 101, ttl: 1 },
+        { ip: '2001:db8::1', count: 6, ttl: 2 },
+      ]);
+    });
+
+    it('deve usar cache em memória de 15s entre GETs consecutivos e invalidar após POST', async () => {
+      mockRedisScan.mockResolvedValueOnce(['0', ['rate_limit:api:auth:login:10.0.0.5']]);
+      mockSmembers.mockResolvedValueOnce([]);
+      mockPipelineExec.mockResolvedValueOnce([10, 60]);
+
+      const first = getAuthenticatedMocks({ method: 'GET' });
+      await handler(first.req, first.res);
+      expect(first.res._getStatusCode()).toBe(200);
+      expect(mockRedisScan).toHaveBeenCalledTimes(1);
+
+      const second = getAuthenticatedMocks({ method: 'GET' });
+      await handler(second.req, second.res);
+      expect(second.res._getStatusCode()).toBe(200);
+      expect(JSON.parse(second.res._getData())).toEqual([{ ip: '10.0.0.5', count: 10, ttl: 1 }]);
+      expect(mockRedisScan).toHaveBeenCalledTimes(1);
+
+      // POST invalida o cache em memória
+      mockRedisScan.mockResolvedValueOnce(['0', []]);
+      const postReq = getAuthenticatedMocks({ method: 'POST', body: { ip: '10.0.0.5' } });
+      await handler(postReq.req, postReq.res);
+      expect(postReq.res._getStatusCode()).toBe(200);
+
+      mockRedisScan.mockResolvedValueOnce(['0', []]);
+      const afterPost = getAuthenticatedMocks({ method: 'GET' });
+      await handler(afterPost.req, afterPost.res);
+      expect(JSON.parse(afterPost.res._getData())).toEqual([]);
+      expect(mockRedisScan).toHaveBeenCalledTimes(3);
     });
   });
 
@@ -262,6 +324,48 @@ describe('API Admin - Rate Limit (/api/admin/rate-limit)', () => {
         expect.stringContaining('1.2.3.4'),
         '127.0.0.1'
       );
+    });
+
+    it('POST e DELETE: normaliza ::ffff: na whitelist e remove IPv6 exato sem colidir com sufixos parecidos', async () => {
+      mockRedisScan.mockResolvedValueOnce([
+        '0',
+        ['rate_limit:api:admin:backup:::ffff:203.0.113.5'],
+      ]);
+      const postMapped = getAuthenticatedMocks({
+        method: 'POST',
+        body: { ip: '::ffff:203.0.113.5' },
+      });
+      await handler(postMapped.req, postMapped.res);
+      expect(postMapped.res._getStatusCode()).toBe(200);
+      expect(mockSadd).toHaveBeenCalledWith('rate_limit:whitelist', '203.0.113.5');
+      expect(mockDel).toHaveBeenCalledWith('rate_limit:::ffff:203.0.113.5');
+      expect(mockDel).toHaveBeenCalledWith('rate_limit:203.0.113.5');
+      expect(mockDel).toHaveBeenCalledWith('rate_limit:api:admin:backup:::ffff:203.0.113.5');
+
+      mockDel.mockClear();
+      mockRedisScan.mockResolvedValueOnce([
+        '0',
+        [
+          'rate_limit:api:auth:login:2001:db8::1',
+          'rate_limit:api:auth:login:fe80::1',
+        ],
+      ]);
+      const delIpv6 = getAuthenticatedMocks({
+        method: 'DELETE',
+        query: { ip: '2001:db8::1' },
+      });
+      await handler(delIpv6.req, delIpv6.res);
+      expect(delIpv6.res._getStatusCode()).toBe(200);
+      expect(mockDel).toHaveBeenCalledWith('rate_limit:api:auth:login:2001:db8::1');
+      expect(mockDel).not.toHaveBeenCalledWith('rate_limit:api:auth:login:fe80::1');
+
+      const delWhitelistMapped = getAuthenticatedMocks({
+        method: 'DELETE',
+        query: { ip: '::ffff:203.0.113.5', type: 'whitelist' },
+      });
+      await handler(delWhitelistMapped.req, delWhitelistMapped.res);
+      expect(delWhitelistMapped.res._getStatusCode()).toBe(200);
+      expect(mockSrem).toHaveBeenCalledWith('rate_limit:whitelist', '::ffff:203.0.113.5', '203.0.113.5');
     });
 
     it('DELETE: deve remover da whitelist se type=whitelist', async () => {
@@ -290,15 +394,77 @@ describe('API Admin - Rate Limit (/api/admin/rate-limit)', () => {
     });
   });
 
-  describe('Erros Gerais', () => {
-    it('deve retornar 500 se o Redis falhar', async () => {
+  describe('Erros Gerais e Resiliência Redis', () => {
+    it('deve retornar 500 se o Redis falhar no GET', async () => {
       mockRedisScan.mockResolvedValueOnce(['0', ['rate_limit:10.0.0.5']]);
       mockPipelineExec.mockRejectedValueOnce(new Error('Redis crash'));
-      const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
-      const { req, res } = getAuthenticatedMocks({ method: 'GET' });
-      await handler(req, res);
-      expect(res._getStatusCode()).toBe(500);
-      consoleSpy.mockRestore();
+      const errSpy = filterConsoleError(['Erro no handler RateLimit']);
+      try {
+        const { req, res } = getAuthenticatedMocks({ method: 'GET' });
+        await handler(req, res);
+        expect(res._getStatusCode()).toBe(500);
+      } finally {
+        errSpy.mockRestore();
+      }
+    });
+
+    it('deve retornar 501 em GET, POST e DELETE quando Redis não está configurado', async () => {
+      const redisModule = await import('../../../../lib/infra/redis.js');
+      redisModule.getRedisInstance.mockReturnValue(null);
+
+      for (const opts of [
+        { method: 'GET' },
+        { method: 'POST', body: { ip: '1.2.3.4' } },
+        { method: 'DELETE', query: { ip: '1.2.3.4' } },
+      ]) {
+        const { req, res } = getAuthenticatedMocks(opts);
+        await handler(req, res);
+        expect(res._getStatusCode()).toBe(501);
+      }
+    });
+
+    it('deve retornar 400 para IP inválido/ausente e 503 em limite de comandos ou exceção do Redis em POST/DELETE', async () => {
+      const badPost = getAuthenticatedMocks({ method: 'POST', body: { ip: '   ' } });
+      await handler(badPost.req, badPost.res);
+      expect(badPost.res._getStatusCode()).toBe(400);
+
+      const badDel = getAuthenticatedMocks({ method: 'DELETE', query: { ip: ' ' } });
+      await handler(badDel.req, badDel.res);
+      expect(badDel.res._getStatusCode()).toBe(400);
+
+      const warnSpy = filterConsoleWarn(['RateLimit', 'Rate limit do Redis']);
+      const errSpy = filterConsoleError(['RateLimit', 'Erro ao adicionar à whitelist', 'Erro ao processar deleção']);
+      try {
+        mockSadd.mockRejectedValueOnce(new Error('max requests limit exceeded'));
+        const limitPost = getAuthenticatedMocks({ method: 'POST', body: { ip: '1.2.3.4' } });
+        await handler(limitPost.req, limitPost.res);
+        expect(limitPost.res._getStatusCode()).toBe(503);
+
+        mockSadd.mockRejectedValueOnce(new Error('ECONNRESET'));
+        const errPost = getAuthenticatedMocks({ method: 'POST', body: { ip: '1.2.3.4' } });
+        await handler(errPost.req, errPost.res);
+        expect(errPost.res._getStatusCode()).toBe(503);
+
+        mockSrem.mockRejectedValueOnce(new Error('max commands reached'));
+        const limitDelWl = getAuthenticatedMocks({ method: 'DELETE', query: { ip: '1.2.3.4', type: 'whitelist' } });
+        await handler(limitDelWl.req, limitDelWl.res);
+        expect(limitDelWl.res._getStatusCode()).toBe(503);
+
+        mockDel.mockRejectedValueOnce(new Error('max requests limit exceeded'));
+        const limitDel = getAuthenticatedMocks({ method: 'DELETE', query: { ip: '1.2.3.4' } });
+        await handler(limitDel.req, limitDel.res);
+        expect(limitDel.res._getStatusCode()).toBe(503);
+
+        mockDel.mockRejectedValueOnce(new Error('Redis timeout'));
+        const errDel = getAuthenticatedMocks({ method: 'DELETE', query: { ip: '1.2.3.4' } });
+        await handler(errDel.req, errDel.res);
+        expect(errDel.res._getStatusCode()).toBe(503);
+
+        expect(errSpy).toHaveBeenCalled();
+      } finally {
+        warnSpy.mockRestore();
+        errSpy.mockRestore();
+      }
     });
   });
 });

@@ -12,6 +12,7 @@
    - [1.1 `lib/api/adminCrudHandler.js`](#11-libapiadmincrudhandlerjs)
    - [1.2 `lib/api/helpers.js`](#12-libapihelpersjs)
    - [1.3 `lib/api/utils.js`](#13-libapiutilsjs)
+   - [1.4 `lib/api/rate-limit-keys.js`](#14-libapirate-limit-keysjs)
 2. [Subpasta `lib/auth/`](#2-subpasta-libauth)
    - [2.1 `lib/auth/auth.js`](#21-libauthauthjs)
    - [2.2 `lib/auth/google-id-token.js`](#22-libauthgoogle-id-tokenjs)
@@ -53,7 +54,7 @@
 
 ## 1. Subpasta `lib/api/`
 
-Camada de API: factory de handlers administrativos, helpers de IP e utilitários compartilhados. Só existem 3 arquivos nesta subpasta.
+Camada de API: factory de handlers administrativos, helpers de IP/paginação/RBAC, mapeamento de prefixos de rate limit e utilitários compartilhados.
 
 ### 1.1 `lib/api/adminCrudHandler.js`
 
@@ -143,6 +144,22 @@ Camada de API: factory de handlers administrativos, helpers de IP e utilitários
 | `parseImages(imagesString)` | Transforma string de URLs separadas por quebra de linha em array de URLs limpas (trim + filter). Não valida formato URL nem remove duplicatas (ver UPGRADE 6.3) |
 
 [Correção 15/10/2026] `generateUUID()` e `generateMeta(customMeta)` foram removidos — ficaram órfãos com a remoção de `lib/api/` (seus únicos consumidores eram `errors.js`/`response.js`, também removidos).
+
+---
+
+### 1.4 `lib/api/rate-limit-keys.js`
+
+**Localização:** `/lib/api/rate-limit-keys.js`
+
+**Propósito:** Módulo puro centralizado (extraído em `02/12/2026`, `OCOR-2026-12-02-02`) com o mapa completo de prefixos e limites de rate limit (`rate_limit:<endpoint>:<ip>`) e helpers de normalização/extração segura de IPv4, IPv4-mapped e IPv6 consumidos por `pages/api/admin/rate-limit.js` e validados por contrato estático em `tests/unit/tests-hygiene/rate-limit-keys.test.js`.
+
+**Constantes e funções exportadas:**
+
+| Símbolo | Descrição |
+|---------|-----------|
+| `ENDPOINT_LIMITS` | Array de `45` tuplas `[prefixo, limite]` ordenadas do mais específico ao mais genérico (corrigindo `api:admin:backup:`, cobrindo todos os prefixos `api:admin:*`, separando `api:public:posts:search:` (`100`) vs `api:public:posts:list:` (`300`) e cobrindo `auth`, `public`, `customer` e `webhooks/mercadopago`) |
+| `normalizeRateLimitIp(ip)` | Remove o prefixo `::ffff:` após `trim()`, garantindo paridade entre a whitelist administrativa e `checkRateLimit()` em `lib/cache/cache.js` |
+| `extractIpAndLimit(redisKey, limits)` | Extrai `{ ip, limit }` preservando endereços IPv6 completos após o prefixo conhecido e aplicando fallback heurístico (`isLikelyIpv6`) para chaves `api:admin:*` ou `api:*` não mapeadas |
 
 ---
 
@@ -769,6 +786,7 @@ Camada de integração com o Checkout Transparente do Mercado Pago (Orders API `
 |--------|---------|---------------------------|
 | **API — Admin** | `api/adminCrudHandler.js` | Factory de handlers CRUD administrativos |
 | **API — Helpers** | `api/helpers.js` | Extração de IP e detecção de spoofing |
+| **API — Rate Limit** | `api/rate-limit-keys.js` | Mapeamento `ENDPOINT_LIMITS` (45 prefixos), normalização `::ffff:` e extração IPv6-safe |
 | **API — Utilitários** | `api/utils.js` | Parse de imagens e `normalizePrice` |
 | **Autenticação** | `auth/auth.js` | JWT, bcrypt, cookies, refresh tokens, login com rate limit |
 | **Autenticação** | `auth/customer-auth.js` | Sessão JWT (`HS256`, `1h`, `scope: 'customer'`) e refresh token opaco/hash (`customerRefreshToken`, `30d`, `Strict`) do visitante |
@@ -802,6 +820,7 @@ Camada de integração com o Checkout Transparente do Mercado Pago (Orders API `
 
 ```
 pages/api/ → lib/api/adminCrudHandler.js → lib/api/helpers.js, lib/auth/auth.js, lib/domain/audit.js, lib/cache/cache.js, lib/infra/db.js, lib/infra/logger.js
+pages/api/admin/rate-limit.js → lib/api/rate-limit-keys.js, lib/infra/redis.js, lib/api/helpers.js, lib/infra/logger.js
 pages/api/ → lib/domain/*.js → lib/crud/crud.js, lib/infra/db.js, lib/domain/shared-pagination.js
 lib/domain/*.js → lib/crud/crud.js → lib/infra/db.js
 lib/api/*.js → lib/infra/logger.js, lib/infra/db.js, lib/auth/auth.js, lib/cache/cache.js
