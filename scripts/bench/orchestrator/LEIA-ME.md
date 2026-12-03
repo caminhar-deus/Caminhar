@@ -46,11 +46,11 @@ Outras opções:
 A saída é gravada **em streaming**: uma execução morta no meio deixa no `.ndjson` o que
 deu certo até ali, e o `.meta.json` registra `excedeuTimeout: true`.
 
-Sem `-m`, roda `deepseek-v4.1-flash-free` e `glm-5.3-flash-free` (o primário e a reserva
-do ADR-0008 em 04/11/2026). O runner confere cada id contra `opencode models` **antes** de
-executar: um id fora do catálogo falha em silêncio no spawn e a execução vazia pareceria
-uma falha do modelo. O default já esteve em `space-bunny-free`/`big-pickle`; os dois saíram
-do catálogo e o preflight passou a acusar isso antes de qualquer sessão.
+Sem `-m`, roda `deepseek-v4.1-flash-free` e `nemotron-3.5-super-vl-free` (o primário e a
+reserva do ADR-0008 em 03/12/2026). O runner confere cada id contra `opencode models`
+**antes** de executar: um id fora do catálogo falha em silêncio no spawn e a execução vazia
+pareceria uma falha do modelo. O default já esteve em `space-bunny-free`/`big-pickle`; os dois
+saíram do catálogo e o preflight passou a acusar isso antes de qualquer sessão.
 
 ## Isolamento da memória (ai-memory)
 

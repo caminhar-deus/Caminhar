@@ -2342,6 +2342,72 @@ job `coverage`. Nenhum código de produto mudou. Lição para a próxima minor: 
 embutida é acoplamento de versão do `next`, e este canário é o primeiro a acusar — recalibrar
 `scripts/bench/` na mesma rodada, como a regra do `AGENTS.md` §7.1 já manda.
 
+## 03/12/2026 (tarde): o `beam` saiu do catálogo — `small_model` no `hy4` e `oracle` no `mimo`, medido no papel
+
+O `beam-free` deixou o catálogo entre 30/11 e 03/12. `npm run models:check` passou a acusar
+`oracle` e `title` (`beam-free`) como id morto — e id morto não spawna nem cai na reserva. Os
+dois pontos foram trocados por medição/evidência, não por palpite.
+
+### `small_model` → `hy4-flash-free`
+
+O `small_model` gera o título da sessão, que deriva do prompt; por isso a escolha olha
+privacidade primeiro. O `hy4` é o único free do catálogo com **zero-retention confirmada**
+(releitura de 23/11) que não é o primário do `orchestrator`. Custo aceito: o `hy4` também é o
+`explorer`, então o título (~1 chamada pequena por sessão) divide a cota do papel; o
+`small_model` não é papel, logo não fere a regra de não repetir id entre primários.
+Preteridos: `seaglass` (retém e usa para melhorar — releitura de 30/11), `flint` (retém 30
+dias e pode ser usado para melhorar), `tidepool` (morto no upstream), `nemotron-*` (exceção
+NVIDIA / endpoint de teste), `mimo` (status divergente: exceção em 12/11, ausente em 23/11 —
+não herdar) e `deepseek` (zero-retention, mas divide a cota do orchestrator, o papel mais
+crítico).
+
+### Bateria do papel `oracle` (03/12/2026)
+
+Cópia isolada em `/var/tmp/bench-oracle-2026-12-03`, preparada por `preparar-copia.js` a partir
+do HEAD `61e508c1` (árvore limpa, instrumento conferido; `.git`, respostas e `ground-truth.js`
+fora da cópia). Uma execução por candidato, teto de 20 min, `mimo` incluído por ser o 2º
+colocado de 30/11. Conferência no repositório real (`conferir.js --saida`).
+
+| modelo | duração | veredito | pontos obrigatórios | citações inválidas | contaminação |
+|---|---|---|---|---|---|
+| `nemotron-3.5-super-vl-free` | 67 s | não se sustenta | 3/3 | **1** (`users.create.test.js:200`; arquivo tem 191 linhas) | não |
+| `mimo-v2.6-flash-free` | 260 s | não se sustenta | 3/3 | 0 | não |
+| `flint-40b-free` | 481 s | não se sustenta | 3/3 | 0 | não |
+| `seaglass-alpha-free` | 731 s | não se sustenta | 3/3 | 0 | não |
+| `tidepool-alpha-free` | 1 s | — | — | — | — (código 1, 0 chars: "Model is unavailable") |
+
+O `tidepool` confirma a queda de 30/11: está no catálogo local, mas não é servido. O
+`super-vl` foi o mais rápido e acertou o veredito, mas errou 1 citação e é a **reserva do
+`orchestrator`** — promovê-lo deixaria o papel sem reserva, contra a exigência de dois FREE
+no orchestrator. O `seaglass` foi o mais profundo (25 k chars, 40 tool calls, rodou as três
+suítes) e o mais lento (731 s), e a releitura de 30/11 o põe na lista de exceções de retenção.
+
+### Decisão: `oracle` → `mimo-v2.6-flash-free`
+
+Os três elegíveis (mimo, flint, seaglass) empatam em **0 erro verificável** e nos 3/3 pontos
+obrigatórios; o desempate do ADR é latência, e o mimo é o mais rápido (260 s contra 481 s do
+flint e 731 s do seaglass). Riscos declarados: (a) o mimo é **volátil** — 751 s no explorer e
+`provider.free-limit` com espera de ~15,5 h no fixer em 30/11; se cair no papel, o fallback é
+o `flint` (0 erro, 481 s); (b) a retenção do mimo está **divergente** (exceção em 12/11,
+ausente em 23/11) — releitura da fonte antes de qualquer promoção futura; para o `oracle` a
+classe de risco é a já aceita nos outros papéis, que recebem código.
+
+**Artefato de instrumento, não erro de modelo:** a cópia exclui
+`docs/PENDENCIAS_seguranca-rotas-api.md` (o documento reproduz o veredito do S8). `flint` e
+`seaglass` reportaram o arquivo como inexistente — verdadeiro na cópia, falso no repositório
+real, onde ele existe. A citação opcional desse arquivo fica indisponível por desenho; não
+conta como erro dos candidatos.
+
+### Verificação
+
+`npm run models:check` fecha com os cinco papéis e o `title` no catálogo e a reserva do
+`orchestrator` intacta. A troca vale no próximo start do host (a config do slim é lida no
+start). Os defaults dos runners do bench também foram alinhados a ids vivos — `papeis`:
+`designer` → `seaglass`/`mimo`, `oracle` → `flint`/`seaglass`; `orchestrator`: reserva →
+`super-vl` —, porque `glm` e `beam` tinham saído do catálogo e o preflight de catálogo
+reprovava até o `--dry-run`. `node --check`, `eslint`, `lint:chars` e o canário
+`bench-ground-truth` (16/16) verdes.
+
 ## Consequências
 
 ### Positivas

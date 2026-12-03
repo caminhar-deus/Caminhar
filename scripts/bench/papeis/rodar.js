@@ -8,7 +8,7 @@
  * diferente e mais simples — o papel é o **agente** (`--agent designer`), e o modelo
  * é o que se quer medir:
  *
- *   opencode run --agent designer --model opencode/beam-free --format json --auto "<tarefa>"
+ *   opencode run --agent designer --model opencode/big-pickle --format json --auto "<tarefa>"
  *
  * O `--model` sobrepõe o modelo que o preset define para aquele agente, sem mudar
  * prompt, skills nem permissões. É o mesmo mecanismo do bench do orchestrator, com as
@@ -19,9 +19,9 @@
  * `fixer` é sobre editar e testar. Tarefas diferentes, gabaritos diferentes.
  *
  * Uso:
- *   node scripts/bench/papeis/rodar.js --agente designer --modelo opencode/beam-free
+ *   node scripts/bench/papeis/rodar.js --agente designer --modelo opencode/seaglass-alpha-free
  *   node scripts/bench/papeis/rodar.js --agente fixer --modelo opencode/mimo-v2.6-flash-free
- *   node scripts/bench/papeis/rodar.js --agente oracle --modelo opencode/glm-5.3-flash-free
+ *   node scripts/bench/papeis/rodar.js --agente oracle --modelo opencode/flint-40b-free
  *   node scripts/bench/papeis/rodar.js --agente oracle --dry-run
  *
  * Antes de qualquer spawn (inclusive `opencode models`), o runner confere a cópia:
@@ -72,7 +72,11 @@ const TAREFAS = {
 };
 
 const PADRAO_MODELOS = {
-  designer: ['opencode/beam-free'],
+  // designer: candidatos medidos em 30/11/2026 (seaglass 0 erros em 334 s; mimo 0 erros em
+  // 330 s e o único que fecha o `.helperText`). O incumbent é o `big-pickle` (0 erros em 53 s),
+  // que fica fora da lista de candidatos — esta lista é de candidatos a medir, não espelho do
+  // preset.
+  designer: ['opencode/seaglass-alpha-free', 'opencode/mimo-v2.6-flash-free'],
   fixer: ['opencode/mimo-v2.6-flash-free'],
   // explorer: candidatos da bateria do papel de 22/10/2026 (longcat-2.5-preview-free saiu do
   // catálogo). O deepseek venceu aquela rodada (0 erros verificáveis), mas desde 04/11 é
@@ -82,9 +86,10 @@ const PADRAO_MODELOS = {
   // silêncio.
   explorer: ['opencode/deepseek-v4.1-flash-free', 'opencode/flint-40b-free'],
   // oracle: papel novo (22/10/2026) — triagem de achado de auditoria com fundamento em
-  // decisão de projeto (tarefa-oracle.md + gabarito-oracle.md). glm é o único modelo sem
-  // medição em catálogo vivo (fora os excluídos da rodada).
-  oracle: ['opencode/glm-5.3-flash-free'],
+  // decisão de projeto (tarefa-oracle.md + gabarito-oracle.md). Candidatos medidos em
+  // 03/12/2026: flint 3/3 em 481 s e seaglass 3/3 em 731 s; o incumbent é o
+  // `mimo-v2.6-flash-free` (3/3 em 260 s) e o `glm-5.3-flash-free` saiu do catálogo.
+  oracle: ['opencode/flint-40b-free', 'opencode/seaglass-alpha-free'],
 };
 
 function parseArgs(argv) {

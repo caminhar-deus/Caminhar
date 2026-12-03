@@ -43,7 +43,7 @@ const DIR = path.join(RAIZ, 'scripts', 'bench', 'orchestrator');
 const SAIDA = path.join(DIR, 'resultados');
 const ARQ_TAREFA = path.join(DIR, 'tarefa.md');
 
-const PADRAO_MODELOS = ['opencode/deepseek-v4.1-flash-free', 'opencode/glm-5.3-flash-free'];
+const PADRAO_MODELOS = ['opencode/deepseek-v4.1-flash-free', 'opencode/nemotron-3.5-super-vl-free'];
 const TIMEOUT_PADRAO_MIN = 20;
 
 // A tool `subagent` é assíncrono neste host: ela ignora `background` e sempre devolve

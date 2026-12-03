@@ -33,7 +33,7 @@
   // para o mesmo primário do preset. Confira `opencode models` antes de confiar neste id: um
   // id morto falha em silêncio.
   // Troca de sessão para este model: só no próximo start (ou /model); esta sessão segue no anterior.
-  // small_model (títulos etc.) = beam-free (não treina; retém 30 dias — ver nota de 23/11/2026
+  // small_model (títulos etc.) = hy4-flash-free (zero-retention — ver nota de 03/12/2026
   // abaixo). Login via `/connect` > OpenCode Zen ou OPENCODE_API_KEY.
   // 22/10/2026: minimax-m3.1-flash-free SAIU do catálogo do Zen (não aparece nem no inventário
   // completo); o primário da sessão passou a ser o do preset NAQUELA data (big-pickle, com glm
@@ -52,8 +52,15 @@
   // "não treina, retém 30 dias". O único free zero-retention CONHECIDO que sobrou é o deepseek,
   // primário do orchestrator — dividir a cota dele com títulos é pior para o papel mais crítico.
   // Ver ADR-0008 §"23/11/2026".
+  // 03/12/2026: o beam SAIU do catálogo e `npm run models:check` passou a acusar o `oracle` e o
+  // `title` (id morto falha em silêncio, sem cair na reserva). `small_model` → `hy4-flash-free`:
+  // é o único free do catálogo com zero-retention confirmada (23/11) que não é o primário do
+  // orchestrator; os candidatos sem papel (seaglass, flint, tidepool, nemotron-*) retêm e/ou
+  // usam para treinar, e o deepseek divide a cota do orchestrator. Custo: o hy4 também é o
+  // `explorer` — o título é ~1 chamada pequena por sessão. Não é papel, então não fere a regra
+  // de não repetir id entre primários. Ver ADR-0008 §"03/12/2026 (tarde)".
   "model": "opencode/deepseek-v4.1-flash-free",
-  "small_model": "opencode/beam-free",
+  "small_model": "opencode/hy4-flash-free",
   // Para voltar ao Ollama local: comente as 2 linhas acima e descomente as 2 abaixo.
   // "model": "ollama/qwen3-coder:30b",
   // "small_model": "ollama/qwen3-coder:30b",   // títulos etc. também locais

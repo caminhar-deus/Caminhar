@@ -276,7 +276,17 @@
       // treina (retém 30 dias), contra zero-retention do minimax; o código de revisão continua
       // indo a provedor que retém — mesma classe de risco já aceita em 12/11. Ver ADR-0008
       // §"23/11/2026".
-      "oracle":       { "model": "opencode/beam-free",
+      // ORACLE — 03/12/2026: o `beam-free` SAIU do catálogo (`npm run models:check` passou a
+      // acusar `oracle` e `title`). Bateria do papel em 03/12 (cópia
+      // `/var/tmp/bench-oracle-2026-12-03`, instrumento conferido no HEAD `61e508c1`):
+      // `mimo-v2.6-flash-free` 3/3 em 260 s; `flint-40b-free` 3/3 em 481 s;
+      // `seaglass-alpha-free` 3/3 em 731 s; `nemotron-3.5-super-vl-free` 3/3 em 67 s mas com 1
+      // citação inválida e é a reserva do orchestrator; `tidepool-alpha-free` morto no upstream
+      // (1 s, "Model is unavailable"). Entra o `mimo`: 0 erro verificável e o mais rápido entre
+      // os elegíveis. Risco declarado: o mimo é volátil (751 s no explorer e `free-limit` de
+      // 15,5 h no fixer em 30/11) — o `flint` é o fallback se ele cair por cota. Ver ADR-0008
+      // §"03/12/2026 (tarde)".
+      "oracle":       { "model": "opencode/mimo-v2.6-flash-free",
                         // Skill do Front-End-Checklist para a revisão (obrigatória no fluxo: oracle revisa sem editar):
                         "skills_add": ["frontend-checklist-global"]
                       },
