@@ -2334,10 +2334,13 @@ O instrumento do `explorer` foi recalibrado contra o disco:
 | Versão anotada no gabarito | 16.4.2 | 16.5.0 |
 
 O canário voltou verde: `16/16` em `tests/unit/scripts/bench-ground-truth.test.js`, `345/345`
-em `tests/unit/scripts/`, `npm run lint` e `npm run lint:chars` com exit `0`. Nenhum código de
-produto mudou. Lição para a próxima minor: o caminho da doc embutida é acoplamento de versão
-do `next`, e este canário é o primeiro a acusar — recalibrar `scripts/bench/` na mesma rodada,
-como a regra do `AGENTS.md` §7.1 já manda.
+em `tests/unit/scripts/`, `npm run lint` e `npm run lint:chars` com exit `0`. Na CI de
+03/12/2026 (run `47099886801`, commit `7d438033`), `Lint & Test Coverage Gate`,
+`Test Coverage Gate (banco real)` e `E2E Isolated (Cypress)` fecharam `success`, com
+`PASS tests/unit/scripts/bench-ground-truth.test.js`, `257/257` suítes e `2371/2486` testes no
+job `coverage`. Nenhum código de produto mudou. Lição para a próxima minor: o caminho da doc
+embutida é acoplamento de versão do `next`, e este canário é o primeiro a acusar — recalibrar
+`scripts/bench/` na mesma rodada, como a regra do `AGENTS.md` §7.1 já manda.
 
 ## Consequências
 

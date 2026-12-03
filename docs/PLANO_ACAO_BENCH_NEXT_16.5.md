@@ -124,10 +124,15 @@ regra do `AGENTS.md` §7.1 / ADR-0008, a recalibração é obrigatória na mesma
 medido na data; o contrato vigente é o instrumento. O comentário de `citacoes.js:103-106`
 também foi preservado (descreve citações medidas em nov/2026).
 
-**Pendências:** o commit e o push ficam com o dono — a árvore tem alterações não commitadas de
-outra sessão (`opencode_console`/ADR-0048, `docs/retorno_da_semana.md`) que não devem entrar no
-mesmo commit. Depois do push, o run do `coverage` deve fechar verde; se o Next subir de minor de
-novo, o mesmo canário acusa e a recalibração é a mesma receita.
+**Validação na CI (03/12/2026, run `47099886801`, commit `7d438033`):** `Lint & Test Coverage
+Gate`, `Test Coverage Gate (banco real)` e `E2E Isolated (Cypress)` todos `success`. O job
+`coverage` fechou com `PASS tests/unit/scripts/bench-ground-truth.test.js`, `257/257` suítes e
+`2371/2486` testes (antes: `1 failed` / `256 passed`).
+
+**Pendências:** nenhuma do conserto. O push saiu no commit `7d438033` ("ATT - Bench and
+OpenCode_Console"), que agrupou este trabalho com a frente do `opencode_console`/ADR-0048 já
+presente na árvore. Se o Next subir de minor de novo, o mesmo canário acusa e a recalibração é
+a mesma receita.
 
 **Risco residual:** baixo. O instrumento passou a citar caminhos que existem hoje no pacote
 instalado; se o Next mudar a doc outra vez, o canário reprova de novo — que é o comportamento
