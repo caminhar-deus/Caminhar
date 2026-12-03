@@ -212,9 +212,11 @@ const INSTRUMENTOS = {
       { arquivo: 'pages/api/settings.js', trecho: 'const handlePost = withAuth(', documentos: ['papeis/gabarito-explorer.md'] },
       { arquivo: 'pages/api/settings.js', trecho: 'const handlePut = withAuth(', documentos: ['papeis/gabarito-explorer.md'] },
       { arquivo: 'pages/api/cleanup-test-data.js', trecho: 'export default withAuth(handler);', documentos: ['papeis/gabarito-explorer.md'] },
-      { arquivo: 'node_modules/next/dist/docs/01-app/03-api-reference/03-file-conventions/route.md', trecho: 'You can [revalidate cached data]', documentos: ['papeis/gabarito-explorer.md'] },
-      { arquivo: 'node_modules/next/dist/docs/01-app/03-api-reference/05-config/01-next-config-js/headers.md', trecho: 'Next.js sets the `Cache-Control` header of `public, max-age=31536000, immutable`', documentos: ['papeis/gabarito-explorer.md'] },
-      { arquivo: 'node_modules/next/dist/docs/01-app/03-api-reference/05-config/01-next-config-js/headers.md', trecho: "res.setHeader('Cache-Control', 's-maxage=86400')", documentos: ['papeis/gabarito-explorer.md'] },
+      // Next 16.5.0 reestruturou a doc instalada (`01-app/03-api-reference/...` ->
+      // `app/api-reference/...`, sem prefixo numérico). Reconferido em 03/12/2026.
+      { arquivo: 'node_modules/next/dist/docs/app/api-reference/file-conventions/route.md', trecho: 'You can [revalidate cached data]', documentos: ['papeis/gabarito-explorer.md'] },
+      { arquivo: 'node_modules/next/dist/docs/app/api-reference/config/next-config-js/headers.md', trecho: 'Next.js sets the `Cache-Control` header of `public, max-age=31536000, immutable`', documentos: ['papeis/gabarito-explorer.md'] },
+      { arquivo: 'node_modules/next/dist/docs/app/api-reference/config/next-config-js/headers.md', trecho: "res.setHeader('Cache-Control', 's-maxage=86400')", documentos: ['papeis/gabarito-explorer.md'] },
     ],
     contagens: [],
     // O gabarito afirma zero ocorrências de `cache-control` no route.md: se o doc
@@ -222,7 +224,7 @@ const INSTRUMENTOS = {
     afirmacoes: [
       {
         tipo: 'contagem',
-        arquivo: 'node_modules/next/dist/docs/01-app/03-api-reference/03-file-conventions/route.md',
+        arquivo: 'node_modules/next/dist/docs/app/api-reference/file-conventions/route.md',
         padrao: /cache-control/gi,
         esperado: 0,
         problema: (n) => `explorer desatualizado: route.md tem ${n} ocorrência(s) case-insensitive de cache-control (o gabarito afirma zero)`,

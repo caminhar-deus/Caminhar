@@ -164,7 +164,21 @@
     // vale se o host aplicar o bloco para ele — conferido em `opencode debug agents` (13/10/2026).
     // O "webfetch": "ask" nos dois primeiros é redundante com o global; fica explícito para que
     // "só orchestrator e explorer" fique legível no arquivo, e não implícito num default distante.
-    "orchestrator": { "permission": { "websearch": "allow", "webfetch": "ask" } },
+    "orchestrator": {
+      "permission": {
+        "websearch": "allow",
+        "webfetch": "ask",
+        // opencode_console (03/12/2026, ADR-0048): leitura liberada pelo slim ("mcps"); as 5 tools
+        // de mutação de workspace ficam negadas aqui. Este bloco vem DEPOIS do wildcard
+        // `opencode_console_*` do plugin e a última regra que casar vence — conferido na lista
+        // compilada por `opencode --standalone debug agents`.
+        "opencode_console_set_model_enabled": "deny",
+        "opencode_console_set_models_enabled": "deny",
+        "opencode_console_create_provider": "deny",
+        "opencode_console_create_model": "deny",
+        "opencode_console_update_model": "deny"
+      }
+    },
     "explorer":  { "permission": { "edit": "deny", "ast_grep_replace": "deny", "websearch": "allow", "webfetch": "ask" } },
     "oracle":    { "permission": { "edit": "deny", "ast_grep_replace": "deny", "websearch": "deny", "webfetch": "deny" } },
     "designer":  { "permission": { "websearch": "deny", "webfetch": "deny" } },

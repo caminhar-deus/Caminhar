@@ -2314,6 +2314,31 @@ de instrumento divergente), `bench-ignore.test.js` (cobertura) e `bench-papeis-r
   reaberta: as execuções desses dois papéis nesta rodada foram contaminadas.
 - Reavaliar `tidepool` quando o upstream voltar a servir o id.
 
+## 03/12/2026: o bump do Next 16.5.0 reestruturou a doc instalada — `explorer` recalibrado
+
+O commit `9b0ea831` ("ATT - Melhorias Agentes e Skills") subiu `next` de `^16.4.6` para
+`^16.5.0`. O job `coverage` do run `47090891033` reprovou o canário
+`tests/unit/scripts/bench-ground-truth.test.js` (1 teste, 4 problemas). Não era o produto: o
+Next 16.5.0 reorganizou a doc embutida — `node_modules/next/dist/docs/01-app/03-api-reference/...`
+virou `node_modules/next/dist/docs/app/api-reference/...`, sem os prefixos numéricos — e o
+`docs/pages/.../headers.md` passou a ser um stub de 466 bytes que aponta para o doc do App
+Router (o conteúdo é compartilhado entre os dois routers).
+
+O instrumento do `explorer` foi recalibrado contra o disco:
+
+| Item | Antes (16.4.6) | Depois (16.5.0) |
+|---|---|---|
+| `route.md` | `01-app/03-api-reference/03-file-conventions/route.md`, frase em `:270` | `app/api-reference/file-conventions/route.md`, frase em `:271` (faixa `:269-293`) |
+| `headers.md` (âncoras) | `01-app/03-api-reference/05-config/01-next-config-js/headers.md` | `app/api-reference/config/next-config-js/headers.md` (`:395-399`, `:424`, `:431` — mesmas linhas) |
+| Afirmação `cache-control` | `route.md` do layout antigo | `route.md` do layout novo (`grep -c -i` continua `0`) |
+| Versão anotada no gabarito | 16.4.2 | 16.5.0 |
+
+O canário voltou verde: `16/16` em `tests/unit/scripts/bench-ground-truth.test.js`, `345/345`
+em `tests/unit/scripts/`, `npm run lint` e `npm run lint:chars` com exit `0`. Nenhum código de
+produto mudou. Lição para a próxima minor: o caminho da doc embutida é acoplamento de versão
+do `next`, e este canário é o primeiro a acusar — recalibrar `scripts/bench/` na mesma rodada,
+como a regra do `AGENTS.md` §7.1 já manda.
+
 ## Consequências
 
 ### Positivas

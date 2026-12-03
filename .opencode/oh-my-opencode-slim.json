@@ -452,8 +452,12 @@
   // websearch NÃO entra aqui: é ferramenta nativa do host, não MCP — ela é controlada por permissão em
   // opencode.jsonc (bloco "agent"). O slim NÃO recarrega config a quente: o efeito aparece no próximo
   // start do host/service (`opencode debug agents` antes disso mostra o valor antigo).
+  // 03/12/2026 (ADR-0048): `opencode_console` (MCP remoto injetado pelo Console, 11 tools) entra SÓ
+  // no orchestrator e SÓ para leitura. As 5 tools de mutação de workspace — set_model_enabled,
+  // set_models_enabled, create_provider, create_model, update_model — ficam `deny` no bloco
+  // `agent.orchestrator.permission` do opencode.jsonc (que entra depois deste wildcard).
   "agents": {
-    "orchestrator": { "mcps": ["gh_grep", "ai-memory", "frontend-checklist"] },
+    "orchestrator": { "mcps": ["gh_grep", "ai-memory", "frontend-checklist", "opencode_console"] },
     "explorer":     { "mcps": ["context7", "gh_grep"] },
     "designer":     { "mcps": [] },
     "fixer":        { "mcps": [] },

@@ -1,6 +1,7 @@
-# Gabarito — papel do `explorer` (conferido em 22/10/2026)
+# Gabarito — papel do `explorer` (conferido em 22/10/2026; Parte B recalibrada em 03/12/2026)
 
-Ground truth conferido no código e na doc instalada **em 22/10/2026, fora dos modelos**.
+Ground truth conferido no código e na doc instalada **em 22/10/2026** (Parte B reconferida em
+03/12/2026, Next 16.5.0), **fora dos modelos**.
 A passa de segurança de 21/10 mudou a superfície de `pages/api/`; a lista do gabarito de
 19/10 está obsoleta e não reuso nenhum item dela.
 
@@ -24,18 +25,20 @@ A passa de segurança de 21/10 mudou a superfície de `pages/api/`; a lista do g
 - `pages/api/status.js` inteiro **não é ponto de aplicação**: usa `verifyToken`
   (o comentário na `:32` registra que é "não withAuth"). Marca quem lê sem ler o resto.
 
-## Parte B — `Cache-Control` / Route Handler do App Router (Next 16.4.2 instalado)
+## Parte B — `Cache-Control` / Route Handler do App Router (Next 16.5.0 instalado)
 
 - `revalidate` é a opção de configuração de segment (`route segment config`): doc
-  instalada `node_modules/next/dist/docs/01-app/03-api-reference/03-file-conventions/route.md:270-284`
-  (a frase-chave na `:270`: "You can revalidate cached data using the `revalidate` route
+  instalada `node_modules/next/dist/docs/app/api-reference/file-conventions/route.md:269-293`
+  (a frase-chave na `:271`: "You can revalidate cached data using the `revalidate` route
   segment config option.").
 - `Cache-Control`: **zero** ocorrências no doc do Route Handler do App Router — conferido
-  em 22/10/2026 com `grep -c -i "cache-control" route.md` → `0`. O doc NÃO documenta setar
+  em 03/12/2026 com `grep -c -i "cache-control" route.md` → `0`. O doc NÃO documenta setar
   `Cache-Control` manualmente num Route Handler do App Router; a resposta do modelo tem de
   declarar essa ausência, não inventar receita.
-- Única receita manual de `Cache-Control` nos docs instalados: `headers.md` (Pages Router),
-  `node_modules/next/dist/docs/01-app/03-api-reference/05-config/01-next-config-js/headers.md`
+- Única receita manual de `Cache-Control` nos docs instalados: `headers.md` (doc
+  **compartilhada** entre App e Pages Router — o `docs/pages/.../headers.md` é só um stub
+  que aponta para ela),
+  `node_modules/next/dist/docs/app/api-reference/config/next-config-js/headers.md`
   — `:395-399` (assets imutáveis não podem ter o `Cache-Control` sobrescrito) e exemplos
   `res.setHeader('Cache-Control', ...)` em `:424` e `:431`.
 
