@@ -170,13 +170,73 @@ function scriptsReprovados(results) {
 }
 
 /**
+ * Formata uma duração decimal em horas como `+XhYYm`.
+ * @param {number} delayHours
+ * @returns {string}
+ */
+function formatDelayHours(delayHours) {
+  const totalMinutes = Math.max(0, Math.round(delayHours * 60));
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return `+${hours}h${String(minutes).padStart(2, '0')}m`;
+}
+
+/**
+ * Extrai metadados de gatilho e atraso do cron (04:17 UTC) a partir do
+ * ambiente do GitHub Actions e do `orchestrator-results.json`.
+ *
+ * @param {object} [env={}]
+ * @param {object|null} [results=null]
+ * @param {object} [options]
+ * @returns {{eventName: string, timestamp: string|null, delayHours: number|null, highDelay: boolean}|null}
+ */
+export function buildScheduleMeta(
+  env = {},
+  results = null,
+  { scheduledHourUtc = 4, scheduledMinuteUtc = 17, highDelayHours = 12 } = {}
+) {
+  const eventName = env?.GITHUB_EVENT_NAME ? String(env.GITHUB_EVENT_NAME).trim() : '';
+  if (!eventName) {
+    return null;
+  }
+
+  const rawTimestamp = results?.startTime || env?.GITHUB_RUN_CREATED_AT || null;
+  const createdMs = rawTimestamp ? Date.parse(rawTimestamp) : NaN;
+  const timestamp = Number.isFinite(createdMs) ? new Date(createdMs).toISOString() : null;
+
+  let delayHours = null;
+  if (eventName === 'schedule' && Number.isFinite(createdMs)) {
+    const d = new Date(createdMs);
+    let schedMs = Date.UTC(
+      d.getUTCFullYear(),
+      d.getUTCMonth(),
+      d.getUTCDate(),
+      scheduledHourUtc,
+      scheduledMinuteUtc,
+      0
+    );
+    if (createdMs < schedMs) {
+      schedMs -= 24 * 60 * 60 * 1000;
+    }
+    delayHours = (createdMs - schedMs) / (1000 * 60 * 60);
+  }
+
+  return {
+    eventName,
+    timestamp,
+    delayHours,
+    highDelay: delayHours !== null && delayHours >= highDelayHours,
+  };
+}
+
+/**
  * Monta o Markdown (pt-BR) para o `$GITHUB_STEP_SUMMARY`. Função PURA: só
  * transforma dados em texto, sem I/O — é o que a torna testável no jest.
  *
- * @param {{ results: object|null, reports: Array<{name: string, metrics: object}> }} entrada
+ * @param {{ results: object|null, reports: Array<{name: string, metrics: object}>, scheduleMeta?: object|null }} entrada
  * @returns {string} Markdown pronto para o summary
  */
-export function buildMarkdown({ results, reports }) {
+export function buildMarkdown({ results, reports, scheduleMeta = null }) {
   // Sem orquestrador e sem relatórios: a bateria não chegou a gerar nada
   // (setup falhou antes do Run Tests, ou o step rodou sem os arquivos).
   if (!results && reports.length === 0) {
@@ -184,6 +244,18 @@ export function buildMarkdown({ results, reports }) {
   }
 
   const linhas = ['## Load tests (k6)', ''];
+
+  if (scheduleMeta?.eventName) {
+    if (scheduleMeta.eventName === 'schedule' && scheduleMeta.delayHours !== null) {
+      const delayStr = formatDelayHours(scheduleMeta.delayHours);
+      const prefix = scheduleMeta.highDelay ? '⚠️ ' : '';
+      const extra = scheduleMeta.highDelay ? ' — atraso elevado de agendamento do GitHub Actions' : '';
+      linhas.push(`${prefix}**Gatilho:** \`schedule\` (${delayStr} sobre 04:17 UTC${extra}).`, '');
+    } else {
+      const manualHint = scheduleMeta.eventName === 'workflow_dispatch' ? ' (execução manual)' : '';
+      linhas.push(`**Gatilho:** \`${scheduleMeta.eventName}\`${manualHint}.`, '');
+    }
+  }
 
   // 1. Totais e duração (só existem com o consolidação do orquestrador).
   if (results) {
@@ -283,7 +355,9 @@ function emitir(markdown, env) {
 export function main(args = process.argv.slice(2), env = process.env) {
   const dir = args[0] ? path.resolve(args[0]) : DEFAULT_REPORTS_DIR;
   try {
-    emitir(buildMarkdown(readReports(dir)), env);
+    const readResult = readReports(dir);
+    const scheduleMeta = buildScheduleMeta(env, readResult.results);
+    emitir(buildMarkdown({ ...readResult, scheduleMeta }), env);
   } catch (error) {
     // Cintura-e-suspensório: o contrato é nunca derrubar o job (ver header).
     process.stdout.write(

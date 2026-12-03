@@ -97,7 +97,7 @@ Detalhes de operação do slim (matriz de pesquisa websearch/webfetch/gh_grep/co
 5. Área tocada (site público ou painel): as regras de proteção do documento de arquitetura dessa área foram respeitadas (§0.2, regras 1 e 2) e, em mudança estrutural, o arquivo de arquitetura e a data de "Última atualização" foram atualizados (§0.2, regra 5).
 6. Se houve decisão de arquitetura relevante: registrada em `docs/adr/` (ver §3); entregas funcionais ou de segurança notáveis registradas sob `## [Não publicado]` em `CHANGELOG.md` (evidências de execuções do CI ficam em `logs/github-actions-snapshot.json` via `npm run diag:actions:snapshot` ou no `CHANGELOG.md`, nunca duplicadas nas arquiteturas). Handoff criado se a sessão terminar incompleta.
 7. Resumo curto do que mudou e do que ficou pendente.
-8. Gates bloqueantes do CI (`.github/workflows/test-coverage.yml`): `npm run lint`, `npm run lint:chars`, `npm run security:check-sql`, `npm run security:check-credentials`, `npm run lint:workflows` e `npm run knip` sem erros em todo push (além de `npm run build` e `npx jest --ci --coverage`; `knip.json` tem `treatConfigHintsAsErrors: true`, logo export sem consumidor e ignore de diretório removido são erros).
+8. Gates bloqueantes do CI (`.github/workflows/test-coverage.yml`): `npm run lint`, `npm run lint:chars`, `npm run security:check-sql`, `npm run security:check-credentials`, `npm run test:check-console-noise -- coverage-output.txt` (`Verify Zero Jest Console Noise`), `npm run lint:workflows` e `npm run knip` sem erros em todo push (além de `npm run build` e `npx jest --ci --coverage`; `knip.json` tem `treatConfigHintsAsErrors: true`, logo export sem consumidor e ignore de diretório removido são erros).
 
 <!-- ai-memory:start -->
 ## Long-term memory (ai-memory)

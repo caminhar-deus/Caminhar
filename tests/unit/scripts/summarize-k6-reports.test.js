@@ -14,7 +14,12 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 
-import { readReports, buildMarkdown, main } from '../../../scripts/summarize-k6-reports.js';
+import {
+  readReports,
+  buildMarkdown,
+  buildScheduleMeta,
+  main,
+} from '../../../scripts/summarize-k6-reports.js';
 
 describe('summarize-k6-reports.js — digest da bateria k6', () => {
   let tmpDir;
@@ -282,6 +287,48 @@ describe('summarize-k6-reports.js — digest da bateria k6', () => {
       expect(written).toContain('**2/3 scripts passaram**');
       // Sem GITHUB_STEP_SUMMARY no env do emit, nada vai para o stdout.
       expect(stdout).not.toHaveBeenCalled();
+    });
+
+    it('emite telemetria de gatilho e atraso do cron no $GITHUB_STEP_SUMMARY quando GITHUB_EVENT_NAME é informado', () => {
+      const delayedResults = {
+        ...orchestratorFixture(),
+        startTime: '2026-12-01T22:43:16.000Z',
+        endTime: '2026-12-01T23:01:00.000Z',
+      };
+      writeJson('orchestrator-results.json', delayedResults);
+      writeJson('alpha.json', reportFixtureA());
+
+      const onTimeMeta = buildScheduleMeta(
+        { GITHUB_EVENT_NAME: 'schedule' },
+        { startTime: '2026-12-02T04:19:00.000Z' }
+      );
+      expect(onTimeMeta.highDelay).toBe(false);
+      expect(onTimeMeta.delayHours).toBeCloseTo(2 / 60, 4);
+
+      const wrappedMeta = buildScheduleMeta(
+        { GITHUB_EVENT_NAME: 'schedule', GITHUB_RUN_CREATED_AT: '2026-12-03T01:17:00.000Z' },
+        null
+      );
+      expect(wrappedMeta.highDelay).toBe(true);
+      expect(wrappedMeta.delayHours).toBeCloseTo(21.0, 2);
+
+      const wrappedMd = buildMarkdown({
+        results: null,
+        reports: [{ name: 'alpha', metrics: reportFixtureA().metrics }],
+        scheduleMeta: wrappedMeta,
+      });
+      expect(wrappedMd).toContain('+21h00m sobre 04:17 UTC');
+
+      const summaryFile = path.join(tmpDir, 'step-summary-cron.md');
+      main([tmpDir], { GITHUB_STEP_SUMMARY: summaryFile, GITHUB_EVENT_NAME: 'schedule' });
+      const writtenCron = fs.readFileSync(summaryFile, 'utf-8');
+      expect(writtenCron).toContain('**Gatilho:** `schedule` (+18h26m sobre 04:17 UTC');
+      expect(writtenCron).toContain('atraso elevado de agendamento');
+
+      const summaryManual = path.join(tmpDir, 'step-summary-manual.md');
+      main([tmpDir], { GITHUB_STEP_SUMMARY: summaryManual, GITHUB_EVENT_NAME: 'workflow_dispatch' });
+      const writtenManual = fs.readFileSync(summaryManual, 'utf-8');
+      expect(writtenManual).toContain('**Gatilho:** `workflow_dispatch` (execução manual).');
     });
   });
 });

@@ -1647,9 +1647,10 @@ O resíduo acima tem saída que **não** depende de credencial: `scripts/summari
 - totais do orquestrador (`passed/totalScripts`, reprovados, ignorados e duração);
 - scripts reprovados com `exitCode` e os thresholds/checks que o orquestrador extraiu em `details`;
 - **inventário agregado de thresholds** — total de regras, quantas reprovadas e quantos relatórios declaram gate de `http_req_failed` (com as regras): o número que, no #20, só saiu de conferência manual do artifact;
-- tabela por script com p(95) de `http_req_duration` e quantidade de thresholds violados.
+- tabela por script com p(95) de `http_req_duration` e quantidade de thresholds violados;
+- **telemetria de gatilho e atraso do cron (`buildScheduleMeta` — 03/12/2026):** quando `GITHUB_EVENT_NAME` estiver definido (`schedule` ou `workflow_dispatch`), imprime logo no topo o evento e, em execuções agendadas, o atraso calculado sobre `04:17 UTC` (com wrap pós-meia-noite UTC e destaque `⚠️` quando `>= 12h`).
 
-**Contrato:** o script **nunca** sai com código ≠ 0 (diretório ausente vira uma linha de aviso e o job segue). O gate continua sendo o exit code do `Run Tests`; um erro de formatação no digest não pode reprovar — nem mascarar — a bateria. Cobertura: `tests/unit/scripts/summarize-k6-reports.test.js` (9 testes), incluindo os **dois formatos** de relatório que o k6 já produziu neste repositório — o atual (`values` + `thresholds: { regra: { ok } }`) e o legado de 09/2026 ainda presente em `reports/k6-summaries/` (valores inline + `thresholds: { regra: boolean }`); sem o fallback, relatório antigo saía com p(95) `—` e com os thresholds reprovados fora da contagem.
+**Contrato:** o script **nunca** sai com código ≠ 0 (diretório ausente vira uma linha de aviso e o job segue). O gate continua sendo o exit code do `Run Tests`; um erro de formatação no digest não pode reprovar — nem mascarar — a bateria. Cobertura: `tests/unit/scripts/summarize-k6-reports.test.js` (10 testes), incluindo telemetria `buildScheduleMeta` e os **dois formatos** de relatório que o k6 já produziu neste repositório — o atual (`values` + `thresholds: { regra: { ok } }`) e o legado de 09/2026 ainda presente em `reports/k6-summaries/` (valores inline + `thresholds: { regra: boolean }`); sem o fallback, relatório antigo saía com p(95) `—` e com os thresholds reprovados fora da contagem.
 
 **Menor privilégio:** `load-tests.yml` ganhou `permissions: contents: read` — o job só faz checkout e publica summary, e sem o bloco herdava o token default com escrita que nunca usa. `test-base.yml` **não** foi tocado de propósito: ele é compartilhado com `test-coverage.yml`, cujo comentário de PR precisa de `pull-requests: write`.
 
@@ -1728,15 +1729,16 @@ Mesmo código e mesmo número de iterações, −85% no p95 quando a região mud
 
 ---
 
-### Atualização de cadência — janela 26/11–02/12/2026 (Runs `#54`–`#60`)
+### Atualização de cadência — janela 26/11–03/12/2026 (Runs `#54`–`#61`)
 
-Na auditoria semanal de `02/12/2026` (`docs/retorno_da_semana.md`, `OCOR-2026-12-02-04`), os 7 runs executados concluíram com `success`, porém a tendência antiga de redução de atrasos do `schedule` (`cron: '17 4 * * *'`) não se manteve:
+Na auditoria semanal de `02/12/2026` e revalidação online de `03/12/2026` (`docs/retorno_da_semana.md`, `OCOR-2026-12-02-04`), todos os runs executados concluíram com `success`, porém a tendência antiga de redução de atrasos do `schedule` (`cron: '17 4 * * *'`) não se manteve:
 
 - **Runs `#54`–`#57` (`26/11`–`29/11`):** atraso entre `+8h49` e `+9h40` sobre `04:17 UTC`.
 - **Run `#58` (`30/11`):** atraso de `+11h17` (`15:33:56Z`).
 - **Run `#59` (`01/12`):** atraso de `+18h26` (`22:43:16Z`).
-- **`02/12/2026`:** nenhum disparo automático por `schedule` até `23:10 UTC`, coberto manualmente via `workflow_dispatch` no **Run `#60`** (`ID 46992054176`, `23:10:06Z`, `success`).
-- **Mitigação local aplicada:** nota factual atualizada em `.github/workflows/load-tests.yml` (mantendo o `cron` e os jobs inalterados) e alerta automático de cadência (`evaluateScheduledWorkflowCadence`, limiar `> 30h` e atrasos `>= 12h`) adicionado em `scripts/diagnostics/check-github-actions.js` e `github-actions-helper.js`.
+- **Run `#60` (`02/12`, `workflow_dispatch`):** execução manual preventiva (`ID 46992054176`, `23:10:06Z`, `success`) diante da ausência de disparo automático na data.
+- **Run `#61` (`03/12`, `schedule`):** `ID 47031106574`, commit `835656d5`, criado em `2026-12-03T03:53:36Z` (`success`) — comprova que o slot agendado de `02/12 04:17 UTC` disparou com **`+23h37m`** (`23h36m36s` / `+23,6h`) cruzando a meia-noite UTC (`23 min` antes do slot de `03/12`), validando ao vivo no snapshot de `03/12 20:57Z` o tratamento `createdMs < schedMs` e `scheduleCadence` (`maxDelayHours: 23,61h`, `medianDelayHours: 10,46h`, `maxScheduleGapHours: 31,16h`). Até `20:57 UTC` de `03/12`, o slot de `03/12 04:17 UTC` ainda não havia sido criado (`> +16h40m`).
+- **Mitigação e blindagem aplicadas (`02–03/12/2026`):** nota factual atualizada em `.github/workflows/load-tests.yml` (mantendo o `cron` e os jobs inalterados); monitor automático de cadência (`evaluateScheduledWorkflowCadence`, limiares `> 30h`, lacunas `> 36h`, atrasos `>= 12h`, wrap pós-meia-noite UTC e detecção de apagão `total === 0` no repo) em `scripts/diagnostics/check-github-actions.js` e `github-actions-helper.js`; e telemetria de gatilho/atraso (`buildScheduleMeta`) no `$GITHUB_STEP_SUMMARY` via `scripts/summarize-k6-reports.js`.
 
 ---
 
@@ -2043,6 +2045,6 @@ Na auditoria semanal de `02/12/2026` (`docs/retorno_da_semana.md`, `OCOR-2026-12
 
 ---
 
-> **Data da análise:** 23/09/2026 (análise anterior: 01/08/2026; **última atualização pontual:** 02/12/2026 — atualização de cadência `schedule` #54–#60 em `.github/workflows/load-tests.yml` e monitor em `check-github-actions.js`; atualização anterior em 28/11/2026 com `security/mercadopago-security-test.js`, `ADR-0044`)
+> **Data da análise:** 23/09/2026 (análise anterior: 01/08/2026; **última atualização pontual:** 03/12/2026 — telemetria de gatilho/atraso `buildScheduleMeta` em `scripts/summarize-k6-reports.js` e endurecimento do monitor `evaluateScheduledWorkflowCadence` em `check-github-actions.js`; atualização anterior em 28/11/2026 com `security/mercadopago-security-test.js`, `ADR-0044`)
 > **Total de scripts analisados:** **38 arquivos** na pasta `load-tests/` (**31 scripts k6** + **7 helpers**) + 13 arquivos relacionados fora da pasta
 > **Processo:** cada arquivo foi analisado individualmente e validado por releitura (análise → atualização → releitura → validação), conforme processo obrigatório de auditoria

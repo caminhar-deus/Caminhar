@@ -407,6 +407,10 @@ export function buildActionsSnapshot({
   failedRunDetails = [],
   resolvedFailedRunDetails = [],
 }) {
+  const sanitizedRuns = (Array.isArray(runsResult?.recentRuns) ? runsResult.recentRuns : [])
+    .map(sanitizeWorkflowRun)
+    .filter(Boolean);
+
   return {
     schemaVersion: 1,
     repo,
@@ -415,14 +419,15 @@ export function buildActionsSnapshot({
     totalCount: Number(runsResult?.totalCount ?? 0),
     pagesFetched: Number(runsResult?.pagesFetched ?? 0),
     truncated: Boolean(runsResult?.truncated),
-    recentRuns: (Array.isArray(runsResult?.recentRuns) ? runsResult.recentRuns : [])
-      .map(sanitizeWorkflowRun)
-      .filter(Boolean),
+    recentRuns: sanitizedRuns,
     latestRunOverall: runsResult?.latestRunOverall
       ? sanitizeWorkflowRun(runsResult.latestRunOverall)
       : null,
     failedRunDetails: Array.isArray(failedRunDetails) ? failedRunDetails : [],
     resolvedFailedRunDetails: Array.isArray(resolvedFailedRunDetails) ? resolvedFailedRunDetails : [],
+    scheduleCadence: evaluateScheduledWorkflowCadence(sanitizedRuns, {
+      now: new Date(capturedAt),
+    }),
   };
 }
 
@@ -435,6 +440,7 @@ export function evaluateScheduledWorkflowCadence(
     workflowName = 'Load Tests (k6)',
     now = new Date(),
     maxAgeHours = 30,
+    maxGapHours = 36,
     scheduledHourUtc = 4,
     scheduledMinuteUtc = 17,
     highDelayHours = 12,
@@ -460,12 +466,16 @@ export function evaluateScheduledWorkflowCadence(
     ? Math.max(0, (nowMs - latestSchedCreatedMs) / (1000 * 60 * 60))
     : null;
 
+  const scheduleDelays = [];
+  const scheduleTimestampsMs = [];
   let maxDelayHours = null;
   for (const run of scheduleRuns) {
     const createdMs = Date.parse(run.created_at);
     if (!Number.isFinite(createdMs)) continue;
+    scheduleTimestampsMs.push(createdMs);
+
     const d = new Date(createdMs);
-    const schedMs = Date.UTC(
+    let schedMs = Date.UTC(
       d.getUTCFullYear(),
       d.getUTCMonth(),
       d.getUTCDate(),
@@ -473,10 +483,34 @@ export function evaluateScheduledWorkflowCadence(
       scheduledMinuteUtc,
       0
     );
-    if (createdMs >= schedMs) {
-      const delayHours = (createdMs - schedMs) / (1000 * 60 * 60);
-      if (maxDelayHours === null || delayHours > maxDelayHours) {
-        maxDelayHours = delayHours;
+    // Disparo entre 00:00 e o horário do cron UTC pertence ao slot do dia anterior (atraso >= ~19h43m)
+    if (createdMs < schedMs) {
+      schedMs -= 24 * 60 * 60 * 1000;
+    }
+
+    const delayHours = (createdMs - schedMs) / (1000 * 60 * 60);
+    scheduleDelays.push(delayHours);
+    if (maxDelayHours === null || delayHours > maxDelayHours) {
+      maxDelayHours = delayHours;
+    }
+  }
+
+  let medianDelayHours = null;
+  if (scheduleDelays.length > 0) {
+    const sortedDelays = [...scheduleDelays].sort((a, b) => a - b);
+    const mid = Math.floor(sortedDelays.length / 2);
+    medianDelayHours = sortedDelays.length % 2 === 1
+      ? sortedDelays[mid]
+      : (sortedDelays[mid - 1] + sortedDelays[mid]) / 2;
+  }
+
+  let maxScheduleGapHours = null;
+  if (scheduleTimestampsMs.length >= 2) {
+    const sortedTimes = [...scheduleTimestampsMs].sort((a, b) => b - a);
+    for (let i = 0; i < sortedTimes.length - 1; i += 1) {
+      const gapHours = (sortedTimes[i] - sortedTimes[i + 1]) / (1000 * 60 * 60);
+      if (maxScheduleGapHours === null || gapHours > maxScheduleGapHours) {
+        maxScheduleGapHours = gapHours;
       }
     }
   }
@@ -497,11 +531,25 @@ export function evaluateScheduledWorkflowCadence(
       warnings.push(
         `Última execução de "${workflowName}" (#${latestRun.run_number ?? '?'}) foi "${latestRun.event}", não "schedule"${schedInfo}.`
       );
+      if (scheduleRuns.length === 0) {
+        warnings.push(
+          `Disparo automático "schedule" de "${workflowName}" ausente na janela de 7 dias (coberto apenas manualmente).`
+        );
+      } else if (latestScheduleAgeHours !== null && latestScheduleAgeHours > maxAgeHours) {
+        warnings.push(
+          `Disparo automático "schedule" de "${workflowName}" vencido há ${latestScheduleAgeHours.toFixed(1)}h (> limite de ${maxAgeHours}h), mascarado por execução manual.`
+        );
+      }
     }
     if (maxDelayHours !== null && maxDelayHours >= highDelayHours) {
       const schedLabel = `${String(scheduledHourUtc).padStart(2, '0')}:${String(scheduledMinuteUtc).padStart(2, '0')} UTC`;
       warnings.push(
         `Maior atraso de agendamento de "${workflowName}" na janela: +${maxDelayHours.toFixed(1)}h sobre ${schedLabel}.`
+      );
+    }
+    if (maxScheduleGapHours !== null && maxScheduleGapHours > maxGapHours) {
+      warnings.push(
+        `Maior intervalo entre execuções "schedule" de "${workflowName}": ${maxScheduleGapHours.toFixed(1)}h (> limite de ${maxGapHours}h).`
       );
     }
   }
@@ -523,6 +571,8 @@ export function evaluateScheduledWorkflowCadence(
     ageHoursSinceLatest,
     latestScheduleAgeHours,
     maxDelayHours,
+    medianDelayHours,
+    maxScheduleGapHours,
     warnings,
   };
 }

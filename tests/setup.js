@@ -163,29 +163,6 @@ afterEach(() => {
  */
 global.wait = (ms = 0) => new Promise(resolve => setTimeout(resolve, ms));
 
-/**
- * Suprime warnings específicos durante um teste
- * @param {Function} fn - Função a executar
- * @param {string|string[]} patterns - Padrões de warning para suprimir
- */
-global.suppressWarnings = async (fn, patterns) => {
-  const patternsArray = Array.isArray(patterns) ? patterns : [patterns];
-  const originalWarn = console.warn;
-  
-  console.warn = (...args) => {
-    const message = args[0]?.toString() || '';
-    if (!patternsArray.some(pattern => message.includes(pattern))) {
-      originalWarn.apply(console, args);
-    }
-  };
-
-  try {
-    return await fn();
-  } finally {
-    console.warn = originalWarn;
-  }
-};
-
 // ============================================================================
 // INFORMAÇÕES DE DEBUG
 // ============================================================================

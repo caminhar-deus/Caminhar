@@ -1177,7 +1177,9 @@
 │   ├── DEPLOY_proxy_e_IP.md
 │   ├── PENDENCIAS_scripts_testes.md
 │   ├── PENDENCIAS_seguranca-rotas-api.md
+│   ├── PLANO_ACAO_BENCH_NEXT_16.5.md
 │   ├── PLANO_ACAO_COBERTURA_DB_POOL_ERROR.md
+│   ├── PLANO_ACAO_MCP_OPENCODE_CONSOLE.md
 │   ├── PLANO_ACAO_P3_FILTRO_CONSOLE.md
 │   ├── PLANO_ACAO_SITE_PUBLICO.md
 │   ├── PROJECT_components.md
@@ -1252,6 +1254,7 @@
 │   │   ├── 0045-mercadopago-refund-expiration-debit-flag-and-go-live.md
 │   │   ├── 0046-customer-refresh-tokens-activation-and-revocation.md
 │   │   ├── 0047-api-hardening-auth-refresh-uploads-rate-limit-and-cors.md
+│   │   ├── 0048-opencode-console-mcp-read-only-in-orchestrator.md
 │   │   ├── README.md
 │   │   └── template.md
 │   ├── ai-memory-error.md
@@ -1637,6 +1640,7 @@
 │   ├── db-shell.js
 │   ├── diagnostics
 │   │   ├── check-github-actions.js
+│   │   ├── check-jest-console-noise.js
 │   │   ├── check-model-catalog.js
 │   │   ├── check-musicas-schema.js
 │   │   ├── check-videos-schema.js
@@ -2059,6 +2063,7 @@
 │       │   ├── check-env.test.js
 │       │   ├── check-github-actions.test.js
 │       │   ├── check-hardcoded-credentials.test.js
+│       │   ├── check-jest-console-noise.test.js
 │       │   ├── check-model-catalog.test.js
 │       │   ├── check-mp-production-readiness.test.js
 │       │   ├── check-sql-injection.test.js
@@ -2116,4 +2121,4 @@
     ├── reorder.js
     └── resolve-next.js
 
-301 directories, 1816 files
+301 directories, 1821 files

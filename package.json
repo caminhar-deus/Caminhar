@@ -35,6 +35,7 @@
     "depcruise:isolados": "depcruise --config .dependency-cruiser.isolados.cjs .",
     "test": "jest",
     "test:log": "node scripts/diagnostics/run-with-log.js logs/tests-output.log -- jest",
+    "test:check-console-noise": "node scripts/diagnostics/check-jest-console-noise.js",
     "warm-routes": "node scripts/warm-routes.js",
     "warm:api": "node scripts/warm-routes.js --api",
     "precypress:run": "node scripts/warm-routes.js",

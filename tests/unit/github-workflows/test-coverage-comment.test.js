@@ -310,12 +310,17 @@ describe('test-coverage.yml — gatilhos, guards e configuração do gate', () =
       expect(wf.jobs[JOB].needs).toBe('coverage');
     });
 
-    it('mantém set -o pipefail e --ci no comando que mede a cobertura', () => {
+    it('mantém set -o pipefail, captura 2>&1 e bloqueia ruído de console no job coverage', () => {
       const { run } = stepDe('coverage', 'Run Tests with Coverage');
       // Sem `pipefail` o exit code é o do `tee` (sempre zero) e uma cobertura
       // abaixo do mínimo passaria como sucesso — é o coração do gate.
+      // `2>&1` garante que stderr do Jest (`console.error`/`warn`) chegue ao
+      // log verificado por `Verify Zero Jest Console Noise` e publicado no PR.
       expect(run).toContain('set -o pipefail');
-      expect(run).toContain('npx jest --ci --coverage');
+      expect(run).toContain('npx jest --ci --coverage 2>&1 | tee coverage-output.txt');
+
+      const noiseGate = stepDe('coverage', 'Verify Zero Jest Console Noise');
+      expect(noiseGate.run).toContain('npm run test:check-console-noise -- coverage-output.txt');
     });
 
     it('executa npm run lint:chars no job lint', () => {

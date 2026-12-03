@@ -1,13 +1,14 @@
 /**
- * Higiene dos testes — `console.error` não pode ser reatribuído globalmente.
+ * Higiene dos testes — `console.error` e `console.warn` não podem ser reatribuídos globalmente.
  *
- * Por que este teste existe (risco P3 real, eliminado em 22/10/2026):
+ * Por que este teste existe (risco P3 real, eliminado em 22/10/2026 e estendido a warn em 03/12/2026):
  * `tests/setup.js` capturava a referência original do `console.error` e
  * reatribuía o método com um wrapper que descartava silenciosamente os logs já
- * conhecidos. O filtro vivia no setup — valia para TODOS os testes de uma vez —
+ * conhecidos (e também definia `global.suppressWarnings` reatribuindo `console.warn`).
+ * O filtro vivia no setup — valia para TODOS os testes de uma vez —
  * e não deixava rastro: qualquer erro real de qualquer teste podia ser engolido
  * sem que a suíte falhasse. A supressão foi movida para os testes que realmente
- * provocam os logs, via filterConsoleError / suppressConsoleError de
+ * provocam os logs, via filterConsoleError / filterConsoleWarn / suppressConsoleError de
  * tests/helpers/console.js (jest.spyOn + mockRestore, com restoreMocks: true em
  * jest.config.base.js): supressão local, declarada e reversível.
  *
@@ -20,9 +21,9 @@
  * apontando arquivo, linha e trecho.
  *
  * Exceção documentada: `tests/helpers/console.js` é o ÚNICO lugar legítimo em
- * que o `console.error` é substituído — e o é via jest.spyOn (restaurável),
- * nunca por atribuição direta. Todo o resto de `tests/` é varrido, sem lista
- * fixa de arquivos.
+ * que `console.error`/`console.warn` são interceptados — e o são via jest.spyOn
+ * (restaurável), nunca por atribuição direta. Todo o resto de `tests/` é varrido,
+ * sem lista fixa de arquivos.
  *
  * Limite conhecido: a detecção é textual e linha a linha; uma atribuição
  * quebrada entre linhas passaria. O padrão real do wrapper antigo — e qualquer
@@ -52,14 +53,14 @@ const ARQUIVO_EXCEPCAO = 'tests/helpers/console.js';
 const NOME_IDENTIFICADOR_WRAPPER = ['original', 'ConsoleError'].join('');
 
 /**
- * Atribuição direta a `console.error`, nos formatos que o wrapper antigo
- * usava: atribuição ao método pelo ponto e pelas variantes de colchete com
- * aspas simples, duplas ou crase. O `(?!=)` no final evita confundir comparação
- * (`console.error == x`) com atribuição; uma chamada (`console.error(...)`) e
- * um `jest.spyOn(console, 'error')` não casam.
+ * Atribuição direta a `console.error` ou `console.warn`, nos formatos que o wrapper
+ * antigo e `suppressWarnings` usavam: atribuição ao método pelo ponto e pelas
+ * variantes de colchete com aspas simples, duplas ou crase. O `(?!=)` no final
+ * evita confundir comparação (`console.error == x`) com atribuição; uma chamada
+ * (`console.error(...)`) e um `jest.spyOn(console, 'error'|'warn')` não casam.
  */
 const RE_ATRIBUICAO =
-  /console\s*(?:\.\s*error|\[\s*['"`]error['"`]\s*\])\s*=(?!=)/;
+  /console\s*(?:\.\s*(?:error|warn)|\[\s*['"`](?:error|warn)['"`]\s*\])\s*=(?!=)/;
 
 /** O identificador do wrapper, como palavra inteira (palavra e só ele). */
 const RE_IDENTIFICADOR_WRAPPER = new RegExp(`\\b${NOME_IDENTIFICADOR_WRAPPER}\\b`);
@@ -71,9 +72,15 @@ const RE_IDENTIFICADOR_WRAPPER = new RegExp(`\\b${NOME_IDENTIFICADOR_WRAPPER}\\b
  * em tempo de execução, o texto que o detector DEVE reprovar.
  */
 const FONTE_ATRIBUICAO_PONTO = ['console.error', ' = () => {};'].join('');
+const FONTE_ATRIBUICAO_WARN_PONTO = ['console.warn', ' = () => {};'].join('');
 const FONTE_ATRIBUICAO_COLCHETES_SIMPLES = [
   'console[',
   "'error']",
+  ' = () => {};',
+].join('');
+const FONTE_ATRIBUICAO_WARN_COLCHETES = [
+  'console[',
+  "'warn']",
   ' = () => {};',
 ].join('');
 const FONTE_ATRIBUICAO_COLCHETES_DUPLAS = [
@@ -155,20 +162,20 @@ function formatarViolacao(violacao) {
   const trecho = truncarTrecho(violacao.trecho);
   if (violacao.regra === 'atribuicao') {
     return (
-      `Atribuição global a console.error encontrada em ${violacao.arquivo}:${violacao.numero} — ` +
-      'use filterConsoleError/suppressConsoleError de tests/helpers/console.js no teste que provoca o log\n' +
+      `Atribuição global a console.error/warn encontrada em ${violacao.arquivo}:${violacao.numero} — ` +
+      'use filterConsoleError/filterConsoleWarn/suppressConsoleError de tests/helpers/console.js no teste que provoca o log\n' +
       `    trecho: ${trecho}`
     );
   }
   return (
     `Identificador "${NOME_IDENTIFICADOR_WRAPPER}" (truque do wrapper global antigo) ` +
-    `encontrado em ${violacao.arquivo}:${violacao.numero} — supressão de console.error só via ` +
-    'filterConsoleError/suppressConsoleError de tests/helpers/console.js, com mockRestore no afterEach\n' +
+    `encontrado em ${violacao.arquivo}:${violacao.numero} — supressão de console.error/warn só via ` +
+    'filterConsoleError/filterConsoleWarn/suppressConsoleError de tests/helpers/console.js, com mockRestore no afterEach\n' +
     `    trecho: ${trecho}`
   );
 }
 
-describe('tests-higiene — console.error não pode ser reatribuído globalmente', () => {
+describe('tests-higiene — console.error e console.warn não podem ser reatribuídos globalmente', () => {
   const arquivos = listarArquivosJs().map(caminhoRelativo);
   const violacoes = todasAsViolacoes();
 
@@ -182,7 +189,7 @@ describe('tests-higiene — console.error não pode ser reatribuído globalmente
     expect(arquivos).toContain(ARQUIVO_EXCEPCAO);
   });
 
-  it('nenhum arquivo sob tests/ faz atribuição direta a console.error', () => {
+  it('nenhum arquivo sob tests/ faz atribuição direta a console.error ou console.warn', () => {
     // Esta asserção é a que falharia se a regressão voltar: a mensagem aponta
     // arquivo, linha, trecho e aponta a correção (helper local, por teste).
     const atribuicoes = violacoes
@@ -205,21 +212,23 @@ describe('tests-higiene — console.error não pode ser reatribuído globalmente
    * reprovar e aprova o que é legítimo.
    */
   describe('sanidade do detector — ele tem dentes (anti falso verde)', () => {
-    it('acusa atribuição direta ao método: pelo ponto e pelas variantes de colchete', () => {
+    it('acusa atribuição direta a error/warn: pelo ponto e pelas variantes de colchete', () => {
       const fonte = [
         // Guardar a referência numa variável NÃO é atribuição: não pode acusar.
         'const guardada = console.error;',
         FONTE_ATRIBUICAO_PONTO,
         FONTE_ATRIBUICAO_COLCHETES_SIMPLES,
         FONTE_ATRIBUICAO_COLCHETES_DUPLAS,
+        FONTE_ATRIBUICAO_WARN_PONTO,
+        FONTE_ATRIBUICAO_WARN_COLCHETES,
       ].join('\n');
 
       const achados = detectarViolacoes(fonte, 'fake.test.js');
 
-      expect(achados).toHaveLength(3);
+      expect(achados).toHaveLength(5);
       expect(achados.every(achado => achado.regra === 'atribuicao')).toBe(true);
-      // Cada acuso aponta a linha certa (2, 3 e 4 — a linha 1 é limpa).
-      expect(achados.map(achado => achado.numero)).toEqual([2, 3, 4]);
+      // Cada acuso aponta a linha certa (2 a 6 — a linha 1 é limpa).
+      expect(achados.map(achado => achado.numero)).toEqual([2, 3, 4, 5, 6]);
     });
 
     it(`acusa o identificador ${NOME_IDENTIFICADOR_WRAPPER} (o wrapper que engolia logs)`, () => {
@@ -240,8 +249,10 @@ describe('tests-higiene — console.error não pode ser reatribuído globalmente
       const fonte = [
         // Espionagem legítima (o que tests/helpers/console.js faz).
         "jest.spyOn(console, 'error').mockImplementation(() => {});",
+        "jest.spyOn(console, 'warn').mockImplementation(() => {});",
         // Chamada normal do método.
         "console.error('uma mensagem real de um teste');",
+        "console.warn('um aviso real de um teste');",
         // Repasse da implementação original dentro de um mock (helper).
         'originalError.call(console, ...args);',
         // Guardar a referência e comparar (sem reatribuir).

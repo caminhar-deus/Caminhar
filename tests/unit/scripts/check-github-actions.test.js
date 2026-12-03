@@ -760,7 +760,89 @@ describe('github-actions-helper e run-with-log', () => {
       );
       expect(staleOrMissing.warnings[0]).toContain('> limite de 30h');
 
+      // Wrap pós-meia-noite UTC (01:17Z pertence ao slot de 04:17Z do dia UTC anterior = +21.0h)
+      const midnightWrapped = evaluateScheduledWorkflowCadence(
+        [
+          { id: 5, run_number: 61, name: 'Load Tests (k6)', event: 'schedule', conclusion: 'success', created_at: '2026-12-03T01:17:00Z' },
+        ],
+        { now: new Date('2026-12-03T02:00:00Z') }
+      );
+      expect(midnightWrapped.maxDelayHours).toBeCloseTo(21.0, 2);
+      expect(midnightWrapped.medianDelayHours).toBeCloseTo(21.0, 2);
+      expect(midnightWrapped.warnings.some((w) => w.includes('+21.0h'))).toBe(true);
+
+      // Mediana e lacuna intermediária (> 36h entre crons) mesmo com último run recente
+      const intermediateGap = evaluateScheduledWorkflowCadence(
+        [
+          { id: 6, run_number: 58, name: 'Load Tests (k6)', event: 'schedule', conclusion: 'success', created_at: '2026-12-02T05:17:00Z' },
+          { id: 7, run_number: 56, name: 'Load Tests (k6)', event: 'schedule', conclusion: 'success', created_at: '2026-11-30T05:17:00Z' },
+          { id: 8, run_number: 55, name: 'Load Tests (k6)', event: 'schedule', conclusion: 'success', created_at: '2026-11-29T10:17:00Z' },
+        ],
+        { now: new Date('2026-12-02T12:00:00Z') }
+      );
+      expect(intermediateGap.medianDelayHours).toBeCloseTo(1.0, 2);
+      expect(intermediateGap.maxScheduleGapHours).toBeCloseTo(48.0, 2);
+      expect(intermediateGap.warnings.some((w) => w.includes('> limite de 36h'))).toBe(true);
+
+      // Schedule vencido (> 30h) mascarado por execução manual recente
+      const maskedManual = evaluateScheduledWorkflowCadence(
+        [
+          { id: 9, run_number: 59, name: 'Load Tests (k6)', event: 'schedule', conclusion: 'success', created_at: '2026-12-01T05:17:00Z' },
+          { id: 10, run_number: 60, name: 'Load Tests (k6)', event: 'workflow_dispatch', conclusion: 'success', created_at: '2026-12-02T22:00:00Z' },
+        ],
+        { now: new Date('2026-12-02T23:30:00Z') }
+      );
+      expect(maskedManual.warnings.some((w) => w.includes('mascarado por execução manual'))).toBe(true);
+
       expect(evaluateScheduledWorkflowCadence([], { now }).warnings[0]).toContain('Nenhuma execução');
+    });
+
+    it('detecta apagão total (0 runs do k6) na CLI quando load-tests.yml existe no repo', () => {
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'caminhar-k6-outage-'));
+      try {
+        const workflowsDir = path.join(tmpDir, '.github', 'workflows');
+        const logsDir = path.join(tmpDir, 'logs');
+        fs.mkdirSync(workflowsDir, { recursive: true });
+        fs.mkdirSync(logsDir, { recursive: true });
+        fs.writeFileSync(path.join(workflowsDir, 'load-tests.yml'), 'name: Load Tests (k6)\n', 'utf8');
+
+        const outageSnap = buildActionsSnapshot({
+          repo: 'caminhar-deus/Caminhar',
+          capturedAt: '2026-12-03T10:00:00.000Z',
+          sevenDaysAgo: '2026-11-26T10:00:00.000Z',
+          runsResult: {
+            totalCount: 1,
+            pagesFetched: 1,
+            truncated: false,
+            recentRuns: [
+              {
+                id: 700,
+                run_number: 220,
+                name: 'Lint & Test Coverage Gate',
+                event: 'push',
+                head_branch: 'main',
+                conclusion: 'success',
+                status: 'completed',
+                created_at: '2026-12-03T09:00:00Z',
+                html_url: 'https://github.com/caminhar-deus/Caminhar/actions/runs/700',
+              },
+            ],
+          },
+        });
+        expect(outageSnap.scheduleCadence.total).toBe(0);
+        expect(outageSnap.scheduleCadence.warnings[0]).toContain('Nenhuma execução');
+
+        fs.writeFileSync(path.join(logsDir, 'snap.json'), JSON.stringify(outageSnap), 'utf8');
+        const out = execFileSync(
+          process.execPath,
+          [diagScriptPath, '--from-snapshot', 'logs/snap.json'],
+          { cwd: tmpDir, env: { ...process.env, GITHUB_TOKEN: '' }, encoding: 'utf8' }
+        );
+        expect(out).toContain('Alertas de cadência (Load Tests (k6))');
+        expect(out).toContain('Nenhuma execução de "Load Tests (k6)"');
+      } finally {
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+      }
     });
 
     it('evaluateLocalLogFreshness e summarizeCronLogHealth detectam SHA defasado e rotação necessária', () => {

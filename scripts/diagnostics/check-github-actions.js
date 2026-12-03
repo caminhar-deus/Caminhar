@@ -382,7 +382,10 @@ function printRunsReport({
   }
 
   const k6Cadence = evaluateScheduledWorkflowCadence(recentRuns, { now: referenceNow });
-  if (k6Cadence.total > 0 && k6Cadence.warnings.length > 0) {
+  const hasLoadTestsWorkflow = fs.existsSync(
+    path.resolve(process.cwd(), '.github', 'workflows', 'load-tests.yml')
+  );
+  if ((k6Cadence.total > 0 || hasLoadTestsWorkflow) && k6Cadence.warnings.length > 0) {
     console.log(`⏱️ Alertas de cadência (${k6Cadence.workflowName}):`);
     for (const warning of k6Cadence.warnings) {
       console.log(`  ⚠️ ${warning}`);

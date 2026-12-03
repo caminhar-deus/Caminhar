@@ -190,10 +190,18 @@ jobs:
       # pela primeira vez seria gravado silenciosamente em vez de reprovar. Ele
       # também dá propósito ao `--ci` do script `test:ci` do package.json, cujo
       # único chamador de CI era o `ci.yml`, já removido.
+      # Redireciona `stderr` (`2>&1`) para o `coverage-output.txt` porque o Jest 30
+      # grava PASS/FAIL, blocos `console.error`/`warn` e resumo em `stderr`.
       - name: Run Tests with Coverage
         run: |
           set -o pipefail
-          npx jest --ci --coverage | tee coverage-output.txt
+          npx jest --ci --coverage 2>&1 | tee coverage-output.txt
+
+      # Gate bloqueante anti-recorrência (ADR-0020 / OCOR-2026-12-02-03):
+      # reprova se qualquer suíte emitir console.error, console.warn, aviso de
+      # act(...) ou erro de navegação jsdom não silenciado via filterConsole*.
+      - name: Verify Zero Jest Console Noise
+        run: npm run test:check-console-noise -- coverage-output.txt
 
       # `always()` mantém a saída publicada mesmo quando os thresholds reprovam
       # a execução: é justamente esse arquivo que o `coverage-report` baixa para
