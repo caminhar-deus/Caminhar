@@ -10,6 +10,7 @@ import {
   clearFetchMock,
 } from '../../../../mocks/fetch.js';
 import { suppressConsoleError } from '../../../../helpers/console.js';
+import { subscribeAdminUnauthorized } from '../../../../../utils/adminSession.js';
 
 const mockIntegrityData = {
   status: 'healthy',
@@ -276,5 +277,56 @@ describe('Componentes Admin - Tools - IntegrityCheck', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  it('notifica assinante ativo em HTTP 401 sem chamar location.reload()', async () => {
+    const unauthHandler = jest.fn();
+    const unsubscribe = subscribeAdminUnauthorized(unauthHandler);
+    try {
+      global.fetch = mockFetchError(401, { message: 'Unauthorized' });
+      render(<IntegrityCheck />);
+
+      await act(async () => {});
+      expect(unauthHandler).toHaveBeenCalledWith('expired');
+      expect(screen.queryByText('Erro ao carregar verificação de integridade')).not.toBeInTheDocument();
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  it('renderiza estados degradados, detalhes vazios/desconectados, check desconhecido e timestamp ausente', async () => {
+    global.fetch = mockFetchSuccess(
+      {
+        status: 'degraded',
+        timestamp: null,
+        checks: {
+          nulo: null,
+          database: { status: 'error', label: 'Banco de Dados', details: { connected: false } },
+          cache: {
+            status: 'degraded',
+            label: 'Cache',
+            details: { connected: false, message: 'Fallback L1', error: 'Connection refused' },
+          },
+          storage: { status: 'warning', label: 'Armazenamento', details: { message: 'Quase cheio' } },
+          backup: { status: 'unknown_status', label: 'Backup', details: { message: 'Sem backup recente' } },
+          system: { status: 'ok', label: 'Sistema', details: { cpuCores: 2 } },
+          vazio: { status: 'ok', label: 'Vazio', details: {} },
+          customService: { status: 'ok', label: 'Custom', details: { customFlag: true } },
+        },
+      },
+      { headers: { 'content-type': 'application/json' } }
+    );
+
+    render(<IntegrityCheck />);
+
+    expect(await screen.findByText('Sistema Degradado')).toBeInTheDocument();
+    expect(screen.getAllByText('Desconectado').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('Erro: Connection refused')).toBeInTheDocument();
+    expect(screen.getByText('Fallback L1')).toBeInTheDocument();
+    expect(screen.getByText('Quase cheio')).toBeInTheDocument();
+    expect(screen.getByText('Sem backup recente')).toBeInTheDocument();
+    expect(screen.getByText('Nenhum detalhe disponível.')).toBeInTheDocument();
+    expect(screen.getByText(/"customFlag": true/)).toBeInTheDocument();
+    expect(screen.getByText(/Última verificação: —/)).toBeInTheDocument();
   });
 });

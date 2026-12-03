@@ -115,4 +115,60 @@ describe('utils/adminSession', () => {
     expect(notifyAdminUnauthorized('expired')).toBe(false);
     expect(handler).toHaveBeenCalledTimes(1);
   });
+
+  it('ignora entradas não finitas, tolera erros de localStorage/sessionStorage e coordena múltiplos assinantes', () => {
+    touchAdminActivity(NaN);
+    expect(readAdminLastActivity()).toBeNull();
+    touchAdminRefresh(Infinity);
+    expect(readAdminLastRefresh()).toBeNull();
+
+    // Relógio adiantado além de now + ttlMs força expiração segura da trava
+    localStorage.setItem('admin_session_refresh_lock_at', String(1700000050000));
+    expect(tryAcquireAdminRefreshLock(1700000000000, 15000)).toBe(true);
+
+    // Simula storage bloqueado/quota excedida
+    const setSpy = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+    const getSpy = jest.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('SecurityError');
+    });
+    const remSpy = jest.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+      throw new Error('SecurityError');
+    });
+    try {
+      expect(() => touchAdminActivity(1700000000000)).not.toThrow();
+      expect(readAdminLastActivity()).toBeNull();
+      expect(() => touchAdminRefresh(1700000000000)).not.toThrow();
+      expect(readAdminLastRefresh()).toBeNull();
+      expect(tryAcquireAdminRefreshLock(NaN)).toBe(true);
+      expect(() => releaseAdminRefreshLock()).not.toThrow();
+      expect(() => clearAdminSessionStorage({ broadcastLogout: true })).not.toThrow();
+    } finally {
+      setSpy.mockRestore();
+      getSpy.mockRestore();
+      remSpy.mockRestore();
+    }
+
+    // Assinante inválido retorna no-op e múltiplos assinantes mantêm contagem precisa
+    const noopUnsub = subscribeAdminUnauthorized(null);
+    expect(() => noopUnsub()).not.toThrow();
+
+    const h1 = jest.fn();
+    const h2 = jest.fn();
+    const unsub1 = subscribeAdminUnauthorized(h1);
+    const unsub2 = subscribeAdminUnauthorized(h2);
+
+    expect(notifyAdminUnauthorized()).toBe(true);
+    expect(h1).toHaveBeenCalledWith('expired');
+    expect(h2).toHaveBeenCalledWith('expired');
+
+    unsub1();
+    expect(notifyAdminUnauthorized('inactivity')).toBe(true);
+    expect(h1).toHaveBeenCalledTimes(1);
+    expect(h2).toHaveBeenCalledWith('inactivity');
+
+    unsub2();
+    expect(notifyAdminUnauthorized('expired')).toBe(false);
+  });
 });

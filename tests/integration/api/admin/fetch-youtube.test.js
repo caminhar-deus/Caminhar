@@ -137,6 +137,7 @@ describe('API Admin - Fetch YouTube (/api/admin/fetch-youtube)', () => {
     it('deve rejeitar URLs fora de domínios oficiais do YouTube ou sem ID de 11 chars (anti-SSRF)', async () => {
       const maliciousUrls = [
         'http://127.0.0.1:8080/watch?v=dQw4w9WgXcQ',
+        'ftp://www.youtube.com/watch?v=dQw4w9WgXcQ',
         'https://evil.example.com/watch?v=dQw4w9WgXcQ',
         'https://youtu.be/curto',
       ];
@@ -185,6 +186,20 @@ describe('API Admin - Fetch YouTube (/api/admin/fetch-youtube)', () => {
       expect(JSON.parse(res._getData())).toEqual({
         error: 'Não foi possível encontrar o vídeo. Verifique se o link é válido e público.',
       });
+    });
+
+    it('deve fazer fallback de status no log quando response.ok=false sem status e retornar título vazio quando ausente', async () => {
+      global.fetch.mockResolvedValueOnce({ ok: false });
+      const errReq = createMocks({ method: 'POST', body: { url: 'https://youtu.be/AbCdEfGhIjK' } });
+      await handler(errReq.req, errReq.res);
+      expect(errReq.res._getStatusCode()).toBe(502);
+      expect(logger.warn).toHaveBeenCalledWith('FetchYouTube', expect.stringContaining('HTTP erro'));
+
+      global.fetch.mockResolvedValueOnce({ ok: true, json: async () => ({}) });
+      const emptyReq = createMocks({ method: 'POST', body: { url: 'https://youtu.be/AbCdEfGhIjK' } });
+      await handler(emptyReq.req, emptyReq.res);
+      expect(emptyReq.res._getStatusCode()).toBe(200);
+      expect(JSON.parse(emptyReq.res._getData())).toEqual({ title: '' });
     });
   });
 });

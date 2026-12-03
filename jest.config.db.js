@@ -25,6 +25,8 @@ export default {
   collectCoverageFrom: [
     'lib/domain/**/*.js',
     'lib/infra/**/*.js',
+    'lib/auth/**/*.js',
+    'pages/api/admin/stats.js',
     '!**/*.test.js'
   ],
   setupFilesAfterEnv: ['<rootDir>/tests/setup.db.js'],

@@ -154,6 +154,20 @@ describe('API Admin - Categorias (/api/admin/categories)', () => {
       expect(body.pagination).toBeUndefined();
       expect(Array.isArray(body.data)).toBe(true);
     });
+
+    it('deve retornar 400 para paginação inválida, search não-string ou search > 200 caracteres', async () => {
+      const invalidPage = getAuthenticatedMocks({ method: 'GET', query: { page: '0' } });
+      await handler(invalidPage.req, invalidPage.res);
+      expect(invalidPage.res._getStatusCode()).toBe(400);
+
+      const nonStringSearch = getAuthenticatedMocks({ method: 'GET', query: { search: ['a', 'b'] } });
+      await handler(nonStringSearch.req, nonStringSearch.res);
+      expect(nonStringSearch.res._getStatusCode()).toBe(400);
+
+      const longSearch = getAuthenticatedMocks({ method: 'GET', query: { search: 'x'.repeat(201) } });
+      await handler(longSearch.req, longSearch.res);
+      expect(longSearch.res._getStatusCode()).toBe(400);
+    });
   });
 
   describe('POST - Criar Categoria', () => {
@@ -223,6 +237,22 @@ describe('API Admin - Categorias (/api/admin/categories)', () => {
       expect(res._getJSONData().message).toBe('Já existe uma categoria com esse slug');
       // 409 não invalida cache (só status < 400)
       expect(invalidateCache).not.toHaveBeenCalled();
+    });
+
+    it('deve retornar 500 se createCategory lançar erro inesperado de banco', async () => {
+      query.mockImplementation(async (sql) => {
+        if (sql.includes('SELECT permissions FROM roles')) {
+          return { rows: [{ permissions: ['Posts/Artigos'] }] };
+        }
+        if (sql.includes('INSERT INTO categories')) {
+          throw new Error('DB crash no POST');
+        }
+        return { rows: [], rowCount: 0 };
+      });
+
+      const { req, res } = getAuthenticatedMocks({ method: 'POST', body: { name: 'Falha' } });
+      await handler(req, res);
+      expect(res._getStatusCode()).toBe(500);
     });
   });
 
@@ -296,16 +326,50 @@ describe('API Admin - Categorias (/api/admin/categories)', () => {
       expect(res._getStatusCode()).toBe(409);
       expect(res._getJSONData().message).toBe('Já existe uma categoria com esse slug');
     });
+
+    it('deve retornar 400 para slug inválido no PUT, INVALID_SLUG do domínio e 500 em erro inesperado', async () => {
+      const invalidZod = getAuthenticatedMocks({
+        method: 'PUT',
+        body: { id: 1, slug: 'Slug Inválido!' },
+      });
+      await handler(invalidZod.req, invalidZod.res);
+      expect(invalidZod.res._getStatusCode()).toBe(400);
+
+      const invalidDomain = getAuthenticatedMocks({
+        method: 'PUT',
+        body: { id: 1, name: '!!!' },
+      });
+      await handler(invalidDomain.req, invalidDomain.res);
+      expect(invalidDomain.res._getStatusCode()).toBe(400);
+      expect(invalidDomain.res._getJSONData().errors).toHaveProperty('slug');
+
+      query.mockImplementation(async (sql) => {
+        if (sql.includes('SELECT permissions FROM roles')) {
+          return { rows: [{ permissions: ['Posts/Artigos'] }] };
+        }
+        throw new Error('DB crash no PUT');
+      });
+      const serverErr = getAuthenticatedMocks({
+        method: 'PUT',
+        body: { id: 1, name: 'Válido' },
+      });
+      await handler(serverErr.req, serverErr.res);
+      expect(serverErr.res._getStatusCode()).toBe(500);
+    });
   });
 
   describe('DELETE - Excluir Categoria', () => {
-    it('deve retornar 400 se o ID não for fornecido', async () => {
+    it('deve retornar 400 se o ID não for fornecido ou for inválido', async () => {
       const { req, res } = getAuthenticatedMocks({ method: 'DELETE', body: {} });
       await handler(req, res);
       expect(res._getStatusCode()).toBe(400);
+
+      const invalid = getAuthenticatedMocks({ method: 'DELETE', body: { id: 'abc' } });
+      await handler(invalid.req, invalid.res);
+      expect(invalid.res._getStatusCode()).toBe(400);
     });
 
-    it('deve excluir, buscar o nome para auditoria e retornar 200', async () => {
+    it('deve excluir via body.id ou req.query.id, buscar o nome para auditoria e retornar 200', async () => {
       const { req, res } = getAuthenticatedMocks({ method: 'DELETE', body: { id: 1 } });
       await handler(req, res);
 
@@ -314,6 +378,10 @@ describe('API Admin - Categorias (/api/admin/categories)', () => {
       expect(query).toHaveBeenCalledWith(expect.stringContaining('SELECT name FROM categories'), [1]);
       expect(logActivity).toHaveBeenCalledWith('admin', 'EXCLUIR CATEGORIA', 'CATEGORIA', 1, 'Removeu a categoria: Aviso', '127.0.0.1');
       expect(invalidateCache).toHaveBeenCalledWith('posts:*');
+
+      const byQuery = getAuthenticatedMocks({ method: 'DELETE', query: { id: '2' } });
+      await handler(byQuery.req, byQuery.res);
+      expect(byQuery.res._getStatusCode()).toBe(200);
     });
 
     it('deve retornar 404 se a categoria não for encontrada para exclusão', async () => {

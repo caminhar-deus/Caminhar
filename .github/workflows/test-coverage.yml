@@ -127,10 +127,13 @@ jobs:
       # Auditoria movida do `test-base.yml` (onde ficava inalcançável por
       # `test-type == 'coverage'` depois que este job deixou de chamá-lo).
       # `continue-on-error: true` mantém a política atual de apenas avisar até
-      # as vulnerabilidades high serem zeradas.
+      # as vulnerabilidades high serem zeradas; `summarize-npm-audit.js` publica
+      # a tabela por severidade direto no `$GITHUB_STEP_SUMMARY`.
       - name: Audit Dependencies
         shell: bash
-        run: npm audit --audit-level=high || echo "::warning::npm audit reportou vulnerabilidades high (não reprova o job)"
+        run: |
+          npm audit --audit-level=high --json > npm-audit-report.json || true
+          node scripts/diagnostics/summarize-npm-audit.js npm-audit-report.json
         continue-on-error: true
 
   coverage:

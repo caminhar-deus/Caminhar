@@ -160,4 +160,68 @@ describe('Infra - Redis (lib/infra/redis.js)', () => {
     await redis.closeRedis();
     expect(quitMock).toHaveBeenCalledTimes(1);
   });
+
+  it('usa fallback em memória quando URL/TOKEN estão trocados ou construtor Redis lança exceção', async () => {
+    const { Redis } = await import('@upstash/redis');
+
+    process.env.UPSTASH_REDIS_REST_URL = 'https://upstash.example.com';
+    process.env.UPSTASH_REDIS_REST_TOKEN = 'https://token-trocado.example.com';
+    let redis = await loadFreshRedis();
+    expect(redis.getRedisInstance()).toBeNull();
+
+    process.env.UPSTASH_REDIS_REST_TOKEN = 'tokenteste123';
+    Redis.mockImplementationOnce(() => {
+      throw new Error('Falha no construtor Upstash');
+    });
+    redis = await loadFreshRedis();
+    expect(redis.getRedisInstance()).toBeNull();
+  });
+
+  it('faz fallback completo em memória quando comandos Upstash falham e expira/limpa memoryCache > 1000', async () => {
+    const { Redis } = await import('@upstash/redis');
+    process.env.UPSTASH_REDIS_REST_URL = 'https://upstash.example.com';
+    process.env.UPSTASH_REDIS_REST_TOKEN = 'tokenteste123';
+
+    const failingInstance = {
+      get: jest.fn(async () => { throw new Error('ETIMEDOUT get'); }),
+      set: jest.fn(async () => { throw new Error('ETIMEDOUT set'); }),
+      del: jest.fn(async () => { throw new Error('ETIMEDOUT del'); }),
+      scan: jest.fn(async () => { throw new Error('ETIMEDOUT scan'); }),
+      incr: jest.fn(async () => { throw new Error('ETIMEDOUT incr'); }),
+      expire: jest.fn(async () => { throw new Error('ETIMEDOUT expire'); }),
+      flushdb: jest.fn(async () => { throw new Error('ETIMEDOUT flushdb'); }),
+    };
+    Redis.mockImplementationOnce(() => failingInstance);
+
+    jest.useFakeTimers();
+    try {
+      const redis = await loadFreshRedis();
+      expect(redis.getRedisInstance()).toBe(failingInstance);
+
+      await redis.redisSet('k1', 'val1', 1);
+      await expect(redis.redisGet('k1')).resolves.toBe('val1');
+
+      jest.advanceTimersByTime(1500);
+      await expect(redis.redisGet('k1')).resolves.toBeNull();
+
+      await redis.redisDel('k1');
+      await expect(redis.redisScan('0', {})).resolves.toEqual(['0', []]);
+      await expect(redis.redisIncr('cnt')).resolves.toBe(1);
+      await redis.redisExpire('cnt', 60);
+      await expect(redis.redisFlushdb()).rejects.toThrow('FLUSHDB falhou: ETIMEDOUT flushdb');
+
+      // Lazy cleanup quando memoryCache ultrapassa 1000 entradas (parte expirada)
+      for (let i = 0; i < 600; i += 1) {
+        await redis.redisSet(`exp-${i}`, 'x', 1);
+      }
+      jest.advanceTimersByTime(1500);
+      for (let j = 0; j < 450; j += 1) {
+        await redis.redisSet(`fresh-${j}`, 'y', 60);
+      }
+      await expect(redis.redisGet('exp-0')).resolves.toBeNull();
+      await expect(redis.redisGet('fresh-0')).resolves.toBe('y');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });

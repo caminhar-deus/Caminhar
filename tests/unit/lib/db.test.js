@@ -324,4 +324,117 @@ describe('Library - Database', () => {
       expect(logger.info).not.toHaveBeenCalled();
     });
   });
+
+  describe('Resiliência, debug logging, retry e health check periódico (5.17)', () => {
+    it('registra logger.debug antes e depois de query quando NODE_ENV != production e LOG_LEVEL=debug', async () => {
+      const origEnv = process.env.NODE_ENV;
+      const origLevel = process.env.LOG_LEVEL;
+      try {
+        process.env.NODE_ENV = 'test';
+        process.env.LOG_LEVEL = 'debug';
+        logger.debug.mockClear();
+        mockPoolInstance.query.mockResolvedValueOnce({ rows: [{ ok: 1 }], rowCount: 1 });
+
+        const res = await query('SELECT 1', [42], { log: true });
+        expect(res.rowCount).toBe(1);
+        expect(logger.debug).toHaveBeenCalledTimes(2);
+        expect(logger.debug).toHaveBeenNthCalledWith(
+          1,
+          'DB',
+          'Executando consulta SQL',
+          expect.objectContaining({ query: 'SELECT 1', params: [42] })
+        );
+        expect(logger.debug).toHaveBeenNthCalledWith(
+          2,
+          'DB',
+          'Consulta SQL executada com sucesso',
+          expect.objectContaining({ rowCount: 1 })
+        );
+      } finally {
+        if (origEnv === undefined) delete process.env.NODE_ENV;
+        else process.env.NODE_ENV = origEnv;
+        if (origLevel === undefined) delete process.env.LOG_LEVEL;
+        else process.env.LOG_LEVEL = origLevel;
+      }
+    });
+
+    it('faz retry automático após timeout transitório no pool, mas não retenta com client transacional', async () => {
+      logger.warn.mockClear();
+      mockPoolInstance.query
+        .mockRejectedValueOnce(new Error('timeout awaiting slot'))
+        .mockResolvedValueOnce({ rows: [{ recovered: true }], rowCount: 1 });
+
+      const recovered = await query('SELECT 1');
+      expect(recovered.rows).toEqual([{ recovered: true }]);
+      expect(mockPoolInstance.query).toHaveBeenCalledTimes(2);
+      expect(logger.warn).toHaveBeenCalledWith(
+        'DB',
+        expect.stringContaining('Tentativa 1 de 2 falhou por timeout')
+      );
+
+      mockClient.query.mockRejectedValueOnce(new Error('ECONNREFUSED'));
+      await expect(query('SELECT 1', [], { client: mockClient })).rejects.toThrow('ECONNREFUSED');
+      expect(mockClient.query).toHaveBeenCalledTimes(1);
+    });
+
+    it('pré-aquece pool, executa startHealthCheck em NODE_ENV=development e trata falhas sem vazar timers', async () => {
+      const origEnv = process.env.NODE_ENV;
+      jest.useFakeTimers();
+      try {
+        process.env.NODE_ENV = 'development';
+        resetPool();
+
+        // 1) Pré-aquecimento falhando + intervalo periódico falhando (reseta pool)
+        const failingWarmClient = {
+          query: jest.fn().mockRejectedValue(new Error('banco indisponível')),
+          release: jest.fn(),
+        };
+        mockPoolInstance.connect = jest.fn().mockResolvedValue(failingWarmClient);
+
+        getPool();
+        await jest.advanceTimersByTimeAsync(0);
+        expect(logger.warn).toHaveBeenCalledWith(
+          'DB',
+          'Pré-aquecimento do pool falhou, será criado sob demanda:',
+          'banco indisponível'
+        );
+
+        await jest.advanceTimersByTimeAsync(60000);
+        expect(logger.warn).toHaveBeenCalledWith(
+          'DB',
+          'Health check falhou, recriando pool...',
+          'banco indisponível'
+        );
+        expect(logger.info).toHaveBeenCalledWith('DB', 'Pool resetado após falha no health check');
+
+        // 2) Novo pool com pré-aquecimento OK + erro de pool já encerrado no health check
+        const warmOkClient = {
+          query: jest
+            .fn()
+            .mockResolvedValueOnce({ rows: [{ '?column?': 1 }] })
+            .mockRejectedValueOnce(new Error('Cannot use a pool after calling end on the pool')),
+          release: jest.fn(),
+        };
+        mockPoolInstance.connect = jest.fn().mockResolvedValue(warmOkClient);
+        getPool();
+        await jest.advanceTimersByTimeAsync(0);
+        expect(logger.info).toHaveBeenCalledWith('DB', 'Pool pré-aquecido com sucesso');
+
+        await jest.advanceTimersByTimeAsync(60000);
+
+        // 3) Pool ativo com healthCheckTimer é encerrado com segurança por resetPool e closeDatabase
+        getPool();
+        await jest.advanceTimersByTimeAsync(0);
+        resetPool();
+        getPool();
+        await jest.advanceTimersByTimeAsync(0);
+        await closeDatabase();
+      } finally {
+        resetPool();
+        jest.useRealTimers();
+        if (origEnv === undefined) delete process.env.NODE_ENV;
+        else process.env.NODE_ENV = origEnv;
+      }
+    });
+  });
 });

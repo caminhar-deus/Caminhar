@@ -1286,5 +1286,111 @@ describe('Domínio de Pedidos Internos — lib/domain/orders.js', () => {
         expect.any(Object)
       );
     });
+
+    it('cobre branches de mpPreferenceId, pedido inexistente/tardio sem estoque devolvido, webhook duplicado sem mpPaymentId e corrida FOR UPDATE', async () => {
+      // 1) attachOrderPaymentInfo com mpPreferenceId + paymentPayload null e objeto
+      query.mockResolvedValueOnce({
+        rows: [
+          {
+            id: 90,
+            unit_price: '50.00',
+            shipping_cost: '0.00',
+            total_amount: '50.00',
+            mp_payment_id: 'MP_90',
+            payment_status: 'pending',
+            order_status: 'awaiting_payment',
+            mp_payload: JSON.stringify({ mp_preference_id: 'pref_1' }),
+          },
+        ],
+      });
+      const attached = await attachOrderPaymentInfo(90, {
+        mpPaymentId: 'MP_90',
+        mpPreferenceId: 'pref_1',
+        paymentStatus: 'pending',
+        paymentPayload: null,
+      });
+      expect(attached.payment_payload.mp_preference_id).toBe('pref_1');
+      expect(query).toHaveBeenCalledWith(
+        expect.stringContaining('UPDATE orders'),
+        ['MP_90', 'pending', 'awaiting_payment', JSON.stringify({ mp_preference_id: 'pref_1' }), 90]
+      );
+
+      // 2) syncOrderPaymentStatus com pedido inexistente e aprovação tardia quando stock_restored=false
+      query.mockReset();
+      query.mockResolvedValueOnce({ rows: [] });
+      await expect(syncOrderPaymentStatus(999, { paymentStatus: 'approved' })).resolves.toBeNull();
+
+      query
+        .mockResolvedValueOnce({
+          rows: [
+            {
+              id: 91,
+              product_id: 2,
+              quantity: 1,
+              payment_status: 'pending',
+              order_status: 'cancelled',
+              stock_restored: false,
+            },
+          ],
+        })
+        .mockResolvedValueOnce({
+          rows: [
+            {
+              id: 91,
+              unit_price: '30.00',
+              shipping_cost: '0.00',
+              total_amount: '30.00',
+              payment_status: 'approved',
+              order_status: 'paid',
+              stock_restored: false,
+            },
+          ],
+        });
+      const lateNoRestore = await syncOrderPaymentStatus(91, { paymentStatus: 'approved' });
+      expect(lateNoRestore.order_status).toBe('paid');
+
+      // 3) processMercadoPagoWebhookEvent sem mpPaymentId duplicado
+      query.mockReset();
+      query.mockResolvedValueOnce({ rows: [] });
+      const dupWithoutPayment = await processMercadoPagoWebhookEvent({
+        eventId: 'evt_dup_no_pay',
+        mpPaymentId: null,
+      });
+      expect(dupWithoutPayment).toEqual({ duplicate: true, order: null, stockChanged: false });
+
+      // 4) expireAbandonedOrders com credit_card (default TTL) + corrida FOR UPDATE retornando skipped
+      const now = new Date('2026-11-26T20:00:00Z');
+      const raceCandidate = {
+        id: 92,
+        product_id: 10,
+        quantity: 1,
+        payment_method: 'credit_card',
+        payment_status: 'pending',
+        order_status: 'awaiting_payment',
+        stock_restored: false,
+        mp_payment_id: null,
+        mp_payload: null,
+        created_at: '2026-11-24T10:00:00Z',
+      };
+      query.mockReset();
+      query
+        .mockResolvedValueOnce({ rows: [raceCandidate] })
+        .mockResolvedValueOnce({
+          rows: [
+            {
+              ...raceCandidate,
+              payment_status: 'approved',
+              order_status: 'paid',
+            },
+          ],
+        });
+
+      const summary = await expireAbandonedOrders({ now, defaultMaxAgeMinutes: 60 });
+      expect(summary).toMatchObject({
+        checkedCount: 1,
+        expiredCount: 0,
+        skippedCount: 1,
+      });
+    });
   });
 });

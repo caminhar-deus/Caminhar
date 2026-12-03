@@ -331,6 +331,8 @@ describe('test-coverage.yml — gatilhos, guards e configuração do gate', () =
     it('mantém Audit Dependencies ativo no job lint sem depender de test-base', () => {
       const step = stepDe('lint', 'Audit Dependencies');
       expect(step.run).toContain('npm audit --audit-level=high');
+      expect(step.run).toContain('--json');
+      expect(step.run).toContain('summarize-npm-audit.js');
       expect(step['continue-on-error']).toBe(true);
     });
   });

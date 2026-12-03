@@ -62,31 +62,24 @@ jobs:
       #
       # `coverageDirectory: 'coverage-db'` (`jest.config.db.js:22`) é um
       # diretório próprio, para não sobrescrever o relatório da suíte principal.
+      # Redireciona `stderr` (`2>&1`) porque o Jest 30 imprime `Test Suites:` e
+      # `Tests:` em `stderr` — sem `2>&1`, `coverage-db-output.txt` não conteria
+      # linhas `skipped`/`passed` para o guard seguinte verificar.
       - name: Run DB Tests with Coverage
         run: |
           set -o pipefail
-          npx jest --config jest.config.db.js --ci --coverage | tee coverage-db-output.txt
+          npx jest --config jest.config.db.js --ci --coverage 2>&1 | tee coverage-db-output.txt
 
-      # FALHA explícita quando o container não subiu.
+      # FALHA explícita quando o container não subiu ou qualquer suíte/teste foi
+      # skippado (total ou parcialmente).
       #
       # `tests/global-setup.db.js:71-73` define a sentinela
       # `TEST_DATABASE_URL='__docker_unavailable__'` quando o Docker está
       # ausente ou o container não sobe, e as suítes se auto-skippam
       # (`tests/helpers/db-test.js:18-19`). Localmente isso é a rede de segurança
-      # correta (item J); numa CI seria um VERDE SILENCIOSO sem nenhuma asserção
-      # executada — a mesma classe de problema que o `ddos-search-test` tinha.
-      #
-      # Por isso o guard olha o arquivo de saída, que o jest escreve mesmo
-      # quando tudo é skippado, e reprova se nenhuma suíte rodou.
+      # correta (item J); na CI um skip total ou parcial seria VERDE SILENCIOSO.
       - name: Verify DB Suites Actually Ran
-        run: |
-          if grep -q 'skipped' coverage-db-output.txt && ! grep -qE 'Tests:.*[1-9][0-9]* passed' coverage-db-output.txt; then
-            echo "❌ Nenhuma suíte *.db.test.js executou — o container PostgreSQL provavelmente não subiu."
-            echo "--- saída do jest ---"
-            cat coverage-db-output.txt
-            exit 1
-          fi
-          echo "✅ Suítes com banco real executaram."
+        run: node scripts/diagnostics/check-db-suites-ran.js coverage-db-output.txt
 
       # `always()` mantém a saída e o relatório publicados mesmo quando os
       # thresholds reprovam a execução — é justamente nesses casos que eles

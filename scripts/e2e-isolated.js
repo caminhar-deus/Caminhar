@@ -54,13 +54,15 @@
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import testcontainersPostgres from '@testcontainers/postgresql';
+import bcrypt from 'bcryptjs';
 import pg from 'pg';
 
 const { PostgreSqlContainer } = testcontainersPostgres;
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// Usa `process.cwd()` em vez de `import.meta.url` (mesmo padrão de `scripts/seed-all.js`):
+// o Babel do Jest compila para CommonJS sem transformar `import.meta.url`, o que quebrava a importação em teste.
+const ROOT = process.cwd();
 const cwd = (rel) => path.join(ROOT, rel);
 
 /** Mesma tag do CI (`.github/workflows/test-base.yml`) e de `tests/global-setup.db.js`. */
@@ -75,6 +77,40 @@ const PORT = 3000;
 
 const SLUG = 'mulher-virtuosa';
 const IMAGE_URL = '/e2e-fixture-mulher-virtuosa.jpg';
+
+export const E2E_ADMIN_USERNAME = 'admin';
+export const E2E_ADMIN_PASSWORD = 'AdminE2ePass2026!';
+
+export const E2E_PRODUCTS = [
+  {
+    name: 'Bíblia de Estudo E2E',
+    price: 89.9,
+    imageUrl: IMAGE_URL,
+    description: 'Bíblia de estudo católica para validação E2E de loja parceira.',
+    position: 1,
+    published: true,
+    category: 'Livros',
+    link: 'https://www.amazon.com.br/dp/B000E2ETEST',
+    modality: 'external',
+    stock: 0,
+    shippingType: 'free',
+    shippingCost: 0,
+  },
+  {
+    name: 'Terço São Bento E2E',
+    price: 49.9,
+    imageUrl: IMAGE_URL,
+    description: 'Terço artesanal para validação E2E de venda direta e checkout.',
+    position: 2,
+    published: true,
+    category: 'Terços',
+    link: null,
+    modality: 'internal',
+    stock: 5,
+    shippingType: 'free',
+    shippingCost: 0,
+  },
+];
 
 /** Espera pela app — mesma ordem de grandeza do `SERVER_WAIT_MAX_MS` de `scripts/warm-routes.js`. */
 const SERVER_WAIT_MAX_MS = 120000;
@@ -484,6 +520,93 @@ async function seedPosts(databaseUrl) {
   }
 }
 
+export async function seedAdminUser(databaseUrl) {
+  const client = new pg.Client({ connectionString: databaseUrl });
+  await client.connect();
+  try {
+    const passwordHash = await bcrypt.hash(E2E_ADMIN_PASSWORD, 10);
+    await client.query(
+      `INSERT INTO users (username, password, role)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (username) DO UPDATE
+       SET password = EXCLUDED.password,
+           role = EXCLUDED.role`,
+      [E2E_ADMIN_USERNAME, passwordHash, 'admin'],
+    );
+    console.log(`✅ [e2e-isolated] Usuário admin semeado (${E2E_ADMIN_USERNAME})`);
+  } finally {
+    await client.end().catch(() => {});
+  }
+}
+
+export async function seedProducts(databaseUrl) {
+  const client = new pg.Client({ connectionString: databaseUrl });
+  await client.connect();
+  try {
+    for (const product of E2E_PRODUCTS) {
+      const { rows: existing } = await client.query(
+        'SELECT id FROM products WHERE name = $1 LIMIT 1',
+        [product.name],
+      );
+      if (existing.length > 0) {
+        await client.query(
+          `UPDATE products
+           SET price = $1,
+               image_url = $2,
+               description = $3,
+               position = $4,
+               published = $5,
+               category = $6,
+               link = $7,
+               modality = $8,
+               stock = $9,
+               shipping_type = $10,
+               shipping_cost = $11
+           WHERE id = $12`,
+          [
+            product.price,
+            product.imageUrl,
+            product.description,
+            product.position,
+            product.published,
+            product.category,
+            product.link,
+            product.modality,
+            product.stock,
+            product.shippingType,
+            product.shippingCost,
+            existing[0].id,
+          ],
+        );
+      } else {
+        await client.query(
+          `INSERT INTO products (
+             name, price, image_url, description, position, published,
+             category, link, modality, stock, shipping_type, shipping_cost
+           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+          [
+            product.name,
+            product.price,
+            product.imageUrl,
+            product.description,
+            product.position,
+            product.published,
+            product.category,
+            product.link,
+            product.modality,
+            product.stock,
+            product.shippingType,
+            product.shippingCost,
+          ],
+        );
+      }
+    }
+    console.log(`✅ [e2e-isolated] ${E2E_PRODUCTS.length} produtos semeados (external + internal)`);
+  } finally {
+    await client.end().catch(() => {});
+  }
+}
+
 /** Espera a app responder HTTP 200 em `/`; falha cedo se o processo morrer. */
 async function waitForServer(appChild) {
   const startedAt = Date.now();
@@ -573,8 +696,10 @@ async function main() {
     // ── 2. Migrations no container (NUNCA no banco de dev) ─────────────────
     runStep('Aplicando migrations no banco descartável', process.execPath, ['scripts/migrate.js'], clientEnv);
 
-    // ── 3. Seed de 1 post publicado com imagem ─────────────────────────────
+    // ── 3. Seeds isolados (post, admin e produtos) ─────────────────────────
     await seedPosts(databaseUrl);
+    await seedAdminUser(databaseUrl);
+    await seedProducts(databaseUrl);
 
     // ── 4. Build (só se não houver .next) + `next start` ───────────────────
     if (!fs.existsSync(cwd('.next/BUILD_ID'))) {
@@ -601,28 +726,33 @@ async function main() {
   return cypressCode;
 }
 
-for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) {
-  process.on(signal, () => {
-    console.warn(`\n⚠️ [e2e-isolated] ${signal} recebido — limpando antes de sair.`);
-    cleanup()
-      .catch((error) => {
-        console.error('❌ [e2e-isolated] Falha na limpeza por sinal:', error?.stack || error);
-      })
-      .finally(() => process.exit(code));
-  });
-}
+const isDirectRun =
+  Boolean(process.argv[1]) && path.basename(process.argv[1]) === 'e2e-isolated.js';
 
-main()
-  .then((code) => {
-    process.exit(code);
-  })
-  .catch(async (error) => {
-    console.error('\n❌ [e2e-isolated] Falha crítica:', error?.stack || error);
-    // `cleanup()` é idempotente: se o `finally` já rodou, não repete.
-    try {
-      await cleanup();
-    } catch {
-      // já registrado acima
-    }
-    process.exit(1);
-  });
+if (isDirectRun) {
+  for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) {
+    process.on(signal, () => {
+      console.warn(`\n⚠️ [e2e-isolated] ${signal} recebido — limpando antes de sair.`);
+      cleanup()
+        .catch((error) => {
+          console.error('❌ [e2e-isolated] Falha na limpeza por sinal:', error?.stack || error);
+        })
+        .finally(() => process.exit(code));
+    });
+  }
+
+  main()
+    .then((code) => {
+      process.exit(code);
+    })
+    .catch(async (error) => {
+      console.error('\n❌ [e2e-isolated] Falha crítica:', error?.stack || error);
+      // `cleanup()` é idempotente: se o `finally` já rodou, não repete.
+      try {
+        await cleanup();
+      } catch {
+        // já registrado acima
+      }
+      process.exit(1);
+    });
+}

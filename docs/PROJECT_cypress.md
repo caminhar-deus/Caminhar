@@ -2,7 +2,7 @@
 
 ## Visão Geral
 
-A pasta `/cypress` contém os testes end-to-end (E2E) do projeto, utilizando o framework **Cypress** (`^16.1.0`). A estrutura conta com **7 arquivos de teste**, **35 cenários** distribuídos em 7 frentes/sistemas públicos e administrativos, e suporte com `fixtures/` e `support/`.
+A pasta `/cypress` contém os testes end-to-end (E2E) do projeto, utilizando o framework **Cypress** (`^16.5.0`). A estrutura conta com **9 arquivos de teste**, **39 cenários** distribuídos em 9 frentes/sistemas públicos e administrativos, e suporte com `fixtures/` e `support/`.
 
 A configuração global do Cypress está em `cypress.config.js` (na raiz do projeto), e os scripts de execução estão definidos no `package.json`.
 
@@ -14,12 +14,14 @@ A configuração global do Cypress está em `cypress.config.js` (na raiz do proj
 cypress/
 ├── e2e/
 │   ├── image_zoom.cy.js             (12 cenários) — Zoom de imagem (lightbox)
-│   ├── checkout.cy.js               (6 cenários)  — Checkout transparente e Minha Conta
+│   ├── checkout.cy.js               (6 cenários)  — Checkout transparente e Minha Conta (com cy.intercept)
 │   ├── design_responsive_a11y.cy.js (4 cenários)  — Design system, responsividade (4 viewports) e acessibilidade (PR-03)
 │   ├── home.cy.js                   (4 cenários)  — Página inicial
 │   ├── blog.cy.js                   (3 cenários)  — Listagem do blog
 │   ├── post.cy.js                   (3 cenários)  — Post individual
-│   └── navigation.cy.js             (3 cenários)  — Navegação entre páginas
+│   ├── navigation.cy.js             (3 cenários)  — Navegação entre páginas
+│   ├── admin_public_sync.cy.js      (2 cenários)  — Login real, CRUD de Dica e sincronismo público sem cy.intercept (5.14)
+│   └── customer_products_real.cy.js (2 cenários)  — Vitrine/filtros de Produtos e conta real do visitante sem cy.intercept (5.14)
 ├── fixtures/
 │   └── posts.json
 ├── support/
@@ -315,6 +317,32 @@ Executa a validação visual, responsiva nos 4 viewports obrigatórios (`375×81
 
 ---
 
+### `/cypress/e2e/admin_public_sync.cy.js`
+
+**Localização:** `cypress/e2e/admin_public_sync.cy.js` — 2 cenários (74 linhas)
+
+**Propósito:**
+Valida a integração real ponta a ponta entre autenticação administrativa (`/login` → `/admin`), criação e alternância de publicação de dica e reflexo automático no site público (`/` — seção *Dicas do Dia*), sem `cy.intercept()` e sem `Cypress.env()`.
+
+**Cenários:**
+1. Redirecionamento de visitante não autenticado em `/admin` para `/login` exibindo os campos `#login-usuario` e `#login-senha`
+2. Autenticação real com usuário `admin` semeado por `scripts/e2e-isolated.js`, criação de dica como `Rascunho`, confirmação de ocultação em `/api/dicas` e `/`, publicação via tabela, validação pública em `Dicas do Dia`, exclusão definitiva e logout retornando a `/login`
+
+---
+
+### `/cypress/e2e/customer_products_real.cy.js`
+
+**Localização:** `cypress/e2e/customer_products_real.cy.js` — 2 cenários (85 linhas)
+
+**Propósito:**
+Valida o catálogo real de `Produtos Religiosos` (modalidades `external` e `internal` semeadas por `scripts/e2e-isolated.js`) e o fluxo completo de cadastro, sessão e checkout autenticado do visitante sem `cy.intercept()`.
+
+**Cenários:**
+1. Exibição dos produtos `Bíblia de Estudo E2E` (`Loja parceira`) e `Terço São Bento E2E` (`Venda direta`) na aba `#produtos-tab` e aplicação dos filtros reais `#modality-filter-products` e `#category-filter-products`
+2. Redirecionamento de `/minha-conta` sem sessão para `/entrar`, cadastro real de novo visitante (`Criar conta`), consulta de `/minha-conta`, logout real, reautenticação (`Já tenho conta`) e abertura do checkout interno autenticado (`/checkout/<id>`) para `Terço São Bento E2E`
+
+---
+
 ## Diretórios de Artefatos
 
 ### `/cypress/screenshots/`
@@ -332,8 +360,10 @@ Executa a validação visual, responsiva nos 4 viewports obrigatórios (`375×81
 **Estado atual:** os **5 arquivos `.mp4`** (≈ 2,8 MB) que eram versionados foram **desindexados** (`git rm --cached`) e a pasta passou a estar no `.gitignore` (regra `cypress/videos/`). Motivo: o Cypress deriva nomes determinísticos e **sobrescrevia os arquivos versionados a cada execução**, sujando o `git status`; vídeo de execução é resíduo, não fonte.
 
 **Arquivos gerados a cada execução:**
+- `admin_public_sync.cy.js.mp4`
 - `blog.cy.js.mp4`
 - `checkout.cy.js.mp4`
+- `customer_products_real.cy.js.mp4`
 - `design_responsive_a11y.cy.js.mp4`
 - `home.cy.js.mp4`
 - `image_zoom.cy.js.mp4`
@@ -350,13 +380,13 @@ Executa a validação visual, responsiva nos 4 viewports obrigatórios (`375×81
 
 | Métrica | Valor |
 |---------|-------|
-| Total de arquivos de teste | 7 |
-| Total de cenários (`it`) | 35 |
-| Total de grupos de teste (`describe`/`context`) | 11 |
+| Total de arquivos de teste | 9 |
+| Total de cenários (`it`) | 39 |
+| Total de grupos de teste (`describe`/`context`) | 13 |
 | Total de comandos customizados | 7 |
 | Arquivos de suporte | 2 (`commands.js`, `e2e.js`) |
 | Arquivos de fixture | 1 (`posts.json`) |
-| Total de linhas (todos os testes) | 812 |
+| Total de linhas (todos os testes) | 971 |
 | Diretórios de artefatos | 2 (`videos/`, `screenshots/` — gerados por execução e fora do Git) |
 
 ---

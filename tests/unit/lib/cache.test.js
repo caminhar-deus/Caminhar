@@ -558,4 +558,127 @@ describe('Library - Cache & Rate Limit', () => {
       expect(r1).toEqual({ data: 'expensive' });
     });
   });
+
+  // ─── Fallbacks, Pipeline e Safety-Net (5.17) ─────────────────────
+
+  describe('Fallbacks avançados, pipeline Upstash e safety-net timer (5.17)', () => {
+    it('expira entrada em memória L1 em getAppMemoryCache após TTL', async () => {
+      jest.useFakeTimers();
+      try {
+        mockRedisGet.mockResolvedValue(null);
+        const fetchFn = jest
+          .fn()
+          .mockResolvedValueOnce({ v: 1 })
+          .mockResolvedValueOnce({ v: 2 });
+
+        await expect(getOrSetCache('ttl-exp-key', fetchFn, 1)).resolves.toEqual({ v: 1 });
+        jest.advanceTimersByTime(1500);
+        await expect(getOrSetCache('ttl-exp-key', fetchFn, 1)).resolves.toEqual({ v: 2 });
+        expect(fetchFn).toHaveBeenCalledTimes(2);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('cobre pipeline Upstash (com/sem pipe.sismember, fallback sequencial sismember, erro e fallback memória + janela expirada + erro inesperado)', async () => {
+      // 1) Pipeline com sismember -> whitelisted (retorna false mesmo com limit 0)
+      const pipeWhitelist = {
+        sismember: jest.fn().mockReturnThis(),
+        incr: jest.fn().mockReturnThis(),
+        expire: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue([1, 1, 1]),
+      };
+      mockGetRedisInstance.mockReturnValue({ pipeline: () => pipeWhitelist });
+      await expect(checkRateLimit('198.51.100.1', 'api:test', 0, 60000)).resolves.toBe(false);
+
+      // 2) Pipeline com sismember -> não whitelisted e acima do limite
+      const pipeBlocked = {
+        sismember: jest.fn().mockReturnThis(),
+        incr: jest.fn().mockReturnThis(),
+        expire: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue([0, 6, 1]),
+      };
+      mockGetRedisInstance.mockReturnValue({ pipeline: () => pipeBlocked });
+      await expect(checkRateLimit('198.51.100.2', 'api:test', 5, 60000)).resolves.toBe(true);
+
+      // 3) Pipeline SEM sismember + fallback sismember na instância (whitelisted e não whitelisted)
+      const pipeNoSis = {
+        incr: jest.fn().mockReturnThis(),
+        expire: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue([6, 1]),
+      };
+      const instanceWithSis = {
+        pipeline: () => pipeNoSis,
+        sismember: jest.fn().mockResolvedValueOnce(1).mockResolvedValueOnce(0),
+      };
+      mockGetRedisInstance.mockReturnValue(instanceWithSis);
+      await expect(checkRateLimit('198.51.100.3', 'api:test', 5, 60000)).resolves.toBe(false);
+      await expect(checkRateLimit('198.51.100.4', 'api:test', 5, 60000)).resolves.toBe(true);
+
+      // 4) Falha no pipeline -> ativa fallback em memória e incrementa fallbackActivations
+      const beforeFallbacks = getCacheMetrics().fallbackActivations;
+      const pipeBoom = {
+        sismember: jest.fn().mockReturnThis(),
+        incr: jest.fn().mockReturnThis(),
+        expire: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockRejectedValue(new Error('Upstash pipeline 503')),
+      };
+      mockGetRedisInstance.mockReturnValue({ pipeline: () => pipeBoom });
+      await expect(checkRateLimit('198.51.100.5', 'api:fallback', 1, 60000)).resolves.toBe(false);
+      expect(getCacheMetrics().fallbackActivations).toBe(beforeFallbacks + 1);
+
+      // 5) Expiração de janela em memória (checkInMemory)
+      jest.useFakeTimers();
+      try {
+        mockGetRedisInstance.mockReturnValue(null);
+        await expect(checkRateLimit('198.51.100.6', 'api:memwin', 1, 1000)).resolves.toBe(false);
+        await expect(checkRateLimit('198.51.100.6', 'api:memwin', 1, 1000)).resolves.toBe(true);
+        jest.advanceTimersByTime(1500);
+        await expect(checkRateLimit('198.51.100.6', 'api:memwin', 1, 1000)).resolves.toBe(false);
+      } finally {
+        jest.useRealTimers();
+      }
+
+      // 6) Erro inesperado (ex.: ip null) -> falha segura (retorna false sem lançar)
+      await expect(checkRateLimit(null, 'api:broken', 1, 60000)).resolves.toBe(false);
+    });
+
+    it('executa lazy eviction acima de 5000 chaves e safety-net setInterval em NODE_ENV=development sem vazar timers', async () => {
+      const origNodeEnv = process.env.NODE_ENV;
+      jest.resetModules();
+      jest.useFakeTimers();
+      let freshCache;
+      try {
+        process.env.NODE_ENV = 'development';
+        freshCache = await import('../../../lib/cache/cache.js');
+        const freshRedisMock = jest.requireMock('../../../lib/infra/redis.js');
+        freshRedisMock._mockGetRedisInstance.mockReturnValue(null);
+        freshRedisMock._mockRedisGet.mockResolvedValue(null);
+
+        // Popula > 5000 entradas no localRateLimitMap em janela recente para acionar os 2 blocos de limpeza (inline e safety-net)
+        for (let i = 0; i < 5005; i += 1) {
+          await freshCache.checkRateLimit(`203.0.113.${i}`, 'flood-safe', 10, 60000);
+        }
+        expect(freshCache.getCacheMetrics().localMapSize).toBeLessThanOrEqual(5001);
+
+        // Popula > 2000 entradas no appMemoryCache com TTL de 1s
+        const fastFetch = async () => ({ ok: true });
+        for (let j = 0; j < 2005; j += 1) {
+          await freshCache.getOrSetCache(`mem-evict-${j}`, fastFetch, 1);
+        }
+
+        // Avança > 120s (dois ciclos do timer de 60s) para cobrir remoção por idade (>120s) e sort seletivo + appMemoryCache
+        jest.advanceTimersByTime(125000);
+        expect(freshCache.getCacheMetrics().memoryCacheSize).toBe(0);
+      } finally {
+        freshCache?.cleanupRateLimitTimer?.();
+        jest.useRealTimers();
+        if (origNodeEnv === undefined) {
+          delete process.env.NODE_ENV;
+        } else {
+          process.env.NODE_ENV = origNodeEnv;
+        }
+      }
+    });
+  });
 });
