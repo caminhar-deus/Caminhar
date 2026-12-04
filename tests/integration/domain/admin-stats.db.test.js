@@ -15,6 +15,7 @@ import { createTestDb, applyMigrations, withTransaction, isDockerAvailable } fro
 import statsHandler from '../../../pages/api/admin/stats.js';
 
 let mockDbQuery = null;
+let queryQueue = Promise.resolve();
 
 jest.mock('../../../lib/infra/db.js', () => ({
   query: (...args) => {
@@ -57,11 +58,22 @@ afterAll(async () => {
 beforeEach(async () => {
   if (!pool) return;
   tx = await withTransaction(pool);
-  mockDbQuery = (text, params) => tx.query(text, params);
+  // O handler usa `Promise.all` (correto com o Pool em produção), mas o
+  // cliente `pg` de uma transação não aceita queries concorrentes: o driver
+  // emite "Calling client.query() when the client is already executing a
+  // query" e remove o comportamento no pg@9. O adapter de teste serializa as
+  // queries no único client, preservando a mesma transação e o mesmo resultado.
+  queryQueue = Promise.resolve();
+  mockDbQuery = (text, params) => {
+    const run = queryQueue.then(() => tx.query(text, params));
+    queryQueue = run.then(() => undefined, () => undefined);
+    return run;
+  };
 });
 
 afterEach(async () => {
   mockDbQuery = null;
+  queryQueue = Promise.resolve();
   if (tx) {
     await tx.rollback();
   }

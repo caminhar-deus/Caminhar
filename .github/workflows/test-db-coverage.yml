@@ -81,6 +81,13 @@ jobs:
       - name: Verify DB Suites Actually Ran
         run: node scripts/diagnostics/check-db-suites-ran.js coverage-db-output.txt
 
+      # Gate anti-ruído (ADR-0020/ADR-0049). A suíte de banco real importa
+      # scripts que chamam `loadEnv()`; sem este step, um `console.error`
+      # vindo do projeto passaria verde, como o banner do dotenv em 04/12/2026.
+      # O arquivo é o mesmo `coverage-db-output.txt` capturado com `2>&1`.
+      - name: Verify Zero Jest Console Noise
+        run: npm run test:check-console-noise -- coverage-db-output.txt
+
       # `always()` mantém a saída e o relatório publicados mesmo quando os
       # thresholds reprovam a execução — é justamente nesses casos que eles
       # interessam.

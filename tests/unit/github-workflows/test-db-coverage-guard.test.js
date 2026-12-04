@@ -29,6 +29,16 @@ describe('test-db-coverage.yml e guard de execução real de banco (5.13)', () =
 
     const verifyStep = stepDe('Verify DB Suites Actually Ran');
     expect(verifyStep.run).toContain('node scripts/diagnostics/check-db-suites-ran.js coverage-db-output.txt');
+
+    // ADR-0049: a suíte de banco real também passa pelo gate anti-ruído do
+    // ADR-0020, sobre o mesmo arquivo capturado com `2>&1`.
+    const noiseStep = stepDe('Verify Zero Jest Console Noise');
+    expect(noiseStep).toBeTruthy();
+    expect(noiseStep.run).toContain('npm run test:check-console-noise -- coverage-db-output.txt');
+
+    const stepNames = steps.map((step) => step.name);
+    expect(stepNames.indexOf('Verify DB Suites Actually Ran'))
+      .toBeLessThan(stepNames.indexOf('Verify Zero Jest Console Noise'));
   });
 
   it('inclui lib/auth/**/*.js e pages/api/admin/stats.js em jest.config.db.js', () => {

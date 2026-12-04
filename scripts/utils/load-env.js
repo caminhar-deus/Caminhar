@@ -8,10 +8,14 @@ import dotenv from 'dotenv';
  * @returns {void}
  */
 export function loadEnv() {
+  // `quiet: true` suprime o banner `◇ injected env (N) from .env` que o
+  // dotenv 18 escreve em `console.error`. A carga de variáveis é a mesma;
+  // só o relatório é omitido. Sem isso, todo script/teste que importa a
+  // migração 018 polui a saída do Jest e da CI (ADR-0020/ADR-0049).
   if (fs.existsSync('.env.local')) {
-    dotenv.config({ path: '.env.local' });
+    dotenv.config({ path: '.env.local', quiet: true });
   }
-  dotenv.config();
+  dotenv.config({ quiet: true });
 }
 
 /**

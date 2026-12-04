@@ -1257,6 +1257,7 @@
 │   │   ├── 0046-customer-refresh-tokens-activation-and-revocation.md
 │   │   ├── 0047-api-hardening-auth-refresh-uploads-rate-limit-and-cors.md
 │   │   ├── 0048-opencode-console-mcp-read-only-in-orchestrator.md
+│   │   ├── 0049-console-noise-gate-for-real-db-suite-and-quiet-dotenv.md
 │   │   ├── README.md
 │   │   └── template.md
 │   ├── ai-memory-error.md
@@ -2130,4 +2131,4 @@
     ├── reorder.js
     └── resolve-next.js
 
-301 directories, 1830 files
+301 directories, 1831 files
