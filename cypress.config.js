@@ -1,7 +1,33 @@
 import { defineConfig } from 'cypress';
 
+import {
+  CHROME_FOR_TESTING_VERSION,
+  getChromeForTestingInstallDir,
+  resolveChromeForTesting,
+} from './scripts/cypress/chrome-for-testing.js';
+
+// O Cypress 16.x deprecia o Electron como navegador de teste. O navegador é
+// fixado no Chrome for Testing instalado por `npm run cypress:install-browser`
+// (ver `scripts/cypress/`). Falhar aqui é proposital: sem o binário o Cypress
+// cairia no Electron (com o aviso de depreciação) ou, em `cypress open`, no
+// primeiro navegador que encontrasse — melhor um erro único e claro do que um
+// resultado silenciosamente diferente entre a máquina local e a CI.
+const chromeForTesting = resolveChromeForTesting();
+
+if (!chromeForTesting) {
+  throw new Error(
+    `Chrome for Testing ${CHROME_FOR_TESTING_VERSION} não encontrado em ${getChromeForTestingInstallDir()}. ` +
+      'Rode `npm run cypress:install-browser` antes de executar o Cypress.'
+  );
+}
+
 export default defineConfig({
   projectId: 'kddcrf',
+
+  // Navegador padrão de `cypress run` e `cypress open`. Caminho absoluto: o
+  // Cypress resolve por caminho, sem depender de detecção por nome no PATH.
+  defaultBrowser: chromeForTesting,
+
   // Timeout padrão para comandos (ms)
   defaultCommandTimeout: 10000,
 
@@ -32,7 +58,7 @@ export default defineConfig({
     // Tira screenshots automaticamente quando um teste falha.
     screenshotOnRunFailure: true,
 
-    // Nota: `allowCypressEnv` foi removido no Cypress 16.0.0 (aqui é 16.1.1)
+    // Nota: `allowCypressEnv` foi removido no Cypress 16.0.0 (aqui é 16.5.0)
     // e não pode mais ser declarado — o acesso a `Cypress.env()` no navegador
     // passou a ser bloqueado por padrão.
 

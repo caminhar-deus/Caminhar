@@ -689,6 +689,7 @@ scripts/validate-schema.js → scripts/db/connection.js
 scripts/validate-schema.js → scripts/utils/load-env.js
 scripts/create-backup.js → scripts/backup.js
 scripts/create-backup.js → scripts/utils/load-env.js
+scripts/cypress/install-chrome-for-testing.js → scripts/cypress/chrome-for-testing.js
 scripts/diagnostics/check-github-actions.js → scripts/diagnostics/github-actions-helper.js
 scripts/diagnostics/check-jest-console-noise.js → scripts/diagnostics/github-actions-helper.js
 scripts/diagnostics/check-model-catalog.js → scripts/diagnostics/model-catalog.js
@@ -1431,6 +1432,7 @@ tests/unit/scripts/check-jest-console-noise.test.js → scripts/diagnostics/chec
 tests/unit/scripts/check-model-catalog.test.js → scripts/diagnostics/model-catalog.js
 tests/unit/scripts/check-mp-production-readiness.test.js → scripts/maintenance/check-mp-production-readiness.js
 tests/unit/scripts/check-sql-injection.test.js → scripts/check-sql-injection.js
+tests/unit/scripts/chrome-for-testing.test.js → scripts/cypress/chrome-for-testing.js
 tests/unit/scripts/clean-orphaned-images.test.js → scripts/clean-orphaned-images.js
 tests/unit/scripts/clear-db.test.js → scripts/clear-db.js
 tests/unit/scripts/clear-db.test.js → scripts/db/connection.js

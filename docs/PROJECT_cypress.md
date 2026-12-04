@@ -47,6 +47,7 @@ Arquivo de configuração global do Cypress. Define timeouts, resolução de vie
 | Parâmetro | Valor | Descrição |
 |-----------|-------|-----------|
 | `projectId` | `kddcrf` | Identificador do projeto no Cypress Cloud |
+| `defaultBrowser` | caminho do Chrome for Testing em `.cache/` | Navegador padrão de `cypress run` e `cypress open` (ver "Navegador padrão — Chrome for Testing") |
 | `defaultCommandTimeout` | 10000 ms | Timeout padrão para comandos |
 | `requestTimeout` | 10000 ms | Timeout para requisições HTTP |
 | `pageLoadTimeout` | 30000 ms | Timeout para carregamento de página |
@@ -58,9 +59,35 @@ Arquivo de configuração global do Cypress. Define timeouts, resolução de vie
 | `video` | `true` | Grava vídeo da execução |
 | `screenshotOnRunFailure` | `true` | Captura screenshot em falha |
 | `supportFile` | `cypress/support/e2e.js` | Caminho do arquivo de suporte |
-| `allowCypressEnv` | `false` | Bloqueia acesso inseguro a `Cypress.env()` no navegador |
 
 **Observação:** O método `setupNodeEvents` está implementado porém vazio, sem plugins ou tarefas Node registradas.
+
+---
+
+### Navegador padrão — Chrome for Testing
+
+**Arquivos:** `scripts/cypress/chrome-for-testing.js`, `scripts/cypress/install-chrome-for-testing.js`, `cypress.config.js`, script npm `cypress:install-browser` e step `Install Chrome for Testing` do `.github/workflows/e2e.yml`.
+
+**Por quê:** o Cypress 16.x deprecia o **Electron** como navegador de teste (`Warning: The Electron browser is deprecated as a test browser…`). Até 04/12/2026 o projeto não escolhia navegador — o Cypress caía no Electron por padrão. Agora o `cypress.config.js` fixa o **Chrome for Testing** em `defaultBrowser`, então `cypress run`, `cypress open`, `npm run test:e2e`, `test:e2e:record` e o `npx cypress run` do E2E isolado usam o mesmo navegador, local e na CI.
+
+**Versão pinada:** `158.0.8127.107`, constante `CHROME_FOR_TESTING_VERSION` em `scripts/cypress/chrome-for-testing.js`. O Chrome for Testing nunca se auto-atualiza; um bump da constante é uma decisão explícita (a versão vive também na URL do bucket oficial e no caminho do cache, então o download seguinte é o da nova versão).
+
+**Instalação local (obrigatória antes do primeiro run):**
+
+```bash
+npm run cypress:install-browser   # baixa, extrai e valida em .cache/chrome-for-testing/<versão>/
+node scripts/cypress/install-chrome-for-testing.js --force   # reinstala
+```
+
+- O binário fica em `.cache/chrome-for-testing/<versão>/chrome-<plataforma>/` — `.cache` já está no `.gitignore`, nada entra no repositório.
+- O script é **idempotente**: se a versão instalada responde `--version` com a versão esperada, não baixa de novo.
+- O download é montado numa pasta temporária e só é promovido depois de o próprio executável validar a versão — zip truncado ou cache parcial nunca contam como instalados.
+- Plataformas com build publicado: `linux-x64`, `linux-arm64`, `darwin-x64`, `darwin-arm64`, `win32-x64` e `win32-ia32`; qualquer outra falha com mensagem clara.
+- Extração usa `unzip` (Linux/macOS) ou `tar` (Windows), ambos presentes por padrão nos ambientes suportados.
+
+**Falha fechada:** sem o binário, o `cypress.config.js` **lança erro** (com o caminho absoluto esperado) orientando a rodar `npm run cypress:install-browser`. Isso é proposital — sem ele o Cypress cairia no Electron (com o aviso de depreciação) ou, em `cypress open`, no primeiro navegador encontrado, escondendo a divergência entre a máquina local e a CI. Com o Chrome for Testing instalado, `--browser <nome>` continua sobrepondo o padrão por execução; sem o binário, qualquer comando que carregue a config falha antes de ler a flag.
+
+**Na CI:** o workflow `.github/workflows/e2e.yml` roda `npm run cypress:install-browser` (limitado a 10 min) logo depois do `npm ci`, antes do `node scripts/e2e-isolated.js`. Não há cache de navegador: 208 MB vindos do bucket oficial custam menos que salvar/restaurar ~410 MB extraídos, e o cache do Actions é imutável — um snapshot parcial envenenaria as execuções seguintes. O `timeout-minutes: 25` do job cobre `npm ci` + download + build + suíte.
 
 ---
 
@@ -76,8 +103,9 @@ Os seguintes scripts gerenciam a execução dos testes E2E:
 | `test:e2e` | `npm run cypress:run` | Pré-aquece e executa os testes em modo headless contra o banco de desenvolvimento |
 | `test:e2e:isolated` | `node scripts/e2e-isolated.js` | E2E autocontido contra dados reais em **Postgres descartável** (Testcontainers `postgres:15`): container → migrations → seed de 4 posts → build (reaproveita `.next/BUILD_ID` se existir) → `next start` → `cypress run` com propagação de exit code → teardown em `try/finally`. Não depende do banco de desenvolvimento nem do pré-aquecimento. É o comando executado pelo workflow `.github/workflows/e2e.yml` (ver seção abaixo). |
 | `test:e2e:record` | `npm run cypress:run -- --record --key "$CYPRESS_RECORD_KEY"` | Pré-aquece e executa com gravação no Cypress Cloud (chave via variável de ambiente) |
-| `cypress:open` | `cypress open` | Abre o Cypress no modo interativo (sem pré-aquecimento) |
-| `cypress:run` | `cypress run` | Pré-aquece e executa os testes em modo headless |
+| `cypress:open` | `cypress open` | Abre o Cypress no modo interativo (sem pré-aquecimento), com o Chrome for Testing de `defaultBrowser` |
+| `cypress:run` | `cypress run` | Pré-aquece e executa os testes em modo headless, com o Chrome for Testing de `defaultBrowser` |
+| `cypress:install-browser` | `node scripts/cypress/install-chrome-for-testing.js` | Baixa/valida o Chrome for Testing pinado em `.cache/chrome-for-testing/<versão>/`; obrigatório antes do primeiro run e executado pelo `e2e.yml` |
 
 ---
 
@@ -109,9 +137,9 @@ Os seguintes scripts gerenciam a execução dos testes E2E:
 | Campo | Valor |
 |-------|-------|
 | Gatilhos | `push` em `main` + `workflow_dispatch` — **sem `pull_request`** (decisão deliberada: coletar flakiness real antes de cobrar o E2E em todo PR) |
-| Runner / job | Job único, `ubuntu-latest`, `timeout-minutes: 15` |
+| Runner / job | Job único, `ubuntu-latest`, `timeout-minutes: 25` |
 | Permissões / secrets | `permissions: contents: read`; **nenhum secret** (o run não grava no Cypress Cloud) |
-| Passos | checkout → setup-node (24.22.0, cache npm) → `npm ci --no-audit --no-fund` (limitado a 20 min) → `node scripts/e2e-isolated.js` (sem `continue-on-error`) → upload de `cypress/videos` (com `if-no-files-found: warn` — com `video: true` o Cypress sempre gera um vídeo por spec, então diretório vazio é anomalia e precisa aparecer) e de `cypress/screenshots` (mantém `ignore`, pois `screenshotOnRunFailure` só produz arquivo quando um teste reprova), ambos com `if: always()` e `retention-days: 7` |
+| Passos | checkout → setup-node (24.22.0, cache npm) → `npm ci --no-audit --no-fund` (limitado a 20 min) → `npm run cypress:install-browser` (limitado a 10 min; Chrome for Testing pinado, sem cache de navegador) → `node scripts/e2e-isolated.js` (sem `continue-on-error`) → upload de `cypress/videos` (com `if-no-files-found: warn` — com `video: true` o Cypress sempre gera um vídeo por spec, então diretório vazio é anomalia e precisa aparecer) e de `cypress/screenshots` (mantém `ignore`, pois `screenshotOnRunFailure` só produz arquivo quando um teste reprova), ambos com `if: always()` e `retention-days: 7` |
 | Papel | É o **4º check** pretendido para a branch protection, junto de `lint`, `coverage` e `coverage-report` (ver item R de `docs/PENDENCIAS_scripts_testes.md`) |
 
 ### Validação (08/10/2026)
@@ -399,5 +427,5 @@ Valida o catálogo real de `Produtos Religiosos` (modalidades `external` e `inte
 - **Lint configurado:** O `eslint.config.js` já inclui o `eslint-plugin-cypress` com as regras recomendadas para arquivos `cypress/**/*.js`, e ignora `cypress/videos/**` e `cypress/screenshots/**`.
 - **Mocks por interceptação:** O comando `cy.login()` utiliza `cy.intercept()` para simular respostas de API sem necessidade de backend real (embora não seja usado pelos testes atuais).
 - **Sem dependências de plugins:** O arquivo de configuração não registra plugins ou tarefas customizadas no `setupNodeEvents`.
-- **Execução local:** `npm run test:e2e` (ou `npm run cypress:run`) contra o banco de desenvolvimento, com pré-aquecimento pelo hook `precypress:run`, ou `npm run cypress:open` para o modo interativo. Alternativa **isolada**: `npm run test:e2e:isolated`, que sobe seu próprio Postgres descartável e não depende do estado do banco de dev (ver seção "Execução Isolada").
-- **Execução no CI:** o E2E **entrou no pipeline** em 08/10/2026 pelo workflow dedicado `.github/workflows/e2e.yml` (job único, `timeout-minutes: 15`, `permissions: contents: read`, nenhum secret), que roda `node scripts/e2e-isolated.js` em `push` para `main` e via `workflow_dispatch` — **sem `pull_request`**, decisão deliberada de coletar flakiness real antes de cobrar o E2E em toda abertura de PR. É o **4º check** pretendido para a branch protection (junto de `lint`, `coverage` e `coverage-report`). O gate de cobertura (`.github/workflows/test-coverage.yml`) continua **sem** E2E: roda apenas `npm run lint`, a suíte Jest (`npx jest --ci --coverage`), `actionlint` e `knip` — e dispara em `pull_request`, em `push` para `main` e via `workflow_dispatch` (o histórico de **0 runs** era o estado até 07/10/2026, enquanto o gatilho era somente `pull_request` e o projeto fazia push direto na `main`).
+- **Execução local:** instale o navegador uma vez com `npm run cypress:install-browser` (ver "Navegador padrão — Chrome for Testing"). Depois, `npm run test:e2e` (ou `npm run cypress:run`) contra o banco de desenvolvimento, com pré-aquecimento pelo hook `precypress:run`, ou `npm run cypress:open` para o modo interativo. Alternativa **isolada**: `npm run test:e2e:isolated`, que sobe seu próprio Postgres descartável e não depende do estado do banco de dev (ver seção "Execução Isolada").
+- **Execução no CI:** o E2E **entrou no pipeline** em 08/10/2026 pelo workflow dedicado `.github/workflows/e2e.yml` (job único, `timeout-minutes: 25`, `permissions: contents: read`, nenhum secret), que instala o Chrome for Testing, roda `node scripts/e2e-isolated.js` em `push` para `main` e via `workflow_dispatch` — **sem `pull_request`**, decisão deliberada de coletar flakiness real antes de cobrar o E2E em toda abertura de PR. É o **4º check** pretendido para a branch protection (junto de `lint`, `coverage` e `coverage-report`). O gate de cobertura (`.github/workflows/test-coverage.yml`) continua **sem** E2E: roda apenas `npm run lint`, a suíte Jest (`npx jest --ci --coverage`), `actionlint` e `knip` — e dispara em `pull_request`, em `push` para `main` e via `workflow_dispatch` (o histórico de **0 runs** era o estado até 07/10/2026, enquanto o gatilho era somente `pull_request` e o projeto fazia push direto na `main`).

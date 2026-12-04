@@ -74,6 +74,17 @@ jobs:
       - name: Install Dependencies
         run: timeout 20m npm ci --no-audit --no-fund
 
+      # Navegador dos testes. O `cypress.config.js` fixa o Chrome for Testing em
+      # `defaultBrowser` e falha de propósito quando ele não está instalado —
+      # antes desta migração o Cypress caía no Electron, depreciado no 16.x.
+      # O script pina a versão, baixa do bucket oficial e valida o executável
+      # com `--version`. Nada é cacheado aqui: 208 MB vindos do GCS custam menos
+      # que salvar/restaurar ~410 MB extraídos, e o run fica determinístico
+      # desde o primeiro minuto (cache do Actions é imutável e um snapshot
+      # parcial envenenaria as execuções seguintes).
+      - name: Install Chrome for Testing
+        run: timeout 10m npm run cypress:install-browser
+
       # SEM `continue-on-error`: a falha do E2E tem que reprovar o job.
       #
       # O script é autocontido — sobe o Postgres descartável (Testcontainers),

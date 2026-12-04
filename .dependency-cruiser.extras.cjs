@@ -90,7 +90,12 @@ module.exports = {
       name: 'no-app-importing-scripts',
       severity: 'error',
       comment: 'Código de produção nunca pode depender de Scripts de automação.',
-      from: { pathNot: '^scripts' },
+      // `cypress.config.js` não é código de produção: é a configuração do E2E e
+      // importa `scripts/cypress/chrome-for-testing.js` para resolver o
+      // `defaultBrowser` (Chrome for Testing). A exceção é só para ele; testes
+      // continuam acusados pela mesma regra (precedente de
+      // `tests/unit/scripts/e2e-isolated.test.js`).
+      from: { pathNot: '^(scripts|cypress\\.config\\.js$)' },
       to: { path: '^scripts' }
     },
     {

@@ -59,6 +59,7 @@ apoio, não a fonte oficial; a decisão não é duplicada como página de memór
 | [0047](0047-api-hardening-auth-refresh-uploads-rate-limit-and-cors.md) | Endurecimento transversal das APIs (refresh atômico, uploads seguros, rate limit, CORS e RBAC fail-closed) | Aceito | 2026-11-28 |
 | [0048](0048-opencode-console-mcp-read-only-in-orchestrator.md) | MCP `opencode_console` no orchestrator, somente leitura | Aceito | 2026-12-03 |
 | [0049](0049-console-noise-gate-for-real-db-suite-and-quiet-dotenv.md) | O gate anti-ruído cobre a suíte de banco real e o dotenv roda em `quiet` | Aceito | 2026-12-04 |
+| [0050](0050-cypress-chrome-for-testing-default-browser.md) | Chrome for Testing como navegador padrão do Cypress | Aceito | 2026-12-04 |
 
 ## Quando criar um ADR
 

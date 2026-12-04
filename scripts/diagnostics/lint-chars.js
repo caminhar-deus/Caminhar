@@ -22,6 +22,9 @@ const RAIZ = process.cwd();
 const IGNORADOS = new Set([
   'node_modules', '.next', 'out', 'build', 'coverage', 'coverage-db',
   'reports', '.git', 'cypress/videos', 'cypress/screenshots',
+  // Cache local de binários baixados (Chrome for Testing). É artefato de
+  // download, como `node_modules`/`.next`, e traz JS minificado de terceiros.
+  '.cache',
   // Skills vendorizadas: contêm exemplos legítimos de RTL, cirílico e CJK como
   // parte do próprio conteúdo sobre i18n. Mesmo precedente do `ignores` do
   // eslint.config.js e do knip.json.

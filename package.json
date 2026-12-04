@@ -50,6 +50,7 @@
     "test:db:container": "jest --config jest.config.db.js",
     "test:db:container:coverage": "jest --config jest.config.db.js --coverage",
     "test:db:unit": "jest --testPathPatterns='tests/unit/lib/db\\.test\\.js$'",
+    "cypress:install-browser": "node scripts/cypress/install-chrome-for-testing.js",
     "cypress:open": "cypress open",
     "cypress:run": "cypress run",
     "db:init": "node scripts/init-server.js",

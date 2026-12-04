@@ -51,6 +51,8 @@ const ROOT = process.cwd();
 const IGNORE_DIRS = [
   'node_modules', '.next', 'out', 'build', 'dist', '.git',
   'coverage', '.nyc_output', 'public/uploads', 'data', 'reports', '__mocks__',
+  // Cache local de binários (Chrome for Testing): JS minificado de terceiros.
+  '.cache',
 ];
 
 /**

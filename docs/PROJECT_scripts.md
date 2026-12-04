@@ -4,20 +4,21 @@
 > **Diretório analisado:** `/scripts`  
 > **Objetivo:** Descrever a finalidade, localização e funcionamento de cada script e subpasta.  
 > **Data da análise:** 23/09/2026  
-> **Última atualização:** 03/12/2026 — criação do gate bloqueante anti-ruído `scripts/diagnostics/check-jest-console-noise.js` (`test:check-console-noise`) e endurecimento do monitor de cadência `evaluateScheduledWorkflowCadence` (`medianDelayHours`, `maxScheduleGapHours`, wrap de meia-noite UTC, alerta de apagão `total === 0` e `scheduleCadence` no snapshot). Atualizações anteriores: 02/12/2026 (evolução inicial de `check-github-actions.js`/`github-actions-helper.js`), 28/11/2026 (migrations `023`–`024`, `check-env.js`, manutenção Mercado Pago, diagnósticos e 31 scripts k6) e 03/11/2026 (**22 arquivos (000–022)**).
+> **Última atualização:** 04/12/2026 — migração do navegador dos testes E2E para o Chrome for Testing (`scripts/cypress/chrome-for-testing.js` + `scripts/cypress/install-chrome-for-testing.js`, script `cypress:install-browser`, step `Install Chrome for Testing` no `e2e.yml`) e recenseamento da pasta (**140** arquivos versionados). Atualizações anteriores: 03/12/2026 — criação do gate bloqueante anti-ruído `scripts/diagnostics/check-jest-console-noise.js` (`test:check-console-noise`) e endurecimento do monitor de cadência `evaluateScheduledWorkflowCadence` (`medianDelayHours`, `maxScheduleGapHours`, wrap de meia-noite UTC, alerta de apagão `total === 0` e `scheduleCadence` no snapshot); 02/12/2026 (evolução inicial de `check-github-actions.js`/`github-actions-helper.js`), 28/11/2026 (migrations `023`–`024`, `check-env.js`, manutenção Mercado Pago, diagnósticos e 31 scripts k6) e 03/11/2026 (**22 arquivos (000–022)**).
 
 ---
 
 ## 📂 Visão Geral da Estrutura
 
-A pasta `/scripts` contém **95 arquivos versionados** (96 no disco, contando o
-`.ndjson` de uma execução do bench, que o `.gitignore` exclui):
+A pasta `/scripts` contém **140 arquivos versionados** (214 no disco, contando
+os artefatos de execução do bench que o `.gitignore` exclui):
 
 ```text
 scripts/
-├── [raiz]           → 36 scripts executáveis/manutenção
+├── [raiz]           → 39 scripts executáveis/manutenção
 ├── bench/           → 1 subpasta: bench do orchestrator
 ├── cli/             → entry points CLI
+├── cypress/         → navegador dos testes E2E (Chrome for Testing)
 ├── db/              → conexão e verificação de banco
 ├── diagnostics/     → diagnósticos pontuais
 ├── lib/             → módulos de biblioteca (parsing de saída do k6)
@@ -241,10 +242,12 @@ máquina e momento.
 
 ---
 
-## 🤖 Testes E2E — Cypress (`scripts/` raiz)
+## 🤖 Testes E2E — Cypress (`scripts/`)
 
 | Arquivo | Funcionalidade |
 |---------|----------------|
+| `cypress/chrome-for-testing.js` | **Versão, alvo de plataforma e resolução do navegador dos testes E2E.** Pin do Chrome for Testing (`CHROME_FOR_TESTING_VERSION`), mapeamento `plataforma-arquitetura` → identificador publicado (`linux64`, `mac-arm64`, `win64`…) e caminho do executável dentro do zip, URL do bucket oficial `chrome-for-testing-public` e `resolveChromeForTesting()` (caminho absoluto no cache local ou `null`). Consumido por `cypress.config.js` (`defaultBrowser`) e pelo instalador; testado em `tests/unit/scripts/chrome-for-testing.test.js`. Cache em `.cache/chrome-for-testing/<versão>/` (fora do Git). |
+| `cypress/install-chrome-for-testing.js` | **Instalador idempotente do Chrome for Testing (`npm run cypress:install-browser`).** Baixa o zip oficial em streaming, extrai com `unzip` (Linux/macOS) ou `tar` (Windows) numa pasta temporária, valida o próprio executável com `--version` (a versão precisa bater com a pinada) e só então promove para `.cache/chrome-for-testing/<versão>/`; `--force` reinstala. Falha com mensagem clara em plataforma sem build publicado ou ferramenta de extração ausente. Executado também pelo step `Install Chrome for Testing` do `.github/workflows/e2e.yml`. Ver `docs/PROJECT_cypress.md` (seção "Navegador padrão — Chrome for Testing"). |
 | `warm-routes.js` | **Pré-aquecimento de rotas (333 linhas).** Força compilação das rotas dinâmicas `/blog/[slug]` do Next.js/Turbopack (contorna bug "PageNotFoundError/ENOENT", que só ocorre em `next dev` — rotas dinâmicas compiladas preguiçosamente; em `next build` tudo é compilado antes). 6 fases: páginas estáticas (`/`, `/blog`, `/admin`), rotas de dados SSR (`/_next/data/<BUILD_ID>/blog/<slug>.json`, com o build ID lido de `.next/BUILD_ID` e fallback `development` — caso do `next dev`, que não grava `BUILD_ID`; em build de produção o path `development` não existe e respondia `{}` com HTTP 404), HTML completas, verificação final dos slugs de teste e, no modo `--api`, rotas de API públicas: `/api/settings`, `/api/placeholder-image`, `/api/dicas?page=1&limit=6`, `/api/posts`, `/api/videos`, `/api/musicas`, `/api/products?public=true`, `/api/status`. No modo `--api` aguarda o servidor subir (`waitForServer`, via `/api/status?mode=health`, timeout 2 min). Flags: `--slugs=`, `--base-url=`, `--retries=`, `--api`. Executado automaticamente pelo hook `precypress:run` antes de `npm run cypress:run` (hook que **não** roda no E2E isolado, pois `scripts/e2e-isolated.js` chama `npx cypress run` direto). Os slugs continuam fixos — pendência restante do item 5.4 de `docs/UPGRADE_scripts.md`. |
 | `e2e-isolated.js` | **Orquestrador do E2E isolado (758 linhas).** Executa o Cypress contra dados reais em um Postgres descartável (Testcontainers `postgres:15`, sem `.withReuse(true)`), tudo em `try/finally`: sobe o container → `migrate.js` apontado para o container → semeia 4 posts publicados (`mulher-virtuosa` com imagem fixture em `public/` + 3 sem imagem, mínimo para o link "ver mais" da home com `limit={3}`), o usuário `admin` idempotente (`seedAdminUser` via `bcryptjs`) e 2 produtos fixture (`seedProducts`: 1 `external` e 1 `internal` para os specs reais `admin_public_sync.cy.js` e `customer_products_real.cy.js`) → reaproveita `.next/BUILD_ID` ou roda `next build` → `next start -p 3000` → espera HTTP 200 → `npx cypress run` propagando o exit code → derruba filhos, para o container e limpa `cypress/videos/` e `cypress/screenshots/` **apenas em execução local** — na CI (`isCI()`) a limpeza é pulada para preservar os artefatos do upload do `e2e.yml`. Exporta constantes/seeders atrás de guarda `isDirectRun` (`process.cwd()` compatível com Jest, testado em `tests/unit/scripts/e2e-isolated.test.js`). `DATABASE_URL` sempre sobrescrito com a URL do container. Executado por `npm run test:e2e:isolated` e pelo workflow `.github/workflows/e2e.yml`. Ver `docs/PROJECT_cypress.md` (seção "Execução Isolada"). |
 

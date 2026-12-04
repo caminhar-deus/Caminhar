@@ -1157,6 +1157,15 @@
 │   │   ├── commands.js
 │   │   └── e2e.js
 │   └── videos
+│       ├── admin_public_sync.cy.js.mp4
+│       ├── blog.cy.js.mp4
+│       ├── checkout.cy.js.mp4
+│       ├── customer_products_real.cy.js.mp4
+│       ├── design_responsive_a11y.cy.js.mp4
+│       ├── home.cy.js.mp4
+│       ├── image_zoom.cy.js.mp4
+│       ├── navigation.cy.js.mp4
+│       └── post.cy.js.mp4
 ├── cypress.config.js
 ├── data
 │   └── backups
@@ -1258,6 +1267,7 @@
 │   │   ├── 0047-api-hardening-auth-refresh-uploads-rate-limit-and-cors.md
 │   │   ├── 0048-opencode-console-mcp-read-only-in-orchestrator.md
 │   │   ├── 0049-console-noise-gate-for-real-db-suite-and-quiet-dotenv.md
+│   │   ├── 0050-cypress-chrome-for-testing-default-browser.md
 │   │   ├── README.md
 │   │   └── template.md
 │   ├── ai-memory-error.md
@@ -1388,7 +1398,6 @@
 │   ├── diag-actions-cron.log
 │   ├── eslint.log
 │   ├── github-actions-snapshot.json
-│   ├── job-144649175626.log
 │   └── tests-output.log
 ├── next-sitemap.config.js
 ├── next.config.js
@@ -1639,6 +1648,9 @@
 │   ├── cli
 │   │   └── validate-schema.js
 │   ├── create-backup.js
+│   ├── cypress
+│   │   ├── chrome-for-testing.js
+│   │   └── install-chrome-for-testing.js
 │   ├── db
 │   │   └── connection.js
 │   ├── db-shell.js
@@ -2075,6 +2087,7 @@
 │       │   ├── check-model-catalog.test.js
 │       │   ├── check-mp-production-readiness.test.js
 │       │   ├── check-sql-injection.test.js
+│       │   ├── chrome-for-testing.test.js
 │       │   ├── clean-orphaned-images.test.js
 │       │   ├── clear-db.test.js
 │       │   ├── clear-musicas.test.js
@@ -2131,4 +2144,4 @@
     ├── reorder.js
     └── resolve-next.js
 
-301 directories, 1831 files
+302 directories, 1843 files
