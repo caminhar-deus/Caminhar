@@ -660,9 +660,9 @@ Módulos de infraestrutura: conexão com banco, logging estruturado, cache distr
 
 `UPLOADS_DIR` é intencionalmente uma variável de ambiente: aponta para o volume persistente no deploy com disco (ver `docs/DEPLOY_proxy_e_IP.md` §10). Filesystem de serverless é efêmero — um redeploy apagaria uploads e backups, o que elimina Vercel e qualquer execução serverless. `UPLOADS_DIR` é o que mantém essa porta aberta.
 
-O Turbopack não resolve `process.env.UPLOADS_DIR` em build time e emite `Dynamic filesystem access causes tracing of the whole project`. **O aviso não indica defeito:** o `.nft.json` resultante não é consumido por nada — o projeto não define `output: 'standalone'` e o deploy roda `next start` com disco persistente, ou seja, o trace é gerado e nunca lido. Remover o aviso exigiria remover `UPLOADS_DIR`, o que destruiria o suporte a volume persistente.
+O Turbopack não resolve `process.env.UPLOADS_DIR` em build time; sem a marcação ele emitiria `Dynamic filesystem access causes tracing of the whole project`. **O aviso não indica defeito:** o `.nft.json` resultante não é consumido por nada — o projeto não define `output: 'standalone'` e o deploy roda `next start` com disco persistente, ou seja, o trace é gerado e nunca lido. Remover o aviso exigiria remover `UPLOADS_DIR`, o que destruiria o suporte a volume persistente.
 
-Por isso a chamada de `path.resolve` em `uploadsRoot()` carrega a marcação `/*turbopackIgnore: true*/`, com comentário no próprio ponto.
+Por isso a chamada de `path.resolve` em `uploadsRoot()` carrega a marcação `/*turbopackIgnore: true*/`, com comentário no próprio ponto; a escrita em `pages/api/upload-image.js` (`path.join(uploadDir, newFilename)`) carrega a mesma marcação, e o build fica sem avisos.
 
 **Consumidores:**
 

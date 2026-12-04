@@ -193,7 +193,10 @@ async function handler(req, res) {
     // Gera nome aleatório seguro com UUID + extensão derivada do formato real (sharp)
     const safeExt = SHARP_FORMAT_TO_EXT[metadata.format];
     const newFilename = `${prefix}${crypto.randomUUID()}${safeExt}`;
-    const newPath = path.join(uploadDir, newFilename);
+    // `turbopackIgnore`: `uploadDir` vem de `uploadsRoot()` e só é resolvido em
+    // runtime (`UPLOADS_DIR`), então o Turbopack não consegue traçá-lo em build
+    // time. A marcação declara o acesso intencional — ver `lib/infra/storage.js`.
+    const newPath = path.join(/*turbopackIgnore: true*/ uploadDir, newFilename);
     await fs.promises.rename(imageFile.filepath, newPath);
 
     // Get relative path for public access

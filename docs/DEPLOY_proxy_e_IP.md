@@ -396,8 +396,9 @@ aponte (`UPLOADS_DIR="/var/data/uploads"`). Ela também é listada em
 **Desde 09/10/2026 a resolução está centralizada em `lib/infra/storage.js`**
 (`uploadsRoot()`, `legacyUploadsRoot()`, `uploadRoots()`), importada pelos quatro
 handlers que leem ou escrevem no diretório. O módulo carrega a marcação
-`/*turbopackIgnore: true*/` na chamada de `path.resolve`, porque o Turbopack não
-consegue resolver `process.env.UPLOADS_DIR` em build time e emite
+`/*turbopackIgnore: true*/` na chamada de `path.resolve` (e
+`pages/api/upload-image.js` na escrita), porque o Turbopack não consegue
+resolver `process.env.UPLOADS_DIR` em build time e, sem a marcação, emitiria
 `Dynamic filesystem access causes tracing of the whole project`. **O aviso não
 indica defeito**: o `.nft.json` resultante não é consumido por nada, já que o
 projeto não define `output: 'standalone'` (esta seção) e o deploy roda `next start`

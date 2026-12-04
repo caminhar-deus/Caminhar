@@ -11,7 +11,7 @@ A passa de segurança de 21/10 mudou a superfície de `pages/api/`; a lista do g
 |---|---|---|
 | 1 | Definição: `lib/auth/auth.js:340` | `export function withAuth(handler) {` |
 | 2 | `lib/api/adminCrudHandler.js:311` | `const authenticatedHandler = withAuth(handler);` — ponto único de entrada das rotas admin que usam o helper (comentário `:313-315`) |
-| 3 | `pages/api/upload-image.js:232` | `export default withAuth(handler);` |
+| 3 | `pages/api/upload-image.js:235` | `export default withAuth(handler);` |
 | 4 | `pages/api/settings.js:145` | `const handlePost = withAuth(async ...)` — usado pelo `POST` do handler default (`pages/api/settings.js:28`) |
 | 5 | `pages/api/settings.js:192` | `const handlePut = withAuth(async ...)` — usado pelo `PUT` |
 | 6 | `pages/api/cleanup-test-data.js:49` | `export default withAuth(handler);` |
