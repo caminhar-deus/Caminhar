@@ -47,7 +47,7 @@ Arquivo de configuração global do Cypress. Define timeouts, resolução de vie
 | Parâmetro | Valor | Descrição |
 |-----------|-------|-----------|
 | `projectId` | `kddcrf` | Identificador do projeto no Cypress Cloud |
-| `defaultBrowser` | caminho do Chrome for Testing em `.cache/` | Navegador padrão de `cypress run` e `cypress open` (ver "Navegador padrão — Chrome for Testing") |
+| `defaultBrowser` | caminho do Chrome for Testing em `.cache/` (só é declarado quando o binário está instalado) | Navegador padrão de `cypress run` e `cypress open` (ver "Navegador padrão — Chrome for Testing") |
 | `defaultCommandTimeout` | 10000 ms | Timeout padrão para comandos |
 | `requestTimeout` | 10000 ms | Timeout para requisições HTTP |
 | `pageLoadTimeout` | 30000 ms | Timeout para carregamento de página |
@@ -60,7 +60,7 @@ Arquivo de configuração global do Cypress. Define timeouts, resolução de vie
 | `screenshotOnRunFailure` | `true` | Captura screenshot em falha |
 | `supportFile` | `cypress/support/e2e.js` | Caminho do arquivo de suporte |
 
-**Observação:** O método `setupNodeEvents` está implementado porém vazio, sem plugins ou tarefas Node registradas.
+**Observação:** O método `setupNodeEvents` não registra plugins nem tarefas Node; ele contém apenas a guarda do Chrome for Testing, que lança erro orientativo quando o binário não está instalado (ver "Navegador padrão — Chrome for Testing").
 
 ---
 
@@ -68,7 +68,7 @@ Arquivo de configuração global do Cypress. Define timeouts, resolução de vie
 
 **Arquivos:** `scripts/cypress/chrome-for-testing.js`, `scripts/cypress/install-chrome-for-testing.js`, `cypress.config.js`, script npm `cypress:install-browser` e step `Install Chrome for Testing` do `.github/workflows/e2e.yml`.
 
-**Por quê:** o Cypress 16.x deprecia o **Electron** como navegador de teste (`Warning: The Electron browser is deprecated as a test browser…`). Até 04/12/2026 o projeto não escolhia navegador — o Cypress caía no Electron por padrão. Agora o `cypress.config.js` fixa o **Chrome for Testing** em `defaultBrowser`, então `cypress run`, `cypress open`, `npm run test:e2e`, `test:e2e:record` e o `npx cypress run` do E2E isolado usam o mesmo navegador, local e na CI.
+**Por quê:** o Cypress 16.x deprecia o **Electron** como navegador de teste (`Warning: The Electron browser is deprecated as a test browser…`). Até 04/12/2026 o projeto não escolhia navegador — o Cypress caía no Electron por padrão. Agora o `cypress.config.js` fixa o **Chrome for Testing** em `defaultBrowser`; com o binário instalado, `cypress run`, `cypress open`, `npm run test:e2e`, `test:e2e:record` e o `npx cypress run` do E2E isolado usam o mesmo navegador, local e na CI.
 
 **Versão pinada:** `158.0.8127.107`, constante `CHROME_FOR_TESTING_VERSION` em `scripts/cypress/chrome-for-testing.js`. O Chrome for Testing nunca se auto-atualiza; um bump da constante é uma decisão explícita (a versão vive também na URL do bucket oficial e no caminho do cache, então o download seguinte é o da nova versão).
 
@@ -85,7 +85,7 @@ node scripts/cypress/install-chrome-for-testing.js --force   # reinstala
 - Plataformas com build publicado: `linux-x64`, `linux-arm64`, `darwin-x64`, `darwin-arm64`, `win32-x64` e `win32-ia32`; qualquer outra falha com mensagem clara.
 - Extração usa `unzip` (Linux/macOS) ou `tar` (Windows), ambos presentes por padrão nos ambientes suportados.
 
-**Falha fechada:** sem o binário, o `cypress.config.js` **lança erro** (com o caminho absoluto esperado) orientando a rodar `npm run cypress:install-browser`. Isso é proposital — sem ele o Cypress cairia no Electron (com o aviso de depreciação) ou, em `cypress open`, no primeiro navegador encontrado, escondendo a divergência entre a máquina local e a CI. Com o Chrome for Testing instalado, `--browser <nome>` continua sobrepondo o padrão por execução; sem o binário, qualquer comando que carregue a config falha antes de ler a flag.
+**Falha fechada:** sem o binário, o `defaultBrowser` não é declarado e o `setupNodeEvents` do `cypress.config.js` **lança erro** (com o caminho absoluto esperado) orientando a rodar `npm run cypress:install-browser`. Isso é proposital — sem ele o Cypress cairia no Electron (com o aviso de depreciação) ou, em `cypress open`, no primeiro navegador encontrado, escondendo a divergência entre a máquina local e a CI. A checagem **não** acontece no carregamento do módulo porque ferramentas estáticas importam a config: o Knip a lê para localizar os specs no job `coverage-report`, que não instala o navegador (a falha do throw no import foi reproduzida no run `47443609083`). No Cypress, o erro ocorre em `setupNodeEvents`, antes de qualquer navegador de teste abrir. Com o Chrome for Testing instalado, `--browser <nome>` continua sobrepondo o padrão por execução; sem o binário, `cypress run --browser <nome>` também aborta no `setupNodeEvents`.
 
 **Na CI:** o workflow `.github/workflows/e2e.yml` roda `npm run cypress:install-browser` (limitado a 10 min) logo depois do `npm ci`, antes do `node scripts/e2e-isolated.js`. Não há cache de navegador: 208 MB vindos do bucket oficial custam menos que salvar/restaurar ~410 MB extraídos, e o cache do Actions é imutável — um snapshot parcial envenenaria as execuções seguintes. O `timeout-minutes: 25` do job cobre `npm ci` + download + build + suíte.
 

@@ -71,7 +71,7 @@ const E2E_DATABASE = 'caminhar_e2e';
 const E2E_USERNAME = 'e2e';
 const E2E_PASSWORD = 'e2e';
 
-/** Mesma base URL do `cypress.config.js:27`. */
+/** Mesma base URL de `cypress.config.js`. */
 const BASE_URL = 'http://localhost:3000';
 const PORT = 3000;
 

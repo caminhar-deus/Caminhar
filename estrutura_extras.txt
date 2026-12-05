@@ -1438,6 +1438,8 @@ tests/unit/scripts/clear-db.test.js → scripts/clear-db.js
 tests/unit/scripts/clear-db.test.js → scripts/db/connection.js
 tests/unit/scripts/clear-musicas.test.js → scripts/clear-musicas.js
 tests/unit/scripts/clear-musicas.test.js → scripts/db/connection.js
+tests/unit/scripts/cypress-config.test.js → cypress.config.js
+cypress.config.js → scripts/cypress/chrome-for-testing.js
 tests/unit/scripts/date-format.test.js → scripts/utils/date-format.js
 tests/unit/scripts/db/connection.test.js → scripts/db/connection.js
 tests/unit/scripts/e2e-isolated.test.js → scripts/e2e-isolated.js

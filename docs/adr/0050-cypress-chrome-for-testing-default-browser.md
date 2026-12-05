@@ -43,9 +43,13 @@ pinada no repositório.
    pasta temporária, valida o próprio executável com `--version` e só então
    promove a instalação. É idempotente; `--force` reinstala.
 3. `cypress.config.js` define `defaultBrowser` com o caminho absoluto do
-   executável e **lança erro** quando ele não existe, orientando a instalação.
-   Assim `cypress run`, `cypress open`, `npm run test:e2e`, `test:e2e:record` e o
-   `npx cypress run` do E2E isolado usam o mesmo navegador.
+   executável quando ele existe e, em `setupNodeEvents`, **lança erro**
+   orientando a instalação quando não existe. A checagem não roda no
+   carregamento do módulo porque ferramentas estáticas (o Knip, no job
+   `coverage-report`) importam a config para localizar os specs e não instalam
+   o navegador. Assim `cypress run`, `cypress open`, `npm run test:e2e`,
+   `test:e2e:record` e o `npx cypress run` do E2E isolado usam o mesmo navegador
+   e nenhum deles roda testes no Electron sem o binário.
 4. `.github/workflows/e2e.yml` roda `npm run cypress:install-browser` depois do
    `npm ci`, sem cache de navegador.
 
@@ -89,7 +93,9 @@ pinada no repositório.
 ### Negativas e riscos
 
 - Um passo manual (`npm run cypress:install-browser`) é obrigatório antes do
-  primeiro run local; sem ele o Cypress nem carrega a config.
+  primeiro run local; sem ele, o `setupNodeEvents` aborta a execução com a
+  mensagem orientativa (a config continua importável por ferramentas estáticas,
+  que não instalam o navegador).
 - O pin envelhece: a versão precisa ser atualizada de tempos em tempos para
   acompanhar correções de segurança e o suporte do Cypress.
 - O Chrome for Testing não se auto-atualiza — é o comportamento desejado, mas

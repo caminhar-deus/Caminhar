@@ -8,25 +8,20 @@ import {
 
 // O Cypress 16.x deprecia o Electron como navegador de teste. O navegador é
 // fixado no Chrome for Testing instalado por `npm run cypress:install-browser`
-// (ver `scripts/cypress/`). Falhar aqui é proposital: sem o binário o Cypress
-// cairia no Electron (com o aviso de depreciação) ou, em `cypress open`, no
-// primeiro navegador que encontrasse — melhor um erro único e claro do que um
-// resultado silenciosamente diferente entre a máquina local e a CI.
+// (ver `scripts/cypress/`). A checagem não roda no carregamento do módulo: o
+// `cypress.config.js` também é importado por ferramentas estáticas (o Knip o lê
+// para achar os specs), e elas não devem exigir o binário de ~200 MB. O erro
+// orientativo é lançado em `setupNodeEvents`, antes de qualquer navegador
+// abrir — sem isso o Cypress cairia no Electron (com o aviso de depreciação) ou,
+// em `cypress open`, no primeiro navegador que encontrasse.
 const chromeForTesting = resolveChromeForTesting();
-
-if (!chromeForTesting) {
-  throw new Error(
-    `Chrome for Testing ${CHROME_FOR_TESTING_VERSION} não encontrado em ${getChromeForTestingInstallDir()}. ` +
-      'Rode `npm run cypress:install-browser` antes de executar o Cypress.'
-  );
-}
 
 export default defineConfig({
   projectId: 'kddcrf',
 
   // Navegador padrão de `cypress run` e `cypress open`. Caminho absoluto: o
   // Cypress resolve por caminho, sem depender de detecção por nome no PATH.
-  defaultBrowser: chromeForTesting,
+  ...(chromeForTesting ? { defaultBrowser: chromeForTesting } : {}),
 
   // Timeout padrão para comandos (ms)
   defaultCommandTimeout: 10000,
@@ -65,9 +60,18 @@ export default defineConfig({
     // Informa ao Cypress que não há um arquivo de suporte global.
     supportFile: 'cypress/support/e2e.js',
 
-    setupNodeEvents(_on, _config) {
+    setupNodeEvents(_on, config) {
+      if (!chromeForTesting) {
+        throw new Error(
+          `Chrome for Testing ${CHROME_FOR_TESTING_VERSION} não encontrado em ${getChromeForTestingInstallDir()}. ` +
+            'Rode `npm run cypress:install-browser` antes de executar o Cypress.'
+        );
+      }
+
       // Este é o lugar para registrar plugins do Cypress
       // ou tarefas customizadas que rodam no ambiente Node.
+
+      return config;
     },
   },
 });

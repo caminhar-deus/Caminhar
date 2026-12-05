@@ -2091,6 +2091,7 @@
 │       │   ├── clean-orphaned-images.test.js
 │       │   ├── clear-db.test.js
 │       │   ├── clear-musicas.test.js
+│       │   ├── cypress-config.test.js
 │       │   ├── date-format.test.js
 │       │   ├── db
 │       │   │   └── connection.test.js
@@ -2144,4 +2145,4 @@
     ├── reorder.js
     └── resolve-next.js
 
-302 directories, 1843 files
+302 directories, 1844 files
