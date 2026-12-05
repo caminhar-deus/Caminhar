@@ -356,6 +356,192 @@ describe('Integração Mercado Pago — lib/payment/mercadopago.js', () => {
     expect(declined.paymentPayload.status_detail).toBe('insufficient_amount');
   });
 
+  describe('recriação de Order em falha transitória (processing_error)', () => {
+    const transientFailure = {
+      ok: true,
+      json: async () => ({
+        id: 'ORDTST_FAILED_TRANSIENT',
+        status: 'failed',
+        status_detail: 'failed',
+        transactions: {
+          payments: [
+            {
+              id: 'PAY_FAILED_TRANSIENT',
+              status: 'failed',
+              status_detail: 'processing_error',
+              payment_method: { id: 'bolbradesco', type: 'ticket' },
+            },
+          ],
+        },
+      }),
+    };
+
+    const boletoSuccess = {
+      ok: true,
+      json: async () => ({
+        id: 'ORDTST_RETRY_OK',
+        status: 'action_required',
+        status_detail: 'waiting_payment',
+        transactions: {
+          payments: [
+            {
+              id: 'PAY_RETRY_OK',
+              status: 'action_required',
+              status_detail: 'waiting_payment',
+              payment_method: {
+                id: 'bolbradesco',
+                type: 'ticket',
+                ticket_url: 'https://mp.com/boleto-retry',
+                digitable_line: '23793380296060111590410006333305116540000002579',
+              },
+            },
+          ],
+        },
+      }),
+    };
+
+    const pixSuccess = {
+      ok: true,
+      json: async () => ({
+        id: 'ORDTST_PIX_RETRY_OK',
+        status: 'action_required',
+        status_detail: 'waiting_transfer',
+        transactions: {
+          payments: [
+            {
+              id: 'PAY_PIX_RETRY_OK',
+              status: 'action_required',
+              status_detail: 'waiting_transfer',
+              payment_method: { id: 'pix', type: 'bank_transfer', qr_code: 'pix-retry-code' },
+            },
+          ],
+        },
+      }),
+    };
+
+    it('repete a criação do boleto uma vez com nova chave de idempotência e devolve o boleto', async () => {
+      process.env.MP_ACCESS_TOKEN = 'test-token-mp';
+      const mockFetch = jest
+        .fn()
+        .mockResolvedValueOnce(transientFailure)
+        .mockResolvedValueOnce(boletoSuccess);
+      global.fetch = mockFetch;
+
+      const res = await createMercadoPagoPayment({
+        order: sampleOrder,
+        customer: sampleCustomer,
+        paymentMethod: 'ticket',
+      });
+
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+      expect(mockFetch.mock.calls[0][1].headers['X-Idempotency-Key']).toBe('caminhar-order-55');
+      expect(mockFetch.mock.calls[1][1].headers['X-Idempotency-Key']).toBe(
+        'caminhar-order-55-r1'
+      );
+      expect(res.mpPaymentId).toBe('ORDTST_RETRY_OK');
+      expect(res.paymentStatus).toBe('pending');
+      expect(res.paymentPayload.ticket_url).toBe('https://mp.com/boleto-retry');
+      expect(res.paymentPayload.digitable_line).toBe(
+        '23793380296060111590410006333305116540000002579'
+      );
+    });
+
+    it('repete a criação do PIX uma vez quando o gateway responde failed/processing_error', async () => {
+      process.env.MP_ACCESS_TOKEN = 'test-token-mp';
+      const mockFetch = jest
+        .fn()
+        .mockResolvedValueOnce(transientFailure)
+        .mockResolvedValueOnce(pixSuccess);
+      global.fetch = mockFetch;
+
+      const res = await createMercadoPagoPayment({
+        order: sampleOrder,
+        customer: sampleCustomer,
+        paymentMethod: 'pix',
+      });
+
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+      expect(mockFetch.mock.calls[1][1].headers['X-Idempotency-Key']).toBe(
+        'caminhar-order-55-r1'
+      );
+      expect(res.paymentStatus).toBe('pending');
+      expect(res.paymentPayload.qr_code).toBe('pix-retry-code');
+    });
+
+    it('não repete a criação quando o meio é cartão, mesmo com processing_error', async () => {
+      process.env.MP_ACCESS_TOKEN = 'test-token-mp';
+      const mockFetch = jest.fn().mockResolvedValue(transientFailure);
+      global.fetch = mockFetch;
+
+      const res = await createMercadoPagoPayment({
+        order: sampleOrder,
+        customer: sampleCustomer,
+        paymentMethod: 'credit_card',
+        paymentDetails: { token: 'tok_transient', paymentMethodId: 'visa', installments: 1 },
+      });
+
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(res.paymentStatus).toBe('rejected');
+      expect(res.paymentPayload.status_detail).toBe('processing_error');
+    });
+
+    it('devolve rejected com status_detail preservado quando a repetição também falha', async () => {
+      process.env.MP_ACCESS_TOKEN = 'test-token-mp';
+      const mockFetch = jest.fn().mockResolvedValue(transientFailure);
+      global.fetch = mockFetch;
+
+      const res = await createMercadoPagoPayment({
+        order: sampleOrder,
+        customer: sampleCustomer,
+        paymentMethod: 'ticket',
+      });
+
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+      expect(res.paymentStatus).toBe('rejected');
+      expect(res.paymentPayload.status_detail).toBe('processing_error');
+      expect(res.paymentPayload.mp_order_status).toBe('failed');
+    });
+
+    it('não repete quando o gateway responde HTTP 402 (recusa síncrona) com processing_error', async () => {
+      process.env.MP_ACCESS_TOKEN = 'test-token-mp';
+      const mockFetch = jest.fn().mockResolvedValue({
+        ok: false,
+        status: 402,
+        text: async () =>
+          JSON.stringify({
+            errors: [{ code: 'failed', message: 'The following transactions failed' }],
+            data: {
+              id: 'ORDTST_402_TRANSIENT',
+              status: 'failed',
+              status_detail: 'failed',
+              transactions: {
+                payments: [
+                  {
+                    id: 'PAY_402_TRANSIENT',
+                    status: 'failed',
+                    status_detail: 'processing_error',
+                    payment_method: { id: 'bolbradesco', type: 'ticket' },
+                  },
+                ],
+              },
+            },
+          }),
+      });
+      global.fetch = mockFetch;
+
+      const res = await createMercadoPagoPayment({
+        order: sampleOrder,
+        customer: sampleCustomer,
+        paymentMethod: 'ticket',
+      });
+
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(res.mpPaymentId).toBe('ORDTST_402_TRANSIENT');
+      expect(res.paymentStatus).toBe('rejected');
+      expect(res.paymentPayload.status_detail).toBe('processing_error');
+    });
+  });
+
   it('deve tratar erro HTTP retornado pela API oficial do Mercado Pago', async () => {
     process.env.MP_ACCESS_TOKEN = 'test-token-mp';
 

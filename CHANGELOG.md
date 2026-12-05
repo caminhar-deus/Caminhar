@@ -77,6 +77,12 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Corrigido
 
+- **Boleto/PIX cancelado por falha transitória `failed`/`processing_error` do Mercado Pago (05/12/2026, [ADR-0054](docs/adr/0054-mercadopago-transient-processing-error-retry.md), [plano](docs/PLANO_ACAO_MP_BOLETO_PROCESSING_ERROR.md)):**
+  - O Pedido #35 (boleto) recebeu `HTTP 201` com `status: "failed"`/`processing_error` do gateway e foi cancelado com devolução de estoque, exibindo a mensagem de "pagamento recusado". A reprodução controlada do mesmo payload retornou `action_required`/`waiting_payment` com boleto válido, comprovando que a falha foi transitória e não uma recusa do pagador.
+  - [`createMercadoPagoPayment`](lib/payment/mercadopago.js) passou a repetir **uma vez** a criação da Order quando o gateway responde `status: "failed"` + `status_detail: "processing_error"`, apenas para PIX e boleto, com a chave determinística `caminhar-order-<id>-r1` e pausa de `400 ms`; cartão (risco de cobrança dupla) e `HTTP 402` (recusa síncrona) seguem sem retry.
+  - [`getPaymentFeedback`](lib/payment/payment-status-messages.js) diferencia `processing_error` de recusa real: título "Não foi possível processar o pagamento" e descrição informando que nenhum valor foi cobrado e que o estoque foi liberado, sem afirmar recusa do pagador.
+  - **Validação:** `npm run test:ci` exit `0` (`264` suítes / `2.460` testes, `117` skips de banco no runner jsdom; cobertura global `97,29%` Stmts/Lines / `89,18%` Branch / `96,93%` Funcs) e `test:check-console-noise` com `0` ruídos; `lint`, `lint:chars` (`851` arquivos), `knip` e canário `bench-ground-truth` (`16` testes) verdes.
+
 - **Ciclo 3 da auditoria Mercado Pago — `MP-DIAG-12` a `MP-DIAG-18` (05/12/2026, [ADR-0051](docs/adr/0051-mercadopago-cycle-3-webhook-expiration-and-api-validation.md), [docs/melhoria_mercadopago.md](docs/melhoria_mercadopago.md) §3.12):**
   - **Webhook (`MP-DIAG-12`):** `data.id` da query (coberto pelo HMAC v2) volta a ser a única fonte de binding; corpo com `data.id` divergente, query ambígua/repetida, corpo primitivo/array ou `data.id` de tipo inválido responde `400` antes de consultar o gateway. A chave idempotente deixou de aceitar `body.id` não assinado e a rota envia `Cache-Control: no-store, private`.
   - **Produtos internos (`MP-DIAG-13`):** o default `shipping_type = 'free'` passou a existir só na criação; `PUT` parcial preserva `shipping_type`/`shipping_cost`/`stock` ausentes, com teste exato na API e caso em PostgreSQL real.

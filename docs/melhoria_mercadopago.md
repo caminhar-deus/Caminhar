@@ -619,6 +619,33 @@ Qualquer execução futura autorizada dos itens `AC-MP-12` a `AC-MP-18` só deve
 - **`expiration_time`:** deliberadamente **não** enviado no `POST /v1/orders` nesta rodada — contrato não confirmado e risco de `400` por `additionalProperties` (ADR-0040). Registrado como investigação futura no ADR-0052.
 - **Validação:** Jest focado (7 suítes / 130 testes), PostgreSQL real (`14` suítes / `117` testes), gates estáticos e suíte completa/`test:ci` (evidência no fechamento desta execução).
 
+## 3.14. Correção pós-Ciclo 3 — boleto cancelado por falha transitória do gateway (`05/12/2026`)
+
+> Origem: relato do dono sobre o Pedido **#35** (boleto recusado instantaneamente). Plano, revisão e
+> execução: [`PLANO_ACAO_MP_BOLETO_PROCESSING_ERROR.md`](PLANO_ACAO_MP_BOLETO_PROCESSING_ERROR.md).
+> Decisão: [ADR-0054](adr/0054-mercadopago-transient-processing-error-retry.md).
+
+- **Evidência:** `orders` #35 com `payment_method='ticket'`, `payment_status='rejected'`,
+  `order_status='cancelled'`, `stock_restored=true`, criado e atualizado em `20:10:32–33Z` (~1,8 s).
+  `mp_payload` com `status_detail='processing_error'`, `mp_order_status='failed'`,
+  `payment_method_id='bolbradesco'`. `GET /v1/orders/ORDTST01M93XA33457EJDBPRJWX0Q8NP`
+  devolveu `failed`/`processing_error`, e a reprodução controlada do **mesmo** payload devolveu `201`
+  `action_required`/`waiting_payment` com `ticket_url` e linha digitável válidos.
+- **Causa:** `mapMercadoPagoStatus` mapeava `failed` → `rejected` para qualquer `status_detail`, e
+  `attachOrderPaymentInfo` tratava `rejected` como recusa definitiva (cancelamento + devolução de
+  estoque + mensagem "pagamento recusado"). O payload estava correto; o gateway falhou de forma
+  transitória.
+- **Correção:** repetição única da criação da Order em `failed`/`processing_error`, restrita a PIX e
+  boleto, com chave `caminhar-order-<id>-r1` e pausa de `400 ms`; cartão e `HTTP 402` sem retry. A
+  mensagem de `processing_error` passou a ser "Não foi possível processar o pagamento", sem afirmar
+  recusa do pagador.
+- **Validação:** `npm run test:ci` exit `0` (`264` suítes / `2.460` testes; cobertura global `97,29%`
+  Stmts/Lines / `89,18%` Branch / `96,93%` Funcs), `test:check-console-noise` com `0` ruídos, `lint`,
+  `lint:chars`, `knip` e canário `bench-ground-truth` (`16` testes) verdes.
+- **Risco residual:** se o gateway reportar `failed/processing_error` e ainda assim tiver emitido um
+  boleto válido, a repetição cria um segundo boleto; o cliente vê apenas o segundo e não há cobrança
+  dupla (só o boleto exibido é pagável).
+
 ---
 
 # Ciclo 2 — 23/11/2026 (Auditoria Semanal)

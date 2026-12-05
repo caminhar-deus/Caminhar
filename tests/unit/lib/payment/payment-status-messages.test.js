@@ -44,6 +44,34 @@ describe('payment-status-messages — feedback e validação de documento', () =
     expect(fbIssuer.description).toMatch(/operadora do cartão/i);
   });
 
+  it('trata processing_error como falha transitória do gateway, não como recusa do pagador', () => {
+    const fb = getPaymentFeedback({
+      id: 35,
+      payment_status: 'rejected',
+      payment_method: 'ticket',
+      payment_payload: { status_detail: 'processing_error' },
+    });
+
+    expect(fb.tone).toBe('error');
+    expect(fb.title).toMatch(/não foi possível processar o pagamento/i);
+    expect(fb.title).not.toMatch(/recusado/i);
+    expect(fb.description).toMatch(/não conseguiu processar esta tentativa/i);
+    expect(fb.description).toMatch(/nenhum valor foi cobrado/i);
+    expect(fb.description).not.toMatch(/pagamento foi recusado/i);
+  });
+
+  it('mantém a recusa genérica quando o status_detail não é transitório', () => {
+    const fb = getPaymentFeedback({
+      id: 36,
+      payment_status: 'rejected',
+      payment_method: 'ticket',
+      payment_payload: { status_detail: 'failed' },
+    });
+
+    expect(fb.title).toMatch(/pagamento recusado no pedido #36/i);
+    expect(fb.description).toMatch(/pagamento foi recusado e nenhum valor foi cobrado/i);
+  });
+
   it('retorna aviso claro para pagamento em análise e estorno', () => {
     const inProc = getPaymentFeedback({
       id: 12,
