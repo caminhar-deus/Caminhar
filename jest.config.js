@@ -27,6 +27,8 @@ export default {
   collectCoverageFrom: [
     'lib/**/*.js',
     'pages/api/**/*.js',
+    'pages/checkout/[id].js',
+    'pages/minha-conta.js',
     'proxy.js',
     'components/**/*.js',
     'hooks/**/*.js',
@@ -100,6 +102,18 @@ export default {
       functions: 95,
       lines: 90,
       statements: 90
+    },
+    'pages/checkout/[id].js': {
+      branches: 80,
+      functions: 95,
+      lines: 90,
+      statements: 90
+    },
+    'pages/minha-conta.js': {
+      branches: 88,
+      functions: 95,
+      lines: 92,
+      statements: 92
     },
     'components/Admin/': {
       branches: 82,

@@ -274,4 +274,198 @@ describe('Página Minha Conta do Visitante (pages/minha-conta.js)', () => {
     });
     expect(mockReplace).not.toHaveBeenCalled();
   });
+
+  it('executa logout via POST /api/customer/auth e redireciona para / ao clicar em Sair da conta', async () => {
+    fetchMock.mockImplementation(async (url, options = {}) => {
+      const urlStr = String(url);
+      if (urlStr.includes('/api/customer/auth') && options.method === 'POST') {
+        return { ok: true, json: async () => ({ authenticated: false }) };
+      }
+      if (urlStr.includes('/api/customer/auth')) {
+        return {
+          ok: true,
+          json: async () => ({
+            authenticated: true,
+            customer: { id: 10, name: 'Ana Silva', email: 'ana@exemplo.com' },
+          }),
+        };
+      }
+      if (urlStr.includes('/api/customer/orders')) {
+        return { ok: true, json: async () => ({ orders: [] }) };
+      }
+      return { ok: true, json: async () => ({}) };
+    });
+
+    render(<MinhaContaPage />);
+
+    expect(
+      await screen.findByText(/Você ainda não possui compras internas registradas/i)
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Sair da conta/i }));
+
+    await waitFor(() => {
+      expect(mockPush).toHaveBeenCalledWith('/');
+    });
+
+    const logoutCall = fetchMock.mock.calls.find(
+      ([url, opts]) => String(url).includes('/api/customer/auth') && opts?.method === 'POST'
+    );
+    expect(logoutCall).toBeDefined();
+    expect(JSON.parse(logoutCall[1].body)).toEqual({ action: 'logout' });
+  });
+
+  it('exibe alerta ao falhar carregamento de /api/customer/orders (erro HTTP e falha de rede)', async () => {
+    fetchMock.mockImplementation(async (url) => {
+      const urlStr = String(url);
+      if (urlStr.includes('/api/customer/auth')) {
+        return {
+          ok: true,
+          json: async () => ({
+            authenticated: true,
+            customer: { id: 10, name: 'Ana Silva', email: 'ana@exemplo.com' },
+          }),
+        };
+      }
+      if (urlStr.includes('/api/customer/orders')) {
+        return { ok: false, status: 500, json: async () => ({ message: 'Erro interno' }) };
+      }
+      return { ok: true, json: async () => ({}) };
+    });
+
+    render(<MinhaContaPage />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não foi possível carregar o histórico de compras.'
+    );
+
+    fetchMock.mockRejectedValueOnce(new Error('network down'));
+    fireEvent.click(screen.getByRole('button', { name: /Atualizar status/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Sem conexão ao consultar seus pedidos. Tente novamente.'
+      );
+    });
+  });
+
+  it('renderiza QR Code PIX, endereço com e sem complemento, rastreio, tons de alerta e fallbacks de status/método', async () => {
+    const stagingQrUrl = 'https://www.mercadopago.com.br/staging/payments/51/qr';
+
+    fetchMock.mockImplementation(async (url) => {
+      const urlStr = String(url);
+      if (urlStr.includes('/api/customer/auth')) {
+        return {
+          ok: true,
+          json: async () => ({
+            authenticated: true,
+            customer: { id: 10, name: 'Ana Silva', email: 'ana@exemplo.com' },
+          }),
+        };
+      }
+      if (urlStr.includes('/api/customer/orders')) {
+        return {
+          ok: true,
+          json: async () => ({
+            orders: [
+              {
+                id: 51,
+                product_name: 'Imagem Sacra',
+                quantity: 2,
+                formatted_unit_price: 'R$ 50,00',
+                formatted_shipping_cost: 'R$ 15,00',
+                formatted_total_amount: 'R$ 115,00',
+                payment_method: 'pix',
+                payment_status: 'pending',
+                order_status: 'awaiting_payment',
+                tracking_code: 'BR123456789BR',
+                created_at: '2026-12-01T10:00:00Z',
+                delivery_address: {
+                  street: 'Rua das Flores',
+                  number: '10',
+                  complement: 'Apto 202',
+                  neighborhood: 'Centro',
+                  city: 'Curitiba',
+                  state: 'PR',
+                  cep: '80000-000',
+                },
+                payment_payload: {
+                  qr_code: '000201PIX51',
+                  qr_code_base64: 'AAAABBBB',
+                  ticket_url: stagingQrUrl,
+                },
+              },
+              {
+                id: 52,
+                product_name: 'Vela Litúrgica',
+                quantity: 1,
+                formatted_unit_price: 'R$ 30,00',
+                formatted_shipping_cost: 'Grátis',
+                formatted_total_amount: 'R$ 30,00',
+                payment_method: 'credit_card',
+                payment_status: 'rejected',
+                order_status: 'cancelled',
+                created_at: '2026-12-01T11:00:00Z',
+                delivery_address: {
+                  street: 'Av. Brasil',
+                  number: '500',
+                  neighborhood: 'Jardins',
+                  city: 'São Paulo',
+                  state: 'SP',
+                  cep: '01430-000',
+                },
+              },
+              {
+                id: 53,
+                product_name: 'Medalha Milagrosa',
+                quantity: 1,
+                formatted_unit_price: 'R$ 25,00',
+                formatted_shipping_cost: 'Grátis',
+                formatted_total_amount: 'R$ 25,00',
+                payment_method: 'credit_card',
+                payment_status: 'in_process',
+                order_status: 'awaiting_payment',
+                created_at: '2026-12-01T12:00:00Z',
+              },
+              {
+                id: 54,
+                product_name: 'Item Legado',
+                quantity: 1,
+                formatted_unit_price: 'R$ 10,00',
+                formatted_shipping_cost: 'Grátis',
+                formatted_total_amount: 'R$ 10,00',
+                payment_method: 'custom_method',
+                payment_status: 'custom_status',
+                order_status: 'custom_order',
+                created_at: null,
+              },
+            ],
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({}) };
+    });
+
+    render(<MinhaContaPage />);
+
+    expect(await screen.findByText(/Pedido #51/)).toBeInTheDocument();
+
+    const qrImg = screen.getByAltText('QR Code PIX do pedido #51');
+    expect(qrImg).toHaveAttribute('src', 'data:image/png;base64,AAAABBBB');
+    expect(screen.getByText('000201PIX51')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Abrir comprovante\/QR no Mercado Pago/i })).toHaveAttribute(
+      'href',
+      'https://www.mercadopago.com.br/sandbox/payments/51/qr'
+    );
+    expect(screen.getByText(/Rua das Flores, 10 \(Apto 202\) — Centro, Curitiba\/PR — CEP 80000-000/)).toBeInTheDocument();
+    expect(screen.getByText('BR123456789BR')).toBeInTheDocument();
+
+    expect(screen.getByText(/Av\. Brasil, 500 — Jardins, São Paulo\/SP — CEP 01430-000/)).toBeInTheDocument();
+    expect(screen.getByText('Pagamento recusado')).toBeInTheDocument();
+    expect(screen.getByText('Em análise')).toBeInTheDocument();
+
+    expect(screen.getByText('custom_method')).toBeInTheDocument();
+    expect(screen.getByText('custom_status')).toBeInTheDocument();
+    expect(screen.getByText('custom_order')).toBeInTheDocument();
+  });
 });

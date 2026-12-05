@@ -56,3 +56,5 @@ Aplicar as correções dos sete diagnósticos com as seguintes decisões estrutu
 ## Revisão
 
 Reavaliar quando: (a) houver credencial sandbox estável para o E2E PIX completo; (b) os testes de `pages/checkout/[id].js`/`minha-conta.js` permitirem incluí-las em `collectCoverageFrom` sem reprovar os pisos; ou (c) o volume de pedidos justificar filtro de TTL no SQL em vez de cursor.
+
+> **Atualização (05/12/2026):** critério `(b)` atendido na rodada complementar de testes (`tests/unit/pages/checkout.test.js` ampliada para `16` testes e `tests/unit/pages/minha-conta.test.js` para `9` testes), com inclusão de ambas as páginas em `collectCoverageFrom` e `coverageThreshold` no `jest.config.js` e `npm run test:ci` verde (`0` ruído de console). Permanecem para reavaliação futura os critérios `(a)` e `(c)`.

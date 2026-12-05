@@ -307,56 +307,61 @@
 │   │   │       ├── config.js.html
 │   │   │       └── index.html
 │   │   ├── pages
-│   │   │   └── api
-│   │   │       ├── admin
-│   │   │       │   ├── audit.js.html
-│   │   │       │   ├── backups.js.html
-│   │   │       │   ├── cache.js.html
-│   │   │       │   ├── categories.js.html
-│   │   │       │   ├── dicas.js.html
-│   │   │       │   ├── fetch-ml.js.html
-│   │   │       │   ├── fetch-spotify.js.html
-│   │   │       │   ├── fetch-youtube.js.html
-│   │   │       │   ├── index.html
-│   │   │       │   ├── integrity.js.html
-│   │   │       │   ├── internal-products.js.html
-│   │   │       │   ├── musicas.js.html
-│   │   │       │   ├── orders.js.html
-│   │   │       │   ├── posts.js.html
-│   │   │       │   ├── rate-limit.js.html
-│   │   │       │   ├── roles.js.html
-│   │   │       │   ├── stats.js.html
-│   │   │       │   ├── users.js.html
-│   │   │       │   └── videos.js.html
-│   │   │       ├── auth
-│   │   │       │   ├── check.js.html
-│   │   │       │   ├── index.html
-│   │   │       │   ├── login.js.html
-│   │   │       │   ├── logout.js.html
-│   │   │       │   └── refresh.js.html
-│   │   │       ├── checkout.js.html
-│   │   │       ├── cleanup-test-data.js.html
-│   │   │       ├── customer
-│   │   │       │   ├── auth.js.html
-│   │   │       │   ├── index.html
-│   │   │       │   └── orders.js.html
-│   │   │       ├── dicas.js.html
-│   │   │       ├── index.html
-│   │   │       ├── ip-diagnostico.js.html
-│   │   │       ├── musicas.js.html
-│   │   │       ├── placeholder-image.js.html
-│   │   │       ├── posts.js.html
-│   │   │       ├── products.js.html
-│   │   │       ├── settings.js.html
-│   │   │       ├── status.js.html
-│   │   │       ├── upload-image.js.html
-│   │   │       ├── uploads
-│   │   │       │   ├── [...path].js.html
-│   │   │       │   └── index.html
-│   │   │       ├── videos.js.html
-│   │   │       └── webhooks
-│   │   │           ├── index.html
-│   │   │           └── mercadopago.js.html
+│   │   │   ├── api
+│   │   │   │   ├── admin
+│   │   │   │   │   ├── audit.js.html
+│   │   │   │   │   ├── backups.js.html
+│   │   │   │   │   ├── cache.js.html
+│   │   │   │   │   ├── categories.js.html
+│   │   │   │   │   ├── dicas.js.html
+│   │   │   │   │   ├── fetch-ml.js.html
+│   │   │   │   │   ├── fetch-spotify.js.html
+│   │   │   │   │   ├── fetch-youtube.js.html
+│   │   │   │   │   ├── index.html
+│   │   │   │   │   ├── integrity.js.html
+│   │   │   │   │   ├── internal-products.js.html
+│   │   │   │   │   ├── musicas.js.html
+│   │   │   │   │   ├── orders.js.html
+│   │   │   │   │   ├── posts.js.html
+│   │   │   │   │   ├── rate-limit.js.html
+│   │   │   │   │   ├── roles.js.html
+│   │   │   │   │   ├── stats.js.html
+│   │   │   │   │   ├── users.js.html
+│   │   │   │   │   └── videos.js.html
+│   │   │   │   ├── auth
+│   │   │   │   │   ├── check.js.html
+│   │   │   │   │   ├── index.html
+│   │   │   │   │   ├── login.js.html
+│   │   │   │   │   ├── logout.js.html
+│   │   │   │   │   └── refresh.js.html
+│   │   │   │   ├── checkout.js.html
+│   │   │   │   ├── cleanup-test-data.js.html
+│   │   │   │   ├── customer
+│   │   │   │   │   ├── auth.js.html
+│   │   │   │   │   ├── index.html
+│   │   │   │   │   └── orders.js.html
+│   │   │   │   ├── dicas.js.html
+│   │   │   │   ├── index.html
+│   │   │   │   ├── ip-diagnostico.js.html
+│   │   │   │   ├── musicas.js.html
+│   │   │   │   ├── placeholder-image.js.html
+│   │   │   │   ├── posts.js.html
+│   │   │   │   ├── products.js.html
+│   │   │   │   ├── settings.js.html
+│   │   │   │   ├── status.js.html
+│   │   │   │   ├── upload-image.js.html
+│   │   │   │   ├── uploads
+│   │   │   │   │   ├── [...path].js.html
+│   │   │   │   │   └── index.html
+│   │   │   │   ├── videos.js.html
+│   │   │   │   └── webhooks
+│   │   │   │       ├── index.html
+│   │   │   │       └── mercadopago.js.html
+│   │   │   ├── checkout
+│   │   │   │   ├── [id].js.html
+│   │   │   │   └── index.html
+│   │   │   ├── index.html
+│   │   │   └── minha-conta.js.html
 │   │   ├── proxy.js.html
 │   │   └── utils
 │   │       ├── adminSession.js.html
@@ -677,56 +682,61 @@
 │   │   │   │       ├── config.js.html
 │   │   │   │       └── index.html
 │   │   │   ├── pages
-│   │   │   │   └── api
-│   │   │   │       ├── admin
-│   │   │   │       │   ├── audit.js.html
-│   │   │   │       │   ├── backups.js.html
-│   │   │   │       │   ├── cache.js.html
-│   │   │   │       │   ├── categories.js.html
-│   │   │   │       │   ├── dicas.js.html
-│   │   │   │       │   ├── fetch-ml.js.html
-│   │   │   │       │   ├── fetch-spotify.js.html
-│   │   │   │       │   ├── fetch-youtube.js.html
-│   │   │   │       │   ├── index.html
-│   │   │   │       │   ├── integrity.js.html
-│   │   │   │       │   ├── internal-products.js.html
-│   │   │   │       │   ├── musicas.js.html
-│   │   │   │       │   ├── orders.js.html
-│   │   │   │       │   ├── posts.js.html
-│   │   │   │       │   ├── rate-limit.js.html
-│   │   │   │       │   ├── roles.js.html
-│   │   │   │       │   ├── stats.js.html
-│   │   │   │       │   ├── users.js.html
-│   │   │   │       │   └── videos.js.html
-│   │   │   │       ├── auth
-│   │   │   │       │   ├── check.js.html
-│   │   │   │       │   ├── index.html
-│   │   │   │       │   ├── login.js.html
-│   │   │   │       │   ├── logout.js.html
-│   │   │   │       │   └── refresh.js.html
-│   │   │   │       ├── checkout.js.html
-│   │   │   │       ├── cleanup-test-data.js.html
-│   │   │   │       ├── customer
-│   │   │   │       │   ├── auth.js.html
-│   │   │   │       │   ├── index.html
-│   │   │   │       │   └── orders.js.html
-│   │   │   │       ├── dicas.js.html
-│   │   │   │       ├── index.html
-│   │   │   │       ├── ip-diagnostico.js.html
-│   │   │   │       ├── musicas.js.html
-│   │   │   │       ├── placeholder-image.js.html
-│   │   │   │       ├── posts.js.html
-│   │   │   │       ├── products.js.html
-│   │   │   │       ├── settings.js.html
-│   │   │   │       ├── status.js.html
-│   │   │   │       ├── upload-image.js.html
-│   │   │   │       ├── uploads
-│   │   │   │       │   ├── [...path].js.html
-│   │   │   │       │   └── index.html
-│   │   │   │       ├── videos.js.html
-│   │   │   │       └── webhooks
-│   │   │   │           ├── index.html
-│   │   │   │           └── mercadopago.js.html
+│   │   │   │   ├── api
+│   │   │   │   │   ├── admin
+│   │   │   │   │   │   ├── audit.js.html
+│   │   │   │   │   │   ├── backups.js.html
+│   │   │   │   │   │   ├── cache.js.html
+│   │   │   │   │   │   ├── categories.js.html
+│   │   │   │   │   │   ├── dicas.js.html
+│   │   │   │   │   │   ├── fetch-ml.js.html
+│   │   │   │   │   │   ├── fetch-spotify.js.html
+│   │   │   │   │   │   ├── fetch-youtube.js.html
+│   │   │   │   │   │   ├── index.html
+│   │   │   │   │   │   ├── integrity.js.html
+│   │   │   │   │   │   ├── internal-products.js.html
+│   │   │   │   │   │   ├── musicas.js.html
+│   │   │   │   │   │   ├── orders.js.html
+│   │   │   │   │   │   ├── posts.js.html
+│   │   │   │   │   │   ├── rate-limit.js.html
+│   │   │   │   │   │   ├── roles.js.html
+│   │   │   │   │   │   ├── stats.js.html
+│   │   │   │   │   │   ├── users.js.html
+│   │   │   │   │   │   └── videos.js.html
+│   │   │   │   │   ├── auth
+│   │   │   │   │   │   ├── check.js.html
+│   │   │   │   │   │   ├── index.html
+│   │   │   │   │   │   ├── login.js.html
+│   │   │   │   │   │   ├── logout.js.html
+│   │   │   │   │   │   └── refresh.js.html
+│   │   │   │   │   ├── checkout.js.html
+│   │   │   │   │   ├── cleanup-test-data.js.html
+│   │   │   │   │   ├── customer
+│   │   │   │   │   │   ├── auth.js.html
+│   │   │   │   │   │   ├── index.html
+│   │   │   │   │   │   └── orders.js.html
+│   │   │   │   │   ├── dicas.js.html
+│   │   │   │   │   ├── index.html
+│   │   │   │   │   ├── ip-diagnostico.js.html
+│   │   │   │   │   ├── musicas.js.html
+│   │   │   │   │   ├── placeholder-image.js.html
+│   │   │   │   │   ├── posts.js.html
+│   │   │   │   │   ├── products.js.html
+│   │   │   │   │   ├── settings.js.html
+│   │   │   │   │   ├── status.js.html
+│   │   │   │   │   ├── upload-image.js.html
+│   │   │   │   │   ├── uploads
+│   │   │   │   │   │   ├── [...path].js.html
+│   │   │   │   │   │   └── index.html
+│   │   │   │   │   ├── videos.js.html
+│   │   │   │   │   └── webhooks
+│   │   │   │   │       ├── index.html
+│   │   │   │   │       └── mercadopago.js.html
+│   │   │   │   ├── checkout
+│   │   │   │   │   ├── [id].js.html
+│   │   │   │   │   └── index.html
+│   │   │   │   ├── index.html
+│   │   │   │   └── minha-conta.js.html
 │   │   │   ├── proxy.js.html
 │   │   │   └── utils
 │   │   │       ├── adminSession.js.html
@@ -2137,4 +2147,4 @@
     ├── reorder.js
     └── resolve-next.js
 
-302 directories, 1836 files
+304 directories, 1844 files

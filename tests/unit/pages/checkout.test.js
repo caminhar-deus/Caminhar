@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, act } from '@testing-library/react';
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 import '../../mocks/next-setup.js';
 import { useRouter } from 'next/router';
@@ -13,6 +13,89 @@ describe('Página de Checkout do Visitante (pages/checkout/[id].js)', () => {
   const mockReplace = jest.fn();
   const originalMpPublicKey = process.env.NEXT_PUBLIC_MP_PUBLIC_KEY;
   const originalDebitFlag = process.env.NEXT_PUBLIC_MP_ENABLE_DEBIT_CARD;
+  const originalClipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+
+  const defaultCustomer = {
+    id: 10,
+    name: 'Ana Silva',
+    email: 'ana@exemplo.com',
+    default_address: {
+      cep: '01001000',
+      street: 'Praça da Sé',
+      number: '100',
+      neighborhood: 'Sé',
+      city: 'São Paulo',
+      state: 'SP',
+    },
+  };
+
+  const defaultProduct = {
+    id: 5,
+    name: 'Terço de Madeira',
+    price: 49.9,
+    stock: 10,
+    shipping_type: 'free',
+    shipping_cost: 0,
+    formatted_price: 'R$ 49,90',
+  };
+
+  function setupCheckoutFetch({
+    customer = defaultCustomer,
+    product = defaultProduct,
+    checkoutGetResponse = null,
+    onPost = null,
+    onOrderStatus = null,
+  } = {}) {
+    fetchMock.mockImplementation(async (url, options = {}) => {
+      const urlStr = String(url);
+      if (urlStr.includes('/api/customer/auth')) {
+        return {
+          ok: true,
+          json: async () => ({ authenticated: true, customer }),
+        };
+      }
+      if (urlStr.includes('/api/checkout?productId=')) {
+        if (checkoutGetResponse) {
+          return checkoutGetResponse;
+        }
+        return {
+          ok: true,
+          json: async () => ({ product }),
+        };
+      }
+      if (urlStr.endsWith('/api/checkout') && options.method === 'POST' && onPost) {
+        return onPost(JSON.parse(options.body), options);
+      }
+      if (urlStr.includes('/api/customer/orders') && onOrderStatus) {
+        return onOrderStatus(urlStr, options);
+      }
+      return { ok: true, json: async () => ({}) };
+    });
+  }
+
+  function fillCardFields({
+    doc = '19119119100',
+    holder = 'APRO',
+    number = '5031433225206379',
+    expiry = '1130',
+    cvv = '123',
+  } = {}) {
+    fireEvent.change(screen.getByLabelText(/CPF ou CNPJ do titular/i), {
+      target: { value: doc },
+    });
+    fireEvent.change(screen.getByLabelText(/Nome impresso no cartão/i), {
+      target: { value: holder },
+    });
+    fireEvent.change(screen.getByLabelText(/Número do cartão/i), {
+      target: { value: number },
+    });
+    fireEvent.change(screen.getByLabelText(/Validade \(MM\/AA\)/i), {
+      target: { value: expiry },
+    });
+    fireEvent.change(screen.getByLabelText(/CVV/i), {
+      target: { value: cvv },
+    });
+  }
 
   beforeEach(() => {
     fetchMock = mockGlobalFetch();
@@ -33,6 +116,13 @@ describe('Página de Checkout do Visitante (pages/checkout/[id].js)', () => {
     if (originalDebitFlag === undefined) delete process.env.NEXT_PUBLIC_MP_ENABLE_DEBIT_CARD;
     else process.env.NEXT_PUBLIC_MP_ENABLE_DEBIT_CARD = originalDebitFlag;
     delete window.MercadoPago;
+    document.querySelectorAll('script[data-mp-sdk="v2"]').forEach((el) => el.remove());
+    if (originalClipboardDescriptor) {
+      Object.defineProperty(navigator, 'clipboard', originalClipboardDescriptor);
+    } else {
+      delete navigator.clipboard;
+    }
+    jest.useRealTimers();
     fetchMock?.mockRestore();
     consoleErrorSpy?.mockRestore();
   });
@@ -692,5 +782,660 @@ describe('Página de Checkout do Visitante (pages/checkout/[id].js)', () => {
       'Não foi possível verificar sua sessão no momento. Tente novamente em instantes.'
     );
     expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it('exibe alertas de erro ao falhar GET /api/checkout ou ocorrer erro de rede no carregamento inicial', async () => {
+    setupCheckoutFetch({
+      checkoutGetResponse: {
+        ok: false,
+        status: 404,
+        json: async () => ({ message: 'Produto esgotado.' }),
+      },
+    });
+
+    const { unmount } = render(<CheckoutPage />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Produto esgotado.');
+    expect(screen.getByRole('link', { name: /Voltar para a vitrine/i })).toHaveAttribute('href', '/');
+    unmount();
+
+    setupCheckoutFetch({
+      checkoutGetResponse: {
+        ok: false,
+        status: 500,
+        json: async () => {
+          throw new Error('invalid json');
+        },
+      },
+    });
+    const { unmount: unmountFallback } = render(<CheckoutPage />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Produto indisponível para compra direta.'
+    );
+    unmountFallback();
+
+    fetchMock.mockRejectedValueOnce(new Error('network down'));
+    render(<CheckoutPage />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Erro de conexão ao carregar o checkout.'
+    );
+  });
+
+  it('preenche endereço manual com frete fixo, calcula frete variável por quantidade e permite ajustar mínimo do meio de pagamento', async () => {
+    let submittedBody = null;
+    setupCheckoutFetch({
+      customer: { id: 10, name: 'Ana Silva', email: 'ana@exemplo.com' },
+      product: { ...defaultProduct, shipping_type: 'fixed', shipping_cost: 15 },
+      onPost: async (body) => {
+        submittedBody = body;
+        return {
+          ok: true,
+          status: 201,
+          json: async () => ({
+            order: {
+              id: 77,
+              product_name: 'Terço de Madeira',
+              quantity: 1,
+              formatted_total_amount: 'R$ 64,90',
+              payment_method: 'pix',
+              payment_status: 'approved',
+              order_status: 'paid',
+            },
+          }),
+        };
+      },
+    });
+
+    const { unmount } = render(<CheckoutPage />);
+    expect(await screen.findByText('Terço de Madeira')).toBeInTheDocument();
+    expect(screen.getByText('R$ 15,00')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/^CEP$/i), { target: { value: '01310-100' } });
+    fireEvent.change(screen.getByLabelText(/Estado \(UF\)/i), { target: { value: 'sp' } });
+    fireEvent.change(screen.getByLabelText(/Rua \/ Logradouro/i), { target: { value: 'Av. Paulista' } });
+    fireEvent.change(screen.getByLabelText(/^Número$/i), { target: { value: '1500' } });
+    fireEvent.change(screen.getByLabelText(/Complemento/i), { target: { value: 'Sala 4' } });
+    fireEvent.change(screen.getByLabelText(/^Bairro$/i), { target: { value: 'Bela Vista' } });
+    fireEvent.change(screen.getByLabelText(/^Cidade$/i), { target: { value: 'São Paulo' } });
+    fireEvent.change(screen.getByLabelText(/CPF ou CNPJ do titular/i), {
+      target: { value: '19119119100' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+
+    await waitFor(() => {
+      expect(submittedBody).not.toBeNull();
+    });
+    expect(submittedBody.deliveryAddress).toEqual({
+      cep: '01310-100',
+      street: 'Av. Paulista',
+      number: '1500',
+      complement: 'Sala 4',
+      neighborhood: 'Bela Vista',
+      city: 'São Paulo',
+      state: 'SP',
+    });
+    unmount();
+
+    // Frete calculado varia com quantidade e botão de ajuste mínimo eleva quantidade para R$ 0,50
+    setupCheckoutFetch({
+      product: {
+        id: 6,
+        name: 'Selo Católico',
+        price: 0.01,
+        stock: 100,
+        shipping_type: 'calculated',
+        shipping_cost: 0,
+        formatted_price: 'R$ 0,01',
+      },
+    });
+    const { unmount: unmountCalc } = render(<CheckoutPage />);
+    expect(await screen.findByText('Selo Católico')).toBeInTheDocument();
+    expect(screen.getByText(/R\$\s*19,90/)).toBeInTheDocument();
+
+    const qtyInput = screen.getByLabelText(/Quantidade \(Disponível: 100\)/i);
+    fireEvent.change(qtyInput, { target: { value: '2' } });
+    expect(screen.getByText(/R\$\s*24,40/)).toBeInTheDocument();
+    fireEvent.change(qtyInput, { target: { value: '' } });
+    expect(qtyInput).toHaveValue(1);
+    unmountCalc();
+
+    setupCheckoutFetch({
+      product: {
+        id: 7,
+        name: 'Cartão Santo',
+        price: 0.01,
+        stock: 100,
+        shipping_type: 'free',
+        shipping_cost: 0,
+        formatted_price: 'R$ 0,01',
+      },
+    });
+    process.env.NEXT_PUBLIC_MP_ENABLE_DEBIT_CARD = 'true';
+    render(<CheckoutPage />);
+    expect(await screen.findByText('Cartão Santo')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/CPF ou CNPJ do titular/i), {
+      target: { value: '19119119100' },
+    });
+    fireEvent.click(screen.getByRole('radio', { name: /Boleto/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+    expect(
+      screen.getByText(/inferior ao mínimo exigido pelo Mercado Pago para Boleto Bancário/i)
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('radio', { name: /Cartão de débito/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+    expect(
+      screen.getByText(/inferior ao mínimo exigido pelo Mercado Pago para Cartão de Débito/i)
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('radio', { name: /Cartão de crédito/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Ajustar quantidade para 50 un\./i }));
+    expect(screen.getByLabelText(/Quantidade \(Disponível: 100\)/i)).toHaveValue(50);
+  });
+
+  it('valida endereço, CPF/CNPJ, nome, número, validade (MM/AA) e CVV antes de enviar', async () => {
+    setupCheckoutFetch({
+      customer: { id: 10, name: 'Ana Silva', email: 'ana@exemplo.com' },
+    });
+
+    render(<CheckoutPage />);
+    expect(await screen.findByText('Terço de Madeira')).toBeInTheDocument();
+
+    const submitBtn = screen.getByRole('button', { name: 'Confirmar e Pagar' });
+
+    // Endereço incompleto
+    fireEvent.click(submitBtn);
+    expect(screen.getByRole('alert')).toHaveTextContent(/Preencha todos os campos obrigatórios/i);
+
+    fireEvent.change(screen.getByLabelText(/^CEP$/i), { target: { value: '01001000' } });
+    fireEvent.change(screen.getByLabelText(/Estado \(UF\)/i), { target: { value: 'SP' } });
+    fireEvent.change(screen.getByLabelText(/Rua \/ Logradouro/i), { target: { value: 'Praça da Sé' } });
+    fireEvent.change(screen.getByLabelText(/^Número$/i), { target: { value: '100' } });
+    fireEvent.change(screen.getByLabelText(/^Bairro$/i), { target: { value: 'Sé' } });
+    fireEvent.change(screen.getByLabelText(/^Cidade$/i), { target: { value: 'São Paulo' } });
+
+    // CPF inválido
+    fireEvent.change(screen.getByLabelText(/CPF ou CNPJ do titular/i), {
+      target: { value: '12345678900' },
+    });
+    fireEvent.click(submitBtn);
+    expect(screen.getByRole('alert')).toHaveTextContent(/Informe um CPF.*ou CNPJ.*válido/i);
+
+    fireEvent.change(screen.getByLabelText(/CPF ou CNPJ do titular/i), {
+      target: { value: '19119119100' },
+    });
+    fireEvent.click(screen.getByRole('radio', { name: /Cartão de crédito/i }));
+
+    // Nome ausente
+    fireEvent.click(submitBtn);
+    expect(screen.getByRole('alert')).toHaveTextContent(/Informe o nome impresso no cartão/i);
+
+    // Número curto
+    fillCardFields({ holder: 'APRO', number: '4111', expiry: '1130', cvv: '123' });
+    fireEvent.click(submitBtn);
+    expect(screen.getByRole('alert')).toHaveTextContent(/Número do cartão inválido/i);
+
+    // Mês inválido e ano passado
+    fillCardFields({ number: '5031433225206379', expiry: '1330', cvv: '123' });
+    fireEvent.click(submitBtn);
+    expect(screen.getByRole('alert')).toHaveTextContent(/Validade do cartão inválida/i);
+
+    fillCardFields({ number: '5031433225206379', expiry: '0120', cvv: '123' });
+    fireEvent.click(submitBtn);
+    expect(screen.getByRole('alert')).toHaveTextContent(/Validade do cartão inválida/i);
+
+    // Validade com mês anterior do ano atual (determinístico independente da data do host)
+    const yearSpy = jest.spyOn(Date.prototype, 'getFullYear').mockReturnValue(2026);
+    const monthSpy = jest.spyOn(Date.prototype, 'getMonth').mockReturnValue(5);
+    try {
+      fillCardFields({
+        number: '5031433225206379',
+        expiry: '0526',
+        cvv: '123',
+      });
+      fireEvent.click(submitBtn);
+      expect(screen.getByRole('alert')).toHaveTextContent(/Validade do cartão inválida/i);
+    } finally {
+      yearSpy.mockRestore();
+      monthSpy.mockRestore();
+    }
+
+    // CVV curto com validade válida
+    fillCardFields({ number: '5031433225206379', expiry: '1130', cvv: '12' });
+    fireEvent.click(submitBtn);
+    expect(screen.getByRole('alert')).toHaveTextContent(/Código de segurança \(CVV\) inválido/i);
+  });
+
+  it('usa fallback local sem NEXT_PUBLIC_MP_PUBLIC_KEY em crédito (parcelas) e débito', async () => {
+    delete process.env.NEXT_PUBLIC_MP_PUBLIC_KEY;
+    process.env.NEXT_PUBLIC_MP_ENABLE_DEBIT_CARD = 'true';
+
+    const payloads = [];
+    const attemptKeys = [];
+    setupCheckoutFetch({
+      onPost: async (body, options) => {
+        payloads.push(body);
+        attemptKeys.push(options?.headers?.['X-Idempotency-Key']);
+        return {
+          ok: true,
+          status: 201,
+          json: async () => ({
+            order: {
+              id: 80 + payloads.length,
+              product_name: 'Terço de Madeira',
+              quantity: 1,
+              formatted_total_amount: 'R$ 49,90',
+              payment_method: body.paymentMethod,
+              payment_status: 'rejected',
+              order_status: 'cancelled',
+            },
+          }),
+        };
+      },
+    });
+
+    render(<CheckoutPage />);
+    expect(await screen.findByText('Terço de Madeira')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('radio', { name: /Cartão de crédito/i }));
+    fillCardFields();
+    fireEvent.change(screen.getByLabelText(/Parcelas/i), { target: { value: '2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+
+    await waitFor(() => {
+      expect(payloads).toHaveLength(1);
+    });
+    expect(payloads[0].paymentDetails).toMatchObject({
+      paymentMethodId: 'visa',
+      installments: 2,
+      lastFourDigits: '6379',
+    });
+
+    // Clica em tentar outro meio e testa débito sem chave pública
+    fireEvent.click(screen.getByRole('button', { name: /Tentar outro meio de pagamento/i }));
+    fireEvent.click(screen.getByRole('radio', { name: /Cartão de débito/i }));
+    expect(screen.getByLabelText(/Número do cartão/i)).toHaveValue('');
+    expect(screen.getByLabelText(/Validade \(MM\/AA\)/i)).toHaveValue('');
+    expect(screen.getByLabelText(/CVV/i)).toHaveValue('');
+    fillCardFields();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+
+    await waitFor(() => {
+      expect(payloads).toHaveLength(2);
+    });
+    expect(attemptKeys).toHaveLength(2);
+    expect(attemptKeys[0]).not.toBe(attemptKeys[1]);
+    expect(payloads[1].paymentDetails).toMatchObject({
+      paymentMethodId: 'debelo',
+      installments: 1,
+      lastFourDigits: '6379',
+    });
+  });
+
+  it('detecta BIN pré-pago em débito (typeMismatch), trata erros do SDK/API e renova chave após HTTP 4xx', async () => {
+    process.env.NEXT_PUBLIC_MP_PUBLIC_KEY = 'APP_USR-sandbox-test-key-123';
+    process.env.NEXT_PUBLIC_MP_ENABLE_DEBIT_CARD = 'true';
+
+    const mockGetPaymentMethods = jest.fn().mockImplementation(async ({ bin }) => {
+      if (bin === '400000') {
+        return { results: [] };
+      }
+      if (bin === '511111') {
+        return {
+          results: [{ id: 'master', name: 'Mastercard', payment_type_id: 'credit_card', issuer: { id: 24 } }],
+        };
+      }
+      return {
+        results: [{ id: 'elo', name: 'Elo', payment_type_id: 'prepaid_card', issuer: { id: 99 } }],
+      };
+    });
+    const mockCreateCardToken = jest
+      .fn()
+      .mockResolvedValueOnce({})
+      .mockRejectedValueOnce([{ code: '324' }])
+      .mockRejectedValueOnce({ cause: [{ code: '205' }] })
+      .mockRejectedValueOnce(new Error('Erro inesperado no SDK'))
+      .mockRejectedValueOnce('MercadoPago.js - SSL certificate is required');
+
+    window.MercadoPago = jest.fn().mockImplementation(() => ({
+      getPaymentMethods: mockGetPaymentMethods,
+      getInstallments: jest.fn().mockRejectedValue(new Error('installments fail')),
+      createCardToken: mockCreateCardToken,
+    }));
+
+    const postKeys = [];
+    let postAttempt = 0;
+    fetchMock.mockImplementation(async (url, options = {}) => {
+      const urlStr = String(url);
+      if (urlStr.includes('/api/customer/auth')) {
+        return { ok: true, json: async () => ({ authenticated: true, customer: defaultCustomer }) };
+      }
+      if (urlStr.includes('/api/checkout?productId=5')) {
+        return { ok: true, json: async () => ({ product: defaultProduct }) };
+      }
+      if (urlStr.includes('https://api.mercadopago.com/v1/card_tokens')) {
+        return {
+          ok: false,
+          status: 400,
+          json: async () => ({ cause: [{ code: '224' }] }),
+        };
+      }
+      if (urlStr.endsWith('/api/checkout') && options.method === 'POST') {
+        postKeys.push(options.headers['X-Idempotency-Key']);
+        postAttempt += 1;
+        if (postAttempt === 1) {
+          return { ok: false, status: 400, json: async () => ({ message: 'Estoque insuficiente' }) };
+        }
+        if (postAttempt === 2) {
+          return { ok: false, status: 500, json: async () => ({}) };
+        }
+        return {
+          ok: true,
+          status: 201,
+          json: async () => ({
+            order: {
+              id: 88,
+              product_name: 'Terço de Madeira',
+              quantity: 1,
+              formatted_total_amount: 'R$ 49,90',
+              payment_method: 'pix',
+              payment_status: 'in_process',
+              order_status: 'awaiting_payment',
+            },
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({}) };
+    });
+
+    render(<CheckoutPage />);
+    expect(await screen.findByText('Terço de Madeira')).toBeInTheDocument();
+
+    // Débito com BIN pré-pago -> exibe typeMismatch
+    fireEvent.click(screen.getByRole('radio', { name: /Cartão de débito/i }));
+    fillCardFields();
+    expect(
+      await screen.findByText(/este BIN foi identificado como outra modalidade no Mercado Pago/i)
+    ).toBeInTheDocument();
+
+    // Troca para crédito e BIN sem bandeira (400000) -> falha no submit
+    fireEvent.click(screen.getByRole('radio', { name: /Cartão de crédito/i }));
+    fillCardFields({ number: '4000003225206379' });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /Não foi possível identificar a bandeira do cartão/i
+    );
+
+    // Digita BIN válido (511111) e exercita token sem id + erros em sequência do SDK
+    fillCardFields({ number: '5111113225206379' });
+    await waitFor(() => {
+      expect(screen.getByText(/Bandeira identificada:/i)).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /Não foi possível gerar o token seguro do cartão/i
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /CPF ou CNPJ do titular recusado pelo Mercado Pago/i
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Número do cartão inválido/i);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Erro inesperado no SDK/i);
+
+    // Fallback HTTP /v1/card_tokens com cause code 224
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Código de segurança \(CVV\) inválido/i);
+
+    // Testa PIX com 400 (renova chave), 500 (mensagem padrão) e 201 in_process (alertWarning)
+    fireEvent.click(screen.getByRole('radio', { name: /PIX/i }));
+    fireEvent.change(screen.getByLabelText(/CPF ou CNPJ do titular/i), {
+      target: { value: '19119119100' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Estoque insuficiente');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /Não foi possível concluir o pedido/i
+    );
+    expect(postKeys).toHaveLength(2);
+    expect(postKeys[0]).not.toBe(postKeys[1]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+    expect(await screen.findByText('Pedido #88 em análise')).toBeInTheDocument();
+  });
+
+  it('trata falhas ao carregar <script> do SDK Mercado Pago (onerror, onload sem global e script existente)', async () => {
+    process.env.NEXT_PUBLIC_MP_PUBLIC_KEY = 'APP_USR-sdk-loader-test';
+    delete window.MercadoPago;
+
+    setupCheckoutFetch();
+    render(<CheckoutPage />);
+    expect(await screen.findByText('Terço de Madeira')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('radio', { name: /Cartão de crédito/i }));
+    fillCardFields();
+
+    // Aguarda script criado pelo detectBinDetails e dispara onerror para liberar mpSdkLoaderPromise
+    await waitFor(() => {
+      expect(document.querySelector('script[data-mp-sdk="v2"]')).not.toBeNull();
+    });
+    const initialScript = document.querySelector('script[data-mp-sdk="v2"]');
+    await act(async () => {
+      initialScript.onerror();
+    });
+    initialScript.remove();
+
+    // 1) onerror no submit
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+    await waitFor(() => {
+      expect(document.querySelector('script[data-mp-sdk="v2"]')).not.toBeNull();
+    });
+    document.querySelector('script[data-mp-sdk="v2"]').onerror();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não foi possível carregar o SDK do Mercado Pago.'
+    );
+    document.querySelector('script[data-mp-sdk="v2"]').remove();
+
+    // 2) onload sem window.MercadoPago no submit
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+    await waitFor(() => {
+      expect(document.querySelector('script[data-mp-sdk="v2"]')).not.toBeNull();
+    });
+    document.querySelector('script[data-mp-sdk="v2"]').onload();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'SDK do Mercado Pago não inicializou corretamente.'
+    );
+    document.querySelector('script[data-mp-sdk="v2"]').remove();
+
+    // 3) script já presente no DOM que dispara error
+    const preExistingScript = document.createElement('script');
+    preExistingScript.dataset.mpSdk = 'v2';
+    document.head.appendChild(preExistingScript);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+    preExistingScript.dispatchEvent(new Event('error'));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Falha ao carregar o SDK do Mercado Pago.'
+    );
+  });
+
+  it('copia código PIX/linha digitável do boleto, trata erros de verifyOrderStatus e executa polling automático de 5s', async () => {
+    const writeTextMock = jest
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('clipboard blocked'))
+      .mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: writeTextMock },
+    });
+
+    let verifyCallCount = 0;
+    let currentOrderMethod = 'pix';
+    setupCheckoutFetch({
+      onPost: async () => {
+        if (currentOrderMethod === 'ticket') {
+          return {
+            ok: true,
+            status: 201,
+            json: async () => ({
+              order: {
+                id: 91,
+                product_name: 'Terço de Madeira',
+                quantity: 1,
+                formatted_total_amount: 'R$ 49,90',
+                payment_method: 'ticket',
+                payment_status: 'pending',
+                order_status: 'awaiting_payment',
+                payment_payload: {
+                  digitable_line: '23793380296060108770',
+                  ticket_url: 'https://www.mercadopago.com.br/staging/payments/91/ticket',
+                },
+              },
+            }),
+          };
+        }
+        return {
+          ok: true,
+          status: 201,
+          json: async () => ({
+            order: {
+              id: 90,
+              product_name: 'Terço de Madeira',
+              quantity: 1,
+              formatted_total_amount: 'R$ 49,90',
+              payment_method: 'pix',
+              payment_status: 'pending',
+              order_status: 'awaiting_payment',
+              payment_payload: {
+                qr_code: '000201PIX90',
+                qr_code_base64: 'AAAABBBB',
+                ticket_url: 'https://www.mercadopago.com.br/staging/payments/90/qr',
+              },
+            },
+          }),
+        };
+      },
+      onOrderStatus: async () => {
+        verifyCallCount += 1;
+        if (verifyCallCount === 1) {
+          return {
+            ok: true,
+            json: async () => ({
+              order: {
+                id: 90,
+                product_name: 'Terço de Madeira',
+                quantity: 1,
+                formatted_total_amount: 'R$ 49,90',
+                payment_method: 'pix',
+                payment_status: 'pending',
+                order_status: 'awaiting_payment',
+                payment_payload: { qr_code: '000201PIX90' },
+              },
+            }),
+          };
+        }
+        if (verifyCallCount === 2) {
+          return { ok: false, status: 500, json: async () => ({}) };
+        }
+        if (verifyCallCount === 3) {
+          throw new Error('network error');
+        }
+        return {
+          ok: true,
+          json: async () => ({
+            order: {
+              id: 90,
+              product_name: 'Terço de Madeira',
+              quantity: 1,
+              formatted_total_amount: 'R$ 49,90',
+              payment_method: 'pix',
+              payment_status: 'approved',
+              order_status: 'paid',
+            },
+          }),
+        };
+      },
+    });
+
+    jest.useFakeTimers({ advanceTimers: true });
+
+    const { unmount } = render(<CheckoutPage />);
+    expect(await screen.findByText('Terço de Madeira')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/CPF ou CNPJ do titular/i), {
+      target: { value: '19119119100' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+
+    expect(await screen.findByRole('button', { name: /Copiar código PIX/i })).toBeInTheDocument();
+    expect(screen.getByAltText('QR Code PIX para pagamento do pedido')).toHaveAttribute(
+      'src',
+      'data:image/png;base64,AAAABBBB'
+    );
+    expect(
+      screen.getByRole('link', { name: /Abrir comprovante\/QR no Mercado Pago/i })
+    ).toHaveAttribute('href', 'https://www.mercadopago.com.br/sandbox/payments/90/qr');
+
+    // Cópia PIX com timeout de feedback
+    fireEvent.click(screen.getByRole('button', { name: /Copiar código PIX/i }));
+    expect(await screen.findByText('Código PIX copiado!')).toBeInTheDocument();
+    await jest.advanceTimersByTimeAsync(2500);
+    expect(screen.getByText('Copiar código PIX')).toBeInTheDocument();
+
+    // Segunda cópia simula falha no clipboard sem erro não tratado
+    fireEvent.click(screen.getByRole('button', { name: /Copiar código PIX/i }));
+    await waitFor(() => {
+      expect(writeTextMock).toHaveBeenCalledTimes(2);
+    });
+
+    // verifyOrderStatus: (1) ainda pending, (2) erro HTTP, (3) erro rede
+    const verifyBtn = screen.getByRole('button', { name: /Verificar pagamento agora/i });
+    fireEvent.click(verifyBtn);
+    expect(
+      await screen.findByText(/Pagamento ainda pendente de confirmação no Mercado Pago/i)
+    ).toBeInTheDocument();
+
+    fireEvent.click(verifyBtn);
+    expect(
+      await screen.findByText(/Não foi possível consultar o status agora/i)
+    ).toBeInTheDocument();
+
+    fireEvent.click(verifyBtn);
+    expect(
+      await screen.findByText(/Falha de conexão ao verificar pagamento/i)
+    ).toBeInTheDocument();
+
+    // (4) Polling automático após 5000ms aprova o pedido silenciosamente (sem &force=1)
+    await jest.advanceTimersByTimeAsync(5000);
+    expect(await screen.findByText('Pedido #90 confirmado e pago!')).toBeInTheDocument();
+    const silentPollCall = fetchMock.mock.calls.find(
+      ([url]) => String(url) === '/api/customer/orders?orderId=90'
+    );
+    expect(silentPollCall).toBeDefined();
+    unmount();
+
+    // Boleto com botão de copiar linha digitável
+    currentOrderMethod = 'ticket';
+    render(<CheckoutPage />);
+    expect(await screen.findByText('Terço de Madeira')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: /Boleto/i }));
+    fireEvent.change(screen.getByLabelText(/CPF ou CNPJ/i), {
+      target: { value: '19119119100' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+
+    expect(await screen.findByRole('button', { name: /Copiar linha digitável/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Copiar linha digitável/i }));
+    expect(await screen.findByText('Linha copiada!')).toBeInTheDocument();
+    await jest.advanceTimersByTimeAsync(2500);
+    expect(screen.getByText('Copiar linha digitável')).toBeInTheDocument();
   });
 });
