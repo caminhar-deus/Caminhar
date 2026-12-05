@@ -224,6 +224,35 @@ describe('API Admin - Produtos Internos (/api/admin/internal-products)', () => {
       expect(res._getStatusCode()).toBe(400);
     });
 
+    it('aplica shipping_type "free" por padrão somente na criação', async () => {
+      createProduct.mockResolvedValueOnce({
+        id: 18,
+        name: 'Terço Sem Frete Definido',
+        price: 20,
+        image_url: 'https://exemplo.com/terco.jpg',
+        stock: 1,
+        shipping_type: 'free',
+        shipping_cost: 0,
+        modality: 'internal',
+      });
+
+      const { req, res } = createMocks({
+        method: 'POST',
+        body: {
+          name: 'Terço Sem Frete Definido',
+          price: 20,
+          image_url: 'https://exemplo.com/terco.jpg',
+        },
+      });
+
+      await handler(req, res);
+
+      expect(res._getStatusCode()).toBe(201);
+      expect(createProduct).toHaveBeenCalledWith(
+        expect.objectContaining({ shipping_type: 'free', modality: 'internal' })
+      );
+    });
+
     it('deve normalizar stock negativo/vazio e shipping_cost vazio para zero ao criar', async () => {
       createProduct.mockResolvedValueOnce({
         id: 16,
@@ -324,11 +353,31 @@ describe('API Admin - Produtos Internos (/api/admin/internal-products)', () => {
       expect(data.name).toBe('Vela Sagrada Família Atualizada');
       expect(updateProduct).toHaveBeenCalledWith(
         15,
-        expect.objectContaining({
-          name: 'Vela Sagrada Família Atualizada',
-        }),
+        { name: 'Vela Sagrada Família Atualizada', price: 30 },
         { expectedModality: 'internal' },
       );
+    });
+
+    it('preserva frete e estoque em PUT parcial (sem injetar shipping_type, stock ou shipping_cost)', async () => {
+      updateProduct.mockResolvedValue({ id: 15, modality: 'internal' });
+
+      const toggle = createMocks({
+        method: 'PUT',
+        body: { id: 15, published: true },
+      });
+      await handler(toggle.req, toggle.res);
+
+      expect(toggle.res._getStatusCode()).toBe(200);
+      expect(updateProduct).toHaveBeenLastCalledWith(15, { published: true }, { expectedModality: 'internal' });
+
+      const rename = createMocks({
+        method: 'PUT',
+        body: { id: 15, name: 'Novo nome' },
+      });
+      await handler(rename.req, rename.res);
+
+      expect(rename.res._getStatusCode()).toBe(200);
+      expect(updateProduct).toHaveBeenLastCalledWith(15, { name: 'Novo nome' }, { expectedModality: 'internal' });
     });
 
     it('deve reordenar itens com filtro estrito de modality internal quando action for reorder', async () => {
@@ -424,6 +473,7 @@ describe('API Admin - Produtos Internos (/api/admin/internal-products)', () => {
 
       await handler(req, res);
       expect(res._getStatusCode()).toBe(400);
+      expect(updateProduct).toHaveBeenCalledWith(15, {}, { expectedModality: 'internal' });
     });
 
     it('deve retornar 500 se updateProduct falhar com erro inesperado no PUT', async () => {

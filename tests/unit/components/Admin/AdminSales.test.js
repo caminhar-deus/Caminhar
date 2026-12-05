@@ -935,7 +935,49 @@ describe('Componente Front-End - AdminSales', () => {
     expect(screen.getByText('accredited')).toBeInTheDocument();
     expect(screen.getByText(/Pré-pago — Elo \(elo \/ prepaid_card\)/)).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent(/estorno manual necessário/i);
+    expect(screen.getByRole('alert')).toHaveTextContent(/aprovado tardiamente/i);
     expect(screen.getByLabelText('Situação Logística do Pedido')).toBeDisabled();
+  });
+
+  it('diferencia cancelamento administrativo e sinaliza atenção logística no modal', async () => {
+    global.fetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        data: [
+          {
+            id: 78,
+            customer_name: 'Ana Administrativa',
+            customer_email: 'ana@exemplo.com',
+            product_name: 'Terço em Separação',
+            quantity: 1,
+            formatted_total_amount: 'R$ 70,00',
+            formatted_shipping_cost: 'R$ 0,00',
+            mp_payment_id: 'ORD_78',
+            payment_method: 'pix',
+            payment_status: 'refunded',
+            order_status: 'preparing',
+            tracking_code: '',
+            created_at: '2026-11-26T00:00:00Z',
+            payment_payload: {
+              needs_manual_refund: true,
+              manual_refund_reason: 'admin_cancelled_without_api_refund',
+              logistics_attention_required: true,
+            },
+          },
+        ],
+        pagination: { totalPages: 1, total: 1 },
+      }),
+    });
+
+    render(<AdminSales />);
+    await waitFor(() => {
+      expect(screen.getByText('Ana Administrativa')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Gerenciar' }));
+    expect(screen.getByText(/cancelado neste painel sem acionar o estorno automático/i)).toBeInTheDocument();
+    expect(screen.getByText(/Atenção logística/i)).toBeInTheDocument();
+    expect(screen.queryByText(/aprovado tardiamente/i)).not.toBeInTheDocument();
   });
 
   it('permite solicitar estorno explícito via Orders API no modal e aciona Expirar vencidos no cabeçalho', async () => {

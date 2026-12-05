@@ -797,7 +797,8 @@ describe('Integração Mercado Pago — lib/payment/mercadopago.js', () => {
         createMercadoPagoPayment({ order: sampleOrder, customer: sampleCustomer, paymentMethod: 'pix' })
       ).rejects.toMatchObject({
         statusCode: 401,
-        userMessage: expect.stringMatching(/autenticação nas credenciais/i),
+        userMessage: expect.stringMatching(/temporariamente indisponível/i),
+        adminMessage: expect.stringMatching(/autenticação nas credenciais/i),
       });
 
       // Erro HTTP 500

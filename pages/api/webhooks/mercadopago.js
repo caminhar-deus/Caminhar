@@ -9,7 +9,18 @@ import {
 } from '../../../lib/payment/mercadopago.js';
 import { logger } from '../../../lib/infra/logger.js';
 
+function readSingleQueryValue(value) {
+  if (value === undefined) return { value: '', isInvalid: false };
+  if (Array.isArray(value)) return { value: '', isInvalid: true };
+  if (typeof value !== 'string' && typeof value !== 'number') {
+    return { value: '', isInvalid: true };
+  }
+  return { value: String(value).trim(), isInvalid: false };
+}
+
 export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store, private');
+
   if (req.method !== 'POST') {
     res.setHeader('Allow', ['POST']);
     return res.status(405).json({ error: 'Method Not Allowed', message: 'Método não permitido' });
@@ -25,9 +36,45 @@ export default async function handler(req, res) {
       });
     }
 
-    const body = req.body || {};
-    const signatureDataId = req.query?.['data.id'] || body?.data?.id || req.query?.id || '';
-    const dataId = body?.data?.id || req.query?.['data.id'] || req.query?.id || '';
+    const rawBody = req.body === undefined || req.body === null ? {} : req.body;
+    if (typeof rawBody !== 'object' || Array.isArray(rawBody)) {
+      return res.status(400).json({ error: 'Bad Request', message: 'Corpo da notificação inválido' });
+    }
+    const body = rawBody;
+
+    const queryDataId = readSingleQueryValue(req.query?.['data.id']);
+    const queryLegacyId = readSingleQueryValue(req.query?.id);
+    if (queryDataId.isInvalid || queryLegacyId.isInvalid) {
+      return res.status(400).json({ error: 'Bad Request', message: 'Identificador de notificação inválido' });
+    }
+
+    const rawBodyDataId = body?.data?.id;
+    if (Array.isArray(rawBodyDataId)) {
+      return res.status(400).json({ error: 'Bad Request', message: 'Identificador de notificação inválido' });
+    }
+    if (
+      rawBodyDataId !== undefined &&
+      rawBodyDataId !== null &&
+      typeof rawBodyDataId !== 'string' &&
+      typeof rawBodyDataId !== 'number'
+    ) {
+      return res.status(400).json({ error: 'Bad Request', message: 'Identificador de notificação inválido' });
+    }
+    const bodyDataId =
+      rawBodyDataId === undefined || rawBodyDataId === null ? '' : String(rawBodyDataId).trim();
+
+    // A assinatura HMAC v2 cobre apenas `data.id` (query). Se o mesmo identificador
+    // vier também no corpo com valor divergente, a requisição é rejeitada antes de
+    // qualquer consulta/gravação para impedir *binding bypass*.
+    const queryIds = [queryDataId.value, queryLegacyId.value].filter(Boolean);
+    if (new Set(queryIds).size > 1) {
+      return res.status(400).json({ error: 'Bad Request', message: 'Identificador de notificação ambíguo' });
+    }
+    const signedDataId = queryIds[0] || bodyDataId;
+    if (queryIds[0] && bodyDataId && queryIds[0] !== bodyDataId) {
+      return res.status(400).json({ error: 'Bad Request', message: 'Identificador de notificação divergente' });
+    }
+    const dataId = signedDataId;
     const eventType = body?.type || body?.action || 'payment';
 
     const signatureHeader = req.headers?.['x-signature'] || '';
@@ -36,7 +83,7 @@ export default async function handler(req, res) {
     const isSignatureValid = verifyMercadoPagoWebhookSignature({
       signatureHeader,
       requestIdHeader,
-      dataId: String(signatureDataId),
+      dataId: String(signedDataId),
     });
 
     if (!isSignatureValid) {
@@ -114,7 +161,9 @@ export default async function handler(req, res) {
       resolvedTxId = bodyTxId;
     }
 
-    const eventId = body?.id || `${eventType}_${action || 'evt'}_${dataId}_${paymentStatus}`;
+    // Chave idempotente composta apenas de dados autenticados/determinísticos:
+    // `body.id` não faz parte do manifesto HMAC v2 e não pode conduzir deduplicação.
+    const eventId = `${eventType}_${action || 'evt'}_${dataId}_${paymentStatus}`;
 
     const result = await processMercadoPagoWebhookEvent({
       eventId: String(eventId),

@@ -790,8 +790,17 @@ export default function AdminSales({ readOnly = false, initialSubTab = 'orders' 
                   )}
                   {selectedOrder.payment_payload?.needs_manual_refund && (
                     <div className={salesStyles.modalWarningBox} role="alert">
-                      <strong>Atenção: estorno manual necessário.</strong> O pagamento foi aprovado tardiamente no
-                      Mercado Pago após o cancelamento deste pedido e sem estoque disponível para re-reserva.
+                      <strong>Atenção: estorno manual necessário.</strong>{' '}
+                      {selectedOrder.payment_payload?.manual_refund_reason ===
+                      'admin_cancelled_without_api_refund'
+                        ? 'O pedido foi cancelado neste painel sem acionar o estorno automático na API do Mercado Pago. Solicite o estorno no painel do Mercado Pago (ou use a opção de estorno abaixo enquanto o pagamento constar como aprovado).'
+                        : 'O pagamento foi aprovado tardiamente no Mercado Pago após o cancelamento deste pedido e sem estoque disponível para re-reserva.'}
+                    </div>
+                  )}
+                  {selectedOrder.payment_payload?.logistics_attention_required && (
+                    <div className={salesStyles.modalWarningBox} role="alert">
+                      <strong>Atenção logística: estorno ou contestação após a aprovação.</strong> Segure o
+                      envio deste pedido e confirme a devolução antes de despachar.
                     </div>
                   )}
                 </div>

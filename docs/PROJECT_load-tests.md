@@ -1270,13 +1270,17 @@ Adicionado em `26/11/2026` ([ADR-0044](adr/0044-mercadopago-hardening-webhook-id
 - **Cenário 1:** `GET /api/checkout?productId=abc` — espera validação `400` ou rate limit `429` (incrementa `mp_checkout_rate_limit_hits`)
 - **Cenário 2:** `POST /api/checkout` sem sessão de visitante — espera bloqueio `401`
 - **Cenário 3:** `POST /api/webhooks/mercadopago` com assinatura `x-signature` falsa — espera rejeição `401`/`400` ou rate limit `429` (incrementa `mp_webhook_rate_limit_hits`)
-- **Thresholds inline (`options`):** `http_req_duration: ['p(95)<2000']`, `checks: ['rate>0.95']`, `mp_security_errors_500: ['rate==0']`
+- **Cenário 4:** `POST /api/webhooks/mercadopago?data.id=123456` com corpo `data: { id: '654321' }` — espera rejeição estrutural `400` por divergência entre query e corpo (ou `429`)
+- **Cenário 5:** `GET /api/customer/orders` sem sessão — espera `401` (ou `429`)
+- **Thresholds inline (`options`):** `http_req_duration: ['p(95)<2000']`, `checks: ['rate>0.95']`, `mp_security_errors_500: ['rate==0']`; com `EXPECT_RATE_LIMIT=1`, soma-se `count>0` para `mp_checkout_rate_limit_hits` e `mp_webhook_rate_limit_hits`
 - `handleSummary()` — Emite resumo no log e gera relatório JSON `mercadopago_security_test` via `generateReport()`
 
 **Endpoints chamados:**
 - `GET /api/checkout?productId=abc`
 - `POST /api/checkout`
 - `POST /api/webhooks/mercadopago`
+- `POST /api/webhooks/mercadopago?data.id=123456` (mismatch query × corpo)
+- `GET /api/customer/orders` (anônimo)
 
 ---
 
@@ -2045,6 +2049,6 @@ Na auditoria semanal de `02/12/2026` e revalidação online de `03/12/2026` (`do
 
 ---
 
-> **Data da análise:** 23/09/2026 (análise anterior: 01/08/2026; **última atualização pontual:** 03/12/2026 — telemetria de gatilho/atraso `buildScheduleMeta` em `scripts/summarize-k6-reports.js` e endurecimento do monitor `evaluateScheduledWorkflowCadence` em `check-github-actions.js`; atualização anterior em 28/11/2026 com `security/mercadopago-security-test.js`, `ADR-0044`)
+> **Data da análise:** 23/09/2026 (análise anterior: 01/08/2026; **última atualização pontual:** 05/12/2026 — `security/mercadopago-security-test.js` ganhou os cenários de mismatch `data.id` query × corpo (`400`) e `GET /api/customer/orders` anônimo (`401`), com thresholds de rate limit condicionados a `EXPECT_RATE_LIMIT=1` (`ADR-0051`). Atualização anterior: 03/12/2026 — telemetria de gatilho/atraso `buildScheduleMeta` em `scripts/summarize-k6-reports.js` e endurecimento do monitor `evaluateScheduledWorkflowCadence` em `check-github-actions.js`; atualização anterior em 28/11/2026 com `security/mercadopago-security-test.js`, `ADR-0044`)
 > **Total de scripts analisados:** **38 arquivos** na pasta `load-tests/` (**31 scripts k6** + **7 helpers**) + 13 arquivos relacionados fora da pasta
 > **Processo:** cada arquivo foi analisado individualmente e validado por releitura (análise → atualização → releitura → validação), conforme processo obrigatório de auditoria

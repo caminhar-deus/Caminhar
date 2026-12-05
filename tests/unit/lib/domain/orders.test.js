@@ -6,6 +6,7 @@ jest.mock('../../../../lib/infra/db.js', () => ({
 }));
 
 import { query } from '../../../../lib/infra/db.js';
+import { logger } from '../../../../lib/infra/logger.js';
 import {
   calculateShippingCost,
   createInternalOrder,
@@ -1285,6 +1286,144 @@ describe('Domínio de Pedidos Internos — lib/domain/orders.js', () => {
         [1, 10],
         expect.any(Object)
       );
+    });
+
+    it('expireAbandonedOrders preserva in_process/authorized e status terminais reais, e pagina além do LIMIT sem starvation', async () => {
+      const now = new Date('2026-11-26T20:00:00Z');
+      const base = {
+        product_id: 10,
+        quantity: 1,
+        order_status: 'awaiting_payment',
+        stock_restored: false,
+        mp_payload: null,
+      };
+
+      // 1) in_process: mantém pendente, não cancela nem devolve estoque
+      const inProcessOrder = {
+        ...base,
+        id: 201,
+        payment_method: 'pix',
+        payment_status: 'pending',
+        mp_payment_id: 'ORD_IN_PROCESS',
+        created_at: '2026-11-24T10:00:00Z',
+      };
+      query
+        .mockResolvedValueOnce({ rows: [inProcessOrder] })
+        .mockResolvedValueOnce({ rows: [inProcessOrder] })
+        .mockResolvedValueOnce({
+          rows: [{ ...inProcessOrder, payment_status: 'in_process', order_status: 'awaiting_payment' }],
+        });
+
+      const kept = await expireAbandonedOrders({
+        now,
+        reconcilePayment: async () => ({ paymentStatus: 'in_process', statusDetail: 'pending_review' }),
+      });
+
+      expect(kept).toMatchObject({ keptPendingCount: 1, expiredCount: 0, reconciledTerminalCount: 0 });
+      expect(query).not.toHaveBeenCalledWith(
+        expect.stringContaining('SET stock = stock + $1'),
+        expect.anything(),
+        expect.anything()
+      );
+
+      query.mockReset();
+
+      // 2) refunded retornado pelo gateway: preserva status real (não vira 'cancelled' genérico)
+      const refundedOrder = { ...inProcessOrder, id: 202, mp_payment_id: 'ORD_REFUNDED' };
+      query
+        .mockResolvedValueOnce({ rows: [refundedOrder] })
+        .mockResolvedValueOnce({ rows: [refundedOrder] })
+        .mockResolvedValueOnce({ rows: [] }) // restaura estoque
+        .mockResolvedValueOnce({
+          rows: [{ ...refundedOrder, payment_status: 'refunded', order_status: 'cancelled', stock_restored: true }],
+        });
+
+      const refunded = await expireAbandonedOrders({
+        now,
+        reconcilePayment: async () => ({ paymentStatus: 'refunded', statusDetail: 'refunded_by_admin' }),
+      });
+
+      expect(refunded).toMatchObject({ reconciledTerminalCount: 1, expiredCount: 0 });
+
+      query.mockReset();
+
+      // 3) Boleto ainda válido no primeiro lote não esconde PIX vencido no lote seguinte
+      const validTicket = {
+        ...base,
+        id: 203,
+        payment_method: 'ticket',
+        payment_status: 'pending',
+        mp_payment_id: null,
+        created_at: '2026-11-25T18:00:00Z', // 26h: dentro das 120h do boleto
+      };
+      const expiredPix = {
+        ...base,
+        id: 204,
+        payment_method: 'pix',
+        payment_status: 'pending',
+        mp_payment_id: null,
+        created_at: '2026-11-25T10:00:00Z', // 34h: vencido para PIX
+      };
+      query
+        .mockResolvedValueOnce({ rows: [validTicket] })
+        .mockResolvedValueOnce({ rows: [expiredPix] })
+        .mockResolvedValueOnce({ rows: [expiredPix] }) // FOR UPDATE
+        .mockResolvedValueOnce({ rows: [] }) // restore stock
+        .mockResolvedValueOnce({ rows: [] }); // update order
+
+      const paginated = await expireAbandonedOrders({ now, limit: 1 });
+
+      expect(paginated).toMatchObject({ checkedCount: 2, expiredOrderIds: [204] });
+      expect(query).toHaveBeenCalledWith(
+        expect.stringContaining('(created_at, id) > ($2::timestamptz, $3::int)'),
+        expect.arrayContaining([1, validTicket.created_at, validTicket.id])
+      );
+
+      query.mockReset();
+
+      // 4) Consulta sem status retorna erro de diagnóstico e não expira
+      query.mockResolvedValueOnce({ rows: [{ ...inProcessOrder, id: 205 }] });
+      const noStatus = await expireAbandonedOrders({
+        now,
+        reconcilePayment: async () => ({}),
+      });
+      expect(noStatus).toMatchObject({ errorCount: 1, expiredCount: 0 });
+      expect(noStatus.errors[0]).toMatchObject({ orderId: 205 });
+    });
+
+    it('sinaliza atenção logística quando estorno/contestação chega com pedido já em separação', async () => {
+      const warnSpy = jest.spyOn(logger, 'warn').mockImplementation(() => {});
+      try {
+        const current = {
+          id: 301,
+          product_id: 10,
+          quantity: 1,
+          payment_status: 'approved',
+          order_status: 'preparing',
+          stock_restored: false,
+          mp_payload: null,
+        };
+        query
+          .mockResolvedValueOnce({ rows: [current] })
+          .mockResolvedValueOnce({
+            rows: [{ ...current, payment_status: 'refunded', mp_payload: '{}' }],
+          });
+
+        const updated = await syncOrderPaymentStatus(301, {
+          paymentStatus: 'refunded',
+        });
+
+        expect(updated.payment_status).toBe('refunded');
+        const updateCall = query.mock.calls.find(([sql]) => String(sql).includes('UPDATE orders'));
+        expect(updateCall).toBeDefined();
+        expect(updateCall[1][3]).toContain('"logistics_attention_required":true');
+        expect(warnSpy).toHaveBeenCalledWith(
+          'Orders',
+          expect.stringContaining('segure o envio')
+        );
+      } finally {
+        warnSpy.mockRestore();
+      }
     });
 
     it('cobre branches de mpPreferenceId, pedido inexistente/tardio sem estoque devolvido, webhook duplicado sem mpPaymentId e corrida FOR UPDATE', async () => {

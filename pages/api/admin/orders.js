@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { createAdminHandler } from '../../../lib/api/adminCrudHandler.js';
 import { paginate } from '../../../lib/api/pagination.js';
-import { INVALID_PAGINATION_MESSAGE } from '../../../lib/api/helpers.js';
+import { INVALID_PAGINATION_MESSAGE, INVALID_PARAMS_MESSAGE, parsePositiveInt } from '../../../lib/api/helpers.js';
 import { checkRateLimit, invalidateCache } from '../../../lib/cache/cache.js';
 import { logActivity } from '../../../lib/domain/audit.js';
 import {
@@ -29,8 +29,24 @@ const ORDER_STATUS_VALUES = [
   'cancelled',
 ];
 
+const PAYMENT_STATUS_VALUES = [
+  'pending',
+  'in_process',
+  'authorized',
+  'approved',
+  'rejected',
+  'cancelled',
+  'refunded',
+  'charged_back',
+];
+
+const PAYMENT_METHOD_VALUES = ['pix', 'debit_card', 'credit_card', 'ticket', 'bolbradesco'];
+
 const updateOrderSchema = z.object({
-  id: z.union([z.number(), z.string()]).transform((v) => parseInt(v, 10)),
+  id: z.preprocess(
+    (value) => parsePositiveInt(value),
+    z.number().int('ID do pedido deve ser um número inteiro').positive('ID do pedido deve ser positivo')
+  ),
   order_status: z.enum(ORDER_STATUS_VALUES).optional(),
   tracking_code: z.string().trim().max(120, 'Código de rastreio muito longo').optional().or(z.literal('')),
   refund_payment: z.boolean().optional(),
@@ -57,7 +73,14 @@ async function handleGet(req, res) {
 
   try {
     const { page, limit } = paginate(req.query.page, req.query.limit);
-    const search = typeof req.query.search === 'string' ? req.query.search : '';
+
+    for (const key of ['search', 'paymentStatus', 'orderStatus', 'paymentMethod', 'sync']) {
+      if (req.query[key] !== undefined && typeof req.query[key] !== 'string') {
+        return res.status(400).json({ error: 'Bad Request', message: INVALID_PARAMS_MESSAGE });
+      }
+    }
+
+    const search = (req.query.search || '').trim();
     if (search.length > MAX_SEARCH_LENGTH) {
       return res.status(400).json({
         error: 'Bad Request',
@@ -65,9 +88,25 @@ async function handleGet(req, res) {
       });
     }
 
-    const paymentStatus = typeof req.query.paymentStatus === 'string' ? req.query.paymentStatus : '';
-    const orderStatus = typeof req.query.orderStatus === 'string' ? req.query.orderStatus : '';
-    const paymentMethod = typeof req.query.paymentMethod === 'string' ? req.query.paymentMethod : '';
+    const paymentStatus = req.query.paymentStatus || '';
+    if (paymentStatus && !PAYMENT_STATUS_VALUES.includes(paymentStatus)) {
+      return res.status(400).json({ error: 'Bad Request', message: INVALID_PARAMS_MESSAGE });
+    }
+
+    const orderStatus = req.query.orderStatus || '';
+    if (orderStatus && !ORDER_STATUS_VALUES.includes(orderStatus)) {
+      return res.status(400).json({ error: 'Bad Request', message: INVALID_PARAMS_MESSAGE });
+    }
+
+    const paymentMethod = req.query.paymentMethod || '';
+    if (paymentMethod && !PAYMENT_METHOD_VALUES.includes(paymentMethod)) {
+      return res.status(400).json({ error: 'Bad Request', message: INVALID_PARAMS_MESSAGE });
+    }
+
+    const syncParam = req.query.sync;
+    if (syncParam !== undefined && syncParam !== '0' && syncParam !== '1') {
+      return res.status(400).json({ error: 'Bad Request', message: INVALID_PARAMS_MESSAGE });
+    }
 
     const result = await getAdminOrders({
       page,
@@ -115,8 +154,13 @@ async function handleGet(req, res) {
 async function handlePut(req, res) {
   const { user, ip } = req.adminUtils;
 
-  if (req.body?.action === 'expire_abandoned') {
-    const expireValidation = expireAbandonedOrdersSchema.safeParse(req.body);
+  const body = req.body === undefined || req.body === null ? {} : req.body;
+  if (typeof body !== 'object' || Array.isArray(body)) {
+    return res.status(400).json({ error: 'Bad Request', message: INVALID_PARAMS_MESSAGE });
+  }
+
+  if (body.action === 'expire_abandoned') {
+    const expireValidation = expireAbandonedOrdersSchema.safeParse(body);
     if (!expireValidation.success) {
       return res.status(400).json({
         error: 'Bad Request',
@@ -161,12 +205,12 @@ async function handlePut(req, res) {
     });
   }
 
-  const validation = updateOrderSchema.safeParse(req.body || {});
-  if (!validation.success || Number.isNaN(validation.data.id)) {
+  const validation = updateOrderSchema.safeParse(body);
+  if (!validation.success) {
     return res.status(400).json({
       error: 'Bad Request',
       message: 'Dados inválidos para atualização do pedido.',
-      errors: validation.success ? undefined : validation.error.flatten().fieldErrors,
+      errors: validation.error.flatten().fieldErrors,
     });
   }
 
@@ -202,9 +246,23 @@ async function handlePut(req, res) {
       refund = await refundMercadoPagoOrder(existing.mp_payment_id, { orderId: id });
     } catch (err) {
       logger.error('AdminOrders', `Falha ao estornar pedido #${id} no Mercado Pago: ${err.code || err.message}`);
-      const status = err.status || err.statusCode || 502;
+      const rawStatus = Number(err.status || err.statusCode);
+      // Sem passthrough cru: um status inesperado (ex.: 401/403) faria o painel
+      // tratar a falha do gateway como sessão expirada e deslogar o admin.
+      const allowedStatuses = new Set([400, 409, 422, 502, 503]);
+      const status = allowedStatuses.has(rawStatus) ? rawStatus : 502;
+      const errorName =
+        status === 400
+          ? 'Bad Request'
+          : status === 409
+            ? 'Conflict'
+            : status === 422
+              ? 'Unprocessable Entity'
+              : status === 503
+                ? 'Service Unavailable'
+                : 'Bad Gateway';
       return res.status(status).json({
-        error: status === 422 ? 'Unprocessable Entity' : status === 503 ? 'Service Unavailable' : 'Bad Gateway',
+        error: errorName,
         message: err.userMessage || 'Não foi possível processar o estorno no Mercado Pago.',
       });
     }

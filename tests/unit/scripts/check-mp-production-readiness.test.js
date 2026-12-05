@@ -78,6 +78,9 @@ describe('scripts/maintenance/check-mp-production-readiness.js', () => {
         TRUST_PROXY: '1',
         UPSTASH_REDIS_REST_URL: 'https://redis.upstash.io',
         UPSTASH_REDIS_REST_TOKEN: 'upstash-live-value',
+        JWT_SECRET: 'jwt-secret-de-producao',
+        DATABASE_URL: 'postgres://user:pass@db:5432/caminhar',
+        ALLOWED_ORIGINS: 'https://caminhar.com.br',
         MP_ENABLE_DEBIT_CARD: 'false',
         NEXT_PUBLIC_MP_ENABLE_DEBIT_CARD: 'false',
       },
@@ -88,6 +91,9 @@ describe('scripts/maintenance/check-mp-production-readiness.js', () => {
     expect(reportReady.warnings).toEqual([]);
     expect(reportReady.debitCardEnabled).toBe(false);
     expect(reportReady.hmacSelfTest.ok).toBe(true);
+    expect(reportReady.checks.map((c) => c.id)).toEqual(
+      expect.arrayContaining(['runtime_env', 'allowed_origins', 'mp_credential_environment'])
+    );
 
     const textReport = formatPreflightReport(reportReady);
     expect(textReport).not.toContain(secretVal);
@@ -110,5 +116,41 @@ describe('scripts/maintenance/check-mp-production-readiness.js', () => {
     expect(reportBlocked.errors.length).toBeGreaterThanOrEqual(4);
     expect(reportBlocked.warnings.some((w) => w.includes('TRUST_PROXY'))).toBe(true);
     expect(reportBlocked.warnings.some((w) => w.includes('UPSTASH_REDIS'))).toBe(true);
+  });
+
+  it('bloqueia runtime sem JWT_SECRET/DATABASE_URL e ALLOWED_ORIGINS incoerente com SITE_URL', () => {
+    const report = evaluateMercadoPagoProductionReadiness({
+      env: {
+        NODE_ENV: 'production',
+        MP_ACCESS_TOKEN: 'APP_USR-live-token',
+        NEXT_PUBLIC_MP_PUBLIC_KEY: 'APP_USR-public-live',
+        MP_WEBHOOK_SECRET: 'segredo-webhook',
+        SITE_URL: 'https://caminhar.com.br',
+        ALLOWED_ORIGINS: 'http://outra-origem.test, https://admin.caminhar.com.br',
+      },
+    });
+
+    expect(report.ready).toBe(false);
+    expect(report.errors).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/JWT_SECRET.*DATABASE_URL/s),
+        expect.stringMatching(/ALLOWED_ORIGINS contém origem inválida/i),
+        expect.stringMatching(/ALLOWED_ORIGINS não inclui a origem de SITE_URL/i),
+      ])
+    );
+
+    const withoutOrigins = evaluateMercadoPagoProductionReadiness({
+      env: {
+        NODE_ENV: 'production',
+        MP_ACCESS_TOKEN: 'APP_USR-live-token',
+        NEXT_PUBLIC_MP_PUBLIC_KEY: 'APP_USR-public-live',
+        MP_WEBHOOK_SECRET: 'segredo-webhook',
+        SITE_URL: 'https://caminhar.com.br',
+        JWT_SECRET: 'segredo-jwt',
+        DATABASE_URL: 'postgres://user:pass@db:5432/caminhar',
+      },
+    });
+    expect(withoutOrigins.ready).toBe(true);
+    expect(withoutOrigins.warnings.some((w) => w.includes('ALLOWED_ORIGINS'))).toBe(true);
   });
 });

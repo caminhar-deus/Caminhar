@@ -225,6 +225,31 @@ describe('API Admin - Gestão de Vendas / Pedidos (/api/admin/orders)', () => {
       expect(res._getStatusCode()).toBe(400);
     });
 
+    it('rejeita com 400 filtros em array, enums inválidos e sync fora de 0/1', async () => {
+      const arrayQuery = createMocks({
+        method: 'GET',
+        query: { paymentStatus: ['approved', 'pending'] },
+      });
+      await handler(arrayQuery.req, arrayQuery.res);
+      expect(arrayQuery.res._getStatusCode()).toBe(400);
+
+      const invalidEnum = createMocks({
+        method: 'GET',
+        query: { paymentMethod: 'boleto_invalido' },
+      });
+      await handler(invalidEnum.req, invalidEnum.res);
+      expect(invalidEnum.res._getStatusCode()).toBe(400);
+
+      const invalidSync = createMocks({
+        method: 'GET',
+        query: { sync: 'sim' },
+      });
+      await handler(invalidSync.req, invalidSync.res);
+      expect(invalidSync.res._getStatusCode()).toBe(400);
+
+      expect(getAdminOrders).not.toHaveBeenCalled();
+    });
+
     it('deve reconciliar pedidos pendentes com sync=1 e registrar auditoria quando houver atualização', async () => {
       const pendingOrder = {
         id: 20,
@@ -346,6 +371,31 @@ describe('API Admin - Gestão de Vendas / Pedidos (/api/admin/orders)', () => {
       expect(res._getStatusCode()).toBe(400);
     });
 
+    it('rejeita IDs truncados/decimais, corpo em array e id via parseInt permissivo', async () => {
+      const truncated = createMocks({
+        method: 'PUT',
+        body: { id: '12abc', order_status: 'delivered' },
+      });
+      await handler(truncated.req, truncated.res);
+      expect(truncated.res._getStatusCode()).toBe(400);
+
+      const decimal = createMocks({
+        method: 'PUT',
+        body: { id: '12.9', order_status: 'delivered' },
+      });
+      await handler(decimal.req, decimal.res);
+      expect(decimal.res._getStatusCode()).toBe(400);
+
+      const arrayBody = createMocks({
+        method: 'PUT',
+        body: [{ id: 12, order_status: 'delivered' }],
+      });
+      await handler(arrayBody.req, arrayBody.res);
+      expect(arrayBody.res._getStatusCode()).toBe(400);
+
+      expect(updateAdminOrder).not.toHaveBeenCalled();
+    });
+
     it('deve retornar 409 se tentar reabrir pedido cancelado e invalidar products:* ao cancelar pedido', async () => {
       updateAdminOrder.mockRejectedValueOnce(new Error('ORDER_CANCELLED_CANNOT_REOPEN'));
       const { req: reqReopen, res: resReopen } = createMocks({
@@ -440,6 +490,31 @@ describe('API Admin - Gestão de Vendas / Pedidos (/api/admin/orders)', () => {
         expect(updateAdminOrder).not.toHaveBeenCalled();
       } finally {
         errSpy.mockRestore();
+      }
+
+      // Status inesperado do gateway (ex.: 401) não vira 401 no painel: resposta 502
+      getAdminOrderById.mockResolvedValueOnce({
+        id: 26,
+        payment_status: 'approved',
+        mp_payment_id: 'ORD26',
+      });
+      const rogueErr = new Error('MP_REFUND_UNAUTHORIZED');
+      rogueErr.status = 401;
+      rogueErr.userMessage = 'Falha ao estornar.';
+      refundMercadoPagoOrder.mockRejectedValueOnce(rogueErr);
+
+      const rogueSpy = filterConsoleError(['Falha ao estornar pedido #26 no Mercado Pago']);
+      try {
+        const { req: reqRogue, res: resRogue } = createMocks({
+          method: 'PUT',
+          body: { id: 26, order_status: 'cancelled', refund_payment: true },
+        });
+        await handler(reqRogue, resRogue);
+        expect(resRogue._getStatusCode()).toBe(502);
+        expect(resRogue._getJSONData().error).toBe('Bad Gateway');
+        expect(updateAdminOrder).not.toHaveBeenCalled();
+      } finally {
+        rogueSpy.mockRestore();
       }
 
       // Estorno com sucesso

@@ -38,7 +38,7 @@ const internalProductFieldSchemas = {
     .union([z.number(), z.string()])
     .optional()
     .transform((value) => (value === undefined || value === '' ? 0 : Math.max(0, parseInt(value, 10) || 0))),
-  shipping_type: z.enum(['free', 'fixed', 'calculated']).optional().default('free'),
+  shipping_type: z.enum(['free', 'fixed', 'calculated']).optional(),
   shipping_cost: z
     .union([z.string(), z.number()])
     .optional()
@@ -49,7 +49,12 @@ const internalProductFieldSchemas = {
   published: z.boolean().optional(),
 };
 
-const internalProductCreateSchema = z.object(internalProductFieldSchemas);
+const internalProductCreateSchema = z.object({
+  ...internalProductFieldSchemas,
+  // O default de frete é exclusivo da criação: em `PUT` parcial o campo precisa
+  // continuar `undefined` para o domínio preservar `fixed`/`calculated`.
+  shipping_type: internalProductFieldSchemas.shipping_type.default('free'),
+});
 const internalProductUpdateSchema = z.object(internalProductFieldSchemas).partial();
 
 const reorderItemSchema = z.object({

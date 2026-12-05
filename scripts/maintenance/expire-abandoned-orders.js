@@ -94,6 +94,8 @@ async function main() {
       console.log(`Pedidos analisados:        ${summary.checkedCount}`);
       console.log(`Pedidos expirados:         ${summary.expiredCount}`);
       console.log(`Reconciliados para pago:   ${summary.reconciledToPaidCount}`);
+      console.log(`Mantidos em análise:       ${summary.keptPendingCount}`);
+      console.log(`Status terminais do MP:    ${summary.reconciledTerminalCount}`);
       console.log(`Ignorados por concorrência:${summary.skippedCount}`);
       console.log(`Falhas ao consultar MP:    ${summary.errorCount}`);
       if (summary.expiredOrderIds.length > 0) {
@@ -104,7 +106,7 @@ async function main() {
       }
     }
 
-    process.exitCode = summary.errorCount > 0 && summary.expiredCount === 0 ? 1 : 0;
+    process.exitCode = summary.errorCount > 0 ? 1 : 0;
   } catch (err) {
     console.error('❌ Erro ao expirar pedidos abandonados:', err.message);
     process.exitCode = 1;

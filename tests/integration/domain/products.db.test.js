@@ -7,7 +7,20 @@
  * Para executar: npm run test:db:container
  * Requer: Docker disponível
  */
+import { jest } from '@jest/globals';
 import { createTestDb, applyMigrations, withTransaction, isDockerAvailable } from '../../helpers/db-test.js';
+import { updateProduct } from '../../../lib/domain/products.js';
+
+let mockDbQuery = null;
+
+jest.mock('../../../lib/infra/db.js', () => ({
+  query: (...args) => {
+    if (typeof mockDbQuery !== 'function') {
+      return Promise.reject(new Error('mockDbQuery não configurado para este teste'));
+    }
+    return mockDbQuery(...args);
+  },
+}));
 
 let pool;
 let tx;
@@ -32,9 +45,11 @@ afterAll(async () => {
 beforeEach(async () => {
   if (!pool) return;
   tx = await withTransaction(pool);
+  mockDbQuery = (text, params) => tx.query(text, params);
 });
 
 afterEach(async () => {
+  mockDbQuery = null;
   if (tx) {
     await tx.rollback();
   }
@@ -138,6 +153,34 @@ describeIf('Produtos — Integração com PostgreSQL Real', () => {
     const page2 = await tx.query('SELECT * FROM products ORDER BY id LIMIT 2 OFFSET 2');
     expect(page2.rows).toHaveLength(2);
     expect(page2.rows[0].id).toBe(page1.rows[1].id + 1);
+  });
+
+  it('PUT parcial (toggle published) preserva shipping_type e shipping_cost no PostgreSQL real', async () => {
+    const inserted = await tx.query(
+      `INSERT INTO products
+         (name, price, image_url, description, link, category, modality, stock,
+          shipping_type, shipping_cost, published, position, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, 'internal', $7, $8, $9, true, 0, CURRENT_TIMESTAMP)
+       RETURNING *`,
+      [
+        'Produto com Frete Fixo (db)',
+        '49.90',
+        JSON.stringify(['https://example.com/img/frete-fixo.jpg']),
+        'Produto interno com frete fixo',
+        '',
+        'geral',
+        7,
+        'fixed',
+        '12.50',
+      ]
+    );
+
+    const updated = await updateProduct(inserted.rows[0].id, { published: false });
+
+    expect(updated.published).toBe(false);
+    expect(updated.shipping_type).toBe('fixed');
+    expect(Number(updated.shipping_cost)).toBe(12.5);
+    expect(updated.stock).toBe(7);
   });
 
   it('deve atualizar campos de um produto', async () => {

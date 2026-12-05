@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { query } from '../../lib/infra/db.js';
 import { checkRateLimit, getOrSetCache, invalidateCache } from '../../lib/cache/cache.js';
-import { getClientIP } from '../../lib/api/helpers.js';
+import { getClientIP, parsePositiveInt } from '../../lib/api/helpers.js';
 import { getAuthenticatedCustomer } from '../../lib/auth/customer-auth.js';
 import { getCustomerById, updateCustomerProfile } from '../../lib/domain/customers.js';
 import {
@@ -59,7 +59,17 @@ const strictQuantitySchema = z
 
 const checkoutPostSchema = z
   .object({
-    productId: z.union([z.number(), z.string()]).transform((v) => parseInt(v, 10)),
+    productId: z.union([z.number(), z.string()]).transform((value, ctx) => {
+      const parsed = parsePositiveInt(value);
+      if (parsed === null) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'ID do produto inválido.',
+        });
+        return z.NEVER;
+      }
+      return parsed;
+    }),
     quantity: strictQuantitySchema,
     deliveryAddress: deliveryAddressSchema,
     paymentMethod: z.enum(['pix', 'debit_card', 'credit_card', 'ticket']),
@@ -167,8 +177,8 @@ export default async function handler(req, res) {
         });
       }
 
-      const productId = parseInt(req.query?.productId, 10);
-      if (Number.isNaN(productId) || productId <= 0) {
+      const productId = parsePositiveInt(req.query?.productId);
+      if (!productId) {
         return res.status(400).json({ error: 'Bad Request', message: 'ID do produto inválido.' });
       }
 

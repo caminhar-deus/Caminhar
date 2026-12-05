@@ -506,4 +506,66 @@ describe('API Webhook Mercado Pago (/api/webhooks/mercadopago)', () => {
     await handler(req, res);
     expect(res._getStatusCode()).toBe(405);
   });
+
+  it('rejeita com 400 a divergência entre data.id assinado (query) e processado (corpo) sem consultar o gateway', async () => {
+    verifyMercadoPagoWebhookSignature.mockReturnValue(true);
+    const { req, res } = createMocks({
+      method: 'POST',
+      headers: { 'x-signature': 'ts=1,v1=hash', 'x-request-id': 'req-1' },
+      query: { 'data.id': '123456' },
+      body: { id: 'evt_mismatch', type: 'payment', data: { id: '654321', status: 'approved' } },
+    });
+
+    await handler(req, res);
+
+    expect(res._getStatusCode()).toBe(400);
+    expect(verifyMercadoPagoWebhookSignature).not.toHaveBeenCalled();
+    expect(fetchMercadoPagoPaymentDetails).not.toHaveBeenCalled();
+    expect(processMercadoPagoWebhookEvent).not.toHaveBeenCalled();
+  });
+
+  it('rejeita com 400 data.id repetido na query (array) e corpo primitivo/array', async () => {
+    const repeated = createMocks({
+      method: 'POST',
+      query: { 'data.id': ['111', '222'] },
+      body: {},
+    });
+    await handler(repeated.req, repeated.res);
+    expect(repeated.res._getStatusCode()).toBe(400);
+
+    const arrayBody = createMocks({ method: 'POST', body: [{ data: { id: '111' } }] });
+    await handler(arrayBody.req, arrayBody.res);
+    expect(arrayBody.res._getStatusCode()).toBe(400);
+
+    const primitiveBody = createMocks({ method: 'POST', body: 'texto' });
+    await handler(primitiveBody.req, primitiveBody.res);
+    expect(primitiveBody.res._getStatusCode()).toBe(400);
+  });
+
+  it('ignora body.id não assinado na chave idempotente e envia Cache-Control no-store', async () => {
+    process.env.NODE_ENV = 'test';
+    verifyMercadoPagoWebhookSignature.mockReturnValue(true);
+    processMercadoPagoWebhookEvent.mockResolvedValueOnce({
+      duplicate: false,
+      order: { id: 12 },
+      stockChanged: false,
+    });
+
+    const { req, res } = signedPaymentRequest({
+      id: 'evt_forjado_por_replay',
+      type: 'payment',
+      data: { id: '99887766', status: 'approved' },
+    });
+
+    await handler(req, res);
+
+    expect(res._getStatusCode()).toBe(200);
+    expect(res.getHeader('Cache-Control')).toBe('no-store, private');
+    expect(processMercadoPagoWebhookEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventId: 'payment_evt_99887766_approved',
+        mpPaymentId: '99887766',
+      })
+    );
+  });
 });

@@ -1157,15 +1157,6 @@
 │   │   ├── commands.js
 │   │   └── e2e.js
 │   └── videos
-│       ├── admin_public_sync.cy.js.mp4
-│       ├── blog.cy.js.mp4
-│       ├── checkout.cy.js.mp4
-│       ├── customer_products_real.cy.js.mp4
-│       ├── design_responsive_a11y.cy.js.mp4
-│       ├── home.cy.js.mp4
-│       ├── image_zoom.cy.js.mp4
-│       ├── navigation.cy.js.mp4
-│       └── post.cy.js.mp4
 ├── cypress.config.js
 ├── data
 │   └── backups
@@ -1268,6 +1259,7 @@
 │   │   ├── 0048-opencode-console-mcp-read-only-in-orchestrator.md
 │   │   ├── 0049-console-noise-gate-for-real-db-suite-and-quiet-dotenv.md
 │   │   ├── 0050-cypress-chrome-for-testing-default-browser.md
+│   │   ├── 0051-mercadopago-cycle-3-webhook-expiration-and-api-validation.md
 │   │   ├── README.md
 │   │   └── template.md
 │   ├── ai-memory-error.md
@@ -2145,4 +2137,4 @@
     ├── reorder.js
     └── resolve-next.js
 
-302 directories, 1844 files
+302 directories, 1836 files

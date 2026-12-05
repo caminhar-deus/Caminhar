@@ -857,6 +857,7 @@ tests/integration/domain/permissions.db.test.js → lib/api/adminCrudHandler.js
 tests/integration/domain/permissions.db.test.js → lib/domain/permissions.js
 tests/integration/domain/permissions.db.test.js → tests/helpers/db-test.js
 tests/integration/domain/posts.db.test.js → tests/helpers/db-test.js
+tests/integration/domain/products.db.test.js → lib/domain/products.js
 tests/integration/domain/products.db.test.js → tests/helpers/db-test.js
 tests/integration/domain/settings.db.test.js → tests/helpers/db-test.js
 tests/integration/domain/videos.db.test.js → tests/helpers/db-test.js
@@ -1069,6 +1070,7 @@ tests/unit/lib/domain/dicas.test.js → lib/infra/db.js
 tests/unit/lib/domain/dicas.test.js → tests/mocks/db-module.js
 tests/unit/lib/domain/orders.test.js → lib/domain/orders.js
 tests/unit/lib/domain/orders.test.js → lib/infra/db.js
+tests/unit/lib/domain/orders.test.js → lib/infra/logger.js
 tests/unit/lib/domain/permissions.test.js → lib/domain/permissions.js
 tests/unit/lib/domain/products.test.js → lib/crud/crud.js
 tests/unit/lib/domain/products.test.js → lib/domain/products.js

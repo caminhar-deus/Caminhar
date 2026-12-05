@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 
 import { createHmac, randomUUID } from 'node:crypto';
-import { validateMercadoPagoEnv } from '../check-env.js';
 import { verifyMercadoPagoWebhookSignature } from '../../lib/payment/mercadopago.js';
 import { isDebitCardEnabled } from '../../lib/payment/payment-status-messages.js';
 
@@ -186,15 +185,85 @@ export function evaluateMercadoPagoProductionReadiness({
     status: missingKeys.length === 0 ? 'ok' : 'fail',
   });
 
-  const envWarnings = validateMercadoPagoEnv({
-    ...env,
-    NODE_ENV: 'production',
+  const usesSandboxCredentials =
+    mpAccessToken.startsWith('TEST-') || mpPublicKey.startsWith('TEST-');
+  if (usesSandboxCredentials) {
+    errors.push(
+      'Credenciais sandbox (TEST-) configuradas no preflight de produção; substitua por credenciais APP_USR- (live_mode: true).'
+    );
+  }
+  const hasMixedCredentialPrefixes =
+    (mpAccessToken.startsWith('TEST-') && mpPublicKey.startsWith('APP_USR-')) ||
+    (mpAccessToken.startsWith('APP_USR-') && mpPublicKey.startsWith('TEST-'));
+  if (hasMixedCredentialPrefixes) {
+    errors.push(
+      'MP_ACCESS_TOKEN e NEXT_PUBLIC_MP_PUBLIC_KEY possuem prefixos incompatíveis (TEST- vs APP_USR-).'
+    );
+  }
+  checks.push({
+    id: 'mp_credential_environment',
+    label: 'Credenciais do Mercado Pago no ambiente de produção (APP_USR-, sem mistura TEST-/APP_USR-)',
+    status: usesSandboxCredentials || hasMixedCredentialPrefixes ? 'fail' : 'ok',
   });
-  for (const msg of envWarnings) {
-    if (!msg.includes('ausentes')) {
-      errors.push(msg);
+
+  const jwtSecret = String(env.JWT_SECRET || '').trim();
+  const databaseUrl = String(env.DATABASE_URL || '').trim();
+  const missingRuntime = [
+    !jwtSecret ? 'JWT_SECRET' : null,
+    !databaseUrl ? 'DATABASE_URL' : null,
+  ].filter(Boolean);
+  if (missingRuntime.length > 0) {
+    errors.push(`Variáveis obrigatórias de runtime ausentes: ${missingRuntime.join(', ')}.`);
+  }
+  checks.push({
+    id: 'runtime_env',
+    label: 'JWT_SECRET e DATABASE_URL definidos para o runtime de produção',
+    status: missingRuntime.length === 0 ? 'ok' : 'fail',
+  });
+
+  const allowedOrigins = String(env.ALLOWED_ORIGINS || '').trim();
+  const allowedOriginList = allowedOrigins
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  let siteOrigin = '';
+  try {
+    const parsedSite = siteUrl ? new URL(siteUrl) : null;
+    if (parsedSite?.protocol === 'https:') siteOrigin = parsedSite.origin;
+  } catch {
+    siteOrigin = '';
+  }
+
+  let allowedOriginsStatus = 'ok';
+  if (!allowedOrigins) {
+    allowedOriginsStatus = 'warn';
+    warnings.push(
+      'ALLOWED_ORIGINS ausente; o CORS cross-origin fica desabilitado (aceitável apenas se site e painel forem servidos na mesma origem).'
+    );
+  } else {
+    const invalidOrigins = allowedOriginList.filter((origin) => {
+      try {
+        return new URL(origin).protocol !== 'https:';
+      } catch {
+        return true;
+      }
+    });
+    if (invalidOrigins.length > 0) {
+      allowedOriginsStatus = 'fail';
+      errors.push('ALLOWED_ORIGINS contém origem inválida ou sem HTTPS.');
+    }
+    if (siteOrigin && !allowedOriginList.includes(siteOrigin)) {
+      allowedOriginsStatus = 'fail';
+      errors.push(
+        `ALLOWED_ORIGINS não inclui a origem de SITE_URL (${siteOrigin}); requisições same-origin do próprio site seriam bloqueadas pelo CORS.`
+      );
     }
   }
+  checks.push({
+    id: 'allowed_origins',
+    label: 'ALLOWED_ORIGINS coerente com SITE_URL (HTTPS)',
+    status: allowedOriginsStatus,
+  });
 
   const effectiveWebhookUrl =
     webhookUrl ||

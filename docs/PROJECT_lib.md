@@ -3,6 +3,7 @@
 > **Data da análise:** 23/09/2026
 > **Projeto:** O Caminhar com Deus
 > **Objetivo:** Documentar de forma objetiva, técnica e organizada todos os arquivos da pasta `lib/` e suas subpastas, descrevendo localização, propósito, funcionalidades e responsabilidades de cada módulo.
+> **Atualização pontual:** 05/12/2026 — Ciclo 3 Mercado Pago (`ADR-0051`): `expireAbandonedOrders` com cursor `(created_at, id)`, preservação de `in_process`/`authorized` e status terminais via `syncOrderPaymentStatus`; `applyPaymentStatusTransition` grava `logistics_attention_required` em estorno/contestação após separação; `createMercadoPagoPayment`/`parseMercadoPagoError` separam diagnóstico operacional (`adminMessage`) de mensagem pública.
 
 ---
 
@@ -412,7 +413,7 @@ Camada de domínio: funções específicas por entidade de negócio, construída
 | `getProductCategories()` | Lista ordenada de categorias distintas de produtos publicados para o filtro da vitrine |
 | `getAllProducts(page, limit, search, modality)` | Todos os produtos paginados (admin), ordenados por `position ASC, id ASC`, com filtro opcional por `search` e `modality` (`'external'` \| `'internal'`) |
 | `createProduct(data)` | Cria produto com cálculo automático de `MAX(position)` + 1, suportando `modality`, `stock`, `shipping_type` e `shipping_cost` |
-| `updateProduct(id, data, options)` | Atualização parcial com suporte a `options.expectedModality` (isolamento estrito entre Modalidade A e Modalidade B — ADR-0044). Lança `NO_DATA_TO_UPDATE` se vazio |
+| `updateProduct(id, data, options)` | Atualização parcial com suporte a `options.expectedModality` (isolamento estrito entre Modalidade A e Modalidade B — ADR-0044); grava só os campos `!== undefined`, preservando frete/estoque ausentes no `PUT` parcial (`ADR-0051`). Lança `NO_DATA_TO_UPDATE` se vazio |
 | `deleteProduct(id, options)` | Remove produto por ID aplicando filtro `options.expectedModality` quando informado (ADR-0044) |
 | `normalizePrice` | Reexportado de `lib/api/utils.js` para normalização monetária client-safe |
 
@@ -539,7 +540,7 @@ Camada de domínio: funções específicas por entidade de negócio, construída
 | `updateAdminOrder(orderId, { orderStatus, trackingCode, refundResult })` | Atualiza rastreio, andamento logístico e/ou consolidação de estorno (`refundResult`), impondo trava `ORDER_CANCELLED_CANNOT_REOPEN`, gravando `needs_manual_refund` quando aplicável e devolvendo estoque uma única vez sob `FOR UPDATE` |
 | `syncOrderPaymentStatus(orderId, paymentDetails)` | Atualiza o pedido a partir da reconciliação ativa (`reconcilePendingOrders`) aplicando a máquina de estados e proteção terminal |
 | `processMercadoPagoWebhookEvent({ eventId, eventType, mpPaymentId, externalReference, paymentStatus, paymentPayload })` | Localiza e trava o pedido **antes** de gravar `event_key` em `payment_webhook_events` (se `!current`, responde `{ orderNotFound: true }` sem queimar `event_key` — HTTP `503` retryable), protege `refunded`/`charged_back` contra downgrade, trata aprovação tardia sobre pedido cancelado e devolve estoque de forma idempotente |
-| `expireAbandonedOrders({ pixMaxAgeMinutes, ticketMaxAgeMinutes, defaultMaxAgeMinutes, limit, dryRun, now, reconcilePayment })` | Varre pedidos `awaiting_payment` além de `date_of_expiration` ou TTL por modalidade (`24h` PIX/cartão; `120h` boleto), reconcilia antes com `reconcilePayment` (impedindo falso cancelamento se já estiver `approved` e falhando fechado em erro de consulta) e restaura estoque sob `FOR UPDATE` |
+| `expireAbandonedOrders({ pixMaxAgeMinutes, ticketMaxAgeMinutes, defaultMaxAgeMinutes, limit, dryRun, now, reconcilePayment })` | Varre pedidos `awaiting_payment` além de `date_of_expiration` ou TTL por modalidade (`24h` PIX/cartão; `120h` boleto) com paginação por cursor `(created_at, id)` até completar o lote (teto de `20×limit`, sem *starvation* por boletos válidos), reconcilia antes com `reconcilePayment` (mantém `in_process`/`authorized` via `syncOrderPaymentStatus`, preserva terminais `rejected`/`cancelled`/`refunded`/`charged_back` e falha fechado em erro de consulta) e restaura estoque sob `FOR UPDATE`; o resumo expõe `keptPendingCount`/`reconciledTerminalCount` |
 
 ---
 

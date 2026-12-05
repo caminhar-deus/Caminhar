@@ -80,13 +80,16 @@ describe('API Checkout (/api/checkout)', () => {
     });
 
     it('deve retornar 400 se productId for inválido', async () => {
-      const { req, res } = createMocks({
-        method: 'GET',
-        query: { productId: 'abc' },
-      });
+      for (const productId of ['abc', '12abc', '12.9', -3, ['1', '2']]) {
+        const { req, res } = createMocks({
+          method: 'GET',
+          query: { productId },
+        });
 
-      await handler(req, res);
-      expect(res._getStatusCode()).toBe(400);
+        await handler(req, res);
+        expect(res._getStatusCode()).toBe(400);
+      }
+      expect(query).not.toHaveBeenCalled();
     });
 
     it('deve retornar 404 se produto não for interno ou não existir', async () => {
@@ -231,6 +234,33 @@ describe('API Checkout (/api/checkout)', () => {
 
       await handler(req, res);
       expect(res._getStatusCode()).toBe(400);
+    });
+
+    it('deve retornar 400 para productId POST truncado/fracionário (parsePositiveInt)', async () => {
+      getAuthenticatedCustomer.mockReturnValue({ customerId: 8 });
+      getCustomerById.mockResolvedValue({ id: 8, name: 'Carlos', email: 'carlos@test.com' });
+
+      for (const productId of ['12abc', '12.9', 0]) {
+        const { req, res } = createMocks({
+          method: 'POST',
+          body: {
+            productId,
+            deliveryAddress: {
+              cep: '01001000',
+              street: 'Rua A',
+              number: '10',
+              neighborhood: 'Centro',
+              city: 'São Paulo',
+              state: 'SP',
+            },
+            paymentMethod: 'pix',
+          },
+        });
+
+        await handler(req, res);
+        expect(res._getStatusCode()).toBe(400);
+      }
+      expect(createInternalOrder).not.toHaveBeenCalled();
     });
 
     it('deve retornar 400 para boleto sem CPF/CNPJ do pagador', async () => {
