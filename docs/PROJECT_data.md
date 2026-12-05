@@ -427,7 +427,7 @@ O banco PostgreSQL gerenciado por este sistema de backup contém **20 tabelas** 
 | `products` | Produtos cadastrados (Modalidade A e Modalidade B) |
 | `customers` | Visitantes/compradores da loja pública (migration 023) |
 | `customer_refresh_tokens` | Hashes SHA-256 de refresh tokens das sessões de visitante (migrations 023 e 024, ADR-0046) |
-| `orders` | Pedidos de venda interna da Modalidade B com vínculo Mercado Pago (migration 023) |
+| `orders` | Pedidos de venda interna da Modalidade B com vínculo Mercado Pago (migrations 023 e 025; `idempotency_key` para o checkout — ADR-0053) |
 | `payment_webhook_events` | Registro idempotente de eventos de webhook do Mercado Pago (migration 023) |
 | `dicas` | Dicas cadastradas |
 | `activity_logs` | Log de auditoria |
@@ -458,7 +458,7 @@ Regras decorrentes:
 
 ## 13. Migrações Aplicadas
 
-A tabela `_migrations` registra as migrações executadas no schema do banco. Estado conferido em **28/11/2026** com `npm run migrate:status` no banco de desenvolvimento: **24 de 24 aplicadas, 0 pendentes** (inclui as migrations `023` e `024`, criadas em 08/11 e 28/11/2026):
+A tabela `_migrations` registra as migrações executadas no schema do banco. Estado conferido em **05/12/2026** com `npm run migrate:status` no banco de desenvolvimento: **25 de 25 aplicadas, 0 pendentes** (inclui as migrations `023`, `024` e `025`, criadas em 08/11, 28/11 e 05/12/2026):
 
 | ID | Nome | Descrição |
 |----|------|-----------|
@@ -486,6 +486,7 @@ A tabela `_migrations` registra as migrações executadas no schema do banco. Es
 | 22 | `022-musicas-products-public-sort-support` | Cria `idx_musicas_recent` e `idx_products_recent` (mesma chave da 021) para `default`/`oldest`, mantém os índices `*_pagination` para `positioned` e reafirma `CREATE EXTENSION IF NOT EXISTS unaccent` para o A-Z/Z-A de `/api/musicas` — ADR-0033 §Revisão (aplicada) |
 | 23 | `023-sales-customers-and-modalities` | Adiciona colunas de modalidade, estoque e frete em `products` e cria `customers`, `customer_refresh_tokens`, `orders` e `payment_webhook_events` com FKs e constraints — ADR-0037 (aplicada) |
 | 24 | `024-customer-refresh-tokens-indexes` | Cria os índices `idx_customer_refresh_tokens_customer_id` e `idx_customer_refresh_tokens_expires_at` em `customer_refresh_tokens` — ADR-0046 (aplicada em 28/11/2026) |
+| 25 | `025-orders-idempotency-key` | Adiciona `orders.idempotency_key` e o índice único parcial `ux_orders_customer_idempotency_key (customer_id, idempotency_key) WHERE idempotency_key IS NOT NULL` para idempotência durável do checkout — ADR-0053 (aplicada em 05/12/2026) |
 
 **Observação:** A migration `010-sync-sqlite-pg-schemas` foi criada durante a unificação SQLite → PostgreSQL, mas seu arquivo foi removido posteriormente. As alterações de schema correspondentes já estão presentes no banco (a numeração salta de 009 para 011 por isso).
 

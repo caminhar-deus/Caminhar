@@ -24,6 +24,7 @@ jest.mock('../../../../lib/domain/orders.js', () => ({
 
 jest.mock('../../../../lib/payment/mercadopago.js', () => ({
   fetchMercadoPagoPaymentDetails: jest.fn(),
+  cancelMercadoPagoOrder: jest.fn(),
   refundMercadoPagoOrder: jest.fn(),
 }));
 

@@ -15,6 +15,7 @@ import { jest, describe, it, expect, beforeAll, afterAll, beforeEach, afterEach 
 import { createTestDb, applyMigrations, withTransaction, isDockerAvailable } from '../../helpers/db-test.js';
 import {
   createInternalOrder,
+  findOrderByIdempotencyKey,
   attachOrderPaymentInfo,
   cancelFailedCheckoutOrder,
   expireAbandonedOrders,
@@ -238,6 +239,72 @@ describeIf('Pedidos e Webhooks (orders) — Integração com PostgreSQL Real', (
     ).rejects.toThrow('INSUFFICIENT_STOCK');
   });
 
+  it('persiste idempotency_key sob índice único por cliente e devolve replay sem nova reserva de estoque', async () => {
+    const customer = await insertTestCustomer();
+    const product = await insertTestProduct({ stock: 5 });
+    const idempotencyKey = `chk_db_${Date.now()}`;
+
+    const order = await createInternalOrder({
+      customerId: customer.id,
+      productId: product.id,
+      quantity: 1,
+      deliveryAddress: { cep: '01001-000' },
+      paymentMethod: 'pix',
+      idempotencyKey,
+    });
+    expect(order.idempotency_key).toBeUndefined();
+    const storedKey = await tx.query('SELECT idempotency_key FROM orders WHERE id = $1', [order.id]);
+    expect(storedKey.rows[0].idempotency_key).toBe(idempotencyKey);
+
+    const found = await findOrderByIdempotencyKey(customer.id, idempotencyKey);
+    expect(found.id).toBe(order.id);
+
+    // Mesma chave no mesmo cliente: o índice único resolve a corrida e devolve o pedido.
+    // O harness roda tudo em uma transação externa; o savepoint reproduz o ROLLBACK
+    // que `lib/infra/db.js` faz em produção antes do catch de replay.
+    let savepointCounter = 0;
+    mockDbTransaction = async (callback) => {
+      const savepoint = `sp_idem_${++savepointCounter}`;
+      await tx.query(`SAVEPOINT ${savepoint}`);
+      try {
+        const result = await callback(tx);
+        await tx.query(`RELEASE SAVEPOINT ${savepoint}`);
+        return result;
+      } catch (error) {
+        await tx.query(`ROLLBACK TO SAVEPOINT ${savepoint}`);
+        throw error;
+      }
+    };
+
+    const replay = await createInternalOrder({
+      customerId: customer.id,
+      productId: product.id,
+      quantity: 1,
+      deliveryAddress: { cep: '01001-000' },
+      paymentMethod: 'pix',
+      idempotencyKey,
+    });
+    expect(replay.id).toBe(order.id);
+    expect(replay.idempotencyReplay).toBe(true);
+
+    mockDbTransaction = async (callback) => callback(tx);
+
+    const stock = await tx.query('SELECT stock FROM products WHERE id = $1', [product.id]);
+    expect(stock.rows[0].stock).toBe(4);
+
+    // A mesma chave em outro cliente é permitida (escopo por customer_id)
+    const otherCustomer = await insertTestCustomer();
+    const otherOrder = await createInternalOrder({
+      customerId: otherCustomer.id,
+      productId: product.id,
+      quantity: 1,
+      deliveryAddress: { cep: '01001-000' },
+      paymentMethod: 'pix',
+      idempotencyKey,
+    });
+    expect(otherOrder.id).not.toBe(order.id);
+  });
+
   it('attachOrderPaymentInfo grava mp_payment_id e mp_payload (com normalização de ticket_url), e devolve estoque uma única vez em falha imediata', async () => {
     const customer = await insertTestCustomer();
     const product = await insertTestProduct({ stock: 10 });
@@ -301,12 +368,16 @@ describeIf('Pedidos e Webhooks (orders) — Integração com PostgreSQL Real', (
       quantity: 4,
       deliveryAddress: { cep: '01001-000' },
       paymentMethod: 'pix',
+      idempotencyKey: `chk_failed_${Date.now()}`,
     });
 
     const cancelled = await cancelFailedCheckoutOrder(order.id, 'Timeout na Orders API');
     expect(cancelled.payment_status).toBe('cancelled');
     expect(cancelled.order_status).toBe('cancelled');
     expect(cancelled.stock_restored).toBe(true);
+    expect(cancelled.idempotency_key).toBeUndefined();
+    const storedKey = await tx.query('SELECT idempotency_key FROM orders WHERE id = $1', [order.id]);
+    expect(storedKey.rows[0].idempotency_key).toBeNull();
     expect(cancelled.payment_payload.error_reason).toBe('Timeout na Orders API');
 
     // Chamada repetida é idempotente e não soma estoque de novo
@@ -580,9 +651,16 @@ describeIf('Pedidos e Webhooks (orders) — Integração com PostgreSQL Real', (
         mpId === paidMpId
           ? { paymentStatus: 'approved', statusDetail: 'accredited', mpOrderStatus: 'processed' }
           : { paymentStatus: 'pending', statusDetail: 'pending_waiting_transfer', mpOrderStatus: 'action_required' },
+      cancelPayment: async () => ({
+        paymentStatus: 'cancelled',
+        statusDetail: 'canceled',
+        mpOrderStatus: 'canceled',
+        cancelMode: 'live',
+      }),
     });
 
     expect(summary.expiredOrderIds).toContain(expiredCandidate.id);
+    expect(summary.cancelledOrderIds).toContain(expiredCandidate.id);
     expect(summary.reconciledOrderIds).toContain(alreadyPaidCandidate.id);
 
     const stockAfter = await tx.query('SELECT stock FROM products WHERE id = $1', [product.id]);

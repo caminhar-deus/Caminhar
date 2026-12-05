@@ -6,6 +6,7 @@ import { getAuthenticatedCustomer } from '../../lib/auth/customer-auth.js';
 import { getCustomerById, updateCustomerProfile } from '../../lib/domain/customers.js';
 import {
   createInternalOrder,
+  findOrderByIdempotencyKey,
   attachOrderPaymentInfo,
   cancelFailedCheckoutOrder,
   calculateShippingCost,
@@ -291,6 +292,17 @@ export default async function handler(req, res) {
     const requestFingerprint = `${productId}:${quantity}:${paymentMethod}`;
 
     const executeCheckoutAttempt = async () => {
+      if (rawIdempotencyKey) {
+        const existingOrder = await findOrderByIdempotencyKey(customer.id, rawIdempotencyKey);
+        if (existingOrder) {
+          return {
+            order: existingOrder,
+            fingerprint: `${existingOrder.product_id}:${existingOrder.quantity}:${existingOrder.payment_method}`,
+            replayed: true,
+          };
+        }
+      }
+
       let order;
       try {
         order = await createInternalOrder({
@@ -299,6 +311,7 @@ export default async function handler(req, res) {
           quantity,
           deliveryAddress,
           paymentMethod,
+          ...(rawIdempotencyKey ? { idempotencyKey: rawIdempotencyKey } : {}),
         });
       } catch (err) {
         if (err.message === 'PRODUCT_NOT_FOUND' || err.message === 'PRODUCT_NOT_INTERNAL') {
@@ -335,6 +348,16 @@ export default async function handler(req, res) {
           throw httpErr;
         }
         throw err;
+      }
+
+      // Corrida entre duas requisições com a mesma chave: o índice único parcial
+      // resolveu o conflito e `createInternalOrder` devolveu o pedido já criado.
+      if (order?.idempotencyReplay) {
+        return {
+          order,
+          fingerprint: `${order.product_id}:${order.quantity}:${order.payment_method}`,
+          replayed: true,
+        };
       }
 
       // Atualiza o endereço padrão apenas quando mudou e em paralelo à chamada ao gateway

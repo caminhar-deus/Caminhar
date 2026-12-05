@@ -20,6 +20,7 @@ jest.mock('../../../lib/domain/customers.js', () => ({
 
 jest.mock('../../../lib/domain/orders.js', () => ({
   createInternalOrder: jest.fn(),
+  findOrderByIdempotencyKey: jest.fn().mockResolvedValue(null),
   attachOrderPaymentInfo: jest.fn(),
   cancelFailedCheckoutOrder: jest.fn().mockResolvedValue({}),
   calculateShippingCost: jest.fn().mockReturnValue(15),
@@ -36,6 +37,7 @@ import { getAuthenticatedCustomer } from '../../../lib/auth/customer-auth.js';
 import { getCustomerById, updateCustomerProfile } from '../../../lib/domain/customers.js';
 import {
   createInternalOrder,
+  findOrderByIdempotencyKey,
   attachOrderPaymentInfo,
   cancelFailedCheckoutOrder,
   calculateShippingCost,
@@ -721,6 +723,84 @@ describe('API Checkout (/api/checkout)', () => {
       });
       await handler(conflictReq, conflictRes);
       expect(conflictRes._getStatusCode()).toBe(409);
+    });
+
+    it('deve recuperar o pedido pela chave persistida no PostgreSQL quando o cache não tem a chave', async () => {
+      getAuthenticatedCustomer.mockReturnValue({ customerId: 8 });
+      getCustomerById.mockResolvedValueOnce({ id: 8, name: 'Carlos', email: 'carlos@test.com' });
+      findOrderByIdempotencyKey.mockResolvedValueOnce({
+        id: 888,
+        product_id: 25,
+        quantity: 1,
+        payment_method: 'pix',
+        total_amount: 100,
+      });
+
+      const { req, res } = createMocks({
+        method: 'POST',
+        headers: { 'x-idempotency-key': 'chk_persisted_key_123' },
+        body: { productId: 25, quantity: 1, deliveryAddress: validAddress, paymentMethod: 'pix' },
+      });
+
+      await handler(req, res);
+
+      expect(res._getStatusCode()).toBe(201);
+      expect(JSON.parse(res._getData()).order.id).toBe(888);
+      expect(createInternalOrder).not.toHaveBeenCalled();
+      expect(createMercadoPagoPayment).not.toHaveBeenCalled();
+    });
+
+    it('deve recusar 409 quando a chave persistida foi usada com parâmetros diferentes', async () => {
+      getAuthenticatedCustomer.mockReturnValue({ customerId: 8 });
+      getCustomerById.mockResolvedValueOnce({ id: 8, name: 'Carlos', email: 'carlos@test.com' });
+      findOrderByIdempotencyKey.mockResolvedValueOnce({
+        id: 888,
+        product_id: 25,
+        quantity: 1,
+        payment_method: 'pix',
+        total_amount: 100,
+      });
+
+      const { req, res } = createMocks({
+        method: 'POST',
+        headers: { 'x-idempotency-key': 'chk_persisted_key_123' },
+        body: { productId: 25, quantity: 2, deliveryAddress: validAddress, paymentMethod: 'pix' },
+      });
+
+      await handler(req, res);
+
+      expect(res._getStatusCode()).toBe(409);
+      expect(createInternalOrder).not.toHaveBeenCalled();
+    });
+
+    it('deve tratar corrida de idempotência devolvida por createInternalOrder sem cobrar de novo', async () => {
+      getAuthenticatedCustomer.mockReturnValue({ customerId: 8 });
+      getCustomerById.mockResolvedValueOnce({ id: 8, name: 'Carlos', email: 'carlos@test.com' });
+      findOrderByIdempotencyKey.mockResolvedValueOnce(null);
+      createInternalOrder.mockResolvedValueOnce({
+        id: 889,
+        product_id: 25,
+        quantity: 1,
+        payment_method: 'pix',
+        total_amount: 100,
+        idempotencyReplay: true,
+      });
+
+      const { req, res } = createMocks({
+        method: 'POST',
+        headers: { 'x-idempotency-key': 'chk_race_key_123456' },
+        body: { productId: 25, quantity: 1, deliveryAddress: validAddress, paymentMethod: 'pix' },
+      });
+
+      await handler(req, res);
+
+      expect(res._getStatusCode()).toBe(201);
+      expect(JSON.parse(res._getData()).order.id).toBe(889);
+      expect(createInternalOrder).toHaveBeenCalledWith(
+        expect.objectContaining({ customerId: 8, idempotencyKey: 'chk_race_key_123456' })
+      );
+      expect(createMercadoPagoPayment).not.toHaveBeenCalled();
+      expect(attachOrderPaymentInfo).not.toHaveBeenCalled();
     });
 
     it('deve recusar debit_card com 400 quando MP_ENABLE_DEBIT_CARD estiver desabilitado e manter PIX ativo', async () => {

@@ -1192,6 +1192,7 @@
 │   ├── PLANO_ACAO_BENCH_NEXT_16.5.md
 │   ├── PLANO_ACAO_COBERTURA_DB_POOL_ERROR.md
 │   ├── PLANO_ACAO_MCP_OPENCODE_CONSOLE.md
+│   ├── PLANO_ACAO_MP_CANCELAMENTO_IDEMPOTENCIA.md
 │   ├── PLANO_ACAO_P3_FILTRO_CONSOLE.md
 │   ├── PLANO_ACAO_SITE_PUBLICO.md
 │   ├── PROJECT_components.md
@@ -1270,6 +1271,8 @@
 │   │   ├── 0049-console-noise-gate-for-real-db-suite-and-quiet-dotenv.md
 │   │   ├── 0050-cypress-chrome-for-testing-default-browser.md
 │   │   ├── 0051-mercadopago-cycle-3-webhook-expiration-and-api-validation.md
+│   │   ├── 0052-mercadopago-active-order-cancellation-on-expiration.md
+│   │   ├── 0053-durable-checkout-idempotency-in-orders.md
 │   │   ├── README.md
 │   │   └── template.md
 │   ├── ai-memory-error.md
@@ -1717,6 +1720,7 @@
 │   │   ├── 022-musicas-products-public-sort-support.js
 │   │   ├── 023-sales-customers-and-modalities.js
 │   │   ├── 024-customer-refresh-tokens-indexes.js
+│   │   ├── 025-orders-idempotency-key.js
 │   │   ├── seed-migrations-table.js
 │   │   └── verify-applied.js
 │   ├── monitor-disk-space.js
@@ -2147,4 +2151,4 @@
     ├── reorder.js
     └── resolve-next.js
 
-304 directories, 1844 files
+304 directories, 1848 files

@@ -33,7 +33,7 @@ export const EXPECTED_SCHEMA = {
     'id', 'customer_id', 'token', 'expires_at', 'revoked', 'created_at'
   ],
   orders: [
-    'id', 'customer_id', 'product_id', 'product_name', 'unit_price', 'quantity', 'shipping_type', 'shipping_cost', 'total_amount', 'shipping_address', 'payment_method', 'payment_status', 'order_status', 'mp_payment_id', 'mp_payload', 'tracking_code', 'stock_restored', 'created_at', 'updated_at'
+    'id', 'customer_id', 'product_id', 'product_name', 'unit_price', 'quantity', 'shipping_type', 'shipping_cost', 'total_amount', 'shipping_address', 'payment_method', 'payment_status', 'order_status', 'mp_payment_id', 'mp_payload', 'tracking_code', 'stock_restored', 'idempotency_key', 'created_at', 'updated_at'
   ],
   payment_webhook_events: [
     'id', 'event_key', 'mp_payment_id', 'action', 'processed_at'

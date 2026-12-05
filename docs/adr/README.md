@@ -61,6 +61,8 @@ apoio, não a fonte oficial; a decisão não é duplicada como página de memór
 | [0049](0049-console-noise-gate-for-real-db-suite-and-quiet-dotenv.md) | O gate anti-ruído cobre a suíte de banco real e o dotenv roda em `quiet` | Aceito | 2026-12-04 |
 | [0050](0050-cypress-chrome-for-testing-default-browser.md) | Chrome for Testing como navegador padrão do Cypress | Aceito | 2026-12-04 |
 | [0051](0051-mercadopago-cycle-3-webhook-expiration-and-api-validation.md) | Correções do Ciclo 3 do Mercado Pago: binding do webhook, expiração e validação de APIs | Aceito | 2026-12-05 |
+| [0052](0052-mercadopago-active-order-cancellation-on-expiration.md) | Cancelamento ativo da Order no Mercado Pago ao expirar pedido abandonado | Aceito | 2026-12-05 |
+| [0053](0053-durable-checkout-idempotency-in-orders.md) | Idempotência durável do checkout em `orders.idempotency_key` | Aceito | 2026-12-05 |
 
 ## Quando criar um ADR
 

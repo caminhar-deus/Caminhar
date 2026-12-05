@@ -4,6 +4,7 @@ import {
   createMercadoPagoPayment,
   fetchMercadoPagoPaymentDetails,
   mapMercadoPagoStatus,
+  cancelMercadoPagoOrder,
   refundMercadoPagoOrder,
   verifyMercadoPagoWebhookSignature,
 } from '../../../../lib/payment/mercadopago.js';
@@ -973,6 +974,128 @@ describe('Integração Mercado Pago — lib/payment/mercadopago.js', () => {
       global.fetch = jest.fn().mockRejectedValueOnce(new Error('ETIMEDOUT'));
       await expect(refundMercadoPagoOrder('ORDLIVE99')).rejects.toMatchObject({
         code: 'MP_REFUND_UNAVAILABLE',
+        status: 502,
+      });
+    });
+  });
+
+  describe('cancelMercadoPagoOrder()', () => {
+    it('rejeita identificador inválido com MP_INVALID_ORDER_ID (400)', async () => {
+      await expect(cancelMercadoPagoOrder('../bad/id')).rejects.toMatchObject({
+        code: 'MP_INVALID_ORDER_ID',
+        status: 400,
+      });
+      await expect(cancelMercadoPagoOrder('')).rejects.toMatchObject({
+        code: 'MP_INVALID_ORDER_ID',
+        status: 400,
+      });
+    });
+
+    it('emula cancelamento em sandbox e bloqueia produção sem token', async () => {
+      process.env.NODE_ENV = 'test';
+      delete process.env.MP_ACCESS_TOKEN;
+
+      const sandboxRes = await cancelMercadoPagoOrder('mp_pix_32_1234', { orderId: 32 });
+      expect(sandboxRes).toMatchObject({
+        mpOrderId: 'mp_pix_32_1234',
+        paymentStatus: 'cancelled',
+        mpOrderStatus: 'canceled',
+        cancelMode: 'sandbox',
+      });
+
+      process.env.NODE_ENV = 'production';
+      await expect(cancelMercadoPagoOrder('ORDLIVE01')).rejects.toMatchObject({
+        code: 'MP_NOT_CONFIGURED',
+        status: 503,
+      });
+    });
+
+    it('envia POST /v1/orders/{id}/cancel com idempotência e trata sucesso, 404, 401, 409, 500 e rede', async () => {
+      process.env.NODE_ENV = 'production';
+      process.env.MP_ACCESS_TOKEN = 'APP_USR-prod-token';
+
+      global.fetch = jest.fn().mockResolvedValueOnce({
+        ok: true,
+        text: async () =>
+          JSON.stringify({
+            id: 'ORDLIVE77',
+            status: 'canceled',
+            transactions: {
+              payments: [{ id: 'PAY77', status: 'canceled', status_detail: 'canceled' }],
+            },
+          }),
+      });
+
+      const okCancel = await cancelMercadoPagoOrder('ORDLIVE77', { orderId: 77 });
+      expect(okCancel).toMatchObject({
+        mpOrderId: 'ORDLIVE77',
+        paymentStatus: 'cancelled',
+        mpOrderStatus: 'canceled',
+        statusDetail: 'canceled',
+        cancelMode: 'live',
+      });
+      expect(global.fetch).toHaveBeenCalledWith(
+        'https://api.mercadopago.com/v1/orders/ORDLIVE77/cancel',
+        expect.objectContaining({
+          method: 'POST',
+          headers: {
+            Authorization: 'Bearer APP_USR-prod-token',
+            'X-Idempotency-Key': 'caminhar-cancel-77',
+          },
+          signal: expect.anything(),
+        })
+      );
+
+      // Order já inexistente no gateway: cancelamento idempotente
+      global.fetch = jest.fn().mockResolvedValueOnce({
+        ok: false,
+        status: 404,
+        text: async () => JSON.stringify({ message: 'Order not found' }),
+      });
+      await expect(cancelMercadoPagoOrder('ORDGONE')).resolves.toMatchObject({
+        paymentStatus: 'cancelled',
+        statusDetail: 'not_found',
+        cancelMode: 'not_found',
+      });
+
+      // Auth 401
+      global.fetch = jest.fn().mockResolvedValueOnce({
+        ok: false,
+        status: 401,
+        text: async () => JSON.stringify({ message: 'Unauthorized' }),
+      });
+      await expect(cancelMercadoPagoOrder('ORDLIVE77')).rejects.toMatchObject({
+        code: 'MP_AUTH_ERROR',
+        status: 502,
+      });
+
+      // Recusa de negócio (409: Order não cancelável no estado atual)
+      global.fetch = jest.fn().mockResolvedValueOnce({
+        ok: false,
+        status: 409,
+        text: async () => JSON.stringify({ errors: [{ message: 'Order cannot be canceled' }] }),
+      });
+      await expect(cancelMercadoPagoOrder('ORDLIVE77')).rejects.toMatchObject({
+        code: 'MP_CANCEL_REJECTED',
+        status: 422,
+        userMessage: expect.stringMatching(/Order cannot be canceled/),
+      });
+
+      // Erro 500 do gateway
+      global.fetch = jest.fn().mockResolvedValueOnce({
+        ok: false,
+        status: 500,
+        text: async () => 'upstream error',
+      });
+      await expect(cancelMercadoPagoOrder('ORDLIVE77')).rejects.toMatchObject({
+        code: 'MP_CANCEL_UNAVAILABLE',
+        status: 502,
+      });
+
+      // Erro de rede / timeout
+      global.fetch = jest.fn().mockRejectedValueOnce(new Error('ETIMEDOUT'));
+      await expect(cancelMercadoPagoOrder('ORDLIVE77')).rejects.toMatchObject({
+        code: 'MP_CANCEL_UNAVAILABLE',
         status: 502,
       });
     });

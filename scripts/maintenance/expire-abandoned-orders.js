@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 
 import { expireAbandonedOrders } from '../../lib/domain/orders.js';
-import { fetchMercadoPagoPaymentDetails } from '../../lib/payment/mercadopago.js';
+import {
+  cancelMercadoPagoOrder,
+  fetchMercadoPagoPaymentDetails,
+} from '../../lib/payment/mercadopago.js';
 import { invalidateCache } from '../../lib/cache/cache.js';
 
 /**
@@ -48,6 +51,7 @@ export async function runExpireAbandonedOrders(
     expireFn = expireAbandonedOrders,
     invalidateFn = invalidateCache,
     reconcileFn = fetchMercadoPagoPaymentDetails,
+    cancelFn = cancelMercadoPagoOrder,
     env = process.env,
   } = {}
 ) {
@@ -64,6 +68,7 @@ export async function runExpireAbandonedOrders(
     defaultMaxAgeMinutes: pixMaxAgeMinutes,
     limit,
     reconcilePayment: shouldReconcile ? reconcileFn : null,
+    cancelPayment: shouldReconcile ? cancelFn : null,
   });
 
   if (!summary.dryRun && summary.expiredCount > 0) {
@@ -96,8 +101,9 @@ async function main() {
       console.log(`Reconciliados para pago:   ${summary.reconciledToPaidCount}`);
       console.log(`Mantidos em análise:       ${summary.keptPendingCount}`);
       console.log(`Status terminais do MP:    ${summary.reconciledTerminalCount}`);
+      console.log(`Cancelados no MP:          ${summary.cancelledCount}`);
       console.log(`Ignorados por concorrência:${summary.skippedCount}`);
-      console.log(`Falhas ao consultar MP:    ${summary.errorCount}`);
+      console.log(`Falhas de gateway:         ${summary.errorCount}`);
       if (summary.expiredOrderIds.length > 0) {
         console.log(`IDs expirados:             ${summary.expiredOrderIds.join(', ')}`);
       }

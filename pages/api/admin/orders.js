@@ -12,6 +12,7 @@ import {
 } from '../../../lib/domain/orders.js';
 import {
   fetchMercadoPagoPaymentDetails,
+  cancelMercadoPagoOrder,
   refundMercadoPagoOrder,
 } from '../../../lib/payment/mercadopago.js';
 import { reconcilePendingOrders } from '../../../lib/payment/reconcile-orders.js';
@@ -182,6 +183,7 @@ async function handlePut(req, res) {
       ...(ticketMaxAgeMinutes !== undefined ? { ticketMaxAgeMinutes } : {}),
       ...(limit !== undefined ? { limit } : {}),
       reconcilePayment: process.env.MP_ACCESS_TOKEN ? fetchMercadoPagoPaymentDetails : null,
+      cancelPayment: process.env.MP_ACCESS_TOKEN ? cancelMercadoPagoOrder : null,
     });
 
     if (!summary.dryRun && summary.expiredCount > 0) {

@@ -3,7 +3,7 @@
 > **Data da análise:** 23/09/2026
 > **Projeto:** O Caminhar com Deus
 > **Objetivo:** Documentar de forma objetiva, técnica e organizada todos os arquivos da pasta `lib/` e suas subpastas, descrevendo localização, propósito, funcionalidades e responsabilidades de cada módulo.
-> **Atualização pontual:** 05/12/2026 — Ciclo 3 Mercado Pago (`ADR-0051`): `expireAbandonedOrders` com cursor `(created_at, id)`, preservação de `in_process`/`authorized` e status terminais via `syncOrderPaymentStatus`; `applyPaymentStatusTransition` grava `logistics_attention_required` em estorno/contestação após separação; `createMercadoPagoPayment`/`parseMercadoPagoError` separam diagnóstico operacional (`adminMessage`) de mensagem pública.
+> **Atualização pontual:** 05/12/2026 — Ciclo 3 Mercado Pago (`ADR-0051`): `expireAbandonedOrders` com cursor `(created_at, id)`, preservação de `in_process`/`authorized` e status terminais via `syncOrderPaymentStatus`; `applyPaymentStatusTransition` grava `logistics_attention_required` em estorno/contestação após separação; `createMercadoPagoPayment`/`parseMercadoPagoError` separam diagnóstico operacional (`adminMessage`) de mensagem pública. **05/12/2026 — itens opcionais (`ADR-0052`/`ADR-0053`):** `cancelMercadoPagoOrder` + cancelamento ativo em `expireAbandonedOrders` (fail-closed) e idempotência durável do checkout em `orders.idempotency_key` (`findOrderByIdempotencyKey`, replay em corrida `23505`).
 
 ---
 
@@ -530,7 +530,7 @@ Camada de domínio: funções específicas por entidade de negócio, construída
 | Função | Descrição |
 |--------|-----------|
 | `calculateShippingCost(product, quantity)` | Calcula o frete do pedido conforme `shipping_type` (`free`, `fixed`, `calculated`) e `shipping_cost` |
-| `createInternalOrder({ customerId, productId, quantity, deliveryAddress, paymentMethod })` | Reserva o produto interno em transação com `SELECT ... FOR UPDATE` (`PRODUCT_NOT_FOUND`, `PRODUCT_NOT_INTERNAL`, `INSUFFICIENT_STOCK`), debita `products.stock` e cria o pedido `awaiting_payment` |
+| `createInternalOrder({ customerId, productId, quantity, deliveryAddress, paymentMethod, idempotencyKey })` | Reserva o produto interno em transação com `SELECT ... FOR UPDATE` (`PRODUCT_NOT_FOUND`, `PRODUCT_NOT_INTERNAL`, `INSUFFICIENT_STOCK`), debita `products.stock` e cria o pedido `awaiting_payment`; persiste `idempotency_key` e, em corrida no índice único por cliente (`23505`), devolve o pedido existente com `idempotencyReplay: true` sem nova reserva — ADR-0053 |
 | `attachOrderPaymentInfo(orderId, paymentResult)` | Associa `mp_payment_id`, `mp_payload` e status inicial ao pedido; em recusa/cancelamento imediato, restaura estoque atomicamente uma única vez (`stock_restored = true`) |
 | `cancelFailedCheckoutOrder(orderId, reason)` | Cancela pedido cujo início no gateway falhou e devolve o estoque reservado em transação única (`FOR UPDATE`) |
 | `getCustomerOrders(customerId)` | Lista pedidos do visitante autenticado (`JOIN products`), normalizando `ticket_url` e `mp_payload` |
@@ -540,7 +540,8 @@ Camada de domínio: funções específicas por entidade de negócio, construída
 | `updateAdminOrder(orderId, { orderStatus, trackingCode, refundResult })` | Atualiza rastreio, andamento logístico e/ou consolidação de estorno (`refundResult`), impondo trava `ORDER_CANCELLED_CANNOT_REOPEN`, gravando `needs_manual_refund` quando aplicável e devolvendo estoque uma única vez sob `FOR UPDATE` |
 | `syncOrderPaymentStatus(orderId, paymentDetails)` | Atualiza o pedido a partir da reconciliação ativa (`reconcilePendingOrders`) aplicando a máquina de estados e proteção terminal |
 | `processMercadoPagoWebhookEvent({ eventId, eventType, mpPaymentId, externalReference, paymentStatus, paymentPayload })` | Localiza e trava o pedido **antes** de gravar `event_key` em `payment_webhook_events` (se `!current`, responde `{ orderNotFound: true }` sem queimar `event_key` — HTTP `503` retryable), protege `refunded`/`charged_back` contra downgrade, trata aprovação tardia sobre pedido cancelado e devolve estoque de forma idempotente |
-| `expireAbandonedOrders({ pixMaxAgeMinutes, ticketMaxAgeMinutes, defaultMaxAgeMinutes, limit, dryRun, now, reconcilePayment })` | Varre pedidos `awaiting_payment` além de `date_of_expiration` ou TTL por modalidade (`24h` PIX/cartão; `120h` boleto) com paginação por cursor `(created_at, id)` até completar o lote (teto de `20×limit`, sem *starvation* por boletos válidos), reconcilia antes com `reconcilePayment` (mantém `in_process`/`authorized` via `syncOrderPaymentStatus`, preserva terminais `rejected`/`cancelled`/`refunded`/`charged_back` e falha fechado em erro de consulta) e restaura estoque sob `FOR UPDATE`; o resumo expõe `keptPendingCount`/`reconciledTerminalCount` |
+| `expireAbandonedOrders({ pixMaxAgeMinutes, ticketMaxAgeMinutes, defaultMaxAgeMinutes, limit, dryRun, now, reconcilePayment, cancelPayment })` | Varre pedidos `awaiting_payment` além de `date_of_expiration` ou TTL por modalidade (`24h` PIX/cartão; `120h` boleto) com paginação por cursor `(created_at, id)` até completar o lote (teto de `20×limit`, sem *starvation* por boletos válidos), reconcilia antes com `reconcilePayment` (mantém `in_process`/`authorized` via `syncOrderPaymentStatus`, preserva terminais `rejected`/`cancelled`/`refunded`/`charged_back` e falha fechado em erro de consulta), cancela a Order no gateway com `cancelPayment` **antes** de devolver estoque (falha de cancelamento mantém o pedido pendente) e restaura estoque sob `FOR UPDATE`; o resumo expõe `keptPendingCount`/`reconciledTerminalCount`/`cancelledCount`/`cancelledOrderIds` — ADR-0052 |
+| `findOrderByIdempotencyKey(customerId, idempotencyKey)` | Busca o pedido já criado para uma chave `X-Idempotency-Key` do checkout, escopada por cliente; base do replay durável quando o cache de `300s` não tem a chave — ADR-0053 |
 
 ---
 
@@ -735,6 +736,7 @@ Camada de integração com o Checkout Transparente do Mercado Pago (Orders API `
 | `fetchMercadoPagoPaymentDetails(paymentId, { eventType })` | Consulta autoritativa em `GET /v1/orders/{id}` ou `/v1/payments/{id}` retornando `paymentStatus`, `rawStatus`, `mpOrderStatus`, `statusDetail`, `externalReference` e `transactionId` |
 | `verifyMercadoPagoWebhookSignature({ signatureHeader, requestIdHeader, dataId, secret, nowSeconds, maxAgeSeconds })` | Valida manifesto v2 (`id:<lower>;request-id:...;ts:...;`) com `timingSafeEqual` e janela anti-replay padrão de `±900s` (`15 min`) |
 | `refundMercadoPagoOrder(mpOrderId, { orderId, idempotencyKey })` | Solicita estorno total via `POST /v1/orders/{id}/refund` com `X-Idempotency-Key` (emula estorno em pedidos simulados/sandbox locais fora de produção) |
+| `cancelMercadoPagoOrder(mpOrderId, { orderId, idempotencyKey })` | Cancela a Order via `POST /v1/orders/{id}/cancel` com `X-Idempotency-Key` determinística; trata `404` como já cancelado, `401/403` como `MP_AUTH_ERROR`, `5xx`/rede como `MP_CANCEL_UNAVAILABLE` e demais recusas como `MP_CANCEL_REJECTED` (emula em pedidos `mp_*`/sandbox) — ADR-0052 |
 
 ---
 
@@ -805,14 +807,14 @@ Camada de integração com o Checkout Transparente do Mercado Pago (Orders API `
 | **Domínio** | `domain/shared-pagination.js` | Paginação genérica com busca e SELECT otimizado |
 | **Domínio** | `domain/videos.js` | CRUD de vídeos com reordenação |
 | **Domínio** | `domain/customers.js` | Cadastro, login, vínculo OIDC Google resiliente a `23505`, perfil em `customers` e ciclo em `customer_refresh_tokens` |
-| **Domínio** | `domain/orders.js` | Pedidos internos, reserva `FOR UPDATE`, webhook idempotente, estorno opt-in e expiração (`expireAbandonedOrders`) |
+| **Domínio** | `domain/orders.js` | Pedidos internos, reserva `FOR UPDATE`, webhook idempotente, idempotência durável do checkout, estorno opt-in e expiração com cancelamento ativo (`expireAbandonedOrders`) |
 | **Infra** | `infra/db.js` | Pool PostgreSQL + query + transações + health check |
 | **Infra** | `infra/logger.js` | Logger estruturado (níveis, JSON, requestId, transports) |
 | **Infra** | `infra/redis.js` | Cliente Redis Upstash com fallback em memória |
 | **Infra** | `infra/storage.js` | Resolução única dos diretórios de upload (ativo + legado) |
 | **Mídia** | `media/spotify.js` | Extração de IDs do Spotify |
 | **Mídia** | `media/youtube.js` | Extração de IDs do YouTube |
-| **Pagamento** | `payment/mercadopago.js` | Integração Orders API (`/v1/orders`), HMAC v2 anti-replay (`±900s`) e estorno (`refundMercadoPagoOrder`) |
+| **Pagamento** | `payment/mercadopago.js` | Integração Orders API (`/v1/orders`), HMAC v2 anti-replay (`±900s`), estorno (`refundMercadoPagoOrder`) e cancelamento (`cancelMercadoPagoOrder`) |
 | **Pagamento** | `payment/payment-status-messages.js` | Mensagens pt-BR, validação CPF/CNPJ módulo 11, flag `debit_card`, normalização `ticket_url` e `formatGatewayPaymentDetail` |
 | **Pagamento** | `payment/reconcile-orders.js` | Reconciliação ativa com cooldown `15s` e deduplicação single-flight |
 | **SEO** | `lib/seo/config.js` | Configurações de SEO (`siteUrl`/`siteConfig`). Funções utilitárias podadas em ADR-0032. |

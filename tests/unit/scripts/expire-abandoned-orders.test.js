@@ -41,6 +41,7 @@ describe('scripts/maintenance/expire-abandoned-orders.js', () => {
     });
     const invalidateFn = jest.fn().mockResolvedValue(true);
     const reconcileFn = jest.fn();
+    const cancelFn = jest.fn();
 
     const summary = await runExpireAbandonedOrders(
       { pixHours: 12, ticketHours: 48, limit: 20 },
@@ -48,6 +49,7 @@ describe('scripts/maintenance/expire-abandoned-orders.js', () => {
         expireFn,
         invalidateFn,
         reconcileFn,
+        cancelFn,
         env: { MP_ACCESS_TOKEN: 'APP_USR-live' },
       }
     );
@@ -60,6 +62,7 @@ describe('scripts/maintenance/expire-abandoned-orders.js', () => {
       defaultMaxAgeMinutes: 720,
       limit: 20,
       reconcilePayment: reconcileFn,
+      cancelPayment: cancelFn,
     });
     expect(invalidateFn).toHaveBeenCalledWith('products:*');
 
@@ -78,12 +81,13 @@ describe('scripts/maintenance/expire-abandoned-orders.js', () => {
     });
     await runExpireAbandonedOrders(
       { dryRun: true, noReconcile: true },
-      { expireFn, invalidateFn, reconcileFn, env: { MP_ACCESS_TOKEN: 'APP_USR-live' } }
+      { expireFn, invalidateFn, reconcileFn, cancelFn, env: { MP_ACCESS_TOKEN: 'APP_USR-live' } }
     );
     expect(expireFn).toHaveBeenLastCalledWith(
       expect.objectContaining({
         dryRun: true,
         reconcilePayment: null,
+        cancelPayment: null,
       })
     );
     expect(invalidateFn).not.toHaveBeenCalled();

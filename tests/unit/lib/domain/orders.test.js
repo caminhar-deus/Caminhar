@@ -5,11 +5,12 @@ jest.mock('../../../../lib/infra/db.js', () => ({
   transaction: jest.fn(async (cb) => await cb({ mockClient: true })),
 }));
 
-import { query } from '../../../../lib/infra/db.js';
+import { query, transaction } from '../../../../lib/infra/db.js';
 import { logger } from '../../../../lib/infra/logger.js';
 import {
   calculateShippingCost,
   createInternalOrder,
+  findOrderByIdempotencyKey,
   attachOrderPaymentInfo,
   cancelFailedCheckoutOrder,
   expireAbandonedOrders,
@@ -96,6 +97,90 @@ describe('Domínio de Pedidos Internos — lib/domain/orders.js', () => {
         'UPDATE products SET stock = stock - $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2',
         [2, 5],
         expect.any(Object)
+      );
+    });
+
+    it('persiste idempotency_key e devolve o pedido existente quando o índice único resolve a corrida', async () => {
+      query
+        .mockResolvedValueOnce({
+          rows: [
+            {
+              id: 5,
+              name: 'Terço São Bento',
+              price: '45.00',
+              modality: 'internal',
+              stock: 10,
+              shipping_type: 'free',
+              shipping_cost: '0.00',
+              published: true,
+            },
+          ],
+        })
+        .mockResolvedValueOnce({ rows: [] })
+        .mockResolvedValueOnce({
+          rows: [{ id: 102, product_id: 5, quantity: 1, payment_method: 'pix', total_amount: '45.00' }],
+        });
+
+      const order = await createInternalOrder({
+        customerId: 7,
+        productId: 5,
+        quantity: 1,
+        deliveryAddress: { cep: '01001-000' },
+        paymentMethod: 'pix',
+        idempotencyKey: 'chk_abc_123456',
+      });
+      expect(order.id).toBe(102);
+
+      const insertCall = query.mock.calls.find(([sql]) => sql.includes('INSERT INTO orders'));
+      expect(insertCall[0]).toContain('idempotency_key');
+      expect(insertCall[1][10]).toBe('chk_abc_123456');
+
+      transaction.mockRejectedValueOnce(
+        Object.assign(new Error('duplicate key value'), {
+          code: '23505',
+          constraint: 'ux_orders_customer_idempotency_key',
+        })
+      );
+      query.mockResolvedValueOnce({
+        rows: [{ id: 103, product_id: 5, quantity: 1, payment_method: 'pix', total_amount: '45.00' }],
+      });
+
+      const replay = await createInternalOrder({
+        customerId: 7,
+        productId: 5,
+        quantity: 1,
+        deliveryAddress: { cep: '01001-000' },
+        paymentMethod: 'pix',
+        idempotencyKey: 'chk_abc_123456',
+      });
+      expect(replay).toMatchObject({ id: 103, idempotencyReplay: true });
+    });
+
+    it('findOrderByIdempotencyKey ignora chave vazia e formata o pedido existente', async () => {
+      expect(await findOrderByIdempotencyKey(1, '   ')).toBeNull();
+
+      query.mockResolvedValueOnce({
+        rows: [
+          {
+            id: 104,
+            customer_id: 1,
+            product_id: 5,
+            quantity: 1,
+            unit_price: '10.00',
+            shipping_cost: '0.00',
+            total_amount: '10.00',
+            payment_method: 'pix',
+            shipping_address: '{}',
+          },
+        ],
+      });
+
+      const found = await findOrderByIdempotencyKey(1, 'chk_x_123456');
+      expect(found.id).toBe(104);
+      expect(found.total_amount).toBe(10);
+      expect(query).toHaveBeenCalledWith(
+        expect.stringContaining('idempotency_key = $2'),
+        [1, 'chk_x_123456']
       );
     });
 
@@ -1284,6 +1369,142 @@ describe('Domínio de Pedidos Internos — lib/domain/orders.js', () => {
       expect(query).toHaveBeenCalledWith(
         'UPDATE products SET stock = stock + $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2',
         [1, 10],
+        expect.any(Object)
+      );
+    });
+
+    it('expireAbandonedOrders cancela no gateway antes de devolver estoque e falha fechado quando o cancelamento falha', async () => {
+      const now = new Date('2026-11-26T20:00:00Z');
+      const candidate = {
+        id: 31,
+        product_id: 10,
+        quantity: 1,
+        payment_method: 'pix',
+        payment_status: 'pending',
+        order_status: 'awaiting_payment',
+        stock_restored: false,
+        mp_payment_id: 'ORD_CANCEL_ME',
+        mp_payload: null,
+        created_at: '2026-11-24T10:00:00Z',
+      };
+
+      query
+        .mockResolvedValueOnce({ rows: [candidate] }) // varredura
+        .mockResolvedValueOnce({ rows: [candidate] }) // FOR UPDATE
+        .mockResolvedValueOnce({ rows: [] }) // devolução de estoque
+        .mockResolvedValueOnce({ rows: [] }); // UPDATE do pedido
+
+      const reconcilePayment = jest.fn(async () => ({
+        paymentStatus: 'pending',
+        statusDetail: 'pending_waiting_transfer',
+        mpOrderStatus: 'action_required',
+      }));
+      const cancelPayment = jest.fn(async () => ({
+        paymentStatus: 'cancelled',
+        mpOrderStatus: 'canceled',
+        statusDetail: 'canceled',
+        cancelMode: 'live',
+        cancelledAt: '2026-11-26T20:00:00Z',
+      }));
+
+      const summary = await expireAbandonedOrders({ now, reconcilePayment, cancelPayment });
+
+      expect(cancelPayment).toHaveBeenCalledWith('ORD_CANCEL_ME', { orderId: 31 });
+      expect(summary).toMatchObject({
+        expiredCount: 1,
+        cancelledCount: 1,
+        cancelledOrderIds: [31],
+        errorCount: 0,
+        expiredOrderIds: [31],
+      });
+
+      const updateCall = query.mock.calls.find(
+        ([sql]) => sql.includes('UPDATE orders') && sql.includes('mp_payload = $1')
+      );
+      expect(JSON.parse(updateCall[1][0])).toMatchObject({
+        gateway_cancelled: true,
+        gateway_cancelled_at: '2026-11-26T20:00:00Z',
+        gateway_cancel_mode: 'live',
+      });
+
+      // Falha de cancelamento: não devolve estoque e mantém o pedido pendente
+      const failedCandidate = {
+        ...candidate,
+        id: 32,
+        product_id: 12,
+        quantity: 2,
+        mp_payment_id: 'ORD_CANCEL_FAIL',
+      };
+      query.mockResolvedValueOnce({ rows: [failedCandidate] });
+      const failingCancel = jest.fn(async () => {
+        throw new Error('MP_CANCEL_UNAVAILABLE');
+      });
+
+      const failed = await expireAbandonedOrders({
+        now,
+        reconcilePayment,
+        cancelPayment: failingCancel,
+      });
+
+      expect(failed).toMatchObject({
+        expiredCount: 0,
+        cancelledCount: 0,
+        errorCount: 1,
+      });
+      expect(failed.errors[0]).toMatchObject({ orderId: 32, stage: 'cancel' });
+      expect(query).not.toHaveBeenCalledWith(
+        'UPDATE products SET stock = stock + $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2',
+        [2, 12],
+        expect.any(Object)
+      );
+    });
+
+    it('expireAbandonedOrders sinaliza cancelamento no gateway quando o pedido muda de estado antes da expiração local', async () => {
+      const now = new Date('2026-11-26T20:00:00Z');
+      const candidate = {
+        id: 41,
+        product_id: 15,
+        quantity: 1,
+        payment_method: 'pix',
+        payment_status: 'pending',
+        order_status: 'awaiting_payment',
+        stock_restored: false,
+        mp_payment_id: 'ORD_CANCEL_RACE',
+        mp_payload: null,
+        created_at: '2026-11-24T10:00:00Z',
+      };
+      const changed = { ...candidate, order_status: 'paid', payment_status: 'approved' };
+
+      query
+        .mockResolvedValueOnce({ rows: [candidate] }) // varredura
+        .mockResolvedValueOnce({ rows: [changed] }); // FOR UPDATE encontra estado novo
+
+      const reconcilePayment = jest.fn(async () => ({
+        paymentStatus: 'pending',
+        statusDetail: 'pending_waiting_transfer',
+        mpOrderStatus: 'action_required',
+      }));
+      const cancelPayment = jest.fn(async () => ({
+        paymentStatus: 'cancelled',
+        mpOrderStatus: 'canceled',
+        statusDetail: 'canceled',
+        cancelMode: 'live',
+        cancelledAt: '2026-11-26T20:00:00Z',
+      }));
+
+      const summary = await expireAbandonedOrders({ now, reconcilePayment, cancelPayment });
+
+      expect(cancelPayment).toHaveBeenCalledWith('ORD_CANCEL_RACE', { orderId: 41 });
+      expect(summary).toMatchObject({
+        expiredCount: 0,
+        cancelledCount: 0,
+        skippedCount: 1,
+        errorCount: 1,
+      });
+      expect(summary.errors[0]).toMatchObject({ orderId: 41, stage: 'cancel_after_state_change' });
+      expect(query).not.toHaveBeenCalledWith(
+        'UPDATE products SET stock = stock + $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2',
+        [1, 15],
         expect.any(Object)
       );
     });

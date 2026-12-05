@@ -592,9 +592,9 @@ Qualquer execução futura autorizada dos itens `AC-MP-12` a `AC-MP-18` só deve
    - Cadastro da URL HTTPS definitiva (`https://<dominio>/api/webhooks/mercadopago`, tópico `Orders`) e `MP_WEBHOOK_SECRET` oficial de produção no painel do Mercado Pago, com credenciais `APP_USR-` da mesma aplicação.
    - Definição comercial sobre débito direto (`MP_ENABLE_DEBIT_CARD` / `NEXT_PUBLIC_MP_ENABLE_DEBIT_CARD` antes do build de produção).
    - Execução de `npm run mp:preflight -- --webhook-url=https://<dominio>/api/webhooks/mercadopago --strict`, compra controlada real (PIX + cartão) e agendamento cron de `npm run orders:expire` *(correções de `MP-DIAG-14` já aplicadas)*.
-5. **Pontos para investigação adicional:**
-   - Avaliar cancelamento ativo na Orders API (`POST /v1/orders/{id}/cancel`) ao expirar pedidos `pending` por `age_ttl`, impedindo pagamento tardio de PIX/boleto após a devolução local do estoque.
-   - Avaliar se o volume futuro de produção justificará persistir a chave `X-Idempotency-Key` do checkout em coluna indexada do PostgreSQL (além do cache de `300s` do ADR-0044).
+5. **Pontos para investigação adicional (fechados em 05/12/2026):**
+   - **Cancelamento ativo na Orders API (`POST /v1/orders/{id}/cancel`):** implementado em `cancelMercadoPagoOrder` e integrado a `expireAbandonedOrders` com cancelamento no gateway antes da devolução de estoque e semântica fail-closed — [ADR-0052](adr/0052-mercadopago-active-order-cancellation-on-expiration.md). `expiration_time` segue fora do corpo de `POST /v1/orders` por contrato não confirmado (a Orders API rejeita propriedades desconhecidas).
+   - **Persistência de `X-Idempotency-Key` no PostgreSQL:** implementada pela migration `025-orders-idempotency-key` (`orders.idempotency_key` + índice único parcial por cliente), com o cache de `300s` mantido como caminho rápido — [ADR-0053](adr/0053-durable-checkout-idempotency-in-orders.md).
 
 ---
 
@@ -609,6 +609,15 @@ Qualquer execução futura autorizada dos itens `AC-MP-12` a `AC-MP-18` só deve
 - **`AC-MP-16` — UX/operacional:** texto de `needs_manual_refund` diferencia `admin_cancelled_without_api_refund` de `late_approval_without_stock`; `logistics_attention_required` + `logger.warn` em estorno/contestação com pedido em `preparing`/`shipped`/`delivered` e alerta no modal; `card_last_digits` lê `lastFourDigits`; CORS anuncia `X-Idempotency-Key`.
 - **`AC-MP-17` — testes/carga/preflight:** k6 cobre mismatch `query.data.id` × `body.data.id` (`400`) e `GET /api/customer/orders` anônimo (`401`), com threshold opcional de rate limit; preflight verifica `JWT_SECRET`, `DATABASE_URL`, `ALLOWED_ORIGINS` coerente com `SITE_URL` HTTPS e rejeita credenciais sandbox/misturadas; na rodada complementar de `05/12/2026`, `tests/unit/pages/checkout.test.js` (`16` testes) e `tests/unit/pages/minha-conta.test.js` (`9` testes) foram ampliadas e ambas as páginas passaram a integrar `collectCoverageFrom` e `coverageThreshold` em `jest.config.js` (`checkout/[id].js` com `98,57% L / 83,81% B / 100% F` e `minha-conta.js` com `100% L / 96,29% B / 100% F`). Apenas o E2E PIX real sem `cy.intercept` em `e2e-isolated.js` permanece deferido (§3.11).
 - **`AC-MP-18` — processo:** `AGENTS.md` §7.9 fixa a varredura horizontal das rotas irmãs e a proibição de `objectContaining` solto/mock de erro de domínio em `PUT` parcial; testes de produtos internos passaram a asserir igualdade exata.
+
+## 3.13. Fechamento dos Itens Opcionais — `05/12/2026`
+
+> Plano, revisão e execução: [`PLANO_ACAO_MP_CANCELAMENTO_IDEMPOTENCIA.md`](PLANO_ACAO_MP_CANCELAMENTO_IDEMPOTENCIA.md). Decisões: [ADR-0052](adr/0052-mercadopago-active-order-cancellation-on-expiration.md) e [ADR-0053](adr/0053-durable-checkout-idempotency-in-orders.md).
+
+- **`AC-MP-19` (cancelamento ativo):** `cancelMercadoPagoOrder` chama `POST /v1/orders/{id}/cancel` com `X-Idempotency-Key` determinística, trata `404` como já cancelado e distingue `MP_AUTH_ERROR`/`MP_CANCEL_UNAVAILABLE`/`MP_CANCEL_REJECTED`. `expireAbandonedOrders` cancela no gateway **antes** de devolver estoque e falha fechado quando o cancelamento falha; `approved`/`in_process`/`authorized`/terminais reais são preservados. CLI e botão do `/admin` injetam o cancelador quando há `MP_ACCESS_TOKEN`.
+- **`AC-MP-20` (idempotência durável):** migration `025-orders-idempotency-key` adiciona `orders.idempotency_key` e o índice único parcial `ux_orders_customer_idempotency_key`; `createInternalOrder` persiste a chave e resolve corrida `23505` devolvendo o pedido existente; `findOrderByIdempotencyKey` alimenta o replay no checkout quando o cache não tem a chave; `cancelFailedCheckoutOrder` limpa a chave para não envenenar retry após falha de gateway. O cache de `300s` do ADR-0044 permanece como caminho rápido.
+- **`expiration_time`:** deliberadamente **não** enviado no `POST /v1/orders` nesta rodada — contrato não confirmado e risco de `400` por `additionalProperties` (ADR-0040). Registrado como investigação futura no ADR-0052.
+- **Validação:** Jest focado (7 suítes / 130 testes), PostgreSQL real (`14` suítes / `117` testes), gates estáticos e suíte completa/`test:ci` (evidência no fechamento desta execução).
 
 ---
 
