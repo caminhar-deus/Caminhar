@@ -279,5 +279,10 @@ Nenhum desvio de escopo: sem schema, migration, rota, status novo, mudança visu
   falha transitória real do gateway em sandbox nesta sessão; a premissa de que a repetição resolveria
   vem da reprodução manual do mesmo payload, que retornou boleto válido minutos depois. Vale confirmar
   com uma compra de boleto em sandbox na próxima janela de homologação.
+- **Confirmação operacional do PIX irmão (Pedido #34, 06/12/2026):** o PIX do mesmo teste (mesmo produto
+  e valor) expirou no gateway em `06/12 20:16:47Z` (`canceled`/`expired`) e foi sincronizado para
+  `cancelled` com `stock_restored=true` em `06/12 23:53:58Z`, sem webhook nem ação do painel
+  (`last_sync_*` escrito por `reconcilePendingOrders`). O caminho de expiração/cancelamento seguiu o
+  contrato do ADR-0052 e não tem relação com o defeito do #35.
 - **Pendência registrada:** nenhuma bloqueante. A validação em sandbox real do caminho de retry fica
   como verificação recomendada para o go-live.

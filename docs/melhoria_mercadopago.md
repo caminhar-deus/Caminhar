@@ -645,6 +645,17 @@ Qualquer execução futura autorizada dos itens `AC-MP-12` a `AC-MP-18` só deve
 - **Risco residual:** se o gateway reportar `failed/processing_error` e ainda assim tiver emitido um
   boleto válido, a repetição cria um segundo boleto; o cliente vê apenas o segundo e não há cobrança
   dupla (só o boleto exibido é pagável).
+- **Evidência operacional complementar — Pedido #34 (PIX), 06/12/2026:** criado em `05/12`
+  `20:10:04Z` com `date_of_expiration` em `06/12` `20:10:46Z`; o gateway expirou a Order
+  (`status='canceled'`, `status_detail='expired'`, `last_updated_date` `06/12` `20:16:47Z`) e a
+  reconciliação ativa aplicou `payment_status='cancelled'`/`order_status='cancelled'` em `06/12`
+  `23:53:58Z`, com `stock_restored=true` e `last_sync_status='cancelled'` (produto 20 com estoque
+  atualizado no mesmo instante). Não há evento em `payment_webhook_events` nem registro em
+  `activity_logs`: a baixa veio de `reconcilePendingOrders` (`last_sync_*` é escrito por
+  `lib/payment/reconcile-orders.js`), não do botão do painel. Comportamento esperado pelas rotinas de
+  expiração/cancelamento ([ADR-0045](adr/0045-mercadopago-refund-expiration-debit-flag-and-go-live.md),
+  [ADR-0052](adr/0052-mercadopago-active-order-cancellation-on-expiration.md)); sem relação com o
+  defeito do #35.
 
 ---
 
