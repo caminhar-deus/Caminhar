@@ -277,4 +277,31 @@ A análise original vivia em `docs/UPGRADE_cypress.md` (removido em 07/12/2026).
 | 11. Vídeos `.mp4` versionados | **Resolvido** — `cypress/videos/` fora do Git | `.gitignore:137` |
 | 12. Credenciais hardcoded em `cy.login()` | **Resolvido (07/12/2026)** — comando removido junto com os defaults `admin@caminhar.com` / `senha123`; fluxos com sessão usam login real (`admin_public_sync.cy.js`) ou `cy.intercept` de `/api/customer/auth` (`checkout.cy.js`) | `cypress/support/commands.js` |
 
-**Ação necessária:** nenhuma — item encerrado. 3 e 4 foram resolvidos em 08/12/2026; o restante foi resolvido ou decidido em 07/12/2026; a validação da suíte alterada está em `docs/PROJECT_cypress.md` e no `CHANGELOG.md`.
+**Ação necessária:** nenhuma — item encerrado. 3 e 4 foram resolvidos em 08/12/2026; o restante foi resolvido ou decidido em 07/12/2026; a validação da suíte alterada está em `docs/PROJECT_cypress.md` e no `CHANGELOG.md`. O risco residual do desenho adotado no item 3 (fixture × envelope da API) ficou registrado como item **AI** deste arquivo.
+
+## AI — Contrato dos fixtures de listagens públicas × envelope da API (ABERTA — prioridade baixa, 08/12/2026)
+
+Origem: risco declarado na §Revisão do [ADR-0058](adr/0058-public-listings-tested-by-fixtures-not-seed.md) e detalhado na revisão de fechamento do item AH (08/12/2026). Os specs `music.cy.js`, `video.cy.js` e `dicas.cy.js` servem o payload por `cy.intercept` e **nunca chamam a API real**; a dependência do contrato `{ success, data, pagination }` fica hoje só no fixture, sem nenhuma guarda que ligue fixture ↔ rota.
+
+| | |
+|---|---|
+| **Estado atual** | **ABERTA (08/12/2026).** O envelope v1 está duplicado: `/api/dicas` usa `paginatedResponse()` ([`lib/api/pagination.js`](../lib/api/pagination.js)), enquanto [`pages/api/musicas.js`](../pages/api/musicas.js) (~L55-58) e [`pages/api/videos.js`](../pages/api/videos.js) (~L94-96) montam `{ success, data, pagination }` **à mão**. Nenhum dos três fixtures é validado contra a forma que a rota realmente devolve. Cobertura real da API hoje: [`tests/integration/api/musicas.test.js`](../tests/integration/api/musicas.test.js) assevera `success === true` **e** `data` com `toHaveLength`; [`tests/integration/api/videos.test.js`](../tests/integration/api/videos.test.js) assevera **apenas** `success === true`. Nenhum spec E2E toca esses endpoints sem `cy.intercept` (`rg 'musicas-tab|videos-tab' cypress/e2e/*.cy.js` → só `music.cy.js` e `video.cy.js`, ambos interceptando). |
+| **Impacto** | **Nenhum hoje** — não há mudança planejada de envelope. O risco é de **falso verde em duas direções:** (a) a API muda o envelope e os specs continuam verdes porque o `cy.intercept` devolve o fixture, enquanto a UI real quebra (`MusicGallery` lê `response?.data`, `VideoGallery` lê `responseData?.data`); (b) o fixture passa a representar um payload que a API não produz, e o spec prova algo impossível. A tolerância existente agrava o caso (a): `MusicGallery`/`VideoGallery` têm `normalizePagination` que aceita formato aninhado e array e caem para lista vazia sem estourar — o spec de "estado vazio" continuaria verde mascarando a quebra. |
+| **Ação necessária** | **Nada obrigatório agora.** Quando/se a implantação for aprovada, as opções avaliadas estão na tabela abaixo; a recomendação é a combinação **4 + 3** (ou o canário **8**, que é 3 + 4 endurecido), com a **7** independentemente. Não reabrir a opção **6** — já descartada no ADR-0058. |
+| **Gatilho de reavaliação** | Mudança de envelope ou de campos em `/api/musicas` ou `/api/videos` (renomear `data`/`pagination`, mover paginação, alterar `artista`/`thumbnail`); criação de um fluxo real de publicação de Músicas/Vídeos (que justificaria E2E real); ou reaparecimento de divergência em revisão de contrato. |
+| **Arquivos envolvidos** | `pages/api/musicas.js`, `pages/api/videos.js`, `pages/api/dicas.js`, `lib/api/pagination.js`, `cypress/fixtures/{musicas,videos,dicas}.json`, `cypress/support/public-home.js`, `tests/integration/api/{musicas,videos}.test.js` |
+
+**Opções avaliadas (custo × alcance)**
+
+| # | Opção | Pega fixture inválido | Pega API mudando | Custo |
+|---|---|---|---|---|
+| 1 | Não fazer nada (risco aceito e registrado no ADR-0058) | não | não | zero |
+| 2 | Asserir a forma do payload dentro do spec (`expect(Object.keys(body)).to.deep.eq([...])`) | sim | **não** (o intercept mascara) | ~5 linhas por spec |
+| 3 | Teste Jest de contrato do fixture: importar `cypress/fixtures/{musicas,videos,dicas}.json` e validar com Zod em modo `.passthrough()` (o fixture de vídeos tem `thumbnail`, campo que o `SELECT *` devolve) | sim | não | uma suíte pequena |
+| 4 | **Unificar o envelope**: `/api/musicas` e `/api/videos` passarem a usar `paginatedResponse()` como `dicas`, criando um ponto único do formato | indireto | parcial (a rota passa a ter uma só definição) | médio |
+| 5 | Teste de deriva API ↔ fixture: comparar o conjunto de chaves do fixture com a saída da rota em caso controlado (db mockado), ou gerar o fixture a partir de um builder compartilhado | sim | **sim** | médio-alto |
+| 6 | Spec real com seed de músicas/vídeos em `scripts/e2e-isolated.js` | não se aplica | **sim** | alto — **descartada no ADR-0058** (seed não produz lista vazia, erro 500 nem o retry do `VideoGallery`) |
+| 7 | Linha de checklist no `AGENTS.md` §7: "mudou o envelope de `/api/*`? atualize `cypress/fixtures/` e a asserção de contrato" | depende de disciplina | depende de disciplina | 1 linha |
+| 8 | Canário no CI: falha se o fixture tiver chave que a API não devolve (combina 3 + 4) | sim | **sim** | médio |
+
+**Recomendação registrada:** 4 + 3 (ou 8) para o alcance técnico, mais a 7 como rede de processo. A opção 2 isolada dá sensação de proteção sem cobrir o caso que importa (API mudando), e a 6 já foi rejeitada com motivo no ADR-0058.
