@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { Button } from '@/components/UI';
 import { AppIcon } from '@/components/UI/icons';
-import { formatOrderDateTime } from '@/utils/format-order-date';
+import { resolveOrderDateTime } from '@/utils/format-order-date';
 import {
   formatGatewayPaymentDetail,
   getPaymentFeedback,
@@ -168,9 +168,15 @@ export default function MinhaContaPage() {
               const payload = order.payment_payload || {};
               const gatewayDetail = formatGatewayPaymentDetail(payload);
               const feedback = getPaymentFeedback(order);
-              const formattedOrderDate = formatOrderDateTime(order.created_at);
-              const orderDateIso =
-                formattedOrderDate !== '-' ? new Date(order.created_at).toISOString() : null;
+              const orderDate = resolveOrderDateTime(order.created_at);
+              const cancellationDate =
+                order.order_status === 'cancelled'
+                  ? resolveOrderDateTime(order.cancelled_at) || resolveOrderDateTime(order.updated_at)
+                  : null;
+              const paymentDate =
+                order.order_status === 'paid'
+                  ? resolveOrderDateTime(order.paid_at) || resolveOrderDateTime(order.updated_at)
+                  : null;
               const alertClass =
                 feedback.tone === 'success'
                   ? styles.alertSuccess
@@ -193,7 +199,7 @@ export default function MinhaContaPage() {
                   </div>
 
                   <div className={styles.orderDetailsGrid}>
-                    <div className={styles.orderDetailItem}>
+                    <div className={`${styles.orderDetailItem} ${styles.orderQuantityItem}`}>
                       <strong className={styles.orderDetailLabel}>Quantidade:</strong> {order.quantity} un. ({order.formatted_unit_price} cada)
                     </div>
                     <div className={styles.orderDetailItem}>
@@ -202,7 +208,7 @@ export default function MinhaContaPage() {
                     <div className={styles.orderDetailItem}>
                       <strong className={styles.orderDetailLabel}>Total:</strong> {order.formatted_total_amount}
                     </div>
-                    <div className={styles.orderDetailItem}>
+                    <div className={`${styles.orderDetailItem} ${styles.orderPaymentMethodItem}`}>
                       <strong className={styles.orderDetailLabel}>Forma de pagamento:</strong>{' '}
                       {PAYMENT_METHOD_LABELS[order.payment_method] || order.payment_method}
                       {gatewayDetail && !(order.payment_method === 'pix' && gatewayDetail === 'PIX')
@@ -210,18 +216,43 @@ export default function MinhaContaPage() {
                         : ''}
                     </div>
                     <div className={styles.orderDetailItem}>
+                      <strong className={styles.orderDetailLabel}>Código de rastreio:</strong>{' '}
+                      {order.tracking_code || 'Aguardando postagem'}
+                    </div>
+                  </div>
+
+                  <div className={styles.orderDatesRow}>
+                    <div className={styles.orderDetailItem}>
                       <strong className={styles.orderDetailLabel}>Data do pedido:</strong>{' '}
-                      {orderDateIso ? (
-                        <time dateTime={orderDateIso} className={styles.orderDateValue}>
-                          {formattedOrderDate}
+                      {orderDate ? (
+                        <time dateTime={orderDate.iso} className={styles.orderDateValue}>
+                          {orderDate.formatted}
                         </time>
                       ) : (
                         '-'
                       )}
                     </div>
                     <div className={styles.orderDetailItem}>
-                      <strong className={styles.orderDetailLabel}>Código de rastreio:</strong>{' '}
-                      {order.tracking_code || 'Aguardando postagem'}
+                      <strong className={styles.orderDetailLabel}>Data do cancelamento:</strong>
+                      {cancellationDate && (
+                        <>
+                          {' '}
+                          <time dateTime={cancellationDate.iso} className={styles.orderDateValue}>
+                            {cancellationDate.formatted}
+                          </time>
+                        </>
+                      )}
+                    </div>
+                    <div className={styles.orderDetailItem}>
+                      <strong className={styles.orderDetailLabel}>Data do pagamento:</strong>
+                      {paymentDate && (
+                        <>
+                          {' '}
+                          <time dateTime={paymentDate.iso} className={styles.orderDateValue}>
+                            {paymentDate.formatted}
+                          </time>
+                        </>
+                      )}
                     </div>
                   </div>
 

@@ -298,6 +298,10 @@ describe('Domínio de Pedidos Internos — lib/domain/orders.js', () => {
       });
 
       expect(order.order_status).toBe('paid');
+      expect(query).toHaveBeenCalledWith(
+        expect.stringContaining("paid_at = CASE WHEN $3::text = 'paid' THEN COALESCE(paid_at, CURRENT_TIMESTAMP) ELSE paid_at END"),
+        ['mp_card_99', 'approved', 'paid', null, 11]
+      );
     });
   });
 
@@ -473,6 +477,16 @@ describe('Domínio de Pedidos Internos — lib/domain/orders.js', () => {
 
       expect(updated.order_status).toBe('shipped');
       expect(updated.tracking_code).toBe('BR123456789');
+      expect(query).toHaveBeenCalledWith(
+        expect.stringContaining("paid_at = CASE WHEN $1::text = 'paid' THEN COALESCE(paid_at, CURRENT_TIMESTAMP) WHEN $1::text = 'awaiting_payment' THEN NULL ELSE paid_at END"),
+        ['shipped', 'BR123456789', false, 10],
+        expect.any(Object)
+      );
+      expect(query).toHaveBeenCalledWith(
+        expect.stringContaining("cancelled_at = CASE WHEN $1::text = 'cancelled' THEN COALESCE(cancelled_at, CURRENT_TIMESTAMP) ELSE cancelled_at END"),
+        ['shipped', 'BR123456789', false, 10],
+        expect.any(Object)
+      );
     });
 
     it('deve devolver estoque ao cancelar pedido em updateAdminOrder', async () => {
@@ -872,6 +886,11 @@ describe('Domínio de Pedidos Internos — lib/domain/orders.js', () => {
       expect(res.order_status).toBe('cancelled');
       expect(res.stock_restored).toBe(true);
       expect(query).toHaveBeenCalledWith(
+        expect.stringContaining('cancelled_at = COALESCE(cancelled_at, CURRENT_TIMESTAMP)'),
+        ['991', 'rejected', expect.any(String), true, 60],
+        expect.any(Object)
+      );
+      expect(query).toHaveBeenCalledWith(
         'UPDATE products SET stock = stock + $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2',
         [3, 7],
         expect.any(Object)
@@ -901,6 +920,11 @@ describe('Domínio de Pedidos Internos — lib/domain/orders.js', () => {
       const res = await cancelFailedCheckoutOrder(61, 'Timeout Mercado Pago');
       expect(res.order_status).toBe('cancelled');
       expect(res.stock_restored).toBe(true);
+      expect(query).toHaveBeenCalledWith(
+        expect.stringContaining('cancelled_at = COALESCE(cancelled_at, CURRENT_TIMESTAMP)'),
+        [true, expect.stringContaining('Timeout Mercado Pago'), 61],
+        expect.any(Object)
+      );
     });
   });
 
@@ -1003,6 +1027,12 @@ describe('Domínio de Pedidos Internos — lib/domain/orders.js', () => {
       });
 
       const updateArgs = query.mock.calls[1][1];
+      expect(query.mock.calls[1][0]).toContain(
+        "paid_at = CASE WHEN $2::text = 'paid' THEN COALESCE(paid_at, CURRENT_TIMESTAMP) ELSE paid_at END"
+      );
+      expect(query.mock.calls[1][0]).toContain(
+        "cancelled_at = CASE WHEN $2::text = 'cancelled' THEN COALESCE(cancelled_at, CURRENT_TIMESTAMP) WHEN $2::text = 'paid' THEN NULL ELSE cancelled_at END"
+      );
       expect(JSON.parse(updateArgs[3])).toMatchObject({
         qr_code: '000201...',
         status_detail: 'accredited',
@@ -1218,6 +1248,11 @@ describe('Domínio de Pedidos Internos — lib/domain/orders.js', () => {
       expect(refunded.order_status).toBe('cancelled');
       expect(refunded.stock_restored).toBe(true);
       expect(query).toHaveBeenCalledWith(
+        expect.stringContaining('cancelled_at = COALESCE(cancelled_at, CURRENT_TIMESTAMP)'),
+        ['cancelled', null, true, expect.any(String), 71],
+        expect.any(Object)
+      );
+      expect(query).toHaveBeenCalledWith(
         'UPDATE products SET stock = stock + $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2',
         [2, 5],
         expect.any(Object)
@@ -1260,6 +1295,11 @@ describe('Domínio de Pedidos Internos — lib/domain/orders.js', () => {
 
       const manualCancel = await updateAdminOrder(72, { orderStatus: 'cancelled' });
       expect(manualCancel.payment_payload.needs_manual_refund).toBe(true);
+      expect(query).toHaveBeenCalledWith(
+        expect.stringContaining('cancelled_at = COALESCE(cancelled_at, CURRENT_TIMESTAMP)'),
+        ['cancelled', null, true, expect.any(String), 72],
+        expect.any(Object)
+      );
     });
 
     it('expireAbandonedOrders respeita dryRun, date_of_expiration, TTL por modalidade, reconciliação prévia (approved não cancela) e falhas de rede fail-safe', async () => {
@@ -1421,6 +1461,7 @@ describe('Domínio de Pedidos Internos — lib/domain/orders.js', () => {
       const updateCall = query.mock.calls.find(
         ([sql]) => sql.includes('UPDATE orders') && sql.includes('mp_payload = $1')
       );
+      expect(updateCall[0]).toContain('cancelled_at = COALESCE(cancelled_at, CURRENT_TIMESTAMP)');
       expect(JSON.parse(updateCall[1][0])).toMatchObject({
         gateway_cancelled: true,
         gateway_cancelled_at: '2026-11-26T20:00:00Z',

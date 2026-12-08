@@ -4,7 +4,7 @@
 > **Diretório analisado:** `/scripts`  
 > **Objetivo:** Descrever a finalidade, localização e funcionamento de cada script e subpasta.  
 > **Data da análise:** 23/09/2026  
-> **Última atualização:** 05/12/2026 — Ciclo 3 Mercado Pago (`ADR-0051`): `expire-abandoned-orders.js` passou a sair com código `1` em qualquer falha parcial e a imprimir `Mantidos em análise`/`Status terminais do MP`; `check-mp-production-readiness.js` ganhou checagens estruturadas de `JWT_SECRET`/`DATABASE_URL`, `ALLOWED_ORIGINS` coerente com `SITE_URL` HTTPS e rejeição de credenciais sandbox/mistas. Atualização anterior: 04/12/2026 — migração do navegador dos testes E2E para o Chrome for Testing (`scripts/cypress/chrome-for-testing.js` + `scripts/cypress/install-chrome-for-testing.js`, script `cypress:install-browser`, step `Install Chrome for Testing` no `e2e.yml`) e recenseamento da pasta (**140** arquivos versionados). Atualizações anteriores: 03/12/2026 — criação do gate bloqueante anti-ruído `scripts/diagnostics/check-jest-console-noise.js` (`test:check-console-noise`) e endurecimento do monitor de cadência `evaluateScheduledWorkflowCadence` (`medianDelayHours`, `maxScheduleGapHours`, wrap de meia-noite UTC, alerta de apagão `total === 0` e `scheduleCadence` no snapshot); 02/12/2026 (evolução inicial de `check-github-actions.js`/`github-actions-helper.js`), 28/11/2026 (migrations `023`–`024`, `check-env.js`, manutenção Mercado Pago, diagnósticos e 31 scripts k6) e 03/11/2026 (**22 arquivos (000–022)**).
+> **Última atualização:** 08/12/2026 — Criação da migration `026-orders-status-timestamps.js` (`ADR-0059`: `paid_at` e `cancelled_at` em `orders` com backfill) e sincronização de `EXPECTED_SCHEMA.orders` em `scripts/validate-schema.js` (e registro da `025-orders-idempotency-key.js` do `ADR-0053`). Atualizações anteriores: 05/12/2026 — Ciclo 3 Mercado Pago (`ADR-0051`): `expire-abandoned-orders.js` passou a sair com código `1` em qualquer falha parcial e a imprimir `Mantidos em análise`/`Status terminais do MP`; `check-mp-production-readiness.js` ganhou checagens estruturadas de `JWT_SECRET`/`DATABASE_URL`, `ALLOWED_ORIGINS` coerente com `SITE_URL` HTTPS e rejeição de credenciais sandbox/mistas. 04/12/2026 — migração do navegador dos testes E2E para o Chrome for Testing (`scripts/cypress/chrome-for-testing.js` + `scripts/cypress/install-chrome-for-testing.js`, script `cypress:install-browser`, step `Install Chrome for Testing` no `e2e.yml`) e recenseamento da pasta (**140** arquivos versionados). 03/12/2026 — criação do gate bloqueante anti-ruído `scripts/diagnostics/check-jest-console-noise.js` (`test:check-console-noise`) e endurecimento do monitor de cadência `evaluateScheduledWorkflowCadence` (`medianDelayHours`, `maxScheduleGapHours`, wrap de meia-noite UTC, alerta de apagão `total === 0` e `scheduleCadence` no snapshot); 02/12/2026 (evolução inicial de `check-github-actions.js`/`github-actions-helper.js`), 28/11/2026 (migrations `023`–`024`, `check-env.js`, manutenção Mercado Pago, diagnósticos e 31 scripts k6) e 03/11/2026 (**22 arquivos (000–022)**).
 
 ---
 
@@ -23,7 +23,7 @@ scripts/
 ├── diagnostics/     → diagnósticos pontuais
 ├── lib/             → módulos de biblioteca (parsing de saída do k6)
 ├── maintenance/     → manutenção de dados
-├── migrations/      → migrações de schema (000-024)
+├── migrations/      → migrações de schema (000-026, exceto 010)
 ├── schemas/         → definições JSON de tabelas
 ├── tests/           → testes manuais
 └── utils/           → módulos compartilhados
@@ -119,6 +119,8 @@ Diretório novo, criado em 08/10/2026 junto com a captura de saída do orquestra
 | `022-musicas-products-public-sort-support.js` | Cria `idx_musicas_recent` e `idx_products_recent` (mesma chave da 021) para `default`/`oldest`, mantém `idx_musicas_pagination`/`idx_products_pagination` para `positioned` e repete `CREATE EXTENSION IF NOT EXISTS unaccent` para `/api/musicas?sort=alpha` — ADR-0033 §Revisão. |
 | `023-sales-customers-and-modalities.js` | Adiciona colunas de modalidade, estoque e frete em `products`; cria as tabelas `customers` (`email UNIQUE`, `google_id UNIQUE`, `password_hash`, `address_json`, `last_login_at`), `customer_refresh_tokens` e `orders` com constraints e índices (ADR-0037). |
 | `024-customer-refresh-tokens-indexes.js` | Cria os índices `idx_customer_refresh_tokens_customer_id` e `idx_customer_refresh_tokens_expires_at` em `customer_refresh_tokens` para acelerar revogação em lote e limpeza de expirados (ADR-0046). |
+| `025-orders-idempotency-key.js` | Adiciona `orders.idempotency_key` (`VARCHAR(128)`) e o índice único parcial `ux_orders_customer_idempotency_key (customer_id, idempotency_key) WHERE idempotency_key IS NOT NULL` para idempotência durável do checkout (ADR-0053). |
+| `026-orders-status-timestamps.js` | Adiciona `orders.paid_at` e `orders.cancelled_at` (`TIMESTAMP WITH TIME ZONE`) com backfill para pedidos históricos (`paid`/`preparing`/`shipped`/`delivered` e `cancelled`), preservando as datas de pagamento e cancelamento em `/minha-conta` (ADR-0059). |
 
 ---
 

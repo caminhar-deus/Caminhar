@@ -187,6 +187,8 @@ describeIf('Pedidos e Webhooks (orders) — Integração com PostgreSQL Real', (
         payment_status: 'pending',
         order_status: 'awaiting_payment',
         stock_restored: false,
+        paid_at: null,
+        cancelled_at: null,
         delivery_address: address,
       })
     );
@@ -353,6 +355,8 @@ describeIf('Pedidos e Webhooks (orders) — Integração com PostgreSQL Real', (
     expect(rejected.payment_status).toBe('rejected');
     expect(rejected.order_status).toBe('cancelled');
     expect(rejected.stock_restored).toBe(true);
+    expect(rejected.cancelled_at).toBeTruthy();
+    expect(rejected.paid_at).toBeNull();
 
     const stockAfterReject = await tx.query('SELECT stock FROM products WHERE id = $1', [product.id]);
     expect(stockAfterReject.rows[0].stock).toBe(7); // devolveu apenas as 2 unidades de order2
@@ -375,6 +379,7 @@ describeIf('Pedidos e Webhooks (orders) — Integração com PostgreSQL Real', (
     expect(cancelled.payment_status).toBe('cancelled');
     expect(cancelled.order_status).toBe('cancelled');
     expect(cancelled.stock_restored).toBe(true);
+    expect(cancelled.cancelled_at).toBeTruthy();
     expect(cancelled.idempotency_key).toBeUndefined();
     const storedKey = await tx.query('SELECT idempotency_key FROM orders WHERE id = $1', [order.id]);
     expect(storedKey.rows[0].idempotency_key).toBeNull();
@@ -491,6 +496,8 @@ describeIf('Pedidos e Webhooks (orders) — Integração com PostgreSQL Real', (
     expect(firstProcess.order).not.toBeNull();
     expect(firstProcess.order.payment_status).toBe('approved');
     expect(firstProcess.order.order_status).toBe('paid');
+    expect(firstProcess.order.paid_at).toBeTruthy();
+    expect(firstProcess.order.cancelled_at).toBeNull();
     expect(firstProcess.order.mp_payment_id).toBe(mpId);
     // Verifica normalização automática de /staging/payments/ -> /sandbox/payments/
     expect(firstProcess.order.payment_payload.ticket_url).toBe(
@@ -567,6 +574,7 @@ describeIf('Pedidos e Webhooks (orders) — Integração com PostgreSQL Real', (
     expect(refunded.order.payment_status).toBe('refunded');
     expect(refunded.order.order_status).toBe('cancelled');
     expect(refunded.order.stock_restored).toBe(true);
+    expect(refunded.order.cancelled_at).toBeTruthy();
 
     const lateApprovedAfterRefund = await processMercadoPagoWebhookEvent({
       eventId: `evt-late-refund-${Date.now()}`,
@@ -666,5 +674,91 @@ describeIf('Pedidos e Webhooks (orders) — Integração com PostgreSQL Real', (
     const stockAfter = await tx.query('SELECT stock FROM products WHERE id = $1', [product.id]);
     // 10 iniciais - 2 (paidOrder devolvido +2) - 3 (expired devolvido +3) - 1 (reconciliado pago) = 9
     expect(stockAfter.rows[0].stock).toBe(9);
+  });
+
+  it('persiste paid_at e cancelled_at por transição de status sem corromper em edições posteriores (migration 026)', async () => {
+    const customer = await insertTestCustomer();
+    const product = await insertTestProduct({ stock: 10 });
+
+    const created = await createInternalOrder({
+      customerId: customer.id,
+      productId: product.id,
+      quantity: 1,
+      deliveryAddress: { cep: '01001-000' },
+      paymentMethod: 'credit_card',
+    });
+    expect(created.paid_at).toBeNull();
+    expect(created.cancelled_at).toBeNull();
+
+    // Aprovação grava paid_at; avançar para preparing/shipped e editar rastreio preserva o mesmo paid_at
+    const approved = await attachOrderPaymentInfo(created.id, {
+      mpPaymentId: `ORD-TS-${Date.now()}`,
+      paymentStatus: 'approved',
+      paymentPayload: { status_detail: 'accredited' },
+    });
+    expect(approved.order_status).toBe('paid');
+    expect(approved.paid_at).toBeTruthy();
+    expect(approved.cancelled_at).toBeNull();
+    const originalPaidAtMs = new Date(approved.paid_at).getTime();
+
+    await tx.query(
+      "UPDATE orders SET paid_at = NOW() - INTERVAL '2 days', updated_at = NOW() - INTERVAL '2 days' WHERE id = $1",
+      [created.id]
+    );
+    const backdatedRes = await tx.query('SELECT paid_at FROM orders WHERE id = $1', [created.id]);
+    const backdatedPaidAtMs = new Date(backdatedRes.rows[0].paid_at).getTime();
+    expect(backdatedPaidAtMs).toBeLessThan(originalPaidAtMs);
+
+    const preparing = await updateAdminOrder(created.id, {
+      orderStatus: 'preparing',
+      trackingCode: 'BR999888777BR',
+    });
+    expect(preparing.order_status).toBe('preparing');
+    expect(new Date(preparing.paid_at).getTime()).toBe(backdatedPaidAtMs);
+
+    // Reversão administrativa para awaiting_payment limpa paid_at
+    const reverted = await updateAdminOrder(created.id, {
+      orderStatus: 'awaiting_payment',
+    });
+    expect(reverted.order_status).toBe('awaiting_payment');
+    expect(reverted.paid_at).toBeNull();
+
+    // Cancelamento administrativo grava cancelled_at e editar rastreio depois preserva o mesmo cancelled_at
+    const cancelledOrder = await createInternalOrder({
+      customerId: customer.id,
+      productId: product.id,
+      quantity: 1,
+      deliveryAddress: { cep: '01001-000' },
+      paymentMethod: 'pix',
+    });
+    const cancelled = await updateAdminOrder(cancelledOrder.id, {
+      orderStatus: 'cancelled',
+    });
+    expect(cancelled.order_status).toBe('cancelled');
+    expect(cancelled.cancelled_at).toBeTruthy();
+
+    await tx.query(
+      "UPDATE orders SET cancelled_at = NOW() - INTERVAL '3 days' WHERE id = $1",
+      [cancelledOrder.id]
+    );
+    const backdatedCancelRes = await tx.query('SELECT cancelled_at FROM orders WHERE id = $1', [cancelledOrder.id]);
+    const backdatedCancelMs = new Date(backdatedCancelRes.rows[0].cancelled_at).getTime();
+
+    const updatedTrackingAfterCancel = await updateAdminOrder(cancelledOrder.id, {
+      trackingCode: 'DEVOLVIDO-01',
+    });
+    expect(new Date(updatedTrackingAfterCancel.cancelled_at).getTime()).toBe(backdatedCancelMs);
+
+    // Recuperação tardia via webhook (cancelled -> paid) grava paid_at e limpa cancelled_at
+    const latePaid = await processMercadoPagoWebhookEvent({
+      eventId: `evt-late-ts-${Date.now()}`,
+      eventType: 'order.processed',
+      mpPaymentId: `ORD-LATE-TS-${Date.now()}`,
+      externalReference: String(cancelledOrder.id),
+      paymentStatus: 'approved',
+    });
+    expect(latePaid.order.order_status).toBe('paid');
+    expect(latePaid.order.paid_at).toBeTruthy();
+    expect(latePaid.order.cancelled_at).toBeNull();
   });
 });

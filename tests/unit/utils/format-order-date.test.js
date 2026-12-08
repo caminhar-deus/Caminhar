@@ -1,5 +1,5 @@
 import { describe, it, expect } from '@jest/globals';
-import { formatOrderDateTime } from '../../../utils/format-order-date.js';
+import { formatOrderDateTime, resolveOrderDateTime } from '../../../utils/format-order-date.js';
 
 describe('formatOrderDateTime', () => {
   it('formata Date local como XX/XX/XXXX - YY:YY:YY', () => {
@@ -58,5 +58,55 @@ describe('formatOrderDateTime', () => {
       expect(formatOrderDateTime(input)).toBe('-');
     }
     expect(formatOrderDateTime()).toBe('-');
+  });
+});
+
+describe('resolveOrderDateTime', () => {
+  it('retorna formatted e iso válidos para Date, string ISO local/UTC e timestamp numérico', () => {
+    const localDate = new Date(2026, 11, 8, 14, 4, 37);
+    expect(resolveOrderDateTime(localDate)).toEqual({
+      formatted: '08/12/2026 - 14:04:37',
+      iso: localDate.toISOString(),
+    });
+
+    const localIso = '2026-11-08T09:05:03';
+    expect(resolveOrderDateTime(localIso)).toEqual({
+      formatted: '08/11/2026 - 09:05:03',
+      iso: new Date(localIso).toISOString(),
+    });
+
+    const isoUtc = '2026-11-08T12:00:00Z';
+    expect(resolveOrderDateTime(isoUtc)).toEqual({
+      formatted: formatOrderDateTime(isoUtc),
+      iso: '2026-11-08T12:00:00.000Z',
+    });
+
+    const ts = new Date(2026, 5, 15, 8, 30, 45).getTime();
+    expect(resolveOrderDateTime(ts)).toEqual({
+      formatted: '15/06/2026 - 08:30:45',
+      iso: new Date(ts).toISOString(),
+    });
+  });
+
+  it('retorna null para entradas nulas, vazias ou inválidas', () => {
+    const invalidInputs = [
+      undefined,
+      null,
+      '',
+      '   ',
+      true,
+      false,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      {},
+      [],
+      'data-invalida',
+      new Date('data-invalida'),
+    ];
+
+    for (const input of invalidInputs) {
+      expect(resolveOrderDateTime(input)).toBeNull();
+    }
+    expect(resolveOrderDateTime()).toBeNull();
   });
 });

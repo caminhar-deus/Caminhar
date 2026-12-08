@@ -135,7 +135,7 @@ Componentes React organizados em 6 categorias:
 **Arquivo:** [`docs/PROJECT_data.md`](/docs/PROJECT_data.md)
 
 - **Banco de Dados:** PostgreSQL com 20 tabelas (`users`, `settings`, `images`, `categories`, `tags`, `posts`, `post_categories`, `post_tags`, `musicas`, `videos`, `products`, `customers`, `customer_refresh_tokens`, `orders`, `payment_webhook_events`, `dicas`, `activity_logs`, `refresh_tokens`, `roles`, `_migrations`)
-- **24 migrações** versionadas (000 a 024; criação de tabelas, índices TRGM e `recent` para busca e ordenação pública, campos de ordenação, preço `NUMERIC`, unificação de `published`, seed dos cargos padrão `admin`/`user`, vendas internas/clientes da Modalidade B e índices de `customer_refresh_tokens`). Estado do banco de desenvolvimento em 28/11/2026: **24 de 24 aplicadas, 0 pendentes** (`npm run migrate:status`)
+- **26 migrações** versionadas (000 a 026, exceto 010; criação de tabelas, índices TRGM e `recent` para busca e ordenação pública, campos de ordenação, preço `NUMERIC`, unificação de `published`, seed dos cargos padrão `admin`/`user`, vendas internas/clientes da Modalidade B, índices de `customer_refresh_tokens`, `orders.idempotency_key` e timestamps `orders.paid_at`/`orders.cancelled_at`). Estado do banco de desenvolvimento em 08/12/2026: **26 de 26 aplicadas, 0 pendentes** (`npm run migrate:status`)
 - **Instalação limpa:** em um banco vazio, `npm run migrate` executa o baseline automaticamente (migração `000-create-base-schema` cria o schema base). Para recriar tabelas de conteúdo do zero, use `npm run db:reset` seguido de `npm run migrate`.
 - **Backups:** Dumps PostgreSQL em `data/backups/` com criptografia AES-256-GCM, compressão gzip, hash SHA-256, rotação automática (máx. 10 backups)
 
@@ -158,7 +158,7 @@ Componentes React organizados em 6 categorias:
 
 **Arquivo:** [`docs/PROJECT_tests.md`](/docs/PROJECT_tests.md)
 
-**272 arquivos de teste** (`305` arquivos `.js` em `tests/` incluindo infraestrutura) organizados em duas categorias:
+**282 arquivos de teste** (`315` arquivos `.js` em `tests/` incluindo infraestrutura) organizados em duas categorias:
 
 - **Jest (jsdom):** Testes unitários e de integração com Jest 30 + React Testing Library + node-mocks-http
 - **Jest (node):** Testes de integração com PostgreSQL real via Testcontainers
@@ -169,7 +169,7 @@ Componentes React organizados em 6 categorias:
 - Matchers customizados: toBeISODate, toBeValidJSON, toHaveHeader, toHaveProperties, toHaveStatus
 - Mocks: db, auth, cache, fetch, next
 
-**Distribuição:** 75 testes de integração (API pública, admin, autenticação, domínio/BD real com `14` `*.db.test.js` / `115` testes) + 194 testes unitários (componentes, lib, domínio, páginas, scripts, workflows, carga e higiene) + 3 entre exemplos (`tests/examples/`) e mocks (`tests/mocks/`)
+**Distribuição:** 75 testes de integração (API pública, admin, autenticação, domínio/BD real com `14` `*.db.test.js` / `118` testes) + 204 testes unitários (componentes, lib, domínio, páginas, scripts, workflows, carga e higiene) + 3 entre exemplos (`tests/examples/`) e mocks (`tests/mocks/`)
 
 ---
 
@@ -188,7 +188,7 @@ Componentes React organizados em 6 categorias:
 
 **Arquivo:** [`docs/PROJECT_cypress.md`](/docs/PROJECT_cypress.md)
 
-**12 arquivos de teste**, **50 cenários**, distribuídos em páginas/sistemas públicos, listagens (Dicas, Músicas, Vídeos), checkout, conta do visitante, sincronização admin/público, produtos reais e validação responsiva/acessibilidade:
+**12 arquivos de teste**, **51 cenários**, distribuídos em páginas/sistemas públicos, listagens (Dicas, Músicas, Vídeos), checkout, conta do visitante, sincronização admin/público, produtos reais e validação responsiva/acessibilidade:
 
 | Arquivo | Cenários | Funcionalidade |
 |---------|:--------:|----------------|
@@ -201,13 +201,13 @@ Componentes React organizados em 6 categorias:
 | `navigation.cy.js` | 3 | Navegação entre páginas e acesso admin não autenticado |
 | `image_zoom.cy.js` | 12 | Zoom de imagem (lightbox): fluxo principal, casos de borda, responsividade, acessibilidade |
 | `checkout.cy.js` | 6 | Checkout transparente Mercado Pago (PIX, cartão de crédito, recusa/boleto) e Minha Conta |
-| `design_responsive_a11y.cy.js` | 4 | Design system, responsividade (`375×812`, `768×1024`, `1024×768`, `1440×900`), foco duplo e acessibilidade |
+| `design_responsive_a11y.cy.js` | 5 | Design system, responsividade (`375×812`, `768×1024`, `1024×768`, `1440×900`), foco duplo, acessibilidade e datas em `/minha-conta` |
 | `admin_public_sync.cy.js` | 2 | Sincronização admin → site público (dica publicada aparece na home), sem `cy.intercept` |
 | `customer_products_real.cy.js` | 2 | Produtos reais (link externo e venda interna) e consulta da conta do visitante, sem `cy.intercept` |
 
 **Suporte:** 6 comandos customizados (`cy.viewportMobile/Tablet` e lightbox helpers), 5 fixtures (`posts.json`, `dicas.json`, `musicas.json`, `videos.json`, `placeholder.svg`) e `support/public-home.js` (baseline da home para os specs de listagens)
 
-**Execução:** antes do primeiro run, instale o navegador com `npm run cypress:install-browser` — o `cypress.config.js` fixa o **Chrome for Testing** (versão pinada em `scripts/cypress/chrome-for-testing.js`, cache em `.cache/`, fora do Git) em `defaultBrowser` e falha com mensagem clara se ele não estiver instalado. Depois, localmente via `npm run test:e2e` (contra o banco de desenvolvimento, com pré-aquecimento pelo hook `precypress:run`) ou `npm run cypress:open` para o modo interativo. A opção **isolada**, `npm run test:e2e:isolated` (`scripts/e2e-isolated.js`), sobe um Postgres descartável via Testcontainers, migra, semeia 4 posts, reaproveita `.next/BUILD_ID` ou compila, serve com `next start` e roda o Cypress propagando o exit code (**50 cenários em 12 specs**, sem tocar o banco de desenvolvimento). No CI, o workflow `.github/workflows/e2e.yml` roda esse comando em `push` para `main` e via `workflow_dispatch` (**sem `pull_request`**, por decisão deliberada de coletar flakiness real antes de cobrir todo PR), subindo `cypress/videos` e `cypress/screenshots` como artefato mesmo em falha (`if: always()`). Detalhes em [`docs/PROJECT_cypress.md`](/docs/PROJECT_cypress.md) (seção "Execução Isolada").
+**Execução:** antes do primeiro run, instale o navegador com `npm run cypress:install-browser` — o `cypress.config.js` fixa o **Chrome for Testing** (versão pinada em `scripts/cypress/chrome-for-testing.js`, cache em `.cache/`, fora do Git) em `defaultBrowser` e falha com mensagem clara se ele não estiver instalado. Depois, localmente via `npm run test:e2e` (contra o banco de desenvolvimento, com pré-aquecimento pelo hook `precypress:run`) ou `npm run cypress:open` para o modo interativo. A opção **isolada**, `npm run test:e2e:isolated` (`scripts/e2e-isolated.js`), sobe um Postgres descartável via Testcontainers, migra, semeia 4 posts, reaproveita `.next/BUILD_ID` ou compila, serve com `next start` e roda o Cypress propagando o exit code (**51 cenários em 12 specs**, sem tocar o banco de desenvolvimento). No CI, o workflow `.github/workflows/e2e.yml` roda esse comando em `push` para `main` e via `workflow_dispatch` (**sem `pull_request`**, por decisão deliberada de coletar flakiness real antes de cobrir todo PR), subindo `cypress/videos` e `cypress/screenshots` como artefato mesmo em falha (`if: always()`). Detalhes em [`docs/PROJECT_cypress.md`](/docs/PROJECT_cypress.md) (seção "Execução Isolada").
 
 ---
 
@@ -240,7 +240,7 @@ Inventário detalhado em `docs/PROJECT_scripts.md` (**205** arquivos no diretór
 |-----------|:---:|-----------|
 | Backup | 5 | `backup.js` (módulo central) + entry points (criar, restaurar, inicializar, ver logs) |
 | Seed | 5 | `seed-all.js` (orquestrador) + seeds de posts, músicas, vídeos, produtos |
-| Migrações | 27 | `migrate.js` (executor) + 24 migrações versionadas (000 a 024) + 2 utilitários (`seed-migrations-table.js`, `verify-applied.js`) |
+| Migrações | 29 | `migrate.js` (executor) + 26 migrações versionadas (000 a 026, exceto 010) + 2 utilitários (`seed-migrations-table.js`, `verify-applied.js`) |
 | Schemas JSON | 4 | Definições de tabelas (dicas, musicas, posts, videos) para `init-table.js` |
 | Inicialização | 4 | `init-table.js`, `init-server.js`, `init-backup.js`, `seed-settings.js` |
 | Limpeza | 10 | Banco (clear-db, clear-musicas, clean-load-test-posts), arquivos (clean-orphaned-images, clean-k6-reports), cache, auth locks |

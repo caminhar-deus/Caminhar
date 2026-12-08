@@ -41,3 +41,22 @@ export function formatOrderDateTime(value) {
 
   return `${day}/${month}/${year} - ${hours}:${minutes}:${seconds}`;
 }
+
+/**
+ * Resolve a data formatada (`dd/mm/aaaa - HH:mm:ss`) e o timestamp ISO-8601 para `<time dateTime>`.
+ *
+ * @param {Date|string|number|null|undefined} value - Valor de data/hora do pedido.
+ * @returns {{ formatted: string, iso: string } | null} Objeto formatado ou `null` quando inválida/ausente.
+ */
+export function resolveOrderDateTime(value) {
+  const formatted = formatOrderDateTime(value);
+  if (formatted === '-') {
+    return null;
+  }
+
+  const date = value instanceof Date ? value : new Date(value);
+  return {
+    formatted,
+    iso: date.toISOString(),
+  };
+}

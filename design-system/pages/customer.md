@@ -1,6 +1,6 @@
 # Área do Visitante (`/entrar`, `/minha-conta`, `/checkout/[id]`) — spec de implementação (override do MASTER)
 
-> Última atualização: 2026-12-08 (grade de detalhes de `/minha-conta` ajustada para 3→2→1 colunas com `.orderDetailItem`, `.orderDetailLabel`, `.orderDateValue` em `dd/mm/aaaa - HH:mm:ss` e `.orderAddress`; anteriores: 2026-11-28 — unificação de raios/foco/contraste; 2026-11-26 — ADR-0045; 2026-11-19 — ADR-0037 e ADR-0042).
+> Última atualização: 2026-12-08 (detalhes de `/minha-conta` reorganizados em `.orderDetailsGrid` com 5 itens [`.orderQuantityItem` e `.orderPaymentMethodItem` em `span 2` conforme breakpoint] seguido de `.orderDatesRow` em 3 colunas com `Data do pedido`, `Data do cancelamento` [só `cancelled`] e `Data do pagamento` [só `paid`], usando `resolveOrderDateTime` em `dd/mm/aaaa - HH:mm:ss`; anteriores: 2026-11-28 — unificação de raios/foco/contraste; 2026-11-26 — ADR-0045; 2026-11-19 — ADR-0037 e ADR-0042).
 > Override de `design-system/MASTER.md`. Tudo aqui vence o MASTER; o que não for mencionado segue o MASTER. Stack: Next.js Pages Router + React + CSS Modules (`pages/styles/CustomerPages.module.css`) + variáveis CSS (`pages/styles/variables.css`, sem Tailwind). Idioma da interface: pt-BR. Tokens: sempre a variável, nunca hex avulso.
 
 > Escopo: rotas públicas dedicadas à conta do visitante (`pages/entrar.js`, `pages/minha-conta.js`) e ao checkout transparente de venda interna (`pages/checkout/[id].js`), isoladas da rota administrativa `/login`.
@@ -30,8 +30,14 @@
 - **Cabeçalho de seção (`.sectionHeaderRow`):** `h2` `"Minhas Compras Internas"` alinhado à esquerda e botão secundário `"Atualizar status"` (`AppIcon name="refresh"`) à direita; botão `"Sair da conta"` (`AppIcon name="logout"`) no `.topBar`.
 - **Cartão de pedido (`.orderCard`):** fundo `--color-bg-secondary`, borda `--color-border-light`, raio `--border-radius-lg`, padding `--spacing-5`.
 - **Selos de status (`.badgeGroup` + `.statusBadge`):** dois selos independentes (status do pagamento e andamento do pedido) mapeados para `.badgeSuccess`, `.badgeWarning`, `.badgeError` e `.badgeInfo` (`--border-radius-full`, `--font-size-xs`, `semibold`, tokens `-50`/`-800`/`-200`).
-- **Grade de detalhes (`.orderDetailsGrid`):** `repeat(3, minmax(0, 1fr))` no desktop (`> 1024px`) → `repeat(2, minmax(0, 1fr))` em `≤ 1024px` → `1fr` em `≤ 640px`, com gap `--spacing-3` vertical e `--spacing-5` horizontal (`--spacing-4` em `≤ 1024px` e `--spacing-2_5` em `≤ 640px`). Cada campo usa `.orderDetailItem` (`min-width: 0`, `--line-height-normal`, `overflow-wrap: break-word`) e rótulo `.orderDetailLabel` (`--color-text-primary`, `semibold`).
-- **Campo `Data do pedido` (`.orderDateValue`):** renderiza `<time dateTime={...}>` formatado como `dd/mm/aaaa - HH:mm:ss` (via `formatOrderDateTime` em `utils/format-order-date.js`, ou `'-'` quando ausente/inválido), com `white-space: nowrap` e `font-variant-numeric: tabular-nums` para evitar quebra entre data e hora e preservar alinhamento.
+- **Grade de detalhes (`.orderDetailsGrid`) e linha de datas (`.orderDatesRow`):**
+  - `.orderDetailsGrid` usa `repeat(3, minmax(0, 1fr))` no desktop (`> 1024px`) e em `≤ 1024px` (com `.orderPaymentMethodItem` em `grid-column: span 2` para manter `Quantidade`, `Frete` e `Total` na linha 1, e `Forma de pagamento` + `Código de rastreio` na linha 2), `repeat(2, minmax(0, 1fr))` em `≤ 768px` (com `.orderQuantityItem` em `span 2` e `.orderPaymentMethodItem` em `span 1`) e `1fr` em `≤ 640px`.
+  - `.orderDatesRow` fica imediatamente abaixo da linha `Forma de pagamento`, em `repeat(3, minmax(0, 1fr))` (`margin-top: var(--spacing-3)` e gaps horizontais alinhados à grade superior; `≤ 768px` usa `gap: var(--spacing-2_5) var(--spacing-3)`), colapsando para `1fr` apenas em `≤ 640px`. Reúne na ordem: `Data do pedido`, `Data do cancelamento` e `Data do pagamento`.
+  - Cada campo usa `.orderDetailItem` (`min-width: 0`, `--line-height-normal`, `overflow-wrap: break-word`) e rótulo `.orderDetailLabel` (`--color-text-primary`, `semibold`).
+- **Campos de data (`.orderDateValue`):** renderizam `<time dateTime={...}>` formatado como `dd/mm/aaaa - HH:mm:ss` (via `resolveOrderDateTime` em `utils/format-order-date.js`), com `white-space: nowrap` e `font-variant-numeric: tabular-nums` para evitar quebra entre data e hora:
+  - `Data do pedido:`: exibe `created_at` (ou `'-'` quando ausente/inválido).
+  - `Data do cancelamento:`: exibe `cancelled_at` (fallback defensivo `updated_at`) **somente** quando `order_status === 'cancelled'` (`Cancelado`); nos demais status o valor fica em branco.
+  - `Data do pagamento:`: exibe `paid_at` (fallback defensivo `updated_at`) **somente** quando `order_status === 'paid'` (`Pago`); nos demais status o valor fica em branco.
 - **Endereço de entrega (`.orderAddress`):** parágrafo dedicado abaixo da grade com divisória superior `--border-width-1` `--color-border-light`, `padding-top`/`margin-top` `--spacing-3`, `--font-size-sm`, `--line-height-normal` e `--color-text-secondary` (mantendo `.helperText` inalterado para `/entrar` e `/checkout/[id]`). Textos auxiliares seguem em `.helperText` (`--color-text-secondary`, nunca `--color-text-tertiary`).
 - **Instruções pendentes:** bloco `.pixBox` com `.qrImage` (`200×200px`), `.codeBox` (`--font-family-mono`, `--font-size-xs`) e link externo normalizado via `normalizeMercadoPagoTicketUrl`.
 
@@ -45,6 +51,6 @@
 
 ## 4. Responsividade
 
-- **`≤ 1024px`:** `.orderDetailsGrid` reduz de 3 para 2 colunas (`repeat(2, minmax(0, 1fr))`) com gap `--spacing-3` `--spacing-4`.
-- **`≤ 768px`:** `.checkoutGrid`, `.formGrid` e `.paymentMethodGrid` colapsam para `1fr`; `.formGroupFull` passa a `grid-column: span 1`.
-- **`≤ 640px`:** `.narrowCard` reduz padding para `--spacing-6`, `.sectionCard` reduz para `--spacing-5`, `.orderCard` reduz para `--spacing-4`, e `.orderDetailsGrid` colapsa para `1fr` com gap `--spacing-2_5`.
+- **`≤ 1024px`:** `.orderDetailsGrid` e `.orderDatesRow` mantêm 3 colunas (`repeat(3, minmax(0, 1fr))`) com gap `--spacing-3` `--spacing-4`.
+- **`≤ 768px`:** `.checkoutGrid`, `.formGrid` e `.paymentMethodGrid` colapsam para `1fr`; `.formGroupFull` passa a `grid-column: span 1`; `.orderDetailsGrid` reduz para `repeat(2, minmax(0, 1fr))` (`.orderQuantityItem` em `span 2`, `.orderPaymentMethodItem` em `span 1`) e `.orderDatesRow` mantém 3 colunas com gap `--spacing-2_5` `--spacing-3`.
+- **`≤ 640px`:** `.narrowCard` reduz padding para `--spacing-6`, `.sectionCard` reduz para `--spacing-5`, `.orderCard` reduz para `--spacing-4`, `.orderDetailsGrid` e `.orderDatesRow` colapsam para `1fr` com gap `--spacing-2_5` (`margin-top: var(--spacing-2_5)` em `.orderDatesRow`) e `.orderQuantityItem`/`.orderPaymentMethodItem` voltam a `span 1`.

@@ -71,6 +71,7 @@ describe('Página Minha Conta do Visitante (pages/minha-conta.js)', () => {
                 payment_status: 'approved',
                 order_status: 'paid',
                 created_at: '2026-11-08T12:00:00Z',
+                paid_at: '2026-11-08T12:05:10Z',
               },
             ],
           }),
@@ -89,13 +90,16 @@ describe('Página Minha Conta do Visitante (pages/minha-conta.js)', () => {
     });
 
     const expectedOrderDate = formatOrderDateTime('2026-11-08T12:00:00Z');
+    const expectedPaymentDate = formatOrderDateTime('2026-11-08T12:05:10Z');
     expect(expectedOrderDate).toMatch(/^\d{2}\/\d{2}\/\d{4} - \d{2}:\d{2}:\d{2}$/);
     const orderArticle = screen.getByRole('article', { name: 'Pedido #101' });
-    const timeEl = orderArticle.querySelector('time');
-    expect(timeEl).not.toBeNull();
-    expect(timeEl).toHaveAttribute('datetime', '2026-11-08T12:00:00.000Z');
-    expect(timeEl).toHaveTextContent(expectedOrderDate);
-    expect(timeEl.parentElement).toHaveTextContent(`Data do pedido: ${expectedOrderDate}`);
+    const timeEls = orderArticle.querySelectorAll('time');
+    expect(timeEls).toHaveLength(2);
+    expect(timeEls[0]).toHaveAttribute('datetime', '2026-11-08T12:00:00.000Z');
+    expect(timeEls[0]).toHaveTextContent(expectedOrderDate);
+    expect(timeEls[0].parentElement).toHaveTextContent(`Data do pedido: ${expectedOrderDate}`);
+    expect(timeEls[1]).toHaveAttribute('datetime', '2026-11-08T12:05:10.000Z');
+    expect(timeEls[1].parentElement).toHaveTextContent(`Data do pagamento: ${expectedPaymentDate}`);
 
     expect(consoleErrorSpy).not.toHaveBeenCalledWith(
       expect.stringContaining('React expects the `children` prop of <title> tags to be a string')
@@ -559,5 +563,221 @@ describe('Página Minha Conta do Visitante (pages/minha-conta.js)', () => {
     expect(invalidOrder.querySelector('time')).toBeNull();
     expect(invalidOrder).toHaveTextContent('Data do pedido: -');
     expect(screen.queryByText(/Invalid Date/i)).not.toBeInTheDocument();
+  });
+
+  it('exibe Data do cancelamento apenas quando Andamento for Cancelado e Data do pagamento apenas quando Pago, ficando em branco nos demais status', async () => {
+    const paidOrderIso = '2026-12-08T10:00:00';
+    const paidAtIso = '2026-12-08T10:05:12';
+    const cancelledAtIso = '2026-12-08T11:20:30';
+    const fallbackUpdatedIso = '2026-12-08T12:30:45';
+
+    fetchMock.mockImplementation(async (url) => {
+      const urlStr = String(url);
+      if (urlStr.includes('/api/customer/auth')) {
+        return {
+          ok: true,
+          json: async () => ({
+            authenticated: true,
+            customer: { id: 10, name: 'Ana Silva', email: 'ana@exemplo.com' },
+          }),
+        };
+      }
+      if (urlStr.includes('/api/customer/orders')) {
+        return {
+          ok: true,
+          json: async () => ({
+            orders: [
+              {
+                id: 81,
+                product_name: 'Pedido Pago Direto',
+                quantity: 1,
+                formatted_unit_price: 'R$ 50,00',
+                formatted_shipping_cost: 'Grátis',
+                formatted_total_amount: 'R$ 50,00',
+                payment_method: 'pix',
+                payment_status: 'approved',
+                order_status: 'paid',
+                created_at: paidOrderIso,
+                paid_at: paidAtIso,
+                updated_at: fallbackUpdatedIso,
+              },
+              {
+                id: 82,
+                product_name: 'Pedido Pago Fallback',
+                quantity: 1,
+                formatted_unit_price: 'R$ 50,00',
+                formatted_shipping_cost: 'Grátis',
+                formatted_total_amount: 'R$ 50,00',
+                payment_method: 'pix',
+                payment_status: 'approved',
+                order_status: 'paid',
+                created_at: paidOrderIso,
+                paid_at: null,
+                updated_at: fallbackUpdatedIso,
+              },
+              {
+                id: 83,
+                product_name: 'Pedido Pago Sem Datas',
+                quantity: 1,
+                formatted_unit_price: 'R$ 50,00',
+                formatted_shipping_cost: 'Grátis',
+                formatted_total_amount: 'R$ 50,00',
+                payment_method: 'pix',
+                payment_status: 'approved',
+                order_status: 'paid',
+                created_at: paidOrderIso,
+                paid_at: null,
+                updated_at: null,
+              },
+              {
+                id: 84,
+                product_name: 'Pedido Cancelado Direto',
+                quantity: 1,
+                formatted_unit_price: 'R$ 50,00',
+                formatted_shipping_cost: 'Grátis',
+                formatted_total_amount: 'R$ 50,00',
+                payment_method: 'credit_card',
+                payment_status: 'refunded',
+                order_status: 'cancelled',
+                created_at: paidOrderIso,
+                paid_at: paidAtIso,
+                cancelled_at: cancelledAtIso,
+                updated_at: fallbackUpdatedIso,
+              },
+              {
+                id: 85,
+                product_name: 'Pedido Cancelado Fallback',
+                quantity: 1,
+                formatted_unit_price: 'R$ 50,00',
+                formatted_shipping_cost: 'Grátis',
+                formatted_total_amount: 'R$ 50,00',
+                payment_method: 'pix',
+                payment_status: 'cancelled',
+                order_status: 'cancelled',
+                created_at: paidOrderIso,
+                cancelled_at: null,
+                updated_at: fallbackUpdatedIso,
+              },
+              {
+                id: 86,
+                product_name: 'Pedido Cancelado Sem Datas',
+                quantity: 1,
+                formatted_unit_price: 'R$ 50,00',
+                formatted_shipping_cost: 'Grátis',
+                formatted_total_amount: 'R$ 50,00',
+                payment_method: 'pix',
+                payment_status: 'cancelled',
+                order_status: 'cancelled',
+                created_at: paidOrderIso,
+                cancelled_at: null,
+                updated_at: null,
+              },
+              {
+                id: 87,
+                product_name: 'Pedido Enviado',
+                quantity: 1,
+                formatted_unit_price: 'R$ 50,00',
+                formatted_shipping_cost: 'Grátis',
+                formatted_total_amount: 'R$ 50,00',
+                payment_method: 'pix',
+                payment_status: 'approved',
+                order_status: 'shipped',
+                created_at: paidOrderIso,
+                paid_at: paidAtIso,
+                cancelled_at: cancelledAtIso,
+                updated_at: fallbackUpdatedIso,
+              },
+              {
+                id: 88,
+                product_name: 'Pedido Aguardando',
+                quantity: 1,
+                formatted_unit_price: 'R$ 50,00',
+                formatted_shipping_cost: 'Grátis',
+                formatted_total_amount: 'R$ 50,00',
+                payment_method: 'pix',
+                payment_status: 'pending',
+                order_status: 'awaiting_payment',
+                created_at: paidOrderIso,
+                updated_at: fallbackUpdatedIso,
+              },
+            ],
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({}) };
+    });
+
+    render(<MinhaContaPage />);
+
+    const paidArticle = await screen.findByRole('article', { name: 'Pedido #81' });
+    const paidDatesRow = paidArticle.querySelector('time').parentElement.parentElement;
+    const paidDetailsGrid = paidDatesRow.previousElementSibling;
+    expect([...paidDetailsGrid.children].map((el) => el.textContent.trim())).toEqual([
+      'Quantidade: 1 un. (R$ 50,00 cada)',
+      'Frete: Grátis',
+      'Total: R$ 50,00',
+      'Forma de pagamento: PIX',
+      'Código de rastreio: Aguardando postagem',
+    ]);
+    expect([...paidDatesRow.children].map((el) => el.textContent.trim())).toEqual([
+      'Data do pedido: 08/12/2026 - 10:00:00',
+      'Data do cancelamento:',
+      'Data do pagamento: 08/12/2026 - 10:05:12',
+    ]);
+    expect(paidDatesRow.children[1].querySelector('time')).toBeNull();
+    expect(paidDatesRow.children[2].querySelector('time')).toHaveAttribute(
+      'datetime',
+      new Date(paidAtIso).toISOString()
+    );
+
+    const paidFallback = screen.getByRole('article', { name: 'Pedido #82' });
+    const paidFallbackDates = paidFallback.querySelector('time').parentElement.parentElement;
+    expect(paidFallbackDates.children[1].textContent.trim()).toBe('Data do cancelamento:');
+    expect(paidFallbackDates.children[2].textContent.trim()).toBe(
+      'Data do pagamento: 08/12/2026 - 12:30:45'
+    );
+
+    const paidNoDates = screen.getByRole('article', { name: 'Pedido #83' });
+    const paidNoDatesRow = paidNoDates.querySelector('time').parentElement.parentElement;
+    expect(paidNoDatesRow.children[1].textContent.trim()).toBe('Data do cancelamento:');
+    expect(paidNoDatesRow.children[2].textContent.trim()).toBe('Data do pagamento:');
+    expect(paidNoDatesRow.children[2].querySelector('time')).toBeNull();
+
+    const cancelledArticle = screen.getByRole('article', { name: 'Pedido #84' });
+    const cancelledDatesRow = cancelledArticle.querySelector('time').parentElement.parentElement;
+    expect([...cancelledDatesRow.children].map((el) => el.textContent.trim())).toEqual([
+      'Data do pedido: 08/12/2026 - 10:00:00',
+      'Data do cancelamento: 08/12/2026 - 11:20:30',
+      'Data do pagamento:',
+    ]);
+    expect(cancelledDatesRow.children[1].querySelector('time')).toHaveAttribute(
+      'datetime',
+      new Date(cancelledAtIso).toISOString()
+    );
+    expect(cancelledDatesRow.children[2].querySelector('time')).toBeNull();
+
+    const cancelledFallback = screen.getByRole('article', { name: 'Pedido #85' });
+    const cancelledFallbackDates = cancelledFallback.querySelector('time').parentElement.parentElement;
+    expect(cancelledFallbackDates.children[1].textContent.trim()).toBe(
+      'Data do cancelamento: 08/12/2026 - 12:30:45'
+    );
+    expect(cancelledFallbackDates.children[2].textContent.trim()).toBe('Data do pagamento:');
+
+    const cancelledNoDates = screen.getByRole('article', { name: 'Pedido #86' });
+    const cancelledNoDatesRow = cancelledNoDates.querySelector('time').parentElement.parentElement;
+    expect(cancelledNoDatesRow.children[1].textContent.trim()).toBe('Data do cancelamento:');
+    expect(cancelledNoDatesRow.children[1].querySelector('time')).toBeNull();
+    expect(cancelledNoDatesRow.children[2].textContent.trim()).toBe('Data do pagamento:');
+
+    for (const orderId of [87, 88]) {
+      const otherArticle = screen.getByRole('article', { name: `Pedido #${orderId}` });
+      const otherDatesRow = otherArticle.querySelector('time').parentElement.parentElement;
+      expect([...otherDatesRow.children].map((el) => el.textContent.trim())).toEqual([
+        'Data do pedido: 08/12/2026 - 10:00:00',
+        'Data do cancelamento:',
+        'Data do pagamento:',
+      ]);
+      expect(otherDatesRow.querySelectorAll('time')).toHaveLength(1);
+    }
   });
 });

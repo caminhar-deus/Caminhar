@@ -2,12 +2,15 @@
 
 ## Visão Geral
 
-A pasta `/utils` contém **2 arquivos** responsáveis por funcionalidades utilitárias compartilhadas entre os componentes administrativos (`components/Admin/`). Ambos foram criados para **eliminar duplicidade de código** que existia anteriormente espalhada em múltiplos componentes, centralizando lógica comum em módulos reutilizáveis.
+> **Atualização pontual (08/12/2026):** inclusão de [`utils/format-order-date.js`](../utils/format-order-date.js) (`formatOrderDateTime` e `resolveOrderDateTime`), criado para formatar as datas dos pedidos em `/minha-conta` (`ADR-0059`). O diretório `/utils` também conta atualmente com `adminSession.js`, `resolve-next.js` e `empty-browser-module.js` além dos helpers administrativos originais abaixo.
+
+A pasta `/utils` reunia originalmente **2 arquivos** responsáveis por funcionalidades utilitárias compartilhadas entre os componentes administrativos (`components/Admin/`), ampliando-se posteriormente com utilitários de sessão, redirecionamento e formatação de pedidos:
 
 | Arquivo | Localização | Responsabilidade |
 |---|---|---|
 | `csvExport.js` | `/utils/csvExport.js` | Exportação de dados para CSV no navegador |
 | `reorder.js` | `/utils/reorder.js` | Reordenação (Drag & Drop) de itens no Admin |
+| `format-order-date.js` | `/utils/format-order-date.js` | Formatação `dd/mm/aaaa - HH:mm:ss` e resolução `{ formatted, iso }` para pedidos em `/minha-conta` |
 
 ---
 
@@ -15,8 +18,12 @@ A pasta `/utils` contém **2 arquivos** responsáveis por funcionalidades utilit
 
 ```text
 /utils
+├── adminSession.js
 ├── csvExport.js
-└── reorder.js
+├── empty-browser-module.js
+├── format-order-date.js
+├── reorder.js
+└── resolve-next.js
 ```
 
 ---
@@ -135,6 +142,34 @@ Não existem testes unitários diretos para `utils/reorder.js`. A cobertura é *
 
 ---
 
+## 3. `utils/format-order-date.js`
+
+### Localização
+`/utils/format-order-date.js` (62 linhas)
+
+### Propósito
+Centralizar a formatação e resolução de datas/horas dos pedidos internos exibidos na tela pública `Minha Conta` (`/minha-conta`), garantindo padrão brasileiro (`dd/mm/aaaa - HH:mm:ss`, relógio 24h com zero-padding) e atributo `dateTime` ISO-8601 válido para `<time>`.
+
+### Arquivos Acionados/Relacionados
+- `/pages/minha-conta.js` — importa e utiliza `resolveOrderDateTime` para `Data do pedido`, `Data do cancelamento` e `Data do pagamento`
+- `/tests/unit/utils/format-order-date.test.js` — testa diretamente `formatOrderDateTime` e `resolveOrderDateTime`
+- `/tests/unit/pages/minha-conta.test.js` — valida integração das datas na renderização da tela
+
+### Funcionalidades
+
+| Função | Descrição |
+|---|---|
+| `formatOrderDateTime(value)` | Converte `Date`, string ISO ou timestamp numérico finito para `dd/mm/aaaa - HH:mm:ss` no fuso horário local (relógio 24h); retorna `'-'` para `null`, `undefined`, string vazia, boolean, `NaN`/`Infinity` ou data inválida. |
+| `resolveOrderDateTime(value)` | Reaproveita `formatOrderDateTime(value)`; devolve `null` quando inválida/ausente (`'-'`) ou `{ formatted, iso }` com `date.toISOString()` para uso em `<time dateTime={...}>`. |
+
+### Dependências
+- Nenhuma dependência externa (`Date` nativo e `String.prototype.padStart`).
+
+### Cobertura de testes
+- `tests/unit/utils/format-order-date.test.js` + `tests/unit/pages/minha-conta.test.js` — **100%** Stmts, **100%** Branch, **100%** Funcs e **100%** Lines no Jest (`test:ci`).
+
+---
+
 ## Resumo das Relações
 
 ```
@@ -162,9 +197,9 @@ Não existem testes unitários diretos para `utils/reorder.js`. A cobertura é *
 
 ## Observações Finais
 
-- **Nenhum arquivo irrelevante** foi encontrado na pasta. Ambos os módulos são utilizados ativamente pelos componentes administrativos.
+- **Nenhum arquivo irrelevante** foi encontrado na pasta. Os módulos utilitários descritos são utilizados ativamente pelos componentes administrativos e pela página pública `/minha-conta`.
 - Os arquivos seguem o padrão **ES Modules** (`import`/`export`) do projeto.
 - Não há subpastas dentro de `/utils`.
-- Não há testes unitários dedicados especificamente para estes arquivos — a cobertura ocorre indiretamente por meio dos testes dos componentes consumidores.
+- `csvExport.js` e `format-order-date.js` possuem suítes unitárias dedicadas (`csvExport.test.js` e `format-order-date.test.js`), enquanto `reorder.js` é coberto indiretamente via testes dos consumidores.
 - A função `handleReorder` é **assíncrona** (`async function`) e retorna `Promise<void>`.
-- A função `exportToCSV` **não é assíncrona** — executa de forma síncrona, incluindo a criação do link e disparo do clique.
+- As funções `exportToCSV`, `formatOrderDateTime` e `resolveOrderDateTime` são síncronas.

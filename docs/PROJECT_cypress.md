@@ -2,7 +2,7 @@
 
 ## Visão Geral
 
-A pasta `/cypress` contém os testes end-to-end (E2E) do projeto, utilizando o framework **Cypress** (`^16.5.0`). A estrutura conta com **12 arquivos de teste**, **50 cenários** distribuídos em 12 frentes/sistemas públicos e administrativos, e suporte com `fixtures/` e `support/`.
+A pasta `/cypress` contém os testes end-to-end (E2E) do projeto, utilizando o framework **Cypress** (`^16.5.0`). A estrutura conta com **12 arquivos de teste**, **51 cenários** distribuídos em 12 frentes/sistemas públicos e administrativos, e suporte com `fixtures/` e `support/`.
 
 A configuração global do Cypress está em `cypress.config.js` (na raiz do projeto), e os scripts de execução estão definidos no `package.json`.
 
@@ -15,7 +15,7 @@ cypress/
 ├── e2e/
 │   ├── image_zoom.cy.js             (12 cenários) — Zoom de imagem (lightbox)
 │   ├── checkout.cy.js               (6 cenários)  — Checkout transparente e Minha Conta (com cy.intercept)
-│   ├── design_responsive_a11y.cy.js (4 cenários)  — Design system, responsividade (4 viewports) e acessibilidade (PR-03)
+│   ├── design_responsive_a11y.cy.js (5 cenários)  — Design system, responsividade (4 viewports), acessibilidade e datas em /minha-conta (PR-03 / ADR-0059)
 │   ├── home.cy.js                   (4 cenários)  — Página inicial isolada por fixtures (posts, settings, dicas, auth)
 │   ├── blog.cy.js                   (3 cenários)  — Listagem do blog
 │   ├── post.cy.js                   (3 cenários)  — Post individual (conteúdo; lightbox em image_zoom)
@@ -436,7 +436,7 @@ Testa a jornada pública de compra interna (Modalidade B — Checkout Transparen
 
 ### `/cypress/e2e/design_responsive_a11y.cy.js`
 
-**Localização:** `cypress/e2e/design_responsive_a11y.cy.js` — 4 cenários (301 linhas)
+**Localização:** `cypress/e2e/design_responsive_a11y.cy.js` — 5 cenários (464 linhas)
 
 **Propósito:**
 Executa a validação visual, responsiva nos 4 viewports obrigatórios (`375×812`, `768×1024`, `1024×768`, `1440×900`), navegação/alvos de toque e acessibilidade (`PR-03`), integrada ao `npm run test:e2e:isolated` (`.github/workflows/e2e.yml`).
@@ -446,6 +446,7 @@ Executa a validação visual, responsiva nos 4 viewports obrigatórios (`375×81
 2. Artigo público (`/blog/mulher-virtuosa`) acessível nos 4 viewports com `skip-link`, `<main id="main-content">`, hierarquia `h1` → `h2`, alvos de toque `≥ 44px` nos 3 botões de compartilhamento e lightbox de zoom operado por `<button data-testid="image-zoom-container">` + tecla `Esc`
 3. Visitante (`/entrar`), `/login?reason=inactivity` e `/404` nos 4 viewports, validando guard `@media (prefers-reduced-motion: reduce)` nas folhas de estilo carregadas, foco duplo em `#customer-email` (`outline` + `box-shadow`), `skip-link` e alvo `≥ 44px` no link de retorno da página 404
 4. Painel Administrativo (`/admin`) validando empilhamento vertical de `.statColumns` (`Pagamento` acima de `Andamento`) em `375×812` e fluxo de busca + botão `"Limpar busca"` em `Gestão de Vendas` sem overflow horizontal
+5. Visitante (`/minha-conta`): com 3 pedidos representativos (`paid`, `cancelled` e `shipped`), valida exibição de `Data do pedido`, `Data do cancelamento` (somente `Cancelado`) e `Data do pagamento` (somente `Pago`) em `dd/mm/aaaa - HH:mm:ss` na mesma linha abaixo de `Forma de pagamento:` nos viewports `1440×900`, `1024×768` e `768×1024`, empilhamento em `375×812` e `<time>` sem quebra de linha (`height < 32`) — `ADR-0059`
 
 **Observação:** Utiliza `cy.intercept()` para sessão de visitante, catálogo de produtos, verificação auth/stats do `/admin` e listagens de `Gestão de Vendas`, mantendo o artigo `/blog/mulher-virtuosa` sobre o post fixture semeado pelo `scripts/e2e-isolated.js`. Validação confirmada na CI em `28/11/2026`: workflow `E2E Isolated (Cypress)` (`.github/workflows/e2e.yml`), Run `#197` (`ID: 46189108173`), commit `67a13f4d`, `conclusion: "success"`, `2026-11-28T20:57:59Z`.
 
@@ -515,12 +516,12 @@ Valida o catálogo real de `Produtos Religiosos` (modalidades `external` e `inte
 | Métrica | Valor |
 |---------|-------|
 | Total de arquivos de teste | 12 |
-| Total de cenários (`it`) | 50 |
+| Total de cenários (`it`) | 51 |
 | Total de grupos de teste (`describe`/`context`) | 16 |
 | Total de comandos customizados | 6 |
 | Arquivos de suporte | 3 (`commands.js`, `public-home.js`, `e2e.js`) |
 | Arquivos de fixture | 5 (`posts.json`, `dicas.json`, `musicas.json`, `videos.json`, `placeholder.svg`) |
-| Total de linhas (todos os testes) | 1355 |
+| Total de linhas (todos os testes) | 1518 |
 | Diretórios de artefatos | 2 (`videos/`, `screenshots/` — gerados por execução e fora do Git) |
 
 ---

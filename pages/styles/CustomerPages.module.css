@@ -369,6 +369,23 @@
   font-weight: var(--font-weight-semibold);
 }
 
+.orderQuantityItem {
+  grid-column: span 1;
+}
+
+.orderPaymentMethodItem {
+  grid-column: span 2;
+}
+
+.orderDatesRow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--spacing-3) var(--spacing-5);
+  margin-top: var(--spacing-3);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+
 .orderDateValue {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -526,8 +543,9 @@
 }
 
 @media (max-width: 1024px) {
-  .orderDetailsGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .orderDetailsGrid,
+  .orderDatesRow {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--spacing-3) var(--spacing-4);
   }
 }
@@ -545,6 +563,23 @@
   .formGroupFull {
     grid-column: span 1;
   }
+
+  .orderDetailsGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .orderQuantityItem {
+    grid-column: span 2;
+  }
+
+  .orderPaymentMethodItem {
+    grid-column: span 1;
+  }
+
+  .orderDatesRow {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--spacing-2_5) var(--spacing-3);
+  }
 }
 
 @media (max-width: 640px) {
@@ -560,8 +595,18 @@
     padding: var(--spacing-4);
   }
 
-  .orderDetailsGrid {
+  .orderDetailsGrid,
+  .orderDatesRow {
     grid-template-columns: 1fr;
     gap: var(--spacing-2_5);
+  }
+
+  .orderDatesRow {
+    margin-top: var(--spacing-2_5);
+  }
+
+  .orderQuantityItem,
+  .orderPaymentMethodItem {
+    grid-column: span 1;
   }
 }

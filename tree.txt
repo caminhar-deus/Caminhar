@@ -1277,6 +1277,7 @@
 │   │   ├── 0056-single-source-of-seed-posts-and-warm-up-404-policy.md
 │   │   ├── 0057-no-e2e-code-coverage-in-cypress.md
 │   │   ├── 0058-public-listings-tested-by-fixtures-not-seed.md
+│   │   ├── 0059-orders-status-timestamps-paid-at-and-cancelled-at.md
 │   │   ├── README.md
 │   │   └── template.md
 │   ├── ai-memory-error.md
@@ -1725,6 +1726,7 @@
 │   │   ├── 023-sales-customers-and-modalities.js
 │   │   ├── 024-customer-refresh-tokens-indexes.js
 │   │   ├── 025-orders-idempotency-key.js
+│   │   ├── 026-orders-status-timestamps.js
 │   │   ├── seed-migrations-table.js
 │   │   └── verify-applied.js
 │   ├── monitor-disk-space.js
@@ -2162,4 +2164,4 @@
     ├── reorder.js
     └── resolve-next.js
 
-304 directories, 1859 files
+304 directories, 1861 files

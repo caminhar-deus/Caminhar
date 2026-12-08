@@ -299,7 +299,7 @@ describe('Design System, Responsividade (4 viewports) e Acessibilidade (PR-03)',
     assertAcrossViewports('Admin Gestão de Vendas');
   });
 
-  it('Visitante (/minha-conta): exibe Data do pedido com hora/minutos/segundos e ajusta grade dos campos nos 4 viewports', () => {
+  it('Visitante (/minha-conta): exibe Data do pedido, Data do cancelamento e Data do pagamento na mesma linha abaixo de Forma de pagamento nos 4 viewports', () => {
     cy.intercept('GET', '/api/customer/auth', {
       statusCode: 200,
       body: {
@@ -324,6 +324,8 @@ describe('Design System, Responsividade (4 viewports) e Acessibilidade (PR-03)',
             order_status: 'paid',
             tracking_code: 'BR123456789BR',
             created_at: '2026-12-08T17:04:37.000Z',
+            paid_at: '2026-12-08T17:05:12.000Z',
+            updated_at: '2026-12-08T17:10:00.000Z',
             payment_payload: {
               payment_method_id: 'elo',
               payment_type_id: 'prepaid_card',
@@ -337,6 +339,36 @@ describe('Design System, Responsividade (4 viewports) e Acessibilidade (PR-03)',
               cep: '80000-000',
             },
           },
+          {
+            id: 902,
+            product_name: 'Bíblia de Estudo',
+            quantity: 1,
+            formatted_unit_price: 'R$ 89,90',
+            formatted_shipping_cost: 'Grátis',
+            formatted_total_amount: 'R$ 89,90',
+            payment_method: 'pix',
+            payment_status: 'cancelled',
+            order_status: 'cancelled',
+            tracking_code: null,
+            created_at: '2026-12-08T15:00:00.000Z',
+            cancelled_at: '2026-12-08T15:30:45.000Z',
+            updated_at: '2026-12-08T16:00:00.000Z',
+          },
+          {
+            id: 903,
+            product_name: 'Vela Litúrgica',
+            quantity: 1,
+            formatted_unit_price: 'R$ 30,00',
+            formatted_shipping_cost: 'Grátis',
+            formatted_total_amount: 'R$ 30,00',
+            payment_method: 'credit_card',
+            payment_status: 'approved',
+            order_status: 'shipped',
+            tracking_code: 'BR987654321BR',
+            created_at: '2026-12-07T10:15:00.000Z',
+            paid_at: '2026-12-07T10:16:00.000Z',
+            updated_at: '2026-12-08T09:00:00.000Z',
+          },
         ],
       },
     }).as('getCustomerOrdersAccount');
@@ -344,40 +376,86 @@ describe('Design System, Responsividade (4 viewports) e Acessibilidade (PR-03)',
     cy.visit('/minha-conta');
     cy.wait(['@getCustomerAuthAccount', '@getCustomerOrdersAccount']);
 
+    // Pedido #901 (Pago): preenche Data do pedido e Data do pagamento; Data do cancelamento em branco
     cy.get('article[aria-label="Pedido #901"]').within(() => {
-      cy.get('time[datetime="2026-12-08T17:04:37.000Z"]').should(($time) => {
-        expect($time.text().trim()).to.match(/^\d{2}\/\d{2}\/\d{4} - \d{2}:\d{2}:\d{2}$/);
-        expect($time[0].parentElement.textContent.trim()).to.match(
-          /^Data do pedido:\s+\d{2}\/\d{2}\/\d{4} - \d{2}:\d{2}:\d{2}$/
-        );
+      cy.get('time').should('have.length', 2);
+      cy.get('time').first().then(($time) => {
+        const datesRow = $time[0].parentElement.parentElement;
+        const children = [...datesRow.children];
+        expect(children).to.have.length(3);
+        expect(children[0].textContent.trim()).to.match(/^Data do pedido:\s+\d{2}\/\d{2}\/\d{4} - \d{2}:\d{2}:\d{2}$/);
+        expect(children[1].textContent.trim()).to.equal('Data do cancelamento:');
+        expect(children[2].textContent.trim()).to.match(/^Data do pagamento:\s+\d{2}\/\d{2}\/\d{4} - \d{2}:\d{2}:\d{2}$/);
+      });
+    });
+
+    // Pedido #902 (Cancelado): preenche Data do pedido e Data do cancelamento; Data do pagamento em branco
+    cy.get('article[aria-label="Pedido #902"]').within(() => {
+      cy.get('time').should('have.length', 2);
+      cy.get('time').first().then(($time) => {
+        const datesRow = $time[0].parentElement.parentElement;
+        const children = [...datesRow.children];
+        expect(children).to.have.length(3);
+        expect(children[0].textContent.trim()).to.match(/^Data do pedido:\s+\d{2}\/\d{2}\/\d{4} - \d{2}:\d{2}:\d{2}$/);
+        expect(children[1].textContent.trim()).to.match(/^Data do cancelamento:\s+\d{2}\/\d{2}\/\d{4} - \d{2}:\d{2}:\d{2}$/);
+        expect(children[2].textContent.trim()).to.equal('Data do pagamento:');
+      });
+    });
+
+    // Pedido #903 (Enviado): Data do cancelamento e Data do pagamento permanecem em branco
+    cy.get('article[aria-label="Pedido #903"]').within(() => {
+      cy.get('time').should('have.length', 1);
+      cy.get('time').first().then(($time) => {
+        const datesRow = $time[0].parentElement.parentElement;
+        const children = [...datesRow.children];
+        expect(children).to.have.length(3);
+        expect(children[0].textContent.trim()).to.match(/^Data do pedido:\s+\d{2}\/\d{2}\/\d{4} - \d{2}:\d{2}:\d{2}$/);
+        expect(children[1].textContent.trim()).to.equal('Data do cancelamento:');
+        expect(children[2].textContent.trim()).to.equal('Data do pagamento:');
       });
     });
 
     assertAcrossViewports('Visitante /minha-conta', (width) => {
-      cy.get('article[aria-label="Pedido #901"] time').then(($time) => {
-        const timeRect = $time[0].getBoundingClientRect();
-        expect(timeRect.height, `data/hora em linha única (${width}px)`).to.be.lessThan(32);
+      cy.get('article[aria-label="Pedido #901"] time').then(($times) => {
+        [...$times].forEach((timeNode) => {
+          expect(timeNode.getBoundingClientRect().height, `data/hora em linha única (${width}px)`).to.be.lessThan(32);
+        });
 
-        const gridEl = $time[0].parentElement.parentElement;
-        const items = [...gridEl.children];
-        expect(items).to.have.length(6);
-        const rects = items.map((el) => el.getBoundingClientRect());
+        const datesRowEl = $times[0].parentElement.parentElement;
+        const detailsGridEl = datesRowEl.previousElementSibling;
+        const detailItems = [...detailsGridEl.children];
+        const dateItems = [...datesRowEl.children];
 
-        if (width === 1440) {
-          expect(Math.abs(rects[0].top - rects[1].top), 'col 1 e 2 mesma linha (1440)').to.be.at.most(4);
-          expect(Math.abs(rects[1].top - rects[2].top), 'col 2 e 3 mesma linha (1440)').to.be.at.most(4);
-          expect(rects[3].top, 'segunda linha abaixo da primeira (1440)').to.be.at.least(rects[0].bottom - 2);
-          expect(Math.abs(rects[3].top - rects[4].top), 'col 1 e 2 linha 2 (1440)').to.be.at.most(4);
-          expect(Math.abs(rects[4].top - rects[5].top), 'col 2 e 3 linha 2 (1440)').to.be.at.most(4);
-        } else if (width === 1024 || width === 768) {
-          expect(Math.abs(rects[0].top - rects[1].top), `2 colunas linha 1 (${width})`).to.be.at.most(4);
-          expect(rects[2].top, `linha 2 abaixo da linha 1 (${width})`).to.be.at.least(rects[0].bottom - 2);
-          expect(Math.abs(rects[2].top - rects[3].top), `2 colunas linha 2 (${width})`).to.be.at.most(4);
-          expect(rects[4].top, `linha 3 abaixo da linha 2 (${width})`).to.be.at.least(rects[2].bottom - 2);
-          expect(Math.abs(rects[4].top - rects[5].top), `2 colunas linha 3 (${width})`).to.be.at.most(4);
+        expect(detailItems).to.have.length(5);
+        expect(dateItems).to.have.length(3);
+
+        const detailRects = detailItems.map((el) => el.getBoundingClientRect());
+        const dateRects = dateItems.map((el) => el.getBoundingClientRect());
+        const paymentMethodRect = detailRects[3];
+
+        if (width === 1440 || width === 1024) {
+          expect(Math.abs(detailRects[0].top - detailRects[1].top), `linha 1 col 1-2 (${width})`).to.be.at.most(4);
+          expect(Math.abs(detailRects[1].top - detailRects[2].top), `linha 1 col 2-3 (${width})`).to.be.at.most(4);
+          expect(detailRects[3].top, `Forma de pagamento abaixo da linha 1 (${width})`).to.be.at.least(detailRects[0].bottom - 2);
+          expect(Math.abs(detailRects[3].top - detailRects[4].top), `Forma de pagamento e Rastreio na linha 2 (${width})`).to.be.at.most(4);
+          expect(dateRects[0].top, `Datas abaixo da linha Forma de pagamento (${width})`).to.be.at.least(paymentMethodRect.bottom - 2);
+          expect(Math.abs(dateRects[0].top - dateRects[1].top), `Data do pedido e cancelamento mesma linha (${width})`).to.be.at.most(4);
+          expect(Math.abs(dateRects[1].top - dateRects[2].top), `Data do cancelamento e pagamento mesma linha (${width})`).to.be.at.most(4);
+        } else if (width === 768) {
+          expect(detailRects[1].top, 'Frete abaixo de Quantidade (768)').to.be.at.least(detailRects[0].bottom - 2);
+          expect(Math.abs(detailRects[1].top - detailRects[2].top), 'Frete e Total na linha 2 (768)').to.be.at.most(4);
+          expect(detailRects[3].top, 'Forma de pagamento abaixo da linha 2 (768)').to.be.at.least(detailRects[1].bottom - 2);
+          expect(Math.abs(detailRects[3].top - detailRects[4].top), 'Forma de pagamento e Rastreio na linha 3 (768)').to.be.at.most(4);
+          expect(dateRects[0].top, 'Datas abaixo da linha Forma de pagamento (768)').to.be.at.least(paymentMethodRect.bottom - 2);
+          expect(Math.abs(dateRects[0].top - dateRects[1].top), 'Data do pedido e cancelamento mesma linha (768)').to.be.at.most(4);
+          expect(Math.abs(dateRects[1].top - dateRects[2].top), 'Data do cancelamento e pagamento mesma linha (768)').to.be.at.most(4);
         } else if (width === 375) {
-          for (let i = 1; i < rects.length; i += 1) {
-            expect(rects[i].top, `item ${i} empilhado abaixo de ${i - 1} (375)`).to.be.at.least(rects[i - 1].bottom - 2);
+          for (let i = 1; i < detailRects.length; i += 1) {
+            expect(detailRects[i].top, `item detalhe ${i} empilhado (375)`).to.be.at.least(detailRects[i - 1].bottom - 2);
+          }
+          expect(dateRects[0].top, 'bloco datas abaixo dos detalhes (375)').to.be.at.least(detailRects[detailRects.length - 1].bottom - 2);
+          for (let i = 1; i < dateRects.length; i += 1) {
+            expect(dateRects[i].top, `item data ${i} empilhado (375)`).to.be.at.least(dateRects[i - 1].bottom - 2);
           }
         }
       });
