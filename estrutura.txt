@@ -550,6 +550,7 @@ pages/minha-conta.js → lib/payment/payment-status-messages.js
 pages/minha-conta.js → pages/styles/CustomerPages.module.css
 pages/minha-conta.js → components/UI/index.js
 pages/minha-conta.js → components/UI/icons.js
+pages/minha-conta.js → utils/format-order-date.js
 tests/examples/component-example.test.js → tests/factories/post.js
 tests/examples/component-example.test.js → tests/helpers/index.js
 tests/examples/component-example.test.js → tests/helpers/render.js
@@ -1165,6 +1166,7 @@ tests/unit/pages/login.test.js → utils/adminSession.js
 tests/unit/pages/login.test.js → tests/helpers/index.js
 tests/unit/pages/login.test.js → tests/mocks/next-setup.js
 tests/unit/pages/minha-conta.test.js → pages/minha-conta.js
+tests/unit/pages/minha-conta.test.js → utils/format-order-date.js
 tests/unit/pages/minha-conta.test.js → tests/helpers/index.js
 tests/unit/pages/minha-conta.test.js → tests/mocks/next-setup.js
 tests/unit/proxy.test.js → lib/api/helpers.js
@@ -1181,6 +1183,7 @@ tests/unit/settings.cache.test.js → tests/mocks/db-module.js
 tests/unit/tests-hygiene/rate-limit-keys.test.js → lib/api/rate-limit-keys.js
 tests/unit/utils/adminSession.test.js → utils/adminSession.js
 tests/unit/utils/csvExport.test.js → utils/csvExport.js
+tests/unit/utils/format-order-date.test.js → utils/format-order-date.js
 tests/unit/utils/reorder.test.js → utils/adminSession.js
 tests/unit/utils/reorder.test.js → utils/reorder.js
 tests/unit/utils/reorder.test.js → tests/helpers/index.js

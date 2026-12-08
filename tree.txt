@@ -366,6 +366,7 @@
 │   │   └── utils
 │   │       ├── adminSession.js.html
 │   │       ├── csvExport.js.html
+│   │       ├── format-order-date.js.html
 │   │       ├── index.html
 │   │       ├── reorder.js.html
 │   │       └── resolve-next.js.html
@@ -741,6 +742,7 @@
 │   │   │   └── utils
 │   │   │       ├── adminSession.js.html
 │   │   │       ├── csvExport.js.html
+│   │   │       ├── format-order-date.js.html
 │   │   │       ├── index.html
 │   │   │       ├── reorder.js.html
 │   │   │       └── resolve-next.js.html
@@ -1175,9 +1177,6 @@
 │   │   ├── e2e.js
 │   │   └── public-home.js
 │   └── videos
-│       ├── dicas.cy.js.mp4
-│       ├── music.cy.js.mp4
-│       └── video.cy.js.mp4
 ├── cypress.config.js
 ├── data
 │   └── backups
@@ -2140,6 +2139,7 @@
 │       ├── utils
 │       │   ├── adminSession.test.js
 │       │   ├── csvExport.test.js
+│       │   ├── format-order-date.test.js
 │       │   ├── reorder.test.js
 │       │   └── resolve-next.test.js
 │       └── videos.validation.test.js
@@ -2158,7 +2158,8 @@
     ├── adminSession.js
     ├── csvExport.js
     ├── empty-browser-module.js
+    ├── format-order-date.js
     ├── reorder.js
     └── resolve-next.js
 
-304 directories, 1858 files
+304 directories, 1859 files

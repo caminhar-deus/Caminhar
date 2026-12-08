@@ -298,4 +298,89 @@ describe('Design System, Responsividade (4 viewports) e Acessibilidade (PR-03)',
 
     assertAcrossViewports('Admin Gestão de Vendas');
   });
+
+  it('Visitante (/minha-conta): exibe Data do pedido com hora/minutos/segundos e ajusta grade dos campos nos 4 viewports', () => {
+    cy.intercept('GET', '/api/customer/auth', {
+      statusCode: 200,
+      body: {
+        authenticated: true,
+        customer: { id: 10, name: 'Ana Silva', email: 'ana@exemplo.com' },
+      },
+    }).as('getCustomerAuthAccount');
+
+    cy.intercept('GET', '/api/customer/orders', {
+      statusCode: 200,
+      body: {
+        orders: [
+          {
+            id: 901,
+            product_name: 'Terço Artesanal São Bento',
+            quantity: 2,
+            formatted_unit_price: 'R$ 49,90',
+            formatted_shipping_cost: 'R$ 15,00',
+            formatted_total_amount: 'R$ 114,80',
+            payment_method: 'debit_card',
+            payment_status: 'approved',
+            order_status: 'paid',
+            tracking_code: 'BR123456789BR',
+            created_at: '2026-12-08T17:04:37.000Z',
+            payment_payload: {
+              payment_method_id: 'elo',
+              payment_type_id: 'prepaid_card',
+            },
+            delivery_address: {
+              street: 'Rua das Flores',
+              number: '10',
+              neighborhood: 'Centro',
+              city: 'Curitiba',
+              state: 'PR',
+              cep: '80000-000',
+            },
+          },
+        ],
+      },
+    }).as('getCustomerOrdersAccount');
+
+    cy.visit('/minha-conta');
+    cy.wait(['@getCustomerAuthAccount', '@getCustomerOrdersAccount']);
+
+    cy.get('article[aria-label="Pedido #901"]').within(() => {
+      cy.get('time[datetime="2026-12-08T17:04:37.000Z"]').should(($time) => {
+        expect($time.text().trim()).to.match(/^\d{2}\/\d{2}\/\d{4} - \d{2}:\d{2}:\d{2}$/);
+        expect($time[0].parentElement.textContent.trim()).to.match(
+          /^Data do pedido:\s+\d{2}\/\d{2}\/\d{4} - \d{2}:\d{2}:\d{2}$/
+        );
+      });
+    });
+
+    assertAcrossViewports('Visitante /minha-conta', (width) => {
+      cy.get('article[aria-label="Pedido #901"] time').then(($time) => {
+        const timeRect = $time[0].getBoundingClientRect();
+        expect(timeRect.height, `data/hora em linha única (${width}px)`).to.be.lessThan(32);
+
+        const gridEl = $time[0].parentElement.parentElement;
+        const items = [...gridEl.children];
+        expect(items).to.have.length(6);
+        const rects = items.map((el) => el.getBoundingClientRect());
+
+        if (width === 1440) {
+          expect(Math.abs(rects[0].top - rects[1].top), 'col 1 e 2 mesma linha (1440)').to.be.at.most(4);
+          expect(Math.abs(rects[1].top - rects[2].top), 'col 2 e 3 mesma linha (1440)').to.be.at.most(4);
+          expect(rects[3].top, 'segunda linha abaixo da primeira (1440)').to.be.at.least(rects[0].bottom - 2);
+          expect(Math.abs(rects[3].top - rects[4].top), 'col 1 e 2 linha 2 (1440)').to.be.at.most(4);
+          expect(Math.abs(rects[4].top - rects[5].top), 'col 2 e 3 linha 2 (1440)').to.be.at.most(4);
+        } else if (width === 1024 || width === 768) {
+          expect(Math.abs(rects[0].top - rects[1].top), `2 colunas linha 1 (${width})`).to.be.at.most(4);
+          expect(rects[2].top, `linha 2 abaixo da linha 1 (${width})`).to.be.at.least(rects[0].bottom - 2);
+          expect(Math.abs(rects[2].top - rects[3].top), `2 colunas linha 2 (${width})`).to.be.at.most(4);
+          expect(rects[4].top, `linha 3 abaixo da linha 2 (${width})`).to.be.at.least(rects[2].bottom - 2);
+          expect(Math.abs(rects[4].top - rects[5].top), `2 colunas linha 3 (${width})`).to.be.at.most(4);
+        } else if (width === 375) {
+          for (let i = 1; i < rects.length; i += 1) {
+            expect(rects[i].top, `item ${i} empilhado abaixo de ${i - 1} (375)`).to.be.at.least(rects[i - 1].bottom - 2);
+          }
+        }
+      });
+    });
+  });
 });

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { Button } from '@/components/UI';
 import { AppIcon } from '@/components/UI/icons';
+import { formatOrderDateTime } from '@/utils/format-order-date';
 import {
   formatGatewayPaymentDetail,
   getPaymentFeedback,
@@ -167,6 +168,9 @@ export default function MinhaContaPage() {
               const payload = order.payment_payload || {};
               const gatewayDetail = formatGatewayPaymentDetail(payload);
               const feedback = getPaymentFeedback(order);
+              const formattedOrderDate = formatOrderDateTime(order.created_at);
+              const orderDateIso =
+                formattedOrderDate !== '-' ? new Date(order.created_at).toISOString() : null;
               const alertClass =
                 feedback.tone === 'success'
                   ? styles.alertSuccess
@@ -189,35 +193,41 @@ export default function MinhaContaPage() {
                   </div>
 
                   <div className={styles.orderDetailsGrid}>
-                    <div>
-                      <strong>Quantidade:</strong> {order.quantity} un. ({order.formatted_unit_price} cada)
+                    <div className={styles.orderDetailItem}>
+                      <strong className={styles.orderDetailLabel}>Quantidade:</strong> {order.quantity} un. ({order.formatted_unit_price} cada)
                     </div>
-                    <div>
-                      <strong>Frete:</strong> {order.formatted_shipping_cost}
+                    <div className={styles.orderDetailItem}>
+                      <strong className={styles.orderDetailLabel}>Frete:</strong> {order.formatted_shipping_cost}
                     </div>
-                    <div>
-                      <strong>Total:</strong> {order.formatted_total_amount}
+                    <div className={styles.orderDetailItem}>
+                      <strong className={styles.orderDetailLabel}>Total:</strong> {order.formatted_total_amount}
                     </div>
-                    <div>
-                      <strong>Forma de pagamento:</strong>{' '}
+                    <div className={styles.orderDetailItem}>
+                      <strong className={styles.orderDetailLabel}>Forma de pagamento:</strong>{' '}
                       {PAYMENT_METHOD_LABELS[order.payment_method] || order.payment_method}
                       {gatewayDetail && !(order.payment_method === 'pix' && gatewayDetail === 'PIX')
                         ? ` (${gatewayDetail})`
                         : ''}
                     </div>
-                    <div>
-                      <strong>Data do pedido:</strong>{' '}
-                      {order.created_at ? new Date(order.created_at).toLocaleDateString('pt-BR') : '-'}
+                    <div className={styles.orderDetailItem}>
+                      <strong className={styles.orderDetailLabel}>Data do pedido:</strong>{' '}
+                      {orderDateIso ? (
+                        <time dateTime={orderDateIso} className={styles.orderDateValue}>
+                          {formattedOrderDate}
+                        </time>
+                      ) : (
+                        '-'
+                      )}
                     </div>
-                    <div>
-                      <strong>Código de rastreio:</strong>{' '}
+                    <div className={styles.orderDetailItem}>
+                      <strong className={styles.orderDetailLabel}>Código de rastreio:</strong>{' '}
                       {order.tracking_code || 'Aguardando postagem'}
                     </div>
                   </div>
 
                   {addr.street && (
-                    <p className={styles.helperText}>
-                      <strong>Endereço de entrega:</strong> {addr.street}, {addr.number}
+                    <p className={styles.orderAddress}>
+                      <strong className={styles.orderDetailLabel}>Endereço de entrega:</strong> {addr.street}, {addr.number}
                       {addr.complement ? ` (${addr.complement})` : ''} — {addr.neighborhood}, {addr.city}/{addr.state} — CEP {addr.cep}
                     </p>
                   )}

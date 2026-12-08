@@ -352,10 +352,36 @@
 
 .orderDetailsGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: var(--spacing-3);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--spacing-3) var(--spacing-5);
   font-size: var(--font-size-sm);
   color: var(--color-text-secondary);
+}
+
+.orderDetailItem {
+  min-width: 0;
+  line-height: var(--line-height-normal);
+  overflow-wrap: break-word;
+}
+
+.orderDetailLabel {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+.orderDateValue {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.orderAddress {
+  margin: var(--spacing-3) 0 0 0;
+  padding-top: var(--spacing-3);
+  border-top: var(--border-width-1) solid var(--color-border-light);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+  color: var(--color-text-secondary);
+  overflow-wrap: break-word;
 }
 
 .checkoutGrid {
@@ -499,6 +525,13 @@
   color: var(--color-text-primary);
 }
 
+@media (max-width: 1024px) {
+  .orderDetailsGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--spacing-3) var(--spacing-4);
+  }
+}
+
 @media (max-width: 768px) {
   .checkoutGrid {
     grid-template-columns: 1fr;
@@ -521,5 +554,14 @@
 
   .sectionCard {
     padding: var(--spacing-5);
+  }
+
+  .orderCard {
+    padding: var(--spacing-4);
+  }
+
+  .orderDetailsGrid {
+    grid-template-columns: 1fr;
+    gap: var(--spacing-2_5);
   }
 }

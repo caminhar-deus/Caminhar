@@ -5,6 +5,7 @@ import '../../mocks/next-setup.js';
 import { useRouter } from 'next/router';
 import { mockGlobalFetch, suppressConsoleError } from '../../helpers/index.js';
 import MinhaContaPage from '../../../pages/minha-conta.js';
+import { formatOrderDateTime } from '../../../utils/format-order-date.js';
 
 describe('Página Minha Conta do Visitante (pages/minha-conta.js)', () => {
   let fetchMock;
@@ -86,6 +87,15 @@ describe('Página Minha Conta do Visitante (pages/minha-conta.js)', () => {
       expect(screen.getByText(/Pedido #101/)).toBeInTheDocument();
       expect(screen.getByText(/Bíblia Sagrada/)).toBeInTheDocument();
     });
+
+    const expectedOrderDate = formatOrderDateTime('2026-11-08T12:00:00Z');
+    expect(expectedOrderDate).toMatch(/^\d{2}\/\d{2}\/\d{4} - \d{2}:\d{2}:\d{2}$/);
+    const orderArticle = screen.getByRole('article', { name: 'Pedido #101' });
+    const timeEl = orderArticle.querySelector('time');
+    expect(timeEl).not.toBeNull();
+    expect(timeEl).toHaveAttribute('datetime', '2026-11-08T12:00:00.000Z');
+    expect(timeEl).toHaveTextContent(expectedOrderDate);
+    expect(timeEl.parentElement).toHaveTextContent(`Data do pedido: ${expectedOrderDate}`);
 
     expect(consoleErrorSpy).not.toHaveBeenCalledWith(
       expect.stringContaining('React expects the `children` prop of <title> tags to be a string')
@@ -467,5 +477,87 @@ describe('Página Minha Conta do Visitante (pages/minha-conta.js)', () => {
     expect(screen.getByText('custom_method')).toBeInTheDocument();
     expect(screen.getByText('custom_status')).toBeInTheDocument();
     expect(screen.getByText('custom_order')).toBeInTheDocument();
+  });
+
+  it('exibe Data do pedido no formato XX/XX/XXXX - YY:YY:YY e fallback "-" para datas nulas ou inválidas', async () => {
+    const localIso = '2026-12-08T14:04:37';
+    const expectedIsoAttr = new Date(localIso).toISOString();
+
+    fetchMock.mockImplementation(async (url) => {
+      const urlStr = String(url);
+      if (urlStr.includes('/api/customer/auth')) {
+        return {
+          ok: true,
+          json: async () => ({
+            authenticated: true,
+            customer: { id: 10, name: 'Ana Silva', email: 'ana@exemplo.com' },
+          }),
+        };
+      }
+      if (urlStr.includes('/api/customer/orders')) {
+        return {
+          ok: true,
+          json: async () => ({
+            orders: [
+              {
+                id: 71,
+                product_name: 'Terço de Madeira',
+                quantity: 1,
+                formatted_unit_price: 'R$ 35,00',
+                formatted_shipping_cost: 'Grátis',
+                formatted_total_amount: 'R$ 35,00',
+                payment_method: 'pix',
+                payment_status: 'approved',
+                order_status: 'paid',
+                created_at: localIso,
+              },
+              {
+                id: 72,
+                product_name: 'Livro Sem Data',
+                quantity: 1,
+                formatted_unit_price: 'R$ 20,00',
+                formatted_shipping_cost: 'Grátis',
+                formatted_total_amount: 'R$ 20,00',
+                payment_method: 'pix',
+                payment_status: 'pending',
+                order_status: 'awaiting_payment',
+                created_at: null,
+              },
+              {
+                id: 73,
+                product_name: 'Livro Data Inválida',
+                quantity: 1,
+                formatted_unit_price: 'R$ 25,00',
+                formatted_shipping_cost: 'Grátis',
+                formatted_total_amount: 'R$ 25,00',
+                payment_method: 'pix',
+                payment_status: 'pending',
+                order_status: 'awaiting_payment',
+                created_at: 'data-invalida',
+              },
+            ],
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({}) };
+    });
+
+    render(<MinhaContaPage />);
+
+    const validOrder = await screen.findByRole('article', { name: 'Pedido #71' });
+    const validTime = validOrder.querySelector('time');
+    expect(validTime).not.toBeNull();
+    expect(validTime).toHaveAttribute('datetime', expectedIsoAttr);
+    expect(validTime).toHaveTextContent('08/12/2026 - 14:04:37');
+    expect(validTime.parentElement).toHaveTextContent('Data do pedido: 08/12/2026 - 14:04:37');
+
+    const nullOrder = screen.getByRole('article', { name: 'Pedido #72' });
+    expect(nullOrder.querySelector('time')).toBeNull();
+    expect(nullOrder).toHaveTextContent('Data do pedido: -');
+
+    const invalidOrder = screen.getByRole('article', { name: 'Pedido #73' });
+    expect(invalidOrder.querySelector('time')).toBeNull();
+    expect(invalidOrder).toHaveTextContent('Data do pedido: -');
+    expect(screen.queryByText(/Invalid Date/i)).not.toBeInTheDocument();
   });
 });
