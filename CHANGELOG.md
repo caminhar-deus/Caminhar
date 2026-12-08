@@ -9,6 +9,12 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Não publicado]
 
+### Removido
+
+- **Referências aos documentos `UPGRADE_*.md` removidos em `a3a3e570` ([ADR-0055](docs/adr/0055-remocao-documentos-upgrade-e-limpeza-de-referencias.md), 07/12/2026):** os 12 documentos analíticos saíram do repositório em 07/12/2026 (`24.684` linhas) e deixaram referências em 18 arquivos. Foram removidos os ponteiros de código e de documentação corrente — `scripts/bench/copia.js` (4 entradas inexistentes de `DOCS_DE_SUPERFICIE`), `tests/unit/scripts/bench-copia.test.js` (fixture passou a `docs/PROJECT_lib.md`), `load-tests/helpers/network.js` (§2.2), `scripts/warm-routes.js` (pendência 5.4), `docs/PROJECT_lib.md` (13 citações numéricas), `docs/PROJECT_scripts.md` (9 menções e o rodapé de "documento complementar"), `docs/PROJECT_load-tests.md` (6 menções) e `docs/PROJECT_tests.md` (2 menções) — preservando as observações sobre o código atual e os registros históricos de `CHANGELOG.md`, `docs/melhoria_agente.md`, `docs/PROJECT_pages.md`, `docs/PENDENCIAS_scripts_testes.md` e ADRs aceitos (0001, 0006, 0008, 0009, 0012, não reescritos).
+  - Os itens que ainda estavam abertos na análise removida foram realocados, com verificação no código em 07/12/2026, para `docs/PENDENCIAS_scripts_testes.md` itens **AG** (slugs fixos de `warm-routes.js`) e **AH** (pasta `/cypress`: comando e fixture sem uso, slugs reais, home sem isolamento, ausência de loading/erro e de code coverage, credenciais padrão em `cy.login()`).
+  - O mapa de fontes fica explícito: estado em `docs/PROJECT_*.md`, mudança neste arquivo, decisão em `docs/adr/`, histórico analítico no Git (`git show a3a3e570^:docs/UPGRADE_<nome>.md`).
+
 ### Alterado
 
 - **Cancelamento ativo no Mercado Pago ao expirar pedido e idempotência durável do checkout (05/12/2026, [ADR-0052](docs/adr/0052-mercadopago-active-order-cancellation-on-expiration.md), [ADR-0053](docs/adr/0053-durable-checkout-idempotency-in-orders.md), [plano](docs/PLANO_ACAO_MP_CANCELAMENTO_IDEMPOTENCIA.md)):**

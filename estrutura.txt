@@ -290,6 +290,7 @@ lib/domain/videos.js → lib/crud/crud.js
 lib/domain/videos.js → lib/infra/db.js
 lib/domain/videos.js → lib/infra/logger.js
 lib/domain/videos.js → lib/domain/shared-pagination.js
+lib/payment/mercadopago.js → lib/infra/logger.js
 lib/payment/mercadopago.js → lib/payment/payment-status-messages.js
 lib/payment/reconcile-orders.js → lib/cache/cache.js
 lib/payment/reconcile-orders.js → lib/domain/orders.js

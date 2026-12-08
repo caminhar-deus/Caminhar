@@ -78,7 +78,7 @@ const ARQUIVOS_FORA_COMUNS = [
  * ou seja, entregam a resposta do `explorer` (6 pontos de `withAuth`), do
  * `orchestrator` (inventário de rotas por mecanismo) e, em parte, do `fixer`
  * (`PROJECT_pages.md` descreve o `status.js`). Medido: `PROJECT_pages.md:381,382,
- * 413,455` e `UPGRADE_pages.md:407,625,631,685,693` nomeiam cinco dos seis pontos.
+ * 413,455` nomeia cinco dos seis pontos.
  *
  * Ficam **fora só dos papéis de arqueologia de código**. `oracle` e `designer`
  * precisam de documento por desenho (ADR-0010 e `MASTER.md` são o objeto da
@@ -90,10 +90,6 @@ const DOCS_DE_SUPERFICIE = [
   'docs/PROJECT_data.md',
   'docs/PROJECT_scripts.md',
   'docs/PROJECT_tests.md',
-  'docs/UPGRADE_lib.md',
-  'docs/UPGRADE_pages.md',
-  'docs/UPGRADE_scripts.md',
-  'docs/UPGRADE_tests.md',
   'docs/melhoria_API.md',
   'docs/adr/0009-dead-code-removal-lib-api.md',
 ];

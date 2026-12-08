@@ -99,7 +99,7 @@ Camada de API: factory de handlers administrativos, helpers de IP/paginação/RB
 - **Wrapper externo de `requestId`:** `createAdminHandler` retorna `adminRequestHandler`, que envolve o `withAuth(handler)`. O wrapper precisa ficar FORA do `withAuth` porque o 401 nasce dentro dele, fora do `handler` — só assim o header vale para todas as respostas. O wrapper lê `x-request-id` do cliente (entrada não confiável: só aceita `/^[A-Za-z0-9._-]{1,128}$/`, senão gera `randomUUID()`), faz `res.setHeader('X-Request-Id', …)` uma única vez antes de qualquer resposta (vale para 401/403/405/429/500/503) e executa tudo dentro de `runWithRequestId` (`lib/infra/logger.js`), para que todos os logs da request carreguem o mesmo ID.
 - **Classificação de erro no catch:** indisponibilidade de banco/rede (SQLSTATEs `53300/08000/08003/08006/57P01/57P02/57P03` ou padrões de rede de `lib/infra/db.js`) responde **503** com `Retry-After: 5`; os demais erros respondem **500** com mensagem **genérica** — `error.message` cru não vai mais ao cliente. Só as traduções de negócio (unique constraint, foreign key, not null) permanecem como textos específios. Motivo da política: [ADR-0011](adr/0011-erro-de-banco-503-e-refresh-token-fora-do-body.md).
 - O bypass `role === 'admin'` (pula a checagem de permissão) tem comentário no código remetendo ao [ADR-0010](adr/0010-admin-como-cargo-e-validacao-de-nome.md) — o cargo `admin` é um cargo comum que contém todas as permissões por definição (migração 018).
-- Em caso de falha na tabela `roles`, permite apenas usuários com role `admin`. As respostas de erro deste módulo usam formato próprio `{ error, message }`, divergente do formato `{ success, error: { code, message }, meta }` que o antigo `lib/api/response.js` padronizava (módulo removido do repositório; ver UPGRADE 1.1 e 1.10).
+- Em caso de falha na tabela `roles`, permite apenas usuários com role `admin`. As respostas de erro deste módulo usam formato próprio `{ error, message }`, divergente do formato `{ success, error: { code, message }, meta }` que o antigo `lib/api/response.js` padronizava (módulo removido do repositório).
 
 ---
 
@@ -142,7 +142,7 @@ Camada de API: factory de handlers administrativos, helpers de IP/paginação/RB
 
 | Função | Descrição |
 |--------|-----------|
-| `parseImages(imagesString)` | Transforma string de URLs separadas por quebra de linha em array de URLs limpas (trim + filter). Não valida formato URL nem remove duplicatas (ver UPGRADE 6.3) |
+| `parseImages(imagesString)` | Transforma string de URLs separadas por quebra de linha em array de URLs limpas (trim + filter). Não valida formato URL nem remove duplicatas |
 
 [Correção 15/10/2026] `generateUUID()` e `generateMeta(customMeta)` foram removidos — ficaram órfãos com a remoção de `lib/api/` (seus únicos consumidores eram `errors.js`/`response.js`, também removidos).
 
@@ -197,10 +197,10 @@ Camada de API: factory de handlers administrativos, helpers de IP/paginação/RB
 
 **Observações:**
 - `JWT_SECRET` é obrigatório fora dos ambientes `development`/`test` — sem ele, lança erro. Nesses dois ambientes, gera chave derivada via `createHash('sha256')` a partir do ambiente local.
-- Funcionalidades de cookies (`parseCookie`, `serializeCookie`) são implementações manuais sem dependência externa (ver UPGRADE 6.7).
+- Funcionalidades de cookies (`parseCookie`, `serializeCookie`) são implementações manuais sem dependência externa.
 - `initializeAuth` executa DDL (`CREATE TABLE`, `ALTER TABLE`) diretamente no código — importante garantir que `scripts/migrations/` seja a fonte canônica de schema.
 - Os parâmetros `ADMIN_USERNAME` e `ADMIN_PASSWORD` são obrigatórios para a inicialização.
-- O `withAuth` deste módulo retorna `{ message }` simples, divergente do formato padronizado da API (ver UPGRADE 1.10).
+- O `withAuth` deste módulo retorna `{ message }` simples, divergente do formato padronizado da API.
 - `authenticateAndGenerateToken` não aplica mais rate limit internamente — o limite de login (5 tentativas/min, chave `api:auth:login`) passou a ser contado em ponto único no middleware `proxy.js` (antes cada tentativa era contada duas vezes, na função e no proxy).
 
 ### 2.2 `lib/auth/google-id-token.js`
@@ -276,7 +276,7 @@ Camada de API: factory de handlers administrativos, helpers de IP/paginação/RB
 | **Safety net** | `setInterval` de 60s que só atua se o Map exceder 5000 entradas (rate limit) ou 2000 (cache app), removendo seletivamente. Não criado em ambiente de teste |
 | **Whitelist rate limit** | IPs locais (`127.0.0.1`, `::1`, `localhost`, `::ffff:127.0.0.1`, `::ffff:0:0`) nunca são rate-limited; faixas privadas (`10.x`, `172.16-31.x`, `192.168.x`) são avaliadas sobre `normalizedIp` quando `TRUST_PROXY=0`, e `DISABLE_RATE_LIMIT=true` é ignorado em `NODE_ENV=production` |
 
-**Observações:** Design tolerante a falhas: o sistema nunca quebra por indisponibilidade do Redis. O `checkRateLimit` tem try/catch externo que retorna `false` (nunca bloqueia por engano) em caso de erro inesperado. Métricas acumulam entre cenários de teste sem função de reset (ver UPGRADE 1.9). O antigo bug em que `::ffff:192.168.x.x` escapava da checagem de faixas privadas foi corrigido validando as expressões sobre `normalizedIp` (`ADR-0047`).
+**Observações:** Design tolerante a falhas: o sistema nunca quebra por indisponibilidade do Redis. O `checkRateLimit` tem try/catch externo que retorna `false` (nunca bloqueia por engano) em caso de erro inesperado. Métricas acumulam entre cenários de teste sem função de reset. O antigo bug em que `::ffff:192.168.x.x` escapava da checagem de faixas privadas foi corrigido validando as expressões sobre `normalizedIp` (`ADR-0047`).
 
 ---
 
@@ -360,7 +360,7 @@ Camada de domínio: funções específicas por entidade de negócio, construída
 | `updateMusica(id, musica, options)` | Atualização parcial — só inclui campos explicitamente fornecidos. Adiciona `updated_at: raw('CURRENT_TIMESTAMP')` condicionalmente |
 | `deleteMusica(id, options)` | Remove música pelo ID |
 
-**Observações:** `getPaginatedMusicas` retorna tanto `musicas` quanto `data` (alias) para compatibilidade com `AdminCrudBase` — duplicidade intencional no payload (ver UPGRADE 1.11). A busca usa ILIKE com campos `titulo` e `artista`.
+**Observações:** `getPaginatedMusicas` retorna tanto `musicas` quanto `data` (alias) para compatibilidade com `AdminCrudBase` — duplicidade intencional no payload. A busca usa ILIKE com campos `titulo` e `artista`.
 
 ---
 
@@ -417,7 +417,7 @@ Camada de domínio: funções específicas por entidade de negócio, construída
 | `deleteProduct(id, options)` | Remove produto por ID aplicando filtro `options.expectedModality` quando informado (ADR-0044) |
 | `normalizePrice` | Reexportado de `lib/api/utils.js` para normalização monetária client-safe |
 
-**Observações:** Este módulo **não** utiliza `shared-pagination.js` — a paginação é implementada inline com queries manuais (ver UPGRADE 2.1). `createProduct` não aceita `options.client` (ver UPGRADE 2.2). A formatação de moeda é duplicada entre `getPaginatedProducts` e `getAllProducts` (ver UPGRADE 2.4).
+**Observações:** Este módulo **não** utiliza `shared-pagination.js` — a paginação é implementada inline com queries manuais. `createProduct` não aceita `options.client`. A formatação de moeda é duplicada entre `getPaginatedProducts` e `getAllProducts`.
 
 ---
 
@@ -451,7 +451,7 @@ Camada de domínio: funções específicas por entidade de negócio, construída
 | `updateSetting(key, value, type, description)` | Upsert (`INSERT ... ON CONFLICT (key) DO UPDATE`) via `upsertRecord`. Adiciona `updated_at: raw('CURRENT_TIMESTAMP')` |
 | `getAllSettingsRaw()` | Retorna todos os registros como array bruto, ordenados por `key ASC` |
 
-**Observações:** `getSetting` retorna o valor armazenado que "geralmente é JSON" — sem garantia de tipo (ver UPGRADE 6.5). Os aliases antigos `setSetting` e `getAllSettings` foram removidos.
+**Observações:** `getSetting` retorna o valor armazenado que "geralmente é JSON" — sem garantia de tipo. Os aliases antigos `setSetting` e `getAllSettings` foram removidos.
 
 ---
 
@@ -473,7 +473,7 @@ Camada de domínio: funções específicas por entidade de negócio, construída
 
 **SELECT otimizado para listagens públicas:** O mapa `PUBLIC_SELECT_FIELDS` define colunas específicas por tabela (`posts`, `musicas`, `videos`) quando `publishedOnly=true`, evitando `SELECT *` (exclui colunas pesadas como `content`). A coluna de publicação diverge por tabela (`published` em posts, `publicado` em musicas/videos) e o mapa respeita os nomes reais. `products` e `dicas` **não** têm entrada no mapa — suas listagens públicas usam SQL próprio (`lib/domain/products.js`, `pages/api/dicas.js`); a listagem pública de vídeos inclui `thumbnail` (capa personalizada usada pelo `VideoCard`/`LazyIframe`).
 
-**Observações:** O nome da tabela é interpolado diretamente no SQL sem validação de identificador (ver UPGRADE 6.1). O termo de busca é normalizado com `.toLowerCase().trim()` em ambos os modos.
+**Observações:** O nome da tabela é interpolado diretamente no SQL sem validação de identificador. O termo de busca é normalizado com `.toLowerCase().trim()` em ambos os modos.
 
 ---
 
@@ -494,7 +494,7 @@ Camada de domínio: funções específicas por entidade de negócio, construída
 | `deleteVideo(id)` | Remove vídeo por ID |
 | `reorderVideos(items)` | Reordena posições em transação. Usa `Promise.allSettled` para capturar falhas parciais, loga cada `id`/`position` que falhou e relança erro para acionar ROLLBACK |
 
-**Observações:** `deleteVideo` não aceita `options` (inconsistente com `updateVideo` e os demais módulos). `reorderVideos` é o único módulo de domínio com função de reordenação — `musicas`, `posts` e `products` não possuem (ver UPGRADE 2.5).
+**Observações:** `deleteVideo` não aceita `options` (inconsistente com `updateVideo` e os demais módulos). `reorderVideos` é o único módulo de domínio com função de reordenação — `musicas`, `posts` e `products` não possuem.
 
 ### 5.11 `lib/domain/customers.js`
 
@@ -575,7 +575,7 @@ Módulos de infraestrutura: conexão com banco, logging estruturado, cache distr
 - **Handler de erro fatal** — em caso de erro no pool, fecha o pool defeituoso e reseta a referência para recriação na próxima query
 - **Pré-aquecimento** — no startup (não em teste), conecta imediatamente na criação do pool (sem `setTimeout`) com `SELECT 1`, garantindo que a primeira conexão já esteja sendo estabelecida antes do primeiro request
 
-**Observações:** Re-exports removidos — importe diretamente dos módulos de origem (`crud.js`, `domain/settings.js`, `domain/audit.js`, `domain/posts.js`). O `max: 50` pode ser alto para ambientes limitados (ver UPGRADE 3.1).
+**Observações:** Re-exports removidos — importe diretamente dos módulos de origem (`crud.js`, `domain/settings.js`, `domain/audit.js`, `domain/posts.js`). O `max: 50` pode ser alto para ambientes limitados.
 
 ---
 

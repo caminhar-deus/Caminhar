@@ -120,7 +120,7 @@ describe('o que sai da cópia', () => {
   it('tira os docs que enumeram a superfície só dos papéis de código', () => {
     for (const agente of ['explorer', 'orchestrator', 'fixer']) {
       expect(deveExcluirDaCopia('docs/PROJECT_pages.md', agente)).toBe(true);
-      expect(deveExcluirDaCopia('docs/UPGRADE_pages.md', agente)).toBe(true);
+      expect(deveExcluirDaCopia('docs/PROJECT_lib.md', agente)).toBe(true);
     }
     // `oracle` e `designer` dependem de documento por desenho: ADR-0010 e MASTER.
     expect(deveExcluirDaCopia('docs/PROJECT_pages.md', 'oracle')).toBe(false);
@@ -185,13 +185,13 @@ describe('detecção de resposta na cópia', () => {
     const raiz = fixture();
     mkdirSync(path.join(raiz, 'docs'), { recursive: true });
     writeFileSync(path.join(raiz, 'docs', 'PROJECT_pages.md'), 'withAuth\n');
-    writeFileSync(path.join(raiz, 'docs', 'UPGRADE_pages.md'), 'withAuth\n');
+    writeFileSync(path.join(raiz, 'docs', 'PROJECT_lib.md'), 'withAuth\n');
 
     expect(respostasPresentes(raiz, 'explorer')).toEqual([
-      'docs/PROJECT_pages.md', 'docs/UPGRADE_pages.md',
+      'docs/PROJECT_lib.md', 'docs/PROJECT_pages.md',
     ]);
     expect(respostasPresentes(raiz, 'fixer')).toEqual([
-      'docs/PROJECT_pages.md', 'docs/UPGRADE_pages.md',
+      'docs/PROJECT_lib.md', 'docs/PROJECT_pages.md',
     ]);
     expect(respostasPresentes(raiz, 'oracle')).toEqual([]);
     expect(respostasPresentes(raiz, 'designer')).toEqual([]);

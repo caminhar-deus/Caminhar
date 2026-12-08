@@ -536,7 +536,7 @@ Testes de integração com PostgreSQL real via Testcontainers (`14` arquivos `*.
 
 #### Observações — as 4 suítes refatoradas (12/10/2026)
 
-As suítes `clear-db`, `clear-musicas`, `reset-password` e `seed-all` agora **importam o script sob teste** e mockam **`scripts/db/connection.js`** — o módulo que esses scripts realmente importam — junto com `readline` (e `lib/auth/auth.js`/`child_process` onde cabe). Antes de 12/10/2026 elas mockavam `lib/infra/db.js` (módulo que nenhum dos 4 scripts importa), reescreviam o SQL como literal no teste e nem importavam o arquivo; **nenhuma suíte em `tests/unit/scripts/` mocka mais `lib/infra/db.js` nem usa `tests/mocks/db-module.js`**. Contexto e árvore de mutação: `docs/PENDENCIAS_scripts_testes.md` (itens X e Y); contagens por suíte: `docs/UPGRADE_tests.md`.
+As suítes `clear-db`, `clear-musicas`, `reset-password` e `seed-all` agora **importam o script sob teste** e mockam **`scripts/db/connection.js`** — o módulo que esses scripts realmente importam — junto com `readline` (e `lib/auth/auth.js`/`child_process` onde cabe). Antes de 12/10/2026 elas mockavam `lib/infra/db.js` (módulo que nenhum dos 4 scripts importa), reescreviam o SQL como literal no teste e nem importavam o arquivo; **nenhuma suíte em `tests/unit/scripts/` mocka mais `lib/infra/db.js` nem usa `tests/mocks/db-module.js`**. Contexto e árvore de mutação: `docs/PENDENCIAS_scripts_testes.md` (itens X e Y).
 
 > **⚠️ Gotcha do mock dos seeds:** `jest.mock` de um `seed-*.js` precisa ser `{ __esModule: true, default: jest.fn() }`. Sem a flag `__esModule`, o Babel compila o `await import()` dinâmico do `runSeed()` para `interopRequireWildcard`, que devolve `{ default: { default: fn } }` — e o script lança "não exporta uma função de seed" mesmo com o mock no lugar.
 
@@ -595,7 +595,7 @@ As suítes `clear-db`, `clear-musicas`, `reset-password` e `seed-all` agora **im
 >
 > **Recount verificado em 22/10/2026: 232 arquivos `.js`** — 229 no recount de 21/10/2026 + 3 (`tests/unit/utils/reorder.test.js` e `tests/unit/lib/api/permissions.test.js`, entrados em 21/10/2026 pela outra sessão, e `tests/unit/load-tests/sort-contract-coverage.test.js`, que trava o contrato de `sort` entre a suíte e as rotas públicas). O recount anterior (229, de 21/10/2026) somava o `tests/unit/load-tests/error-gate-coverage.test.js`, que trava a cobertura de gate de erro da suíte k6; antes disso, 226 (12/10/2026) → 228 (19/10/2026) somava os 2 arquivos que travaram os gates do `getProfile` e do pin do k6. A contagem mais antiga (217, de 24/09/2026) estava defasada em 15 arquivos. Recount feito com `find tests -name '*.js'`, por diretório — o mesmo critério da contagem original (arquivos `.js`, não apenas `*.test.js`). As maiores divergências foram **Integração — API (50 → 34)** e **Unitários (127 → 138)**.
 >
-> Este quadro é a **única fonte de contagem** do projeto. `docs/UPGRADE_tests.md` não repete números globais — remete para cá — para não haver duas contagens divergindo.
+> Este quadro é a **única fonte de contagem** do projeto — nenhum outro documento repete números globais; todos remetem para cá, para não haver duas contagens divergindo.
 >
 > Duas linhas abaixo do §5.13 refletem a refatoração dos testes de scripts de 12/10/2026 (itens X e Y de `docs/PENDENCIAS_scripts_testes.md`): `tests/unit/scripts/` passou de 8 testes tautológicos para **25** que executam o script sob teste. No mesmo dia o diretório ganhou o 16º arquivo (`check-hardcoded-credentials.test.js`, +7 testes) — total de **16 arquivos / 123 testes** na suíte.
 >

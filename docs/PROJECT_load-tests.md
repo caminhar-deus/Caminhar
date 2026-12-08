@@ -172,7 +172,7 @@ Módulo compartilhado com funções utilitárias de rede. Centraliza a função 
 
 Exporta `getRandomIP()` — Gera um endereço IPv4 aleatório no formato `x.x.x.x`, com cada octeto calculado como `Math.floor(Math.random() * 255)` (valores de 0 a 254).
 
-> **Nota:** IP spoofing é usado nos testes para evitar rate limit. Consulte a seção 2.2 do `docs/UPGRADE_load-tests.md` para a discussão sobre a segurança dessa prática.
+> **Nota:** IP spoofing é usado nos testes para evitar rate limit. Cada requisição usa um IP diferente porque o limite é por chave de IP; a rotação evita que a bateria meça `429` em vez da rota. O comportamento é exercitado por `security/ip-spoofing-test.js`, e o bloqueio de faixas privadas está no ADR-0047.
 
 ---
 
@@ -287,7 +287,7 @@ Todas as funções-fábrica retornam um objeto `{ options, default, reportName }
 | `createPaginationTest(config)` | `publicEndpoint`, `itemsPath`, `responsePath`, `resourceName`, `limit` | Gera options + default() para teste de paginação com validação cruzada de IDs entre páginas |
 | `createSortTest(config)` | `publicEndpoint`, `sortMode` (obrigatório), `limit`, `sortOrder`, `itemsPath`, `responsePath`, `dateField`, `resourceName`, `sleepDuration`, `profileName` | Gera options + default() para teste de ordenação com verificação de datas. `sortMode` é obrigatório desde 23/10/2026 (o formato legado `sort=<campo>&order=<dir>` foi removido do runner). URL montada por concatenação simples da query string (sem `URLSearchParams`, que o runtime do k6 não garante): `sort=<sortMode>` sempre, `limit=<n>` só quando declarado |
 | `createLoadTest(config)` | `endpoint`, `requireAuth`, `useSpoofIP`, `healthCheck`, `checkResponse`, `extraRequests[]`, `customSetup` | Gera options + setup() + default() para teste de carga com suporte a health check, IP spoofing e requisições extras |
-| `generateReport(data, testName)` | — | Re-export de `helpers/report.js` (único símbolo re-exportado; a cópia local de `sanitizeToken` foi removida em 17/10/2026 por ser código morto — ver `UPGRADE_load-tests.md` §4.4) |
+| `generateReport(data, testName)` | — | Re-export de `helpers/report.js` (único símbolo re-exportado; a cópia local de `sanitizeToken` foi removida em 17/10/2026 por ser código morto) |
 
 **Funcionalidades internas:**
 - `createCrudOptions` — Mescla o perfil base com `optionsOverrides`; se os overrides definirem `stages`, remove `iterations` e `vus` do perfil base (o k6 não permite ambos simultaneamente). Acrescenta thresholds `<prefixo>_create_errors`, `_update_errors` e `_delete_errors` com `count==0` (prefixo definido por `metricsPrefix` ou `resourceName`).
@@ -671,7 +671,7 @@ Testa o fluxo completo de criação de posts no blog: login → criação → li
 - `teardown()` — Lista posts admin e remove posts com `K6` no título; suporta formatos `body.data.posts`, `body.posts` e `body.data`
 - Configuração: `options` inline (não usa `helpers/profiles.js`) — 3 VUs, estágios 10s/15s/5s
 - Thresholds: `http_req_duration{flow:create_post}` p(95)<2000ms, `checks{flow:create_post}` rate>0.95, `http_req_failed` rate<0.10 (comentário no código registra que o limite foi reduzido de 80% para 10% porque o threshold anterior mascarava 71,94% de falhas reais)
-- **`handleSummary()` adicionado em 17/10/2026** — antes não existia e o script não gerava relatório JSON, o que explicava parte da diferença entre 28 arquivos no artifact e 30 scripts na bateria. Grava `reports/k6-summaries/create_post_flow.json`. A mudança é estritamente aditiva: nenhuma opção, threshold, cenário, `setup` ou `teardown` foi alterado. O nome `'create_post_flow'` segue o padrão snake_case dos scripts que não usam as funções-fábrica (decisão registrada em `UPGRADE_load-tests.md` §4.5)
+- **`handleSummary()` adicionado em 17/10/2026** — antes não existia e o script não gerava relatório JSON, o que explicava parte da diferença entre 28 arquivos no artifact e 30 scripts na bateria. Grava `reports/k6-summaries/create_post_flow.json`. A mudança é estritamente aditiva: nenhuma opção, threshold, cenário, `setup` ou `teardown` foi alterado. O nome `'create_post_flow'` segue o padrão snake_case dos scripts que não usam as funções-fábrica
 
 **Endpoints chamados:**
 - `POST /api/auth/login` — Autenticação
@@ -737,7 +737,7 @@ Testa o fluxo completo de criação de posts no blog: login → criação → li
 
 **✅ VALIDAÇÃO (14/10/2026) — o run [`38543197931`](https://github.com/caminhar-deus/Caminhar/actions/runs/38543197931) foi o run que validou a correção.**
 
-Resultado medido: os 4 critérios do item Z resolveram no estado esperado (o 3º, `stress_iterations`, segue `ausente` — por ser o estado saudável) e os 4 thresholds do perfil `stress` passaram pela primeira vez com amostras de verdade — `checks` **rate 1** (33056 passes / 0 fails), `http_reqs` **24870**, p(95) **3,46 ms** contra limite de 3000 ms, heap usado máx **204 MB** contra 1 GB; a aritmética interna fecha exata (8489 = 300 + 8189 iterações de CRUD) e o cron **não** reprovou. **Fonte primária da evidência** — metadados do run, tabelas dos 4 critérios, dos 4 thresholds, da aritmética interna e os 2 pontos de não-regressão: `docs/PROJECT_load-tests.md`, seção **"Registro de execução — run `38543197931` (cron "Load Tests (k6)" nº 11, 14/10/2026)"**, mais abaixo nesta mesma página. `docs/UPGRADE_load-tests.md` (§4.8) e `docs/PENDENCIAS_scripts_testes.md` (item Z) apenas referenciam esse registro.
+Resultado medido: os 4 critérios do item Z resolveram no estado esperado (o 3º, `stress_iterations`, segue `ausente` — por ser o estado saudável) e os 4 thresholds do perfil `stress` passaram pela primeira vez com amostras de verdade — `checks` **rate 1** (33056 passes / 0 fails), `http_reqs` **24870**, p(95) **3,46 ms** contra limite de 3000 ms, heap usado máx **204 MB** contra 1 GB; a aritmética interna fecha exata (8489 = 300 + 8189 iterações de CRUD) e o cron **não** reprovou. **Fonte primária da evidência** — metadados do run, tabelas dos 4 critérios, dos 4 thresholds, da aritmética interna e os 2 pontos de não-regressão: `docs/PROJECT_load-tests.md`, seção **"Registro de execução — run `38543197931` (cron "Load Tests (k6)" nº 11, 14/10/2026)"**, mais abaixo nesta mesma página. `docs/PENDENCIAS_scripts_testes.md` (item Z) apenas referencia esse registro.
 
 **Métricas customizadas:**
 - `nodejs_memory_rss_bytes` — Memória RSS (Trend)
@@ -1323,7 +1323,7 @@ Registro datado da execução agendada usada como base de medição para as deci
 
 ### Registro de execução — run [`38543197931`](https://github.com/caminhar-deus/Caminhar/actions/runs/38543197931) (cron "Load Tests (k6)" nº 11, 14/10/2026)
 
-Registro datado da execução que **validou a correção do `stress-test-combined`** (item 4.8 do `docs/UPGRADE_load-tests.md` e item Z de `docs/PENDENCIAS_scripts_testes.md`):
+Registro datado da execução que **validou a correção do `stress-test-combined`** (item Z de `docs/PENDENCIAS_scripts_testes.md`):
 
 | Campo | Valor medido |
 |-------|--------------|
@@ -1335,7 +1335,7 @@ Registro datado da execução que **validou a correção do `stress-test-combine
 | O que validou | Primeiro run com `exec: 'stress_test'` e `exec: 'memory_monitor'` em vigor: os 4 critérios de verificação do item Z resolvidos no estado esperado (o 3º, `stress_iterations`, segue `ausente` — por ser o estado saudável) e os 4 thresholds do perfil `stress` passaram com **amostras reais** — tabelas, aritmética e não-regressão **nesta mesma seção, logo abaixo** |
 | Observação registrada | Diferença de p95 entre o run #9 e o #11 nos scripts posteriores ao `stress-test-combined` — **hipótese NÃO confirmada**; tabela completa, contraprova e o experimento **aplicado em 14/10/2026** (stress movido para o fim, agora #30) na observação datada da seção do orquestrador abaixo; registro da pendência em `docs/PENDENCIAS_scripts_testes.md`, **item AB** |
 
-**Evidência do run (fonte primária — `docs/UPGRADE_load-tests.md` §4.8 e `docs/PENDENCIAS_scripts_testes.md` item Z trazem só status + 1 linha de resultado e apontam para cá):** dados medidos do artifact `reports/k6-summaries/stress-test-combined.json`, não estimados.
+**Evidência do run (fonte primária — `docs/PENDENCIAS_scripts_testes.md` item Z traz só status + 1 linha de resultado e aponta para cá):** dados medidos do artifact `reports/k6-summaries/stress-test-combined.json`, não estimados.
 
 **Os 4 critérios de verificação — runs #9/#10 (bug) contra o run #11 (corrigido):**
 

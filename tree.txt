@@ -1192,6 +1192,7 @@
 │   ├── PLANO_ACAO_BENCH_NEXT_16.5.md
 │   ├── PLANO_ACAO_COBERTURA_DB_POOL_ERROR.md
 │   ├── PLANO_ACAO_MCP_OPENCODE_CONSOLE.md
+│   ├── PLANO_ACAO_MP_BOLETO_PROCESSING_ERROR.md
 │   ├── PLANO_ACAO_MP_CANCELAMENTO_IDEMPOTENCIA.md
 │   ├── PLANO_ACAO_P3_FILTRO_CONSOLE.md
 │   ├── PLANO_ACAO_SITE_PUBLICO.md
@@ -1207,18 +1208,6 @@
 │   ├── PROJECT_scripts.md
 │   ├── PROJECT_tests.md
 │   ├── PROJECT_utils.md
-│   ├── UPGRADE_components.md
-│   ├── UPGRADE_cypress.md
-│   ├── UPGRADE_data.md
-│   ├── UPGRADE_hooks.md
-│   ├── UPGRADE_lib.md
-│   ├── UPGRADE_load-tests.md
-│   ├── UPGRADE_mocks.md
-│   ├── UPGRADE_pages.md
-│   ├── UPGRADE_raiz.md
-│   ├── UPGRADE_scripts.md
-│   ├── UPGRADE_tests.md
-│   ├── UPGRADE_utils.md
 │   ├── adr
 │   │   ├── 0001-record-architecture-decisions.md
 │   │   ├── 0002-nextjs-pages-router.md
@@ -1273,6 +1262,8 @@
 │   │   ├── 0051-mercadopago-cycle-3-webhook-expiration-and-api-validation.md
 │   │   ├── 0052-mercadopago-active-order-cancellation-on-expiration.md
 │   │   ├── 0053-durable-checkout-idempotency-in-orders.md
+│   │   ├── 0054-mercadopago-transient-processing-error-retry.md
+│   │   ├── 0055-remocao-documentos-upgrade-e-limpeza-de-referencias.md
 │   │   ├── README.md
 │   │   └── template.md
 │   ├── ai-memory-error.md
@@ -2151,4 +2142,4 @@
     ├── reorder.js
     └── resolve-next.js
 
-304 directories, 1848 files
+304 directories, 1839 files

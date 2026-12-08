@@ -50,7 +50,8 @@ import { fileURLToPath } from 'node:url';
 // caminho inexistente, não um 404 legítimo da rota), e essa resposta nem casa
 // com os detectores do script (`isNextJsDefault404` / `isSsrNotFound`), então
 // as fases viravam ruído inútil. `next dev` não grava `.next/BUILD_ID`, daí o
-// fallback para `development`. (Pendência 5.4 de docs/UPGRADE_scripts.md.)
+// fallback para `development`. Descrição vigente em `docs/PROJECT_scripts.md`
+// (tabela de scripts, entrada `warm-routes.js`).
 const BUILD_ID_FILE = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '..', '.next', 'BUILD_ID'
@@ -82,6 +83,8 @@ const SERVER_WAIT_MAX_MS = 120000; // 2 minutos
 /**
  * Slugs usados nos testes E2E do Cypress.
  * Extraídos de: cypress/e2e/post.cy.js e cypress/e2e/image_zoom.cy.js
+ * Continuam fixos (o flag `--slugs=` sobrescreve só este default); a pendência
+ * de derivá-los dos seeds está em `docs/PENDENCIAS_scripts_testes.md` item AG.
  */
 const TEST_SLUGS = customSlugs
   ? customSlugs.split(',').map(s => s.trim())
