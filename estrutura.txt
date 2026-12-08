@@ -1175,6 +1175,7 @@ tests/unit/scripts/bench-runner.test.js → tests/helpers/esperar-arquivo.js
 tests/unit/scripts/reset-password.test.js → lib/auth/auth.js
 tests/unit/scripts/schema-sources.test.js → lib/crud/crud.js
 tests/unit/scripts/schema-sources.test.js → lib/domain/shared-pagination.js
+tests/unit/scripts/seed-posts.test.js → tests/helpers/console.js
 tests/unit/scripts/seed-settings.test.js → tests/helpers/console.js
 tests/unit/settings.cache.test.js → tests/mocks/db-module.js
 tests/unit/tests-hygiene/rate-limit-keys.test.js → lib/api/rate-limit-keys.js

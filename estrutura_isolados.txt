@@ -185,6 +185,7 @@ scripts/seed-all.js → scripts/utils/load-env.js
 scripts/seed-musicas.js → scripts/db/connection.js
 scripts/seed-musicas.js → scripts/utils/load-env.js
 scripts/seed-posts.js → scripts/db/connection.js
+scripts/seed-posts.js → scripts/seed-posts-data.js
 scripts/seed-posts.js → scripts/utils/load-env.js
 scripts/seed-products.js → scripts/db/connection.js
 scripts/seed-products.js → scripts/utils/load-env.js
@@ -198,3 +199,5 @@ scripts/setup-test-db.js → scripts/utils/load-env.js
 scripts/utils/cleanup-test-data.js → scripts/utils/cleanup.js
 scripts/view-backup-logs.js → scripts/backup.js
 scripts/view-backup-logs.js → scripts/utils/load-env.js
+scripts/warm-routes.js → scripts/seed-posts-data.js
+scripts/warm-routes.js → scripts/warm-routes-policy.js

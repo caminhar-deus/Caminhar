@@ -1264,6 +1264,7 @@
 │   │   ├── 0053-durable-checkout-idempotency-in-orders.md
 │   │   ├── 0054-mercadopago-transient-processing-error-retry.md
 │   │   ├── 0055-remocao-documentos-upgrade-e-limpeza-de-referencias.md
+│   │   ├── 0056-single-source-of-seed-posts-and-warm-up-404-policy.md
 │   │   ├── README.md
 │   │   └── template.md
 │   ├── ai-memory-error.md
@@ -1727,6 +1728,7 @@
 │   │   └── videos.json
 │   ├── seed-all.js
 │   ├── seed-musicas.js
+│   ├── seed-posts-data.js
 │   ├── seed-posts.js
 │   ├── seed-products.js
 │   ├── seed-settings.js
@@ -1747,6 +1749,7 @@
 │   │   └── update-setting.js
 │   ├── validate-schema.js
 │   ├── view-backup-logs.js
+│   ├── warm-routes-policy.js
 │   └── warm-routes.js
 ├── skills-lock.json
 ├── tests
@@ -2100,6 +2103,8 @@
 │       │   ├── reset-password.test.js
 │       │   ├── schema-sources.test.js
 │       │   ├── seed-all.test.js
+│       │   ├── seed-posts-data.test.js
+│       │   ├── seed-posts.test.js
 │       │   ├── seed-settings.test.js
 │       │   ├── summarize-k6-reports.test.js
 │       │   ├── summarize-npm-audit.test.js
@@ -2109,7 +2114,8 @@
 │       │   │   ├── date-format.test.js
 │       │   │   └── load-env.test.js
 │       │   ├── validate-schema.test.js
-│       │   └── verify-mp-webhook.test.js
+│       │   ├── verify-mp-webhook.test.js
+│       │   └── warm-routes-policy.test.js
 │       ├── settings.cache.test.js
 │       ├── tests-hygiene
 │       │   ├── api-handler-return.test.js
@@ -2142,4 +2148,4 @@
     ├── reorder.js
     └── resolve-next.js
 
-304 directories, 1839 files
+304 directories, 1845 files

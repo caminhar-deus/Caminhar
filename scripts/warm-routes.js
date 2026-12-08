@@ -42,6 +42,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { PUBLISHED_SEED_SLUGS } from './seed-posts-data.js';
+import { classifySlugResponse, isNextJsDefault404, isSsrNotFound } from './warm-routes-policy.js';
 
 // Build ID resolvido UMA única vez, no topo do script: as fases 2 e 3 acessam
 // `/_next/data/<buildId>/blog/<slug>.json`, e o segmento só é literalmente
@@ -83,24 +85,19 @@ const SERVER_WAIT_MAX_MS = 120000; // 2 minutos
 /**
  * Slugs usados nos testes E2E do Cypress.
  * Extraídos de: cypress/e2e/post.cy.js e cypress/e2e/image_zoom.cy.js
- * Continuam fixos (o flag `--slugs=` sobrescreve só este default); a pendência
- * de derivá-los dos seeds está em `docs/PENDENCIAS_scripts_testes.md` item AG.
+ * Fixos por contrato dos specs (o flag `--slugs=` sobrescreve este default).
+ * `post-inexistente` é o único 404 esperado — ver `warm-routes-policy.js`.
  */
 const TEST_SLUGS = customSlugs
   ? customSlugs.split(',').map(s => s.trim())
   : ['mulher-virtuosa', 'post-inexistente'];
 
 /**
- * Slugs dos seeds oficiais (para pré-aquecer TODAS as rotas de blog).
+ * Slugs publicados dos seeds oficiais (para pré-aquecer TODAS as rotas de blog).
+ * Derivados de `seed-posts-data.js` — a mesma fonte usada por `seed-posts.js`;
+ * incluir, renomear ou despublicar um post do seed atualiza esta lista sozinho.
  */
-const SEED_SLUGS = [
-  'bem-vindo-ao-caminhar-com-deus',
-  'a-importancia-da-oracao',
-  'fe-em-tempos-dificeis',
-  'o-poder-da-gratidao',
-  'versiculos-para-meditar',
-  'proposito-e-vocacao',
-];
+const SEED_SLUGS = PUBLISHED_SEED_SLUGS;
 
 /**
  * Rotas de API públicas aquecidas no modo --api.
@@ -127,22 +124,9 @@ function log(type, message) {
 }
 
 /**
- * Detecta se um 404 é do Next.js padrão (Turbopack ENOENT) ou do SSR (notFound: true).
- * - Next.js 404 page: retorna HTML completo com "<title>404: This page could not be found</title>"
- * - SSR notFound: retorna JSON com {"notFound": true}
- * - SSR notFound (navegação): retorna HTML contendo "_next/data" + JSON com notFound
+ * Detectores de 404 e a decisão "esperado × ausente" moram em
+ * `scripts/warm-routes-policy.js` (módulo puro, testável sem servidor).
  */
-function isNextJsDefault404(text) {
-  return text.includes('404: This page could not be found') ||
-         text.includes('"statusCode":404') ||
-         text.includes('This page could not be found');
-}
-
-function isSsrNotFound(text) {
-  return text.includes('"notFound":true') ||
-         text.includes('"notFound": true') ||
-         text.includes('_notFound');
-}
 
 async function warmRoute(url, retries = MAX_RETRIES) {
   for (let attempt = 1; attempt <= retries; attempt++) {
@@ -281,33 +265,47 @@ async function warmRoutes() {
     if (!ok) hasErrors = true;
   }
 
-  // Fase 5: Verificação dos slugs críticos dos testes
-  log('info', '\n🔍 Fase 5: Verificação final dos slugs de teste');
+  // Fase 5: Verificação final dos slugs de teste e de seed
+  log('info', '\n🔍 Fase 5: Verificação final dos slugs de teste e de seed');
   let allOk = true;
-  for (const slug of TEST_SLUGS) {
+  for (const slug of [...new Set([...TEST_SLUGS, ...SEED_SLUGS])]) {
     const response = await fetch(`${BASE_URL}/blog/${slug}`, {
       signal: AbortSignal.timeout(15000),
       headers: { 'User-Agent': 'Caminhar-Verify/1.0' },
     });
+    const body = response.status === 200 ? '' : await response.text();
+    const kind = classifySlugResponse({ status: response.status, body, slug, seedSlugs: SEED_SLUGS });
 
-    if (response.status === 200) {
-      log('success', `HTTP 200 (verificação): /blog/${slug}`);
-    } else {
-      const text = await response.text();
-      const isSsr = isSsrNotFound(text);
-      const isDefault404 = isNextJsDefault404(text);
-
-      if (isSsr) {
-        log('skip', `HTTP 404 SSR notFound (verificação): /blog/${slug} — esperado para slug inexistente`);
-      } else if (isDefault404) {
+    switch (kind) {
+      case 'ok':
+        log('success', `HTTP 200 (verificação): /blog/${slug}`);
+        break;
+      case 'expected-missing':
+        log('skip', `HTTP 404 SSR notFound (verificação): /blog/${slug} — esperado (não existe de propósito)`);
+        break;
+      case 'turbopack':
         log('error', `HTTP 404 Turbopack ENOENT (verificação): /blog/${slug} — falha no pré-aquecimento`);
         allOk = false;
         hasErrors = true;
-      } else {
+        break;
+      case 'missing':
+        log('error', `HTTP 404 SSR notFound (verificação): /blog/${slug} — post do seed ausente neste banco; rode \`npm run seed:all\` (idempotente)`);
+        allOk = false;
+        hasErrors = true;
+        break;
+      case 'fixture-missing':
+        log('warn', `HTTP 404 SSR notFound (verificação): /blog/${slug} — slug de teste fora deste banco (não é do seed de dev; o E2E isolado semeia os próprios fixtures)`);
+        allOk = false;
+        break;
+      case 'unknown':
         log('warn', `HTTP 404 (verificação): /blog/${slug} — tipo de 404 não identificado`);
         allOk = false;
         hasErrors = true;
-      }
+        break;
+      default:
+        log('error', `HTTP ${response.status} (verificação): /blog/${slug} — status inesperado`);
+        allOk = false;
+        hasErrors = true;
     }
   }
 
