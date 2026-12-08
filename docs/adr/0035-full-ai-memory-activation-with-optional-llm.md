@@ -81,3 +81,11 @@ As sessões antigas permanecem em `pessoal/caminhar` como histórico, pela mesma
 - Se a porta deixar de ser loopback, habilitar autenticação antes de expor, com backup de `~/.config/opencode/opencode.json` e SHA256, `ai-memory auth enable`, restart do servidor, MCP do OpenCode no bridge stdio e hooks reaplicados.
 - Testar o restore do backup diário periodicamente (por exemplo, a cada trimestre) num data dir separado; o timer só prova que o tar é válido, não que o restore funciona.
 - Revisar a retenção de 14 dias se o volume de dados crescer muito.
+
+## Adendo — 2026-12-08: modelo do LLM trocado para `gemini-3.1-flash-lite`
+
+O item 4 da decisão fixava o modelo `gemini-3.5-flash`; ele passa a ser **`gemini-3.1-flash-lite`** por pedido do dono, sem mudança de provedor (`openai-compat`), endpoint (`https://generativelanguage.googleapis.com/v1beta/openai`), chave (`LLM_API_KEY` por ambiente) ou escopo de uso. O motivo declarado foi apenas a troca do modelo; nenhum outro motivo foi registrado.
+
+- **Aplicação:** container `ai-memory` recriado em 2026-12-08 com o mesmo volume `ai-memory-data:/data`, a mesma porta `127.0.0.1:49374`, `--restart unless-stopped` e as demais variáveis inalteradas (`AI_MEMORY_DATA_DIR`, `AI_MEMORY_ALLOWED_HOSTS`, `AI_MEMORY_IN_CONTAINER`, `AI_MEMORY_CAPTURE_ASSISTANT`); só `AI_MEMORY_LLM_MODEL` mudou. A chave foi lida do ambiente do container anterior via `export` e repassada com `-e LLM_API_KEY`, nunca pela linha de comando.
+- **Verificação:** o catálogo do Gemini lista `models/gemini-3.1-flash-lite`; `ai-memory status` reporta `llm: openai-compat/gemini-3.1-flash-lite`; `ai-memory llm-test --server` respondeu `ok: true` em 3570 ms.
+- **Consequência:** as referências ao modelo em `decisions/2026-10-04-llm-provider-desativado.md` descrevem o estado anterior a este adendo. O restante da decisão (LLM opcional, consolidação sob demanda, chave fora do repositório) permanece válido.

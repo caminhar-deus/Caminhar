@@ -67,6 +67,7 @@ apoio, não a fonte oficial; a decisão não é duplicada como página de memór
 | [0055](0055-remocao-documentos-upgrade-e-limpeza-de-referencias.md) | Remoção dos documentos `UPGRADE_*.md` e limpeza das referências restantes | Aceito | 2026-12-07 |
 | [0056](0056-single-source-of-seed-posts-and-warm-up-404-policy.md) | Fonte única dos posts do seed e política de 404 do pré-aquecimento | Aceito | 2026-12-07 |
 | [0057](0057-no-e2e-code-coverage-in-cypress.md) | Não adotar code coverage de E2E no Cypress | Aceito | 2026-12-07 |
+| [0058](0058-public-listings-tested-by-fixtures-not-seed.md) | Listagens públicas do site testadas por fixture, não por seed no E2E | Aceito | 2026-12-08 |
 
 ## Quando criar um ADR
 
