@@ -1277,6 +1277,7 @@
 │   │   ├── 0055-remocao-documentos-upgrade-e-limpeza-de-referencias.md
 │   │   ├── 0056-single-source-of-seed-posts-and-warm-up-404-policy.md
 │   │   ├── 0057-no-e2e-code-coverage-in-cypress.md
+│   │   ├── 0058-public-listings-tested-by-fixtures-not-seed.md
 │   │   ├── README.md
 │   │   └── template.md
 │   ├── ai-memory-error.md
@@ -2160,4 +2161,4 @@
     ├── reorder.js
     └── resolve-next.js
 
-304 directories, 1857 files
+304 directories, 1858 files
