@@ -201,7 +201,7 @@ Componentes React organizados em 6 categorias:
 | `navigation.cy.js` | 3 | Navegação entre páginas e acesso admin não autenticado |
 | `image_zoom.cy.js` | 12 | Zoom de imagem (lightbox): fluxo principal, casos de borda, responsividade, acessibilidade |
 | `checkout.cy.js` | 6 | Checkout transparente Mercado Pago (PIX, cartão de crédito, recusa/boleto) e Minha Conta |
-| `design_responsive_a11y.cy.js` | 5 | Design system, responsividade (`375×812`, `768×1024`, `1024×768`, `1440×900`), foco duplo, acessibilidade e datas em `/minha-conta` |
+| `design_responsive_a11y.cy.js` | 5 | Design system, responsividade (`375×812`, `768×1024`, `1024×768`, `1440×900`), foco duplo, acessibilidade, `Código de rastreio` e datas em `/minha-conta` |
 | `admin_public_sync.cy.js` | 2 | Sincronização admin → site público (dica publicada aparece na home), sem `cy.intercept` |
 | `customer_products_real.cy.js` | 2 | Produtos reais (link externo e venda interna) e consulta da conta do visitante, sem `cy.intercept` |
 

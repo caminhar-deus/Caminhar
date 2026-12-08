@@ -155,6 +155,7 @@ describe('Checkout Transparente e Minha Conta (Modalidade B)', () => {
     cy.contains('Pedido #501').should('be.visible');
     cy.contains('Pagamento aprovado').should('be.visible');
     cy.contains('Pago').should('be.visible');
+    cy.contains('Código de rastreio: Aguardando postagem').should('be.visible');
   });
 
   function stubMercadoPagoSdk(win) {

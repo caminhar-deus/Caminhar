@@ -15,7 +15,7 @@ cypress/
 ├── e2e/
 │   ├── image_zoom.cy.js             (12 cenários) — Zoom de imagem (lightbox)
 │   ├── checkout.cy.js               (6 cenários)  — Checkout transparente e Minha Conta (com cy.intercept)
-│   ├── design_responsive_a11y.cy.js (5 cenários)  — Design system, responsividade (4 viewports), acessibilidade e datas em /minha-conta (PR-03 / ADR-0059)
+│   ├── design_responsive_a11y.cy.js (5 cenários)  — Design system, responsividade (4 viewports), acessibilidade, Código de rastreio e datas em /minha-conta (PR-03 / ADR-0059)
 │   ├── home.cy.js                   (4 cenários)  — Página inicial isolada por fixtures (posts, settings, dicas, auth)
 │   ├── blog.cy.js                   (3 cenários)  — Listagem do blog
 │   ├── post.cy.js                   (3 cenários)  — Post individual (conteúdo; lightbox em image_zoom)
@@ -426,7 +426,7 @@ Testa a jornada pública de compra interna (Modalidade B — Checkout Transparen
 1. Redirecionamento de visitante não autenticado de `/checkout/101` para `/entrar?next=%2Fcheckout%2F101`
 2. Carregamento do checkout transparente com endereço padrão preenchido e opções de pagamento (`PIX`, `Cartão de crédito`, `Boleto bancário`)
 3. Finalização de pedido via PIX com CPF válido, exibição do código Copia e Cola e reconciliação ativa pelo botão `"Verificar pagamento agora"`
-4. Exibição do histórico em `/minha-conta` com aviso de separação (`Venda direta`), card do pedido e badges de status (`Pagamento aprovado`, `Pago`)
+4. Exibição do histórico em `/minha-conta` com aviso de separação (`Venda direta`), card do pedido, badges de status (`Pagamento aprovado`, `Pago`) e `Código de rastreio: Aguardando postagem`
 5. Conclusão de compra via cartão de crédito com tokenização via SDK v2 e limpeza automática dos dados sensíveis do cartão do estado do navegador (`ADR-0044`)
 6. Exibição de feedback de recusa de cartão permitindo tentar outro meio de pagamento e geração de boleto com URL normalizada (`/sandbox/payments/`, `ADR-0044`)
 
@@ -436,7 +436,7 @@ Testa a jornada pública de compra interna (Modalidade B — Checkout Transparen
 
 ### `/cypress/e2e/design_responsive_a11y.cy.js`
 
-**Localização:** `cypress/e2e/design_responsive_a11y.cy.js` — 5 cenários (464 linhas)
+**Localização:** `cypress/e2e/design_responsive_a11y.cy.js` — 5 cenários (532 linhas)
 
 **Propósito:**
 Executa a validação visual, responsiva nos 4 viewports obrigatórios (`375×812`, `768×1024`, `1024×768`, `1440×900`), navegação/alvos de toque e acessibilidade (`PR-03`), integrada ao `npm run test:e2e:isolated` (`.github/workflows/e2e.yml`).
@@ -446,7 +446,7 @@ Executa a validação visual, responsiva nos 4 viewports obrigatórios (`375×81
 2. Artigo público (`/blog/mulher-virtuosa`) acessível nos 4 viewports com `skip-link`, `<main id="main-content">`, hierarquia `h1` → `h2`, alvos de toque `≥ 44px` nos 3 botões de compartilhamento e lightbox de zoom operado por `<button data-testid="image-zoom-container">` + tecla `Esc`
 3. Visitante (`/entrar`), `/login?reason=inactivity` e `/404` nos 4 viewports, validando guard `@media (prefers-reduced-motion: reduce)` nas folhas de estilo carregadas, foco duplo em `#customer-email` (`outline` + `box-shadow`), `skip-link` e alvo `≥ 44px` no link de retorno da página 404
 4. Painel Administrativo (`/admin`) validando empilhamento vertical de `.statColumns` (`Pagamento` acima de `Andamento`) em `375×812` e fluxo de busca + botão `"Limpar busca"` em `Gestão de Vendas` sem overflow horizontal
-5. Visitante (`/minha-conta`): com 3 pedidos representativos (`paid`, `cancelled` e `shipped`), valida exibição de `Data do pedido`, `Data do cancelamento` (somente `Cancelado`) e `Data do pagamento` (somente `Pago`) em `dd/mm/aaaa - HH:mm:ss` na mesma linha abaixo de `Forma de pagamento:` nos viewports `1440×900`, `1024×768` e `768×1024`, empilhamento em `375×812` e `<time>` sem quebra de linha (`height < 32`) — `ADR-0059`
+5. Visitante (`/minha-conta`): com 6 pedidos representativos (`#901`–`#906`: `paid` com e sem código, `cancelled`, `shipped`, `awaiting_payment` e `preparing`), valida exibição condicionada de `Código de rastreio` (`Aguardando pagamento`, `Aguardando postagem`, código cadastrado e em branco em `Cancelado`), além de `Data do pedido`, `Data do cancelamento` (somente `Cancelado`) e `Data do pagamento` (somente `Pago`) em `dd/mm/aaaa - HH:mm:ss` na mesma linha abaixo de `Forma de pagamento:` nos viewports `1440×900`, `1024×768` e `768×1024`, empilhamento em `375×812` e `<time>` sem quebra de linha (`height < 32`) — `ADR-0059`
 
 **Observação:** Utiliza `cy.intercept()` para sessão de visitante, catálogo de produtos, verificação auth/stats do `/admin` e listagens de `Gestão de Vendas`, mantendo o artigo `/blog/mulher-virtuosa` sobre o post fixture semeado pelo `scripts/e2e-isolated.js`. Validação confirmada na CI em `28/11/2026`: workflow `E2E Isolated (Cypress)` (`.github/workflows/e2e.yml`), Run `#197` (`ID: 46189108173`), commit `67a13f4d`, `conclusion: "success"`, `2026-11-28T20:57:59Z`.
 

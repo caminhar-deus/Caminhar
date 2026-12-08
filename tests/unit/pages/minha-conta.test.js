@@ -745,6 +745,9 @@ describe('Página Minha Conta do Visitante (pages/minha-conta.js)', () => {
 
     const cancelledArticle = screen.getByRole('article', { name: 'Pedido #84' });
     const cancelledDatesRow = cancelledArticle.querySelector('time').parentElement.parentElement;
+    expect(cancelledDatesRow.previousElementSibling.children[4].textContent).toBe(
+      'Código de rastreio:'
+    );
     expect([...cancelledDatesRow.children].map((el) => el.textContent.trim())).toEqual([
       'Data do pedido: 08/12/2026 - 10:00:00',
       'Data do cancelamento: 08/12/2026 - 11:20:30',
@@ -769,15 +772,156 @@ describe('Página Minha Conta do Visitante (pages/minha-conta.js)', () => {
     expect(cancelledNoDatesRow.children[1].querySelector('time')).toBeNull();
     expect(cancelledNoDatesRow.children[2].textContent.trim()).toBe('Data do pagamento:');
 
+    const expectedOtherTracking = {
+      87: 'Código de rastreio: Aguardando postagem',
+      88: 'Código de rastreio: Aguardando pagamento',
+    };
     for (const orderId of [87, 88]) {
       const otherArticle = screen.getByRole('article', { name: `Pedido #${orderId}` });
       const otherDatesRow = otherArticle.querySelector('time').parentElement.parentElement;
+      expect(otherDatesRow.previousElementSibling.children[4].textContent.trim()).toBe(
+        expectedOtherTracking[orderId]
+      );
       expect([...otherDatesRow.children].map((el) => el.textContent.trim())).toEqual([
         'Data do pedido: 08/12/2026 - 10:00:00',
         'Data do cancelamento:',
         'Data do pagamento:',
       ]);
       expect(otherDatesRow.querySelectorAll('time')).toHaveLength(1);
+    }
+  });
+
+  it('exibe Código de rastreio conforme o andamento do pedido e preserva código cadastrado', async () => {
+    const baseOrder = {
+      quantity: 1,
+      formatted_unit_price: 'R$ 50,00',
+      formatted_shipping_cost: 'Grátis',
+      formatted_total_amount: 'R$ 50,00',
+      payment_method: 'pix',
+      payment_status: 'pending',
+      created_at: '2026-12-08T12:00:00Z',
+    };
+
+    fetchMock.mockImplementation(async (url) => {
+      const urlStr = String(url);
+      if (urlStr.includes('/api/customer/auth')) {
+        return {
+          ok: true,
+          json: async () => ({
+            authenticated: true,
+            customer: { id: 10, name: 'Ana Silva', email: 'ana@exemplo.com' },
+          }),
+        };
+      }
+      if (urlStr.includes('/api/customer/orders')) {
+        return {
+          ok: true,
+          json: async () => ({
+            orders: [
+              {
+                ...baseOrder,
+                id: 101,
+                product_name: 'Aguardando com nulo',
+                order_status: 'awaiting_payment',
+                tracking_code: null,
+              },
+              {
+                ...baseOrder,
+                id: 102,
+                product_name: 'Aguardando com espaços',
+                order_status: 'awaiting_payment',
+                tracking_code: '   ',
+              },
+              {
+                ...baseOrder,
+                id: 103,
+                product_name: 'Pago sem código',
+                payment_status: 'approved',
+                order_status: 'paid',
+                tracking_code: null,
+              },
+              {
+                ...baseOrder,
+                id: 104,
+                product_name: 'Em separação sem código',
+                payment_status: 'approved',
+                order_status: 'preparing',
+                tracking_code: '',
+              },
+              {
+                ...baseOrder,
+                id: 105,
+                product_name: 'Enviado sem código',
+                payment_status: 'approved',
+                order_status: 'shipped',
+                tracking_code: null,
+              },
+              {
+                ...baseOrder,
+                id: 106,
+                product_name: 'Entregue sem código',
+                payment_status: 'approved',
+                order_status: 'delivered',
+                tracking_code: undefined,
+              },
+              {
+                ...baseOrder,
+                id: 107,
+                product_name: 'Cancelado sem código',
+                payment_status: 'cancelled',
+                order_status: 'cancelled',
+                tracking_code: null,
+              },
+              {
+                ...baseOrder,
+                id: 108,
+                product_name: 'Cancelado com código',
+                payment_status: 'refunded',
+                order_status: 'cancelled',
+                tracking_code: '  BR555000111BR  ',
+              },
+              {
+                ...baseOrder,
+                id: 109,
+                product_name: 'Status desconhecido',
+                order_status: 'custom_order',
+                tracking_code: null,
+              },
+              {
+                ...baseOrder,
+                id: 110,
+                product_name: 'Status ausente',
+                order_status: undefined,
+                tracking_code: null,
+              },
+            ],
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({}) };
+    });
+
+    render(<MinhaContaPage />);
+
+    await screen.findByRole('article', { name: 'Pedido #101' });
+
+    const expectedByOrderId = {
+      101: 'Código de rastreio: Aguardando pagamento',
+      102: 'Código de rastreio: Aguardando pagamento',
+      103: 'Código de rastreio: Aguardando postagem',
+      104: 'Código de rastreio: Aguardando postagem',
+      105: 'Código de rastreio: Aguardando postagem',
+      106: 'Código de rastreio: Aguardando postagem',
+      107: 'Código de rastreio:',
+      108: 'Código de rastreio: BR555000111BR',
+      109: 'Código de rastreio: Aguardando pagamento',
+      110: 'Código de rastreio: Aguardando pagamento',
+    };
+
+    for (const [orderId, expectedText] of Object.entries(expectedByOrderId)) {
+      const article = screen.getByRole('article', { name: `Pedido #${orderId}` });
+      const trackingItem = article.querySelector('time').parentElement.parentElement.previousElementSibling.children[4];
+      expect(trackingItem.textContent).toBe(expectedText);
     }
   });
 });

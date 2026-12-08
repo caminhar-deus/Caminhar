@@ -942,6 +942,7 @@
 │   │   │       ├── config.js.html
 │   │   │       └── index.html
 │   │   ├── login.js.html
+│   │   ├── minha-conta.js.html
 │   │   ├── pages
 │   │   │   ├── api
 │   │   │   │   ├── admin
@@ -1077,6 +1078,7 @@
 │   │       ├── config.js.html
 │   │       └── index.html
 │   ├── login.js.html
+│   ├── minha-conta.js.html
 │   ├── pages
 │   │   ├── api
 │   │   │   ├── admin
@@ -2164,4 +2166,4 @@
     ├── reorder.js
     └── resolve-next.js
 
-304 directories, 1861 files
+304 directories, 1863 files

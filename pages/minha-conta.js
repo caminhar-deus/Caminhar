@@ -39,6 +39,22 @@ const PAYMENT_METHOD_LABELS = {
   ticket: 'Boleto bancário',
 };
 
+const POST_PAYMENT_ORDER_STATUSES = new Set(['paid', 'preparing', 'shipped', 'delivered']);
+
+function resolveTrackingCodeDisplay(trackingCode, orderStatus) {
+  const trimmedCode = typeof trackingCode === 'string' ? trackingCode.trim() : '';
+  if (trimmedCode) {
+    return trimmedCode;
+  }
+  if (orderStatus === 'cancelled') {
+    return '';
+  }
+  if (POST_PAYMENT_ORDER_STATUSES.has(orderStatus)) {
+    return 'Aguardando postagem';
+  }
+  return 'Aguardando pagamento';
+}
+
 export default function MinhaContaPage() {
   const router = useRouter();
   const [customer, setCustomer] = useState(null);
@@ -177,6 +193,7 @@ export default function MinhaContaPage() {
                 order.order_status === 'paid'
                   ? resolveOrderDateTime(order.paid_at) || resolveOrderDateTime(order.updated_at)
                   : null;
+              const trackingDisplay = resolveTrackingCodeDisplay(order.tracking_code, order.order_status);
               const alertClass =
                 feedback.tone === 'success'
                   ? styles.alertSuccess
@@ -216,8 +233,8 @@ export default function MinhaContaPage() {
                         : ''}
                     </div>
                     <div className={styles.orderDetailItem}>
-                      <strong className={styles.orderDetailLabel}>Código de rastreio:</strong>{' '}
-                      {order.tracking_code || 'Aguardando postagem'}
+                      <strong className={styles.orderDetailLabel}>Código de rastreio:</strong>
+                      {trackingDisplay && ` ${trackingDisplay}`}
                     </div>
                   </div>
 
