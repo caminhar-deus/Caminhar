@@ -1161,6 +1161,7 @@
 │   │   ├── navigation.cy.js
 │   │   └── post.cy.js
 │   ├── fixtures
+│   │   ├── placeholder.svg
 │   │   └── posts.json
 │   ├── screenshots
 │   ├── support
@@ -1265,6 +1266,7 @@
 │   │   ├── 0054-mercadopago-transient-processing-error-retry.md
 │   │   ├── 0055-remocao-documentos-upgrade-e-limpeza-de-referencias.md
 │   │   ├── 0056-single-source-of-seed-posts-and-warm-up-404-policy.md
+│   │   ├── 0057-no-e2e-code-coverage-in-cypress.md
 │   │   ├── README.md
 │   │   └── template.md
 │   ├── ai-memory-error.md
@@ -2148,4 +2150,4 @@
     ├── reorder.js
     └── resolve-next.js
 
-304 directories, 1845 files
+304 directories, 1847 files

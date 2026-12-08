@@ -4,20 +4,6 @@
  * Este arquivo define comandos reutilizáveis para os testes E2E.
  */
 
-// Comando para logar como admin (simulado via API)
-Cypress.Commands.add('login', (email = 'admin@caminhar.com', password = 'senha123') => {
-  cy.intercept('POST', '/api/auth/login', {
-    statusCode: 200,
-    body: { token: 'fake-jwt-token', user: { id: 1, email, role: 'admin' } }
-  }).as('loginRequest');
-
-  cy.visit('/admin');
-  cy.get('input[name="email"]').type(email);
-  cy.get('input[name="password"]').type(password);
-  cy.get('button[type="submit"]').click();
-  cy.wait('@loginRequest');
-});
-
 // Comando para definir viewport mobile
 Cypress.Commands.add('viewportMobile', () => {
   cy.viewport(375, 667);

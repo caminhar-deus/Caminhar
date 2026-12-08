@@ -16,16 +16,17 @@ cypress/
 │   ├── image_zoom.cy.js             (12 cenários) — Zoom de imagem (lightbox)
 │   ├── checkout.cy.js               (6 cenários)  — Checkout transparente e Minha Conta (com cy.intercept)
 │   ├── design_responsive_a11y.cy.js (4 cenários)  — Design system, responsividade (4 viewports) e acessibilidade (PR-03)
-│   ├── home.cy.js                   (4 cenários)  — Página inicial
+│   ├── home.cy.js                   (4 cenários)  — Página inicial isolada por fixtures (posts, settings, dicas, auth)
 │   ├── blog.cy.js                   (3 cenários)  — Listagem do blog
 │   ├── post.cy.js                   (3 cenários)  — Post individual
 │   ├── navigation.cy.js             (3 cenários)  — Navegação entre páginas
 │   ├── admin_public_sync.cy.js      (2 cenários)  — Login real, CRUD de Dica e sincronismo público sem cy.intercept (5.14)
 │   └── customer_products_real.cy.js (2 cenários)  — Vitrine/filtros de Produtos e conta real do visitante sem cy.intercept (5.14)
 ├── fixtures/
-│   └── posts.json
+│   ├── posts.json                  (payload v1 da listagem — consumido por home.cy.js)
+│   └── placeholder.svg             (SVG servido no lugar de /api/placeholder-image)
 ├── support/
-│   ├── commands.js                  (7 comandos customizados)
+│   ├── commands.js                  (6 comandos customizados)
 │   └── e2e.js
 ├── videos/                  (artefato de execução — fora do Git, ver `.gitignore`)
 └── screenshots/             (artefato de execução em falha — fora do Git, ver `.gitignore`)
@@ -174,13 +175,12 @@ Ponto de entrada global de suporte. É processado automaticamente antes de cada 
 **Localização:** `cypress/support/commands.js`
 
 **Propósito:**
-Define comandos customizados reutilizáveis em todos os testes E2E, encapsulando operações repetitivas como login, manipulação de viewport e interações com o lightbox de imagens.
+Define comandos customizados reutilizáveis em todos os testes E2E, encapsulando operações repetitivas como manipulação de viewport e interações com o lightbox de imagens.
 
 **Comandos disponíveis:**
 
 | Comando | Parâmetros | Descrição |
 |---------|-------------|-----------|
-| `cy.login(email, password)` | `email` (default: `admin@caminhar.com`), `password` (default: `senha123`) | Simula login como admin via interceptação de API |
 | `cy.viewportMobile()` | — | Altera viewport para 375×667 (iPhone SE) |
 | `cy.viewportTablet()` | — | Altera viewport para 768×1024 (iPad) |
 | `cy.lightboxShouldBeOpen()` | — | Verifica se o lightbox de imagem está visível |
@@ -188,7 +188,7 @@ Define comandos customizados reutilizáveis em todos os testes E2E, encapsulando
 | `cy.openLightbox()` | — | Clica no container de zoom e verifica abertura do lightbox |
 | `cy.closeLightboxByOverlay()` | — | Fecha o lightbox clicando no overlay e verifica remoção |
 
-**Observação:** O comando `cy.login()` **não é utilizado** por nenhum teste atual.
+> **Removido em 07/12/2026:** `cy.login()` — último comando sem consumidor na suíte e dono das credenciais padrão `admin@caminhar.com` / `senha123` (itens AH-5 e AH-12). Os fluxos que exigem sessão usam login real (`admin_public_sync.cy.js`) ou `cy.intercept` de `/api/customer/auth` (`checkout.cy.js`); manter um login mockado sem consumidor só preservaria credencial morta.
 
 > **Removido em 21/10/2026:** o comando `cy.createPost()` deixou de existir junto com o `POST` público de `/api/posts` — a criação de post passou a ser feita só pelo painel, em `/api/admin/posts` (que exige a permissão `Posts/Artigos`). A rota pública ficou somente leitura.
 
@@ -201,18 +201,21 @@ Define comandos customizados reutilizáveis em todos os testes E2E, encapsulando
 **Localização:** `cypress/fixtures/posts.json`
 
 **Propósito:**
-Arquivo JSON com dados mockados de posts para reutilização em testes.
+Payload canônico da listagem de posts no formato v1 da API (`{ success, data, pagination }`) — o mesmo contrato consumido por `components/Features/Blog/BlogSection.js`.
 
-**Conteúdo:** 1 post mockado:
-- `id`: 1570
-- `title`: "Mulher Virtuosa"
-- `slug`: "mulher-virtuosa"
-- `excerpt`: "Provérbios 31 : 10"
-- `image_url`: `/uploads/post-image-6010b274-c22f-486a-80a9-dbf9c70d4535.png`
-- `created_at`: "2026-05-18T10:27:42.121Z"
-- `content`: Versículo bíblico de Provérbios 31:10
+**Conteúdo:** 3 posts sintéticos (`reflexao-fixture-um`, `reflexao-fixture-dois`, `reflexao-fixture-tres`) com `created_at` em ISO e `pagination.total = 3`. Os dois primeiros apontam `image_url` para `/placeholder.svg` (arquivo estático de `public/`); o terceiro **não tem `image_url`**, exercitando o fallback `/api/placeholder-image` do `PostCard`.
 
-**Observação:** Nenhum teste atual importa esta fixture via `cy.fixture()`.
+**Consumidor:** `cypress/e2e/home.cy.js`, via `cy.intercept('GET', '/api/posts*', { fixture: 'posts.json' })`. Títulos e slugs das asserções saem do próprio fixture (`cy.fixture(...)`), sem cópia no spec.
+
+---
+
+### `/cypress/fixtures/placeholder.svg`
+
+**Localização:** `cypress/fixtures/placeholder.svg`
+
+**Propósito:** resposta estática para `GET /api/placeholder-image*` no spec da home — o endpoint real lê a setting `home_image_url` no banco, e o spec precisa continuar **offline**. É o mesmo SVG de 1×1 px de `public/placeholder.svg`.
+
+**Consumidor:** `cy.intercept('GET', '/api/placeholder-image*', { statusCode: 200, headers: { 'content-type': 'image/svg+xml' }, fixture: 'placeholder.svg' })`.
 
 ---
 
@@ -223,15 +226,17 @@ Arquivo JSON com dados mockados de posts para reutilização em testes.
 **Localização:** `cypress/e2e/home.cy.js` — 4 cenários
 
 **Propósito:**
-Testa a página inicial do site (`/`), verificando carregamento básico, presença de título, elementos de navegação e seção de conteúdo principal.
+Testa a página inicial do site (`/`) **isolada do banco** por `cy.intercept` — nenhuma asserção depende do conteúdo real de settings, posts, dicas ou sessão do visitante.
+
+**Interceptações:** `GET /api/posts` (fixture `posts.json`), `/api/settings` (fixture inline), `/api/dicas` (lista vazia), `/api/customer/auth` (visitante) e `/api/placeholder-image` (fixture `placeholder.svg`).
 
 **Cenários:**
-1. Carregamento da página sem erros (`h1` existe)
-2. Título da página não vazio
-3. Existência de `<main>` e `<h1>`, e links de navegação
-4. Seção de conteúdo principal (`<main>`)
+1. Renderiza título (das settings e do `<title>`) e os cards/links do fixture; a seção "Dicas do Dia" some com a lista vazia e o loading não fica preso.
+2. Estado de carregamento: `/api/posts` com `delay: 1500` no StaticResponse → "Carregando reflexões..." visível antes dos cards.
+3. Erro de settings: `GET /api/settings` 500 → "Configurações temporariamente indisponíveis" + título padrão, **sem** derrubar a listagem (estados independentes).
+4. Visitante não autenticado vê o link "Entrar" (`/entrar`).
 
-**Observação:** O teste reconhece que a página atual não possui `<nav>` ou `<header>` HTML, validando navegação via links com `href` (`a[href*="/"]`).
+**Observação:** a página não possui `<nav>`/`<header>` HTML; a navegação é validada por links com `href`.
 
 ---
 
@@ -411,22 +416,23 @@ Valida o catálogo real de `Produtos Religiosos` (modalidades `external` e `inte
 | Total de arquivos de teste | 9 |
 | Total de cenários (`it`) | 39 |
 | Total de grupos de teste (`describe`/`context`) | 13 |
-| Total de comandos customizados | 7 |
+| Total de comandos customizados | 6 |
 | Arquivos de suporte | 2 (`commands.js`, `e2e.js`) |
-| Arquivos de fixture | 1 (`posts.json`) |
-| Total de linhas (todos os testes) | 983 |
+| Arquivos de fixture | 2 (`posts.json`, `placeholder.svg`) |
+| Total de linhas (todos os testes) | 1078 |
 | Diretórios de artefatos | 2 (`videos/`, `screenshots/` — gerados por execução e fora do Git) |
 
 ---
 
 ## Observações Gerais
 
-- **Slugs reais do banco:** Os testes de `post.cy.js` e `image_zoom.cy.js` utilizam slugs que existem no banco PostgreSQL — no E2E isolado, os posts do container descartável semeados pelo próprio orquestrador (ver "Execução Isolada"), validando o comportamento real da aplicação (sem mocks).
+- **Slugs reais do banco (decisão AH-6):** mantidos em `post.cy.js`, `image_zoom.cy.js` e `design_responsive_a11y.cy.js`. Não existe fixture viável para `/blog/[slug]`: a página é SSR (`getServerSideProps`) e `cy.intercept` não alcança o servidor. O contrato é o seed do E2E isolado — `scripts/e2e-isolated.js` semeia `mulher-virtuosa` com imagem e o `post-inexistente` é o 404 proposital (semeados pelo orquestrador, ver "Execução Isolada"). **Renomear qualquer um exige atualizar o orquestrador e os 3 specs no mesmo passo.** No banco de desenvolvimento esses posts não vêm de `npm run seed:all`: `mulher-virtuosa` precisa existir manualmente, e o pré-aquecimento agora avisa quando ele falta (ver Observações de execução local).
 - **Padrão `data-testid`:** Todos os seletores em `image_zoom.cy.js` utilizam atributos `data-testid` semânticos, prática recomendada para resiliência dos testes.
 - **Comandos reutilizáveis:** Operações comuns do lightbox foram abstraídas em comandos customizados (`cy.openLightbox()`, `cy.lightboxShouldBeOpen()`, `cy.lightboxShouldBeClosed()`, `cy.closeLightboxByOverlay()`), promovendo reuso e legibilidade.
 - **Lint configurado:** O `eslint.config.js` já inclui o `eslint-plugin-cypress` com as regras recomendadas para arquivos `cypress/**/*.js`, e ignora `cypress/videos/**` e `cypress/screenshots/**`.
-- **Mocks por interceptação:** O comando `cy.login()` utiliza `cy.intercept()` para simular respostas de API sem necessidade de backend real (embora não seja usado pelos testes atuais).
+- **Home isolada por fixtures (AH-8/AH-9):** `home.cy.js` intercepta `/api/posts` (fixture `posts.json`), `/api/settings`, `/api/dicas`, `/api/customer/auth` e `/api/placeholder-image` (fixture `placeholder.svg`), e passa a validar **conteúdo** (título vindo de settings, cards e links do fixture), o **estado de carregamento** (resposta atrasada) e o **erro de settings** (500 → aviso + título padrão). Os demais specs seguem contra o banco.
 - **Sem dependências de plugins:** O arquivo de configuração não registra plugins ou tarefas customizadas no `setupNodeEvents`.
-- **Pendências da suíte:** os itens ainda abertos da análise da pasta (comando e fixture sem uso, slugs reais, home sem isolamento, ausência de loading/erro e de code coverage, credenciais padrão em `cy.login()`) estão registrados com evidência de código no item **AH** de [`docs/PENDENCIAS_scripts_testes.md`](PENDENCIAS_scripts_testes.md).
+- **Sem code coverage de E2E (decisão AH-10, [ADR-0057](adr/0057-no-e2e-code-coverage-in-cypress.md)):** a cobertura continua medida só no Jest (pisos por diretório em `jest.config.js`). Instrumentar o build de produção que o E2E isolado usa exigiria `babel-plugin-istanbul`/`@cypress/code-coverage`, desligaria o SWC e mudaria o artefato testado — custo alto para duplicar o que o Jest já cobre.
+- **Pendências da suíte:** restam os itens **3** (sem spec próprio para as listagens públicas de Dicas, Músicas, Vídeos e Produtos) e **4** (duplicidade de setup entre `post.cy.js` e `image_zoom.cy.js`) de [`docs/PENDENCIAS_scripts_testes.md`](PENDENCIAS_scripts_testes.md) item AH.
 - **Execução local:** instale o navegador uma vez com `npm run cypress:install-browser` (ver "Navegador padrão — Chrome for Testing"). Depois, `npm run test:e2e` (ou `npm run cypress:run`) contra o banco de desenvolvimento, com pré-aquecimento pelo hook `precypress:run`, ou `npm run cypress:open` para o modo interativo. Alternativa **isolada**: `npm run test:e2e:isolated`, que sobe seu próprio Postgres descartável e não depende do estado do banco de dev (ver seção "Execução Isolada"). A fase 5 do pré-aquecimento verifica os slugs de teste e os posts publicados do seed: **404 SSR de post do seed reprova** o script (exit 1, com instrução para rodar `npm run seed:all`, idempotente), **404 de slug de teste apenas avisa** (a fixture não faz parte do seed de desenvolvimento — `mulher-virtuosa`, por exemplo, é semeado pelo E2E isolado) e só `post-inexistente` é 404 esperado.
 - **Execução no CI:** o E2E **entrou no pipeline** em 08/10/2026 pelo workflow dedicado `.github/workflows/e2e.yml` (job único, `timeout-minutes: 25`, `permissions: contents: read`, nenhum secret), que instala o Chrome for Testing, roda `node scripts/e2e-isolated.js` em `push` para `main` e via `workflow_dispatch` — **sem `pull_request`**, decisão deliberada de coletar flakiness real antes de cobrar o E2E em toda abertura de PR. É o **4º check** pretendido para a branch protection (junto de `lint`, `coverage` e `coverage-report`). O gate de cobertura (`.github/workflows/test-coverage.yml`) continua **sem** E2E: roda apenas `npm run lint`, a suíte Jest (`npx jest --ci --coverage`), `actionlint` e `knip` — e dispara em `pull_request`, em `push` para `main` e via `workflow_dispatch` (o histórico de **0 runs** era o estado até 07/10/2026, enquanto o gatilho era somente `pull_request` e o projeto fazia push direto na `main`).

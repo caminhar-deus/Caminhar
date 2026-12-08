@@ -66,6 +66,7 @@ apoio, não a fonte oficial; a decisão não é duplicada como página de memór
 | [0054](0054-mercadopago-transient-processing-error-retry.md) | Reprocessamento único de `failed`/`processing_error` na criação da Order | Aceito | 2026-12-05 |
 | [0055](0055-remocao-documentos-upgrade-e-limpeza-de-referencias.md) | Remoção dos documentos `UPGRADE_*.md` e limpeza das referências restantes | Aceito | 2026-12-07 |
 | [0056](0056-single-source-of-seed-posts-and-warm-up-404-policy.md) | Fonte única dos posts do seed e política de 404 do pré-aquecimento | Aceito | 2026-12-07 |
+| [0057](0057-no-e2e-code-coverage-in-cypress.md) | Não adotar code coverage de E2E no Cypress | Aceito | 2026-12-07 |
 
 ## Quando criar um ADR
 
