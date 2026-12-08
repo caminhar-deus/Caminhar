@@ -2,7 +2,7 @@
 
 ## Visão Geral
 
-A pasta `/cypress` contém os testes end-to-end (E2E) do projeto, utilizando o framework **Cypress** (`^16.5.0`). A estrutura conta com **9 arquivos de teste**, **39 cenários** distribuídos em 9 frentes/sistemas públicos e administrativos, e suporte com `fixtures/` e `support/`.
+A pasta `/cypress` contém os testes end-to-end (E2E) do projeto, utilizando o framework **Cypress** (`^16.5.0`). A estrutura conta com **12 arquivos de teste**, **50 cenários** distribuídos em 12 frentes/sistemas públicos e administrativos, e suporte com `fixtures/` e `support/`.
 
 A configuração global do Cypress está em `cypress.config.js` (na raiz do projeto), e os scripts de execução estão definidos no `package.json`.
 
@@ -18,15 +18,22 @@ cypress/
 │   ├── design_responsive_a11y.cy.js (4 cenários)  — Design system, responsividade (4 viewports) e acessibilidade (PR-03)
 │   ├── home.cy.js                   (4 cenários)  — Página inicial isolada por fixtures (posts, settings, dicas, auth)
 │   ├── blog.cy.js                   (3 cenários)  — Listagem do blog
-│   ├── post.cy.js                   (3 cenários)  — Post individual
+│   ├── post.cy.js                   (3 cenários)  — Post individual (conteúdo; lightbox em image_zoom)
+│   ├── dicas.cy.js                  (3 cenários)  — Dicas do Dia na home (carrossel, vazio, erro)
+│   ├── music.cy.js                  (4 cenários)  — Aba Músicas (cards, busca, vazio, erro)
+│   ├── video.cy.js                  (4 cenários)  — Aba Vídeos (cards, busca, vazio, erro + retry)
 │   ├── navigation.cy.js             (3 cenários)  — Navegação entre páginas
 │   ├── admin_public_sync.cy.js      (2 cenários)  — Login real, CRUD de Dica e sincronismo público sem cy.intercept (5.14)
 │   └── customer_products_real.cy.js (2 cenários)  — Vitrine/filtros de Produtos e conta real do visitante sem cy.intercept (5.14)
 ├── fixtures/
-│   ├── posts.json                  (payload v1 da listagem — consumido por home.cy.js)
+│   ├── posts.json                  (payload v1 da listagem — consumido pela home)
+│   ├── dicas.json                  (4 dicas + paginação de 2 páginas)
+│   ├── musicas.json                (4 músicas; 2 com Spotify válido)
+│   ├── videos.json                 (3 vídeos em 3 formatos de URL do YouTube)
 │   └── placeholder.svg             (SVG servido no lugar de /api/placeholder-image)
 ├── support/
 │   ├── commands.js                  (6 comandos customizados)
+│   ├── public-home.js               (baseline da home + hosts externos de mídia)
 │   └── e2e.js
 ├── videos/                  (artefato de execução — fora do Git, ver `.gitignore`)
 └── screenshots/             (artefato de execução em falha — fora do Git, ver `.gitignore`)
@@ -194,6 +201,24 @@ Define comandos customizados reutilizáveis em todos os testes E2E, encapsulando
 
 ---
 
+### `/cypress/support/public-home.js`
+
+**Localização:** `cypress/support/public-home.js`
+
+**Propósito:**
+Concentra o baseline de interceptações da home usado pelos specs das listagens públicas (`dicas.cy.js`, `music.cy.js`, `video.cy.js`) — item AH-3. Não é auto-carregado: só `cypress/support/e2e.js` é `supportFile`, então cada spec importa as funções explicitamente.
+
+**Exporta:**
+
+| Export | Papel |
+|--------|-------|
+| `HOME_SETTINGS` | Payload inline de `GET /api/settings` |
+| `DICAS_VAZIAS` | Payload padrão de `/api/dicas` com lista vazia (`totalPages: 0`) |
+| `stubHomeBaseline(dicasResponse)` | Intercepta as cinco fontes da home: `/api/settings`, `/api/customer/auth`, `/api/dicas*` (alias `@dicas`), `/api/placeholder-image*` (fixture `placeholder.svg`) e `/api/posts*` (fixture `posts.json`, alias `@posts`). `dicasResponse` aceita payload ou resposta de erro (`{ statusCode, body }`), então o spec de Dicas não depende da ordem de registro dos `cy.intercept` |
+| `stubMediaHosts()` | Intercepta `open.spotify.com`, `www.youtube.com` e `img.youtube.com` com 204/vazio — o `LazyIframe` de `MusicCard`/`VideoCard` agenda o iframe ao entrar no viewport e usa thumbnail externa do YouTube, então sem isso o spec dependeria de rede |
+
+---
+
 ## Dados Mockados (Fixtures)
 
 ### `/cypress/fixtures/posts.json`
@@ -216,6 +241,36 @@ Payload canônico da listagem de posts no formato v1 da API (`{ success, data, p
 **Propósito:** resposta estática para `GET /api/placeholder-image*` no spec da home — o endpoint real lê a setting `home_image_url` no banco, e o spec precisa continuar **offline**. É o mesmo SVG de 1×1 px de `public/placeholder.svg`.
 
 **Consumidor:** `cy.intercept('GET', '/api/placeholder-image*', { statusCode: 200, headers: { 'content-type': 'image/svg+xml' }, fixture: 'placeholder.svg' })`.
+
+---
+
+### `/cypress/fixtures/dicas.json`
+
+**Localização:** `cypress/fixtures/dicas.json`
+
+**Propósito:** payload v1 de `/api/dicas` para o spec `dicas.cy.js` — 4 dicas (`content` entre aspas + `name` do autor) e `pagination` com `total: 7` e `totalPages: 2`. Os 4 itens exercitam o modo carrossel (a seção usa carrossel quando há mais de 3 dicas) e o `totalPages: 2` faz o componente `Pagination` aparecer.
+
+**Consumidor:** `cypress/e2e/dicas.cy.js`, via `stubHomeBaseline(fixture)` de `cypress/support/public-home.js`.
+
+---
+
+### `/cypress/fixtures/musicas.json`
+
+**Localização:** `cypress/fixtures/musicas.json`
+
+**Propósito:** payload v1 de `/api/musicas` para o spec `music.cy.js` — 4 músicas; duas com `url_spotify` válida (`open.spotify.com/track/...`) e duas com string vazia, para separar o botão "Ouvir no Spotify" do texto "Prévia indisponível". `pagination.total = 4` alimenta a linha "Mostrando 4 de 4 músicas".
+
+**Consumidor:** `cypress/e2e/music.cy.js`, via `cy.intercept('GET', '/api/musicas*', { fixture: 'musicas.json' })` (o handler inline reescreve o `data` para o cenário de busca).
+
+---
+
+### `/cypress/fixtures/videos.json`
+
+**Localização:** `cypress/fixtures/videos.json`
+
+**Propósito:** payload v1 de `/api/videos` para o spec `video.cy.js` — 3 vídeos, cada um com um formato diferente de URL do YouTube (`watch?v=`, `youtu.be/` e `/embed/`), provando que o link canônico "Assistir no YouTube" é normalizado para `watch?v=` nos três casos; `thumbnail` aponta para `/placeholder.svg`.
+
+**Consumidor:** `cypress/e2e/video.cy.js`, via `cy.intercept('GET', '/api/videos*', ...)` (fixture direto no primeiro cenário e handler com contador no cenário de retry).
 
 ---
 
@@ -259,16 +314,62 @@ Testa a página de listagem do blog (`/blog`), verificando carregamento da pági
 **Localização:** `cypress/e2e/post.cy.js` — 3 cenários
 
 **Propósito:**
-Testa a página de post individual (`/blog/[slug]`), utilizando um slug real do banco de dados (`mulher-virtuosa`). Verifica exibição de imagem, conteúdo do post e botões de compartilhamento.
+Testa a **página** de post individual (`/blog/[slug]`), com `beforeEach` único para o `cy.visit` — título, artigo e botões de compartilhamento. O comportamento do lightbox fica em `image_zoom.cy.js` (item AH-4: as asserções de `image-zoom-container` que existiam aqui eram duplicatas daquele spec).
 
 **Cenários:**
-1. Carregamento do post com imagem (título e container de zoom)
+1. Carregamento do post (título + existência de `article`)
 2. Exibição do conteúdo textual do post (contém "Provérbios")
 3. Exibição dos botões de compartilhamento (Facebook e WhatsApp)
 
-**Slug utilizado:** `mulher-virtuosa` (existente no banco PostgreSQL)
+**Slug utilizado:** `mulher-virtuosa` (seed do E2E isolado; no banco de dev precisa existir manualmente — item AH-6)
 
-**Observação:** Não possui mock de API — depende de dados reais do banco.
+**Observação:** Sem mock de API — a página é SSR e depende do banco.
+
+---
+
+### `/cypress/e2e/dicas.cy.js`
+
+**Localização:** `cypress/e2e/dicas.cy.js` — 3 cenários
+
+**Propósito:**
+Cobre a **apresentação** das "Dicas do Dia" na home sem depender do banco (o fluxo real de publicação continua em `admin_public_sync.cy.js`). Usa `stubHomeBaseline(dicas)` de `cypress/support/public-home.js` para servir `dicas.json` ou uma resposta de erro.
+
+**Cenários:**
+1. 4 dicas do fixture: conteúdo entre aspas, nome do autor, seta "Próxima" (modo carrossel) e paginação (`totalPages = 2`)
+2. Lista vazia → a seção não é renderizada e o blog continua íntegro
+3. Erro 500 em `/api/dicas` → a seção some, o blog continua renderizado
+
+---
+
+### `/cypress/e2e/music.cy.js`
+
+**Localização:** `cypress/e2e/music.cy.js` — 4 cenários
+
+**Propósito:**
+Cobre a aba **Músicas** (`MusicGallery`), isolada por `cy.intercept` de `/api/musicas` — o E2E isolado não semeia a tabela `musicas`, então um spec contra o banco veria apenas o estado vazio.
+
+**Cenários:**
+1. Cards do fixture: título, artista, contagem "Mostrando 4 de 4 músicas", botão "Ouvir no Spotify" só para as 2 músicas com URL válida e "Prévia indisponível" nas outras
+2. Busca: digitar "esperança" envia `search=esperança` (asserção em `request.query.search`) e filtra os cards
+3. Estado vazio ("Nenhuma música encontrada")
+4. Erro da API → "Erro ao carregar músicas. Tente novamente."
+
+---
+
+### `/cypress/e2e/video.cy.js`
+
+**Localização:** `cypress/e2e/video.cy.js` — 4 cenários
+
+**Propósito:**
+Cobre a aba **Vídeos** (`VideoGallery`), isolada por `cy.intercept` de `/api/videos` — a tabela `videos` também não é semeada no E2E isolado.
+
+**Cenários:**
+1. Cards do fixture, contagem "Mostrando 3 de 3 vídeos" e link canônico de watch para os 3 formatos de URL (watch, youtu.be, embed)
+2. Busca: digitar "salmo" envia `search=salmo` e filtra os cards
+3. Estado vazio ("Nenhum vídeo encontrado")
+4. Erro na primeira chamada e sucesso na segunda: "Tentar novamente" dispara novo request e a grade aparece
+
+**Observação:** `cypress/support/public-home.js` também intercepta `open.spotify.com`, `youtube.com` e `img.youtube.com` (o `LazyIframe` agenda o iframe ao entrar no viewport e usa thumbnail externa), mantendo os specs offline e determinísticos.
 
 ---
 
@@ -413,13 +514,13 @@ Valida o catálogo real de `Produtos Religiosos` (modalidades `external` e `inte
 
 | Métrica | Valor |
 |---------|-------|
-| Total de arquivos de teste | 9 |
-| Total de cenários (`it`) | 39 |
-| Total de grupos de teste (`describe`/`context`) | 13 |
+| Total de arquivos de teste | 12 |
+| Total de cenários (`it`) | 50 |
+| Total de grupos de teste (`describe`/`context`) | 16 |
 | Total de comandos customizados | 6 |
-| Arquivos de suporte | 2 (`commands.js`, `e2e.js`) |
-| Arquivos de fixture | 2 (`posts.json`, `placeholder.svg`) |
-| Total de linhas (todos os testes) | 1078 |
+| Arquivos de suporte | 3 (`commands.js`, `public-home.js`, `e2e.js`) |
+| Arquivos de fixture | 5 (`posts.json`, `dicas.json`, `musicas.json`, `videos.json`, `placeholder.svg`) |
+| Total de linhas (todos os testes) | 1355 |
 | Diretórios de artefatos | 2 (`videos/`, `screenshots/` — gerados por execução e fora do Git) |
 
 ---
@@ -430,9 +531,10 @@ Valida o catálogo real de `Produtos Religiosos` (modalidades `external` e `inte
 - **Padrão `data-testid`:** Todos os seletores em `image_zoom.cy.js` utilizam atributos `data-testid` semânticos, prática recomendada para resiliência dos testes.
 - **Comandos reutilizáveis:** Operações comuns do lightbox foram abstraídas em comandos customizados (`cy.openLightbox()`, `cy.lightboxShouldBeOpen()`, `cy.lightboxShouldBeClosed()`, `cy.closeLightboxByOverlay()`), promovendo reuso e legibilidade.
 - **Lint configurado:** O `eslint.config.js` já inclui o `eslint-plugin-cypress` com as regras recomendadas para arquivos `cypress/**/*.js`, e ignora `cypress/videos/**` e `cypress/screenshots/**`.
-- **Home isolada por fixtures (AH-8/AH-9):** `home.cy.js` intercepta `/api/posts` (fixture `posts.json`), `/api/settings`, `/api/dicas`, `/api/customer/auth` e `/api/placeholder-image` (fixture `placeholder.svg`), e passa a validar **conteúdo** (título vindo de settings, cards e links do fixture), o **estado de carregamento** (resposta atrasada) e o **erro de settings** (500 → aviso + título padrão). Os demais specs seguem contra o banco.
+- **Home isolada por fixtures (AH-8/AH-9):** `home.cy.js` intercepta `/api/posts` (fixture `posts.json`), `/api/settings`, `/api/dicas`, `/api/customer/auth` e `/api/placeholder-image` (fixture `placeholder.svg`), e passa a validar **conteúdo** (título vindo de settings, cards e links do fixture), o **estado de carregamento** (resposta atrasada) e o **erro de settings** (500 → aviso + título padrão). Os demais specs de fluxo (`blog`, `post`, `image_zoom`, `design`, `admin`, `customer_products`) seguem contra o banco.
+- **Listagens públicas isoladas (AH-3):** `dicas.cy.js`, `music.cy.js` e `video.cy.js` usam `cypress/support/public-home.js` (baseline da home) + `cy.intercept` das APIs de mídia. Produtos já era coberto por `customer_products_real.cy.js`; Dicas ganhou apresentação própria (o fluxo real de publicação continua em `admin_public_sync.cy.js`).
 - **Sem dependências de plugins:** O arquivo de configuração não registra plugins ou tarefas customizadas no `setupNodeEvents`.
 - **Sem code coverage de E2E (decisão AH-10, [ADR-0057](adr/0057-no-e2e-code-coverage-in-cypress.md)):** a cobertura continua medida só no Jest (pisos por diretório em `jest.config.js`). Instrumentar o build de produção que o E2E isolado usa exigiria `babel-plugin-istanbul`/`@cypress/code-coverage`, desligaria o SWC e mudaria o artefato testado — custo alto para duplicar o que o Jest já cobre.
-- **Pendências da suíte:** restam os itens **3** (sem spec próprio para as listagens públicas de Dicas, Músicas, Vídeos e Produtos) e **4** (duplicidade de setup entre `post.cy.js` e `image_zoom.cy.js`) de [`docs/PENDENCIAS_scripts_testes.md`](PENDENCIAS_scripts_testes.md) item AH.
+- **Pendências da suíte:** o item **AH** de [`docs/PENDENCIAS_scripts_testes.md`](PENDENCIAS_scripts_testes.md) está fechado — 3 (listagens públicas) e 4 (duplicidade `post` × `image_zoom`) resolvidos em 08/12/2026.
 - **Execução local:** instale o navegador uma vez com `npm run cypress:install-browser` (ver "Navegador padrão — Chrome for Testing"). Depois, `npm run test:e2e` (ou `npm run cypress:run`) contra o banco de desenvolvimento, com pré-aquecimento pelo hook `precypress:run`, ou `npm run cypress:open` para o modo interativo. Alternativa **isolada**: `npm run test:e2e:isolated`, que sobe seu próprio Postgres descartável e não depende do estado do banco de dev (ver seção "Execução Isolada"). A fase 5 do pré-aquecimento verifica os slugs de teste e os posts publicados do seed: **404 SSR de post do seed reprova** o script (exit 1, com instrução para rodar `npm run seed:all`, idempotente), **404 de slug de teste apenas avisa** (a fixture não faz parte do seed de desenvolvimento — `mulher-virtuosa`, por exemplo, é semeado pelo E2E isolado) e só `post-inexistente` é 404 esperado.
 - **Execução no CI:** o E2E **entrou no pipeline** em 08/10/2026 pelo workflow dedicado `.github/workflows/e2e.yml` (job único, `timeout-minutes: 25`, `permissions: contents: read`, nenhum secret), que instala o Chrome for Testing, roda `node scripts/e2e-isolated.js` em `push` para `main` e via `workflow_dispatch` — **sem `pull_request`**, decisão deliberada de coletar flakiness real antes de cobrar o E2E em toda abertura de PR. É o **4º check** pretendido para a branch protection (junto de `lint`, `coverage` e `coverage-report`). O gate de cobertura (`.github/workflows/test-coverage.yml`) continua **sem** E2E: roda apenas `npm run lint`, a suíte Jest (`npx jest --ci --coverage`), `actionlint` e `knip` — e dispara em `pull_request`, em `push` para `main` e via `workflow_dispatch` (o histórico de **0 runs** era o estado até 07/10/2026, enquanto o gatilho era somente `pull_request` e o projeto fazia push direto na `main`).

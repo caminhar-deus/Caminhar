@@ -239,6 +239,9 @@ components/Layout/index.js → components/Layout/Container.js
 components/Layout/index.js → components/Layout/Grid.js
 components/Layout/index.js → components/Layout/Sidebar.js
 components/Layout/index.js → components/Layout/Stack.js
+cypress/e2e/dicas.cy.js → cypress/support/public-home.js
+cypress/e2e/music.cy.js → cypress/support/public-home.js
+cypress/e2e/video.cy.js → cypress/support/public-home.js
 cypress/support/e2e.js → cypress/support/commands.js
 hooks/AuthProvider.js → hooks/AuthContext.js
 hooks/useAdminInactivityTimeout.js → utils/adminSession.js

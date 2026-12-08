@@ -1156,18 +1156,28 @@
 │   │   ├── checkout.cy.js
 │   │   ├── customer_products_real.cy.js
 │   │   ├── design_responsive_a11y.cy.js
+│   │   ├── dicas.cy.js
 │   │   ├── home.cy.js
 │   │   ├── image_zoom.cy.js
+│   │   ├── music.cy.js
 │   │   ├── navigation.cy.js
-│   │   └── post.cy.js
+│   │   ├── post.cy.js
+│   │   └── video.cy.js
 │   ├── fixtures
+│   │   ├── dicas.json
+│   │   ├── musicas.json
 │   │   ├── placeholder.svg
-│   │   └── posts.json
+│   │   ├── posts.json
+│   │   └── videos.json
 │   ├── screenshots
 │   ├── support
 │   │   ├── commands.js
-│   │   └── e2e.js
+│   │   ├── e2e.js
+│   │   └── public-home.js
 │   └── videos
+│       ├── dicas.cy.js.mp4
+│       ├── music.cy.js.mp4
+│       └── video.cy.js.mp4
 ├── cypress.config.js
 ├── data
 │   └── backups
@@ -2150,4 +2160,4 @@
     ├── reorder.js
     └── resolve-next.js
 
-304 directories, 1847 files
+304 directories, 1857 files

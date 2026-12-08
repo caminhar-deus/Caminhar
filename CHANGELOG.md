@@ -9,6 +9,15 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Não publicado]
 
+### Adicionado
+
+- **Specs das listagens públicas de Dicas, Músicas e Vídeos no Cypress (08/12/2026, item AH-3 de [`docs/PENDENCIAS_scripts_testes.md`](docs/PENDENCIAS_scripts_testes.md)):**
+  - [`cypress/e2e/music.cy.js`](cypress/e2e/music.cy.js) (4 cenários): cards do fixture, contagem, botão Spotify só para URL válida/"Prévia indisponível" nas demais, busca com asserção em `request.query.search`, estado vazio e erro da API.
+  - [`cypress/e2e/video.cy.js`](cypress/e2e/video.cy.js) (4 cenários): cards e link canônico de watch para `watch`, `youtu.be` e `embed`, busca, estado vazio e erro com `Tentar novamente` refazendo a chamada.
+  - [`cypress/e2e/dicas.cy.js`](cypress/e2e/dicas.cy.js) (3 cenários): carrossel/paginação com 4 dicas, seção oculta quando a API devolve lista vazia e quando falha (sem derrubar o blog). O fluxo real de publicação continua em `admin_public_sync.cy.js`.
+  - Novo [`cypress/support/public-home.js`](cypress/support/public-home.js) centraliza o baseline da home (`/api/posts`, `/api/settings`, `/api/dicas`, `/api/customer/auth`, `/api/placeholder-image`) e intercepta `open.spotify.com`/`youtube.com`/`img.youtube.com` com 204 — o `LazyIframe` agenda o iframe ao entrar no viewport e usaria thumbnail externa. Fixtures novas: [`musicas.json`](cypress/fixtures/musicas.json), [`videos.json`](cypress/fixtures/videos.json) e [`dicas.json`](cypress/fixtures/dicas.json); nenhum seed novo, porque o E2E isolado não semeia essas tabelas.
+  - **Validação:** `npx cypress run --spec music,video,dicas,post` contra `npm run dev` — **11/14** (os 11 cenários novos passaram; o `post.cy.js` retornou 404 porque o banco de dev não tem `mulher-virtuosa`, ver AH-6). `npm run test:e2e:isolated` (build de produção + Postgres descartável, caminho do CI) — **12 specs / 50 cenários, todos passando**, exit `0`, incluindo `post.cy.js` (confirma que o refactor do AH-4 não quebrou o spec). `npx jest tests/unit/scripts/cypress-config.test.js` 3/3; `lint`, `lint:chars` (855 arquivos) e `knip` verdes.
+
 ### Removido
 
 - **`cy.login()` sem consumidor e com credenciais padrão (07/12/2026, itens AH-5/AH-12 de [`docs/PENDENCIAS_scripts_testes.md`](docs/PENDENCIAS_scripts_testes.md)):** o comando não era chamado por nenhum spec e era o único lugar com `admin@caminhar.com` / `senha123` hardcoded. Os fluxos que precisam de sessão usam login real ([`cypress/e2e/admin_public_sync.cy.js`](cypress/e2e/admin_public_sync.cy.js)) ou `cy.intercept` de `/api/customer/auth` ([`cypress/e2e/checkout.cy.js`](cypress/e2e/checkout.cy.js)). [`cypress/support/commands.js`](cypress/support/commands.js) passou de 7 para 6 comandos.
@@ -18,6 +27,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Alterado
 
+- **`post.cy.js` sem as asserções de lightbox do `image_zoom` (08/12/2026, item AH-4):** o spec passou a usar um `beforeEach` único para o `cy.visit` e perdeu as duas asserções de `data-testid="image-zoom-container"` — comportamento já coberto em [`cypress/e2e/image_zoom.cy.js`](cypress/e2e/image_zoom.cy.js). Os specs continuam separados por responsabilidade (conteúdo da página × interação do lightbox); o slug compartilhado é contrato do seed (AH-6).
 - **Home do E2E isolada por fixtures e fixture de posts em uso (07/12/2026, itens AH-5/AH-8/AH-9 de [`docs/PENDENCIAS_scripts_testes.md`](docs/PENDENCIAS_scripts_testes.md)):**
   - [`cypress/e2e/home.cy.js`](cypress/e2e/home.cy.js) deixou de validar só a estrutura contra o banco real: intercepta `GET /api/posts` (fixture `posts.json`), `/api/settings`, `/api/dicas`, `/api/customer/auth` e `/api/placeholder-image`, e passa a assertar **conteúdo** (título vindo das settings, cards e links do fixture), o **estado de carregamento** (resposta de `/api/posts` atrasada em `1500 ms` → "Carregando reflexões...") e o **erro de settings** (`500` → "Configurações temporariamente indisponíveis" + título padrão, sem derrubar a listagem). O terceiro post do fixture não tem `image_url` para exercitar o fallback do `PostCard`, servido pelo novo [`cypress/fixtures/placeholder.svg`](cypress/fixtures/placeholder.svg) — o endpoint real lê setting no banco.
   - [`cypress/fixtures/posts.json`](cypress/fixtures/posts.json) foi reescrito no formato v1 da API (`{ success, data, pagination }`, 3 posts sintéticos), o mesmo contrato de [`components/Features/Blog/BlogSection.js`](components/Features/Blog/BlogSection.js); nenhum teste carregava a fixture antes (`cy.fixture()` não era chamado em lugar nenhum).

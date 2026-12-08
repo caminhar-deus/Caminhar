@@ -188,13 +188,16 @@ Componentes React organizados em 6 categorias:
 
 **Arquivo:** [`docs/PROJECT_cypress.md`](/docs/PROJECT_cypress.md)
 
-**9 arquivos de teste**, **39 cenários**, distribuídos em páginas/sistemas públicos, checkout, conta do visitante, sincronização admin/público, produtos reais e validação responsiva/acessibilidade:
+**12 arquivos de teste**, **50 cenários**, distribuídos em páginas/sistemas públicos, listagens (Dicas, Músicas, Vídeos), checkout, conta do visitante, sincronização admin/público, produtos reais e validação responsiva/acessibilidade:
 
 | Arquivo | Cenários | Funcionalidade |
 |---------|:--------:|----------------|
-| `home.cy.js` | 4 | Página inicial (título, navegação, conteúdo) |
+| `home.cy.js` | 4 | Página inicial isolada por fixtures (título, cards, loading, erro de settings, visitante) |
 | `blog.cy.js` | 3 | Listagem do blog (título, links para posts) |
-| `post.cy.js` | 3 | Post individual (imagem, conteúdo, botões de compartilhamento) |
+| `post.cy.js` | 3 | Post individual (título, artigo, botões de compartilhamento; lightbox em `image_zoom`) |
+| `dicas.cy.js` | 3 | Dicas do Dia na home (carrossel, paginação, lista vazia, erro) |
+| `music.cy.js` | 4 | Aba Músicas (cards, Spotify, busca, vazio, erro) |
+| `video.cy.js` | 4 | Aba Vídeos (cards, link canônico, busca, vazio, erro + retry) |
 | `navigation.cy.js` | 3 | Navegação entre páginas e acesso admin não autenticado |
 | `image_zoom.cy.js` | 12 | Zoom de imagem (lightbox): fluxo principal, casos de borda, responsividade, acessibilidade |
 | `checkout.cy.js` | 6 | Checkout transparente Mercado Pago (PIX, cartão de crédito, recusa/boleto) e Minha Conta |
@@ -202,9 +205,9 @@ Componentes React organizados em 6 categorias:
 | `admin_public_sync.cy.js` | 2 | Sincronização admin → site público (dica publicada aparece na home), sem `cy.intercept` |
 | `customer_products_real.cy.js` | 2 | Produtos reais (link externo e venda interna) e consulta da conta do visitante, sem `cy.intercept` |
 
-**Suporte:** 7 comandos customizados (`cy.login`, `cy.viewportMobile/Tablet`, lightbox helpers), 1 fixture (`posts.json`)
+**Suporte:** 6 comandos customizados (`cy.viewportMobile/Tablet` e lightbox helpers), 5 fixtures (`posts.json`, `dicas.json`, `musicas.json`, `videos.json`, `placeholder.svg`) e `support/public-home.js` (baseline da home para os specs de listagens)
 
-**Execução:** antes do primeiro run, instale o navegador com `npm run cypress:install-browser` — o `cypress.config.js` fixa o **Chrome for Testing** (versão pinada em `scripts/cypress/chrome-for-testing.js`, cache em `.cache/`, fora do Git) em `defaultBrowser` e falha com mensagem clara se ele não estiver instalado. Depois, localmente via `npm run test:e2e` (contra o banco de desenvolvimento, com pré-aquecimento pelo hook `precypress:run`) ou `npm run cypress:open` para o modo interativo. A opção **isolada**, `npm run test:e2e:isolated` (`scripts/e2e-isolated.js`), sobe um Postgres descartável via Testcontainers, migra, semeia 4 posts, reaproveita `.next/BUILD_ID` ou compila, serve com `next start` e roda o Cypress propagando o exit code (**39 cenários em 9 specs**, sem tocar o banco de desenvolvimento). No CI, o workflow `.github/workflows/e2e.yml` roda esse comando em `push` para `main` e via `workflow_dispatch` (**sem `pull_request`**, por decisão deliberada de coletar flakiness real antes de cobrir todo PR), subindo `cypress/videos` e `cypress/screenshots` como artefato mesmo em falha (`if: always()`). Detalhes em [`docs/PROJECT_cypress.md`](/docs/PROJECT_cypress.md) (seção "Execução Isolada").
+**Execução:** antes do primeiro run, instale o navegador com `npm run cypress:install-browser` — o `cypress.config.js` fixa o **Chrome for Testing** (versão pinada em `scripts/cypress/chrome-for-testing.js`, cache em `.cache/`, fora do Git) em `defaultBrowser` e falha com mensagem clara se ele não estiver instalado. Depois, localmente via `npm run test:e2e` (contra o banco de desenvolvimento, com pré-aquecimento pelo hook `precypress:run`) ou `npm run cypress:open` para o modo interativo. A opção **isolada**, `npm run test:e2e:isolated` (`scripts/e2e-isolated.js`), sobe um Postgres descartável via Testcontainers, migra, semeia 4 posts, reaproveita `.next/BUILD_ID` ou compila, serve com `next start` e roda o Cypress propagando o exit code (**50 cenários em 12 specs**, sem tocar o banco de desenvolvimento). No CI, o workflow `.github/workflows/e2e.yml` roda esse comando em `push` para `main` e via `workflow_dispatch` (**sem `pull_request`**, por decisão deliberada de coletar flakiness real antes de cobrir todo PR), subindo `cypress/videos` e `cypress/screenshots` como artefato mesmo em falha (`if: always()`). Detalhes em [`docs/PROJECT_cypress.md`](/docs/PROJECT_cypress.md) (seção "Execução Isolada").
 
 ---
 

@@ -1,0 +1,32 @@
+{
+  "success": true,
+  "data": [
+    {
+      "id": 9201,
+      "titulo": "Como rezar o terço",
+      "descricao": "Passo a passo para a oração do terço.",
+      "url_youtube": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      "thumbnail": "/placeholder.svg"
+    },
+    {
+      "id": 9202,
+      "titulo": "Oração da manhã",
+      "descricao": "Uma oração curta para começar o dia.",
+      "url_youtube": "https://youtu.be/aqz-KE-bpKQ",
+      "thumbnail": "/placeholder.svg"
+    },
+    {
+      "id": 9203,
+      "titulo": "Reflexão sobre o Salmo 23",
+      "descricao": "",
+      "url_youtube": "https://www.youtube.com/embed/9bZkp7q19f0",
+      "thumbnail": "/placeholder.svg"
+    }
+  ],
+  "pagination": {
+    "page": 1,
+    "limit": 12,
+    "total": 3,
+    "totalPages": 1
+  }
+}

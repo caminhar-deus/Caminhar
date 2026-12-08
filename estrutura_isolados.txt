@@ -1,3 +1,6 @@
+cypress/e2e/dicas.cy.js → cypress/support/public-home.js
+cypress/e2e/music.cy.js → cypress/support/public-home.js
+cypress/e2e/video.cy.js → cypress/support/public-home.js
 cypress/support/e2e.js → cypress/support/commands.js
 load-tests/functional/backup-verification-test.js → load-tests/helpers/auth.js
 load-tests/functional/backup-verification-test.js → load-tests/helpers/config.js

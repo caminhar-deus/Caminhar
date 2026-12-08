@@ -1,0 +1,31 @@
+{
+  "success": true,
+  "data": [
+    {
+      "id": 9301,
+      "content": "Reze com confiança: Deus escuta antes de respondermos.",
+      "name": "Dica do fixture (um)"
+    },
+    {
+      "id": 9302,
+      "content": "A perseverança na oração diária transforma o coração.",
+      "name": "Dica do fixture (dois)"
+    },
+    {
+      "id": 9303,
+      "content": "Ofereça o primeiro minuto do dia ao Senhor.",
+      "name": "Dica do fixture (três)"
+    },
+    {
+      "id": 9304,
+      "content": "A gratidão abre os olhos para as graças já recebidas.",
+      "name": "Dica do fixture (quatro)"
+    }
+  ],
+  "pagination": {
+    "page": 1,
+    "limit": 6,
+    "total": 7,
+    "totalPages": 2
+  }
+}
