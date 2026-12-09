@@ -65,6 +65,7 @@ Detalhes de operação do slim (matriz de pesquisa websearch/webfetch/gh_grep/co
 - Nunca gravar segredos, tokens, chaves, `.env` ou dados pessoais; não cole segredos em prompts (prompts são capturados).
 - Em chamadas MCP de escopo de projeto, enviar o `workspace` e o `project` exatos de `.ai-memory.toml`, sem gravar tarefas/handoffs de outros repositórios sob `pessoal/caminhar`.
 - Se o MCP `ai-memory` estiver negado ou indisponível na sessão, nunca contornar por shell nem ler arquivos internos da memória: trabalhar com o contexto injetado no `SessionStart` + código/Git/ADRs e registrar explicitamente a limitação (sinalizando também avisos em `_lint/report.md`).
+- No Antigravity não existe hook `SessionEnd` (apenas `Stop` a cada turno), pelo que o `ai-memory 3.7.4` mantém sessões `ended: false` e pode gerar auto-handoffs `"Continue from last request: ..."` ao fim de turnos já concluídos: valide sempre contra `git log`/`memory_recent` antes de segui-los e descarte os obsoletos com `memory_handoff_cancel`.
 
 ## 4. Design (ui-ux-pro-max)
 - Tela/página/componente novo ou alterado: gerar ou ler o design system **antes** de codar, alinhado ao padrão visual e estrutural do respectivo ambiente (`ARQUITETURA_SITE_PUBLICO.md` §1.1/§2 e `ARQUITETURA_SITE_PRIVADO.md` §1.1/§2).
