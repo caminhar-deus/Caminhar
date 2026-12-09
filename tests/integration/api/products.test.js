@@ -10,7 +10,7 @@ jest.mock('../../../lib/domain/products.js', () => ({
   updateProduct: jest.fn(),
   deleteProduct: jest.fn(),
   getProductCategories: jest.fn(),
-  normalizePrice: jest.fn((v) => (v === null || v === undefined || v === '' ? null : Number(v))),
+  normalizePrice: jest.fn((v) => jest.requireActual('../../../lib/api/utils.js').normalizePrice(v)),
 }));
 
 // O branch de reordenação do PUT usa updateRecords('products', ...)
@@ -362,18 +362,46 @@ describe('API Pública/Admin - Produtos (/api/products)', () => {
       expect(res._getStatusCode()).toBe(200);
       expect(updateProduct).toHaveBeenCalledWith(
         1,
-        expect.objectContaining({ name: 'Meia' }),
+        { name: 'Meia', price: 20 },
         { expectedModality: 'external' },
       );
       expect(invalidateCache).toHaveBeenCalledWith('products:*');
     });
 
+    it('deve preservar PUT parcial enviando apenas os campos enviados ao domínio (igualdade exata)', async () => {
+      updateProduct.mockResolvedValueOnce({ id: 1, published: true });
+      const { req, res } = createMocks({ method: 'PUT', body: { id: 1, published: true } });
+      await handler(req, res);
+
+      expect(res._getStatusCode()).toBe(200);
+      expect(updateProduct).toHaveBeenCalledWith(
+        1,
+        { published: true },
+        { expectedModality: 'external' },
+      );
+    });
+
+    it('deve retornar 400 quando PUT não enviar nenhum campo editável (NO_DATA_TO_UPDATE)', async () => {
+      updateProduct.mockRejectedValueOnce(new Error('NO_DATA_TO_UPDATE'));
+      const { req, res } = createMocks({ method: 'PUT', body: { id: 1 } });
+      await handler(req, res);
+
+      expect(res._getStatusCode()).toBe(400);
+      expect(res._getJSONData().message).toBe('Nenhum dado enviado para atualização');
+      expect(updateProduct).toHaveBeenCalledWith(1, {}, { expectedModality: 'external' });
+    });
+
     it('deve retornar 404 se o produto não for encontrado', async () => {
       updateProduct.mockResolvedValueOnce(null);
-      const { req, res } = createMocks({ method: 'PUT', body: { id: 999 } });
+      const { req, res } = createMocks({ method: 'PUT', body: { id: 999, name: 'Inexistente' } });
       await handler(req, res);
 
       expect(res._getStatusCode()).toBe(404);
+      expect(updateProduct).toHaveBeenCalledWith(
+        999,
+        { name: 'Inexistente' },
+        { expectedModality: 'external' },
+      );
     });
 
     it('deve ignorar categoria vazia no update (não gravar "" no banco)', async () => {

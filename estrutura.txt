@@ -1180,6 +1180,7 @@ tests/unit/scripts/schema-sources.test.js → lib/domain/shared-pagination.js
 tests/unit/scripts/seed-posts.test.js → tests/helpers/console.js
 tests/unit/scripts/seed-settings.test.js → tests/helpers/console.js
 tests/unit/settings.cache.test.js → tests/mocks/db-module.js
+tests/unit/tests-hygiene/agent-docs-contract.test.js → lib/domain/permissions.js
 tests/unit/tests-hygiene/rate-limit-keys.test.js → lib/api/rate-limit-keys.js
 tests/unit/utils/adminSession.test.js → utils/adminSession.js
 tests/unit/utils/csvExport.test.js → utils/csvExport.js

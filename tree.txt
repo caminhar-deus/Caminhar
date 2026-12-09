@@ -2134,6 +2134,7 @@
 │       │   └── warm-routes-policy.test.js
 │       ├── settings.cache.test.js
 │       ├── tests-hygiene
+│       │   ├── agent-docs-contract.test.js
 │       │   ├── api-handler-return.test.js
 │       │   ├── console-no-global-assignment.test.js
 │       │   ├── css-tokens.test.js
@@ -2166,4 +2167,4 @@
     ├── reorder.js
     └── resolve-next.js
 
-304 directories, 1863 files
+304 directories, 1864 files

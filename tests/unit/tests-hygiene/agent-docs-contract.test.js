@@ -1,0 +1,134 @@
+/** @jest-environment node */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, it, expect } from '@jest/globals';
+import { permissionsList } from '../../../lib/domain/permissions.js';
+
+const ROOT_DIR = process.cwd();
+const READ_FILE_FORMATTED_LIMIT = 46080;
+const MAX_ARCH_LINE_LENGTH = 850;
+const MAX_AGENTS_OWN_LINES = 105;
+
+function readRepoFile(relPath) {
+  return fs.readFileSync(path.join(ROOT_DIR, relPath), 'utf8');
+}
+
+function measureFormattedReadBytes(text) {
+  return text
+    .split(/\r?\n/)
+    .reduce((total, line, idx) => total + Buffer.byteLength(`${idx + 1}: ${line}\n`, 'utf8'), 0);
+}
+
+function findLongLines(text, maxLen) {
+  return text
+    .split(/\r?\n/)
+    .map((line, idx) => ({ line: idx + 1, length: line.length }))
+    .filter((entry) => entry.length > maxLen);
+}
+
+function findBrokenRelativeLinks(relPath, text) {
+  const dir = path.dirname(path.join(ROOT_DIR, relPath));
+  const broken = [];
+  const linkRegex = /\[[^\]]*\]\(([^)]+)\)/g;
+  let match;
+  while ((match = linkRegex.exec(text)) !== null) {
+    const rawTarget = match[1].split('#')[0].trim();
+    if (!rawTarget || /^(https?:|mailto:|conversation:|file:)/.test(rawTarget)) continue;
+    const resolved = path.resolve(dir, rawTarget);
+    if (!fs.existsSync(resolved)) {
+      broken.push({ rawTarget, resolved });
+    }
+  }
+  return broken;
+}
+
+describe('Higiene e contrato dos documentos de referência dos agentes', () => {
+  it('AGENTS.md mantém concisão, blocos gerenciados pareados e zero links quebrados', () => {
+    const relPath = 'AGENTS.md';
+    const text = readRepoFile(relPath);
+    const lines = text.split(/\r?\n/);
+
+    const aiMemoryStartIdx = text.indexOf('<!-- ai-memory:start -->');
+    expect(aiMemoryStartIdx).toBeGreaterThan(0);
+
+    const ownLines = text.slice(0, aiMemoryStartIdx).trimEnd().split(/\r?\n/);
+    expect(ownLines.length).toBeLessThanOrEqual(MAX_AGENTS_OWN_LINES);
+
+    const headerLine4 = lines[3] || '';
+    expect(headerLine4).toContain('ai-memory');
+    expect(headerLine4).toContain('nextjs-agent-rules');
+    expect(headerLine4).toContain('nextjs-agent-upgrade');
+    expect(headerLine4).not.toContain('clonedeps');
+
+    for (const [startMarker, endMarker] of [
+      ['<!-- ai-memory:start -->', '<!-- ai-memory:end -->'],
+      ['<!-- BEGIN:nextjs-agent-rules -->', '<!-- END:nextjs-agent-rules -->'],
+      ['<!-- BEGIN:nextjs-agent-upgrade -->', '<!-- END:nextjs-agent-upgrade -->'],
+    ]) {
+      const startPos = text.indexOf(startMarker);
+      const endPos = text.indexOf(endMarker);
+      expect(startPos).toBeGreaterThanOrEqual(0);
+      expect(endPos).toBeGreaterThan(startPos);
+    }
+
+    expect(findBrokenRelativeLinks(relPath, text)).toEqual([]);
+  });
+
+  it('ARQUITETURA_SITE_PRIVADO.md cabe em leitura única, mantém paridade de permissões/§8/§9 e zero links quebrados', () => {
+    const relPath = 'docs/ARQUITETURA_SITE_PRIVADO.md';
+    const text = readRepoFile(relPath);
+
+    expect(measureFormattedReadBytes(text)).toBeLessThanOrEqual(READ_FILE_FORMATTED_LIMIT);
+    expect(findLongLines(text, MAX_ARCH_LINE_LENGTH)).toEqual([]);
+
+    const sec6Start = text.indexOf('## 6.');
+    const sec7Start = text.indexOf('## 7.');
+    const sec8Start = text.indexOf('## 8.');
+    const sec9Start = text.indexOf('## 9. Regras de proteção do painel administrativo');
+
+    expect(sec6Start).toBeGreaterThan(0);
+    expect(sec7Start).toBeGreaterThan(sec6Start);
+    expect(sec8Start).toBeGreaterThan(sec7Start);
+    expect(sec9Start).toBeGreaterThan(sec8Start);
+
+    const sec6 = text.slice(sec6Start, sec7Start);
+    for (const permission of permissionsList) {
+      expect(sec6).toContain(permission);
+    }
+
+    const sec8 = text.slice(sec8Start, sec9Start);
+    for (let id = 1; id <= 25; id += 1) {
+      expect(sec8).toMatch(new RegExp(`^\\|\\s*${id}\\s*\\|`, 'm'));
+    }
+
+    expect(text).not.toContain('home_title');
+    expect(findBrokenRelativeLinks(relPath, text)).toEqual([]);
+  });
+
+  it('ARQUITETURA_SITE_PUBLICO.md cabe em leitura única, sincroniza cache: no-cache com os 6 consumidores e tem zero links quebrados', () => {
+    const relPath = 'docs/ARQUITETURA_SITE_PUBLICO.md';
+    const text = readRepoFile(relPath);
+
+    expect(measureFormattedReadBytes(text)).toBeLessThanOrEqual(READ_FILE_FORMATTED_LIMIT);
+    expect(findLongLines(text, MAX_ARCH_LINE_LENGTH)).toEqual([]);
+    expect(text).toContain('## 8. Regras de proteção do site público');
+    expect(text).toContain("cache: 'no-cache'");
+
+    const publicConsumers = [
+      { label: 'BlogSection', file: 'components/Features/Blog/BlogSection.js' },
+      { label: 'MusicGallery', file: 'components/Features/Music/MusicGallery.js' },
+      { label: 'VideoGallery', file: 'components/Features/Video/VideoGallery.js' },
+      { label: 'ProductList', file: 'components/Features/Products/ProductList.js' },
+      { label: 'Testimonials', file: 'components/Features/Testimonials/index.js' },
+      { label: 'pages/index.js', file: 'pages/index.js' },
+    ];
+
+    for (const consumer of publicConsumers) {
+      expect(text).toContain(consumer.label);
+      expect(readRepoFile(consumer.file)).toContain("cache: 'no-cache'");
+    }
+
+    expect(findBrokenRelativeLinks(relPath, text)).toEqual([]);
+  });
+});

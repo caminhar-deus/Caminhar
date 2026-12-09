@@ -1486,6 +1486,7 @@ tests/unit/scripts/validate-schema.test.js → scripts/validate-schema.js
 tests/unit/scripts/verify-mp-webhook.test.js → scripts/maintenance/verify-mp-webhook.js
 tests/unit/scripts/warm-routes-policy.test.js → scripts/warm-routes-policy.js
 tests/unit/settings.cache.test.js → tests/mocks/db-module.js
+tests/unit/tests-hygiene/agent-docs-contract.test.js → lib/domain/permissions.js
 tests/unit/tests-hygiene/rate-limit-keys.test.js → lib/api/rate-limit-keys.js
 tests/unit/utils/adminSession.test.js → utils/adminSession.js
 tests/unit/utils/csvExport.test.js → utils/csvExport.js
