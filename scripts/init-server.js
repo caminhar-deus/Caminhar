@@ -47,7 +47,7 @@ export async function cleanupServer() {
   }
 }
 
-// Executa a inicialização se o arquivo for chamado diretamente (ex: npm run init-db)
+// Executa a inicialização se o arquivo for chamado diretamente (ex: npm run db:init)
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   (async () => {
     try {

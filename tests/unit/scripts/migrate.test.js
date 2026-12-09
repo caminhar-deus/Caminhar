@@ -142,3 +142,48 @@ describe('migrate.js — Gerenciador de migrações', () => {
     });
   });
 });
+
+describe('migration 026-orders-status-timestamps', () => {
+  let logSpy;
+
+  beforeEach(() => {
+    logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    logSpy.mockRestore();
+    jest.clearAllMocks();
+  });
+
+  it('up adiciona paid_at e cancelled_at com backfill e sem BEGIN/COMMIT internos', async () => {
+    const migration = await import('../../../scripts/migrations/026-orders-status-timestamps.js');
+    const mockClient = { query: jest.fn().mockResolvedValue({ rows: [] }) };
+
+    await migration.up(mockClient);
+
+    expect(mockClient.query).toHaveBeenCalledTimes(1);
+    const [sql] = mockClient.query.mock.calls[0];
+    expect(sql).toContain('ALTER TABLE orders');
+    expect(sql).toContain('ADD COLUMN IF NOT EXISTS paid_at TIMESTAMP WITH TIME ZONE');
+    expect(sql).toContain('ADD COLUMN IF NOT EXISTS cancelled_at TIMESTAMP WITH TIME ZONE');
+    expect(sql).toContain('COALESCE(paid_at, updated_at, created_at)');
+    expect(sql).toContain("order_status IN ('paid', 'preparing', 'shipped', 'delivered')");
+    expect(sql).toContain('COALESCE(cancelled_at, updated_at, created_at)');
+    expect(sql).toContain("order_status = 'cancelled'");
+    expect(sql).toContain('ANALYZE orders');
+    expect(sql).not.toMatch(/\b(BEGIN|COMMIT)\b/i);
+  });
+
+  it('down remove cancelled_at e paid_at de orders de forma idempotente', async () => {
+    const migration = await import('../../../scripts/migrations/026-orders-status-timestamps.js');
+    const mockClient = { query: jest.fn().mockResolvedValue({ rows: [] }) };
+
+    await migration.down(mockClient);
+
+    expect(mockClient.query).toHaveBeenCalledTimes(1);
+    const [sql] = mockClient.query.mock.calls[0];
+    expect(sql).toContain('ALTER TABLE orders');
+    expect(sql).toContain('DROP COLUMN IF EXISTS cancelled_at');
+    expect(sql).toContain('DROP COLUMN IF EXISTS paid_at');
+  });
+});

@@ -1456,6 +1456,7 @@ tests/unit/scripts/e2e-isolated.test.js → scripts/e2e-isolated.js
 tests/unit/scripts/expire-abandoned-orders.test.js → scripts/maintenance/expire-abandoned-orders.js
 tests/unit/scripts/init-table.test.js → scripts/utils/init-table-utils.js
 tests/unit/scripts/migrate.test.js → scripts/migrate.js
+tests/unit/scripts/migrate.test.js → scripts/migrations/026-orders-status-timestamps.js
 tests/unit/scripts/reset-db.test.js → scripts/migrate.js
 tests/unit/scripts/reset-db.test.js → scripts/reset-db.js
 tests/unit/scripts/reset-password.test.js → lib/auth/auth.js

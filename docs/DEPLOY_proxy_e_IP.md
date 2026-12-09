@@ -335,6 +335,13 @@ depois do inventário do caminho.
 4. Sem aviso de `X-Forwarded-For divergente` nem de `Rate limit ... não aplicado`
    nos logs após o deploy.
 
+### Banco de dados e migrações (obrigatório antes de subir a nova versão da app)
+
+5. Em banco pré-existente: execute `npm run backup:create` antes de aplicar alterações de schema ou backfill.
+6. Confira pendências e aplique as migrações **antes** do `npm start`: `npm run migrate:status` → `npm run migrate` (em banco vazio, [`000-create-base-schema.js`](../scripts/migrations/000-create-base-schema.js) cria o baseline automaticamente; em bancos existentes, garante migrações obrigatórias como [`026-orders-status-timestamps.js`](../scripts/migrations/026-orders-status-timestamps.js) — [ADR-0059](adr/0059-orders-status-timestamps-paid-at-and-cancelled-at.md), evitando erro SQL `42703` por coluna ausente).
+7. Valide a integridade das `19` tabelas de aplicação: `npm run validate-schema` (exige saída `0`, confirmando colunas como `orders.paid_at` e `orders.cancelled_at`).
+8. Apenas no primeiro bootstrap de banco sem usuário administrador cadastrado: execute `npm run db:init`.
+
 ## 9. Comportamento do XFF por plataforma
 
 Como cada plataforma reescreve o header é o dado que define o `TRUST_PROXY`. Só a

@@ -49,10 +49,12 @@ describe('validate-schema.js — Validação do schema do banco', () => {
     errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     delete process.env.DATABASE_URL;
     logSpy.mockRestore();
     errorSpy.mockRestore();
+    const pg = await import('pg');
+    pg.mockQuery.mockReset();
   });
 
   it('deve exportar validateSchema como função', async () => {
@@ -110,5 +112,62 @@ describe('validate-schema.js — Validação do schema do banco', () => {
         errorSpy.mock.calls.some(([msg]) => String(msg).includes('Erro fatal ao validar schema'))
       ).toBe(true);
     });
+  });
+
+  it('deve retornar false e apontar paid_at/cancelled_at faltando em orders quando a migration 026 não foi aplicada', async () => {
+    const pg = await import('pg');
+    pg.mockQuery.mockImplementation((text, values) => {
+      if (text.includes('SELECT EXISTS')) {
+        return Promise.resolve({ rows: [{ exists: true }] });
+      }
+      if (text.includes('SELECT column_name') || text.includes('information_schema.columns')) {
+        const tableName = values && values[0];
+        const cols = (EXPECTED_SCHEMA[tableName] || []).filter(
+          (col) => !(tableName === 'orders' && (col === 'paid_at' || col === 'cancelled_at'))
+        );
+        return Promise.resolve({
+          rows: cols.map((column_name) => ({ column_name })),
+        });
+      }
+      return Promise.resolve({ rows: [{ '?column?': 1 }] });
+    });
+
+    const { validateSchema } = await import('../../../scripts/validate-schema.js');
+    const result = await validateSchema();
+
+    expect(result).toBe(false);
+    const errorMessages = errorSpy.mock.calls.map(([msg]) => String(msg));
+    expect(
+      errorMessages.some((msg) => msg.includes("Colunas faltando na tabela 'orders': paid_at, cancelled_at"))
+    ).toBe(true);
+    expect(
+      errorMessages.some((msg) => msg.includes('npm run migrate, npm run db:init'))
+    ).toBe(true);
+    expect(errorMessages.some((msg) => msg.includes('npm run init-db'))).toBe(false);
+  });
+
+  it('deve retornar false quando uma tabela esperada não existe no banco', async () => {
+    const pg = await import('pg');
+    pg.mockQuery.mockImplementation((text, values) => {
+      if (text.includes('SELECT EXISTS')) {
+        const tableName = values && values[0];
+        return Promise.resolve({ rows: [{ exists: tableName !== 'orders' }] });
+      }
+      if (text.includes('SELECT column_name') || text.includes('information_schema.columns')) {
+        const tableName = values && values[0];
+        return Promise.resolve({
+          rows: (EXPECTED_SCHEMA[tableName] || []).map((column_name) => ({ column_name })),
+        });
+      }
+      return Promise.resolve({ rows: [{ '?column?': 1 }] });
+    });
+
+    const { validateSchema } = await import('../../../scripts/validate-schema.js');
+    const result = await validateSchema();
+
+    expect(result).toBe(false);
+    expect(
+      errorSpy.mock.calls.some(([msg]) => String(msg).includes("Tabela faltando: 'orders'"))
+    ).toBe(true);
   });
 });

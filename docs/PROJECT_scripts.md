@@ -87,7 +87,7 @@ Diretório novo, criado em 08/10/2026 junto com a captura de saída do orquestra
 
 | Arquivo | Funcionalidade |
 |---------|----------------|
-| `migrate.js` (raiz) | **Executor central de migrações (257 linhas).** Cria tabela `_migrations`, lista pendentes vs aplicadas, executa dentro de transação, suporta `--status`, `--revert`, `--help`. Filtra apenas arquivos `.js` com padrão `NNN-*.js`. Exporta funções reutilizáveis: `ensureMigrationTable`, `getAppliedMigrations`, `listMigrationFiles`, `applyMigration`, `revertLastMigration`, `listStatus`, `run`. |
+| `migrate.js` (raiz) | **Executor central de migrações (315 linhas).** Cria tabela `_migrations`, serializa concorrência via advisory lock (`withMigrationLock`), lista pendentes vs aplicadas, executa dentro de transação, suporta `--status`, `--revert`, `--help`. Filtra apenas arquivos `.js` com padrão `NNN-*.js`. Exporta funções reutilizáveis: `ensureMigrationTable`, `getAppliedMigrations`, `listMigrationFiles`, `applyMigration`, `withMigrationLock`, `revertLastMigration`, `listStatus`, `run`. |
 | `migrations/seed-migrations-table.js` | Registra retroativamente na tabela `_migrations` as migrações já aplicadas antes do sistema de controle (lista alinhada a 000-016, sem 017 **nem 018** — confirmado por grep: o último item da lista é `016-create-refresh-tokens-table`). Idempotente. |
 | `migrations/verify-applied.js` | Verifica no `information_schema` se cada migração (**001-018**, sem 010, que nunca existiu — 17 entradas) foi aplicada (coluna existe, tabela existe, tipo correto). Gera resumo final com contagem de aplicadas/pendentes. |
 
@@ -291,7 +291,7 @@ máquina e momento.
 |---------|----------------|
 | `db-shell.js` | Abre terminal interativo `psql` usando `DATABASE_URL`. |
 | `monitor-disk-space.js` | **Monitor de disco (281 linhas).** Verifica um ou mais mount points via `df` (spawn) com fallback `fs.promises.statfs`. Alerta se uso ≥ threshold (85%). Flags: `--json`, `--dry-run`, `--help`. Integrado ao `backup.js` (checkDiskBeforeBackup). |
-| `validate-schema.js` | Valida se o schema do banco corresponde ao esperado (tabelas posts, videos, musicas, users, settings, images). Verifica existência de tabelas e colunas via `information_schema`. Retorna `boolean`; exportado para o entry point CLI. Usa `db/connection.js`. |
+| `validate-schema.js` | Valida se o schema do banco corresponde a `EXPECTED_SCHEMA` (**`19` tabelas de aplicação**, incluindo `orders` com `paid_at`/`cancelled_at`, `customers`, `customer_refresh_tokens`, `payment_webhook_events`, `products`, `posts`, `videos`, `musicas`, `dicas`, `users`, `roles`, `settings`, `images` e `activity_logs`). Verifica existência de tabelas e colunas via `information_schema`; sugere `npm run migrate, npm run db:init` em caso de divergência. Retorna `boolean`; exportado para o entry point CLI. Usa `db/connection.js`. |
 | `cli/validate-schema.js` | Entry point CLI puro (5 linhas): importa `validateSchema()` e faz `process.exit(success ? 0 : 1)`. |
 
 ---
@@ -301,7 +301,7 @@ máquina e momento.
 | Categoria | Quantidade | Arquivos |
 |-----------|:----------:|----------|
 | Backup | 5 | `backup.js`, `create-backup.js`, `restore-backup.js`, `init-backup.js`, `view-backup-logs.js` |
-| Migrações | 27 | `migrate.js` + `migrations/` (24 arquivos 000-024) + `seed-migrations-table.js` + `verify-applied.js` |
+| Migrações | 29 | `migrate.js` + `migrations/` (26 arquivos 000-026, exceto 010) + `seed-migrations-table.js` + `verify-applied.js` |
 | Schemas | 4 | `schemas/*.json` |
 | Seeds | 6 | `seed-all.js`, `seed-posts.js`, `seed-musicas.js`, `seed-videos.js`, `seed-products.js`, `seed-settings.js` |
 | Inicialização | 3 | `init-server.js`, `init-table.js`, `setup-test-db.js` |
@@ -318,7 +318,7 @@ máquina e momento.
 | CLI | 1 | `cli/validate-schema.js` |
 | Monitoramento | 1 | `monitor-disk-space.js` |
 | Biblioteca | 1 | `lib/k6-output-parser.js` |
-| **Total** | **106** | — |
+| **Total** | **108** | — |
 
 > **Acréscimo de 03/12/2026 (`5.13`, `5.14`, `5.17`):** `Diagnósticos` passou de **15** para **17** arquivos reais em `scripts/diagnostics/` com a criação de `check-db-suites-ran.js` (guard anti-skip em `test-db-coverage.yml`) e `summarize-npm-audit.js` (resumo `$GITHUB_STEP_SUMMARY` em `test-coverage.yml`), além da expansão de `scripts/e2e-isolated.js` (`758` linhas, seeders `seedAdminUser`/`seedProducts` e guarda `isDirectRun`). Anteriormente na mesma data, `Diagnósticos` havia passado de **14** para **15** arquivos com `check-jest-console-noise.js`. Atualização anterior em `28/11/2026`: além de `Migrações` (**27** entradas: migrations `000-024`, sendo `010` historicamente vago), `Diagnósticos` (**14** naquela data) e `Manutenção` (**9** entradas reais em `scripts/maintenance/`) foram sincronizadas com os arquivos adicionados em novembro (`check-github-actions.js`, `github-actions-helper.js`, `run-with-log.js`, `check-model-catalog.js`, `model-catalog.js`, `lint-chars.js`, `verify-mp-webhook.js`, `start-webhook-tunnel.sh`, `expire-abandoned-orders.js` e `check-mp-production-readiness.js`). As demais linhas da tabela preservam o recorte histórico conferido em `19/10/2026`.
 >

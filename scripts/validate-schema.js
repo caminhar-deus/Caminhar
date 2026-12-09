@@ -116,7 +116,7 @@ async function validateSchema() {
     console.log('-----------------------------------------');
     if (hasErrors) {
       console.error('⚠️  O banco de dados apresenta inconsistências com o código.');
-      console.error('   Sugestão: Execute as migrações ou scripts de inicialização (npm run init-db, npm run migrate).');
+      console.error('   Sugestão: Execute as migrações ou scripts de inicialização (npm run migrate, npm run db:init).');
     } else {
       console.log('✨ O banco de dados está sincronizado com o schema esperado.');
     }
