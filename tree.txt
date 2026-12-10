@@ -1153,6 +1153,53 @@
 │       ├── index.html
 │       ├── reorder.js.html
 │       └── resolve-next.js.html
+├── coverage-db
+│   ├── clover.xml
+│   ├── coverage-final.json
+│   ├── lcov-report
+│   │   ├── base.css
+│   │   ├── block-navigation.js
+│   │   ├── favicon.png
+│   │   ├── index.html
+│   │   ├── lib
+│   │   │   ├── auth
+│   │   │   │   ├── auth.js.html
+│   │   │   │   ├── customer-auth.js.html
+│   │   │   │   ├── google-id-token.js.html
+│   │   │   │   ├── index.html
+│   │   │   │   └── password-policy.js.html
+│   │   │   ├── domain
+│   │   │   │   ├── audit.js.html
+│   │   │   │   ├── categories.js.html
+│   │   │   │   ├── customers.js.html
+│   │   │   │   ├── dicas.js.html
+│   │   │   │   ├── images.js.html
+│   │   │   │   ├── index.html
+│   │   │   │   ├── musicas.js.html
+│   │   │   │   ├── orders.js.html
+│   │   │   │   ├── permissions.js.html
+│   │   │   │   ├── posts.js.html
+│   │   │   │   ├── products.js.html
+│   │   │   │   ├── query-schemas.js.html
+│   │   │   │   ├── settings.js.html
+│   │   │   │   ├── shared-pagination.js.html
+│   │   │   │   └── videos.js.html
+│   │   │   └── infra
+│   │   │       ├── db.js.html
+│   │   │       ├── index.html
+│   │   │       ├── logger.js.html
+│   │   │       ├── redis.js.html
+│   │   │       └── storage.js.html
+│   │   ├── pages
+│   │   │   └── api
+│   │   │       └── admin
+│   │   │           ├── index.html
+│   │   │           └── stats.js.html
+│   │   ├── prettify.css
+│   │   ├── prettify.js
+│   │   ├── sort-arrow-sprite.png
+│   │   └── sorter.js
+│   └── lcov.info
 ├── cypress
 │   ├── e2e
 │   │   ├── admin_public_sync.cy.js
@@ -1280,6 +1327,7 @@
 │   │   ├── 0057-no-e2e-code-coverage-in-cypress.md
 │   │   ├── 0058-public-listings-tested-by-fixtures-not-seed.md
 │   │   ├── 0059-orders-status-timestamps-paid-at-and-cancelled-at.md
+│   │   ├── 0060-gates-de-cobertura-por-arquivo-e-suite-de-banco.md
 │   │   ├── README.md
 │   │   └── template.md
 │   ├── ai-memory-error.md
@@ -1562,6 +1610,7 @@
 │   │   │   │   ├── big-pickle-3.ndjson
 │   │   │   │   ├── big-pickle-3.t2.meta.json
 │   │   │   │   ├── big-pickle-3.t2.ndjson
+│   │   │   │   ├── conferencia-2026-12-09-orch.md
 │   │   │   │   ├── conferencia.md
 │   │   │   │   ├── glm-5.3-flash-free-1.meta.json
 │   │   │   │   ├── glm-5.3-flash-free-1.ndjson
@@ -1579,6 +1628,10 @@
 │   │   │   │   ├── minimax-m3.1-flash-free-3.ndjson
 │   │   │   │   ├── minimax-m3.1-flash-free-3.t2.meta.json
 │   │   │   │   ├── minimax-m3.1-flash-free-3.t2.ndjson
+│   │   │   │   ├── muse-ember-1.1-free-1.meta.json
+│   │   │   │   ├── muse-ember-1.1-free-1.ndjson
+│   │   │   │   ├── muse-ember-1.1-free-1.t2.meta.json
+│   │   │   │   ├── muse-ember-1.1-free-1.t2.ndjson
 │   │   │   │   ├── space-bunny-free-1.meta.json
 │   │   │   │   ├── space-bunny-free-1.ndjson
 │   │   │   │   ├── space-bunny-free-1.t2.meta.json
@@ -1590,7 +1643,11 @@
 │   │   │   │   ├── space-bunny-free-3.meta.json
 │   │   │   │   ├── space-bunny-free-3.ndjson
 │   │   │   │   ├── space-bunny-free-3.t2.meta.json
-│   │   │   │   └── space-bunny-free-3.t2.ndjson
+│   │   │   │   ├── space-bunny-free-3.t2.ndjson
+│   │   │   │   ├── subq-savant-1.4-free-1.meta.json
+│   │   │   │   ├── subq-savant-1.4-free-1.ndjson
+│   │   │   │   ├── subq-savant-1.4-free-1.t2.meta.json
+│   │   │   │   └── subq-savant-1.4-free-1.t2.ndjson
 │   │   │   ├── rodar.js
 │   │   │   ├── rubrica.md
 │   │   │   └── tarefa.md
@@ -1604,6 +1661,11 @@
 │   │   │   ├── gabarito-oracle.md
 │   │   │   ├── regressao-s1.js
 │   │   │   ├── resultados
+│   │   │   │   ├── conferencia-2026-12-09-designer.md
+│   │   │   │   ├── conferencia-2026-12-09-explorer.md
+│   │   │   │   ├── conferencia-2026-12-09-fixer.md
+│   │   │   │   ├── conferencia-2026-12-09-oracle.md
+│   │   │   │   ├── conferencia-2026-12-10-oracle.md
 │   │   │   │   ├── conferencia.md
 │   │   │   │   ├── designer-beam-free-1.meta.json
 │   │   │   │   ├── designer-beam-free-1.ndjson
@@ -1615,14 +1677,22 @@
 │   │   │   │   ├── designer-longcat-2.5-preview-free-1.ndjson
 │   │   │   │   ├── designer-minimax-m3.1-flash-free-1.meta.json
 │   │   │   │   ├── designer-minimax-m3.1-flash-free-1.ndjson
+│   │   │   │   ├── designer-muse-ember-1.1-free-1.meta.json
+│   │   │   │   ├── designer-muse-ember-1.1-free-1.ndjson
 │   │   │   │   ├── designer-pulse-alpha-free-1.meta.json
 │   │   │   │   ├── designer-pulse-alpha-free-1.ndjson
+│   │   │   │   ├── designer-subq-savant-1.4-free-1.meta.json
+│   │   │   │   ├── designer-subq-savant-1.4-free-1.ndjson
 │   │   │   │   ├── explorer-deepseek-v4.1-flash-free-1.meta.json
 │   │   │   │   ├── explorer-deepseek-v4.1-flash-free-1.ndjson
 │   │   │   │   ├── explorer-flint-40b-free-1.meta.json
 │   │   │   │   ├── explorer-flint-40b-free-1.ndjson
 │   │   │   │   ├── explorer-glm-5.3-flash-free-1.meta.json
 │   │   │   │   ├── explorer-glm-5.3-flash-free-1.ndjson
+│   │   │   │   ├── explorer-muse-ember-1.1-free-1.meta.json
+│   │   │   │   ├── explorer-muse-ember-1.1-free-1.ndjson
+│   │   │   │   ├── explorer-subq-savant-1.4-free-1.meta.json
+│   │   │   │   ├── explorer-subq-savant-1.4-free-1.ndjson
 │   │   │   │   ├── fixer-beam-free-1.meta.json
 │   │   │   │   ├── fixer-beam-free-1.ndjson
 │   │   │   │   ├── fixer-glm-5.3-flash-free-1-sem-objeto.meta.json
@@ -1635,8 +1705,20 @@
 │   │   │   │   ├── fixer-mimo-v2.6-flash-free-1.ndjson
 │   │   │   │   ├── fixer-minimax-m3.1-flash-free-1.meta.json
 │   │   │   │   ├── fixer-minimax-m3.1-flash-free-1.ndjson
+│   │   │   │   ├── fixer-muse-ember-1.1-free-1.meta.json
+│   │   │   │   ├── fixer-muse-ember-1.1-free-1.ndjson
+│   │   │   │   ├── fixer-subq-savant-1.4-free-1.meta.json
+│   │   │   │   ├── fixer-subq-savant-1.4-free-1.ndjson
+│   │   │   │   ├── oracle-flint-v1.1-free-1.meta.json
+│   │   │   │   ├── oracle-flint-v1.1-free-1.ndjson
 │   │   │   │   ├── oracle-glm-5.3-flash-free-1.meta.json
-│   │   │   │   └── oracle-glm-5.3-flash-free-1.ndjson
+│   │   │   │   ├── oracle-glm-5.3-flash-free-1.ndjson
+│   │   │   │   ├── oracle-muse-ember-1.1-free-1.meta.json
+│   │   │   │   ├── oracle-muse-ember-1.1-free-1.ndjson
+│   │   │   │   ├── oracle-subq-savant-1.4-free-1.meta.json
+│   │   │   │   ├── oracle-subq-savant-1.4-free-1.ndjson
+│   │   │   │   ├── oracle-tinsel-alpha-free-1.meta.json
+│   │   │   │   └── oracle-tinsel-alpha-free-1.ndjson
 │   │   │   ├── rodar.js
 │   │   │   ├── tarefa-designer.md
 │   │   │   ├── tarefa-explorer.md
@@ -2167,4 +2249,4 @@
     ├── reorder.js
     └── resolve-next.js
 
-304 directories, 1864 files
+313 directories, 1937 files

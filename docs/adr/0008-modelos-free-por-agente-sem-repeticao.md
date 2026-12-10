@@ -2550,6 +2550,44 @@ exceção datada de 09/12 ao `.gitignore:140-147`.
 `npm run models:check` (exit `0`; o preset só mudou em comentário), `npm run lint:chars` e
 `npx jest tests/unit/scripts/check-model-catalog.test.js`.
 
+## 10/12/2026 (tarde): o bump do Next 16.5.1 deslocou linhas em `headers.md` — `explorer` recalibrado
+
+A atualização de dependências na árvore de trabalho subiu `next` e `@next/env` de `^16.5.0`
+para `^16.5.1` (`16.5.1` instalado em `node_modules/next`). O canário
+`tests/unit/scripts/bench-ground-truth.test.js` (`explorer está calibrado contra o disco`)
+reprovou com **2 problemas de âncora** porque o `headers.md` embutido cresceu de `592` para
+`596` linhas (+4 linhas antes da seção `## Cache-Control`), deslocando as citações do papel:
+
+- `node_modules/next/dist/docs/app/api-reference/config/next-config-js/headers.md:401`
+  ("Next.js sets the `Cache-Control` header of `public, max-age=31536000, immutable`", antes
+  coberta pela faixa `:395-399`);
+- `node_modules/next/dist/docs/app/api-reference/config/next-config-js/headers.md:428, 435`
+  (`res.setHeader('Cache-Control', 's-maxage=86400')`, antes em `:424` e `:431`).
+
+O instrumento do `explorer` foi recalibrado contra o disco (Parte B para o Next `16.5.1` e
+saneamento das linhas auxiliares/armadilhas não ancoradas da Parte A que haviam derivado
+e colocado `lib/api/adminCrudHandler.js:311` em contradição):
+
+| Item | Antes (16.5.0 / 03–04/12) | Depois (16.5.1 / 10/12) |
+|---|---|---|
+| `headers.md` (seção e âncoras) | `:395-399`, `:424`, `:431` | `:399-403` (âncora em `:401`), `:428`, `:435` |
+| `route.md` (`revalidate` / `cache-control`) | `:269-293` (âncora `:271`), `grep -c -i` = `0` | Inalterado (`:269-293`, `:271`, `0` ocorrências) |
+| Versão anotada no gabarito | `16.5.0` | `16.5.1` (conferido em 10/12/2026) |
+| Parte A — comentários auxiliares | `adminCrudHandler.js` `:313-315` e `:301`/`:311`/`:322`; `cleanup-test-data.js:11`; `status.js:32` | `adminCrudHandler.js` `:313-318` e `:307`/`:317`/`:328` (sem contradição com o Ponto #2 em `:311`); remoção de `cleanup-test-data.js:11`; `status.js:33` |
+| Comentários em `scripts/bench/ground-truth.js` | JSDoc `:395-399`; nota de 03/12 (`16.5.0`) | JSDoc `:399-403`; nota atualizada para `16.5.1` (10/12/2026) |
+
+### Verificação
+
+- `npx jest tests/unit/scripts/bench-ground-truth.test.js --no-coverage`: `16/16` (5/5 papéis
+  calibrados verdes).
+- `npx jest tests/unit/scripts --no-coverage`: `46` suítes / `387` testes aprovados.
+- `npm run test:coverage:log` + `npm run test:check-console-noise -- logs/coverage-output.log`:
+  `269` suítes / `2.495` testes (`6/6` snapshots; `97,3%` Stmts/Lines, `89,28%` Branch,
+  `96,94%` Funcs), `0` ruídos de console.
+- Gates estáticos: `npm run lint`, `npm run lint:chars` (`862` arquivos),
+  `npm run security:check-sql` (`282` arquivos), `npm run security:check-credentials` (`119`
+  arquivos), `npm run lint:workflows` (`actionlint 1.7.12`) e `npm run knip` com exit `0`.
+
 ## Consequências
 
 ### Positivas

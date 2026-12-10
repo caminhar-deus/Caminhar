@@ -142,7 +142,7 @@ function faixasDe(sequencia) {
  * Extrai `Map<arquivo, Array<{inicio, fim}>>` (deduplicado) de um instrumento.
  *
  * O contexto de arquivo persiste entre linhas de propósito: os gabaritos citam o
- * arquivo numa linha e as linhas na seguinte (`headers.md` num parágrafo, `:395-399`
+ * arquivo numa linha e as linhas na seguinte (`headers.md` num parágrafo, `:399-403`
  * no seguinte). Dentro de uma linha o arquivo mais recente vence — `A.js (:1), B.js (:2)`
  * associa 1 a A e 2 a B — e o contexto não zera depois de associar, para o
  * `status.js (':34',':39' — ... ':27')` fechar as três linhas no mesmo arquivo.
@@ -213,7 +213,8 @@ const INSTRUMENTOS = {
       { arquivo: 'pages/api/settings.js', trecho: 'const handlePut = withAuth(', documentos: ['papeis/gabarito-explorer.md'] },
       { arquivo: 'pages/api/cleanup-test-data.js', trecho: 'export default withAuth(handler);', documentos: ['papeis/gabarito-explorer.md'] },
       // Next 16.5.0 reestruturou a doc instalada (`01-app/03-api-reference/...` ->
-      // `app/api-reference/...`, sem prefixo numérico). Reconferido em 03/12/2026.
+      // `app/api-reference/...`, sem prefixo numérico); reconferido em 03/12/2026
+      // e em 10/12/2026 (Next 16.5.1 deslocou `headers.md` em +4 linhas).
       { arquivo: 'node_modules/next/dist/docs/app/api-reference/file-conventions/route.md', trecho: 'You can [revalidate cached data]', documentos: ['papeis/gabarito-explorer.md'] },
       { arquivo: 'node_modules/next/dist/docs/app/api-reference/config/next-config-js/headers.md', trecho: 'Next.js sets the `Cache-Control` header of `public, max-age=31536000, immutable`', documentos: ['papeis/gabarito-explorer.md'] },
       { arquivo: 'node_modules/next/dist/docs/app/api-reference/config/next-config-js/headers.md', trecho: "res.setHeader('Cache-Control', 's-maxage=86400')", documentos: ['papeis/gabarito-explorer.md'] },
