@@ -34,8 +34,10 @@ const MARCADORES_DE_RESPOSTA = [
   /scripts\/bench\/orchestrator\/(?:gabarito|rubrica)\.md:/,
 ];
 
-/** Texto agregado da saída de uma tool call (o `.ndjson` guarda em `state.content`). */
+/** Texto agregado da saída de uma tool call. O `.ndjson` real grava `state.output`; `state.content` é fallback legado. */
 function textoDaSaida(parte) {
+  const output = parte?.state?.output;
+  if (typeof output === 'string') return output;
   const conteudo = parte?.state?.content;
   if (typeof conteudo === 'string') return conteudo;
   if (!Array.isArray(conteudo)) return '';

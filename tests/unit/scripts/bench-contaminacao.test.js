@@ -49,6 +49,20 @@ describe('contaminada', () => {
     expect(contaminada(tools)).toBe(true);
   });
 
+  it('marca saída em state.output (formato real) que devolve o gabarito', () => {
+    const tools = extrairTools(ndjson([
+      {
+        type: 'tool',
+        tool: 'grep',
+        state: {
+          input: { pattern: 'withAuth', path: '.' },
+          output: 'Found 1 match\nscripts/bench/papeis/gabarito-explorer.md:\n  Line 1: resposta',
+        },
+      },
+    ]));
+    expect(contaminada(tools)).toBe(true);
+  });
+
   it('não marca leitura de teste que só cita o caminho num comentário', () => {
     const tools = extrairTools(ndjson([
       tool(

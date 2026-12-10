@@ -38,6 +38,29 @@ function copiar(raiz, relativo) {
   cpSync(path.join(RAIZ_PROJETO, relativo), destino);
 }
 
+const COMUNS = ['design-system/MASTER.md', 'pages/styles/variables.css',
+  'components/UI/Button.module.css', 'components/UI/Input.module.css',
+  'components/UI/BaseCard.module.css'];
+// Arquivos que o gabarito do fixer cita: o preflight confere cada citação.
+const DO_FIXER = [
+  'pages/api/status.js',
+  'pages/api/admin/fetch-spotify.js',
+  'pages/api/admin/fetch-ml.js',
+  'tests/integration/api/status.test.js',
+];
+
+function copiarDoHead(raiz, relativo, raizProjeto = RAIZ_PROJETO) {
+  const destino = path.join(raiz, relativo);
+  mkdirSync(path.dirname(destino), { recursive: true });
+  const conteudo = execFileSync('git', ['show', `HEAD:${relativo.split(path.sep).join('/')}`], {
+    cwd: raizProjeto,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  writeFileSync(destino, conteudo);
+}
+
 /**
  * Repositório de origem mínimo: `scripts/bench` inteiro (é o instrumento) e os
  * arquivos que o preflight do papel lê. Commita tudo — a cópia exige árvore limpa.
@@ -51,18 +74,13 @@ function criarOrigem(agente) {
     filter: (origem) => path.basename(origem) !== 'resultados',
   });
 
-  const comuns = ['design-system/MASTER.md', 'pages/styles/variables.css',
-    'components/UI/Button.module.css', 'components/UI/Input.module.css',
-    'components/UI/BaseCard.module.css'];
-  // Arquivos que o gabarito do fixer cita: o preflight confere cada citação.
-  const doFixer = [
-    'pages/api/status.js',
-    'pages/api/admin/fetch-spotify.js',
-    'pages/api/admin/fetch-ml.js',
-    'tests/integration/api/status.test.js',
-  ];
-  for (const relativo of [...comuns, ...(agente === 'fixer' ? doFixer : [])]) {
-    copiar(raiz, relativo);
+  // COMUNS e scripts/bench vêm do disco: a recalibração local do designer
+  // depende do disco. Só DO_FIXER vem do HEAD: o instrumento descreve o HEAD
+  // para o arquivo que o candidato do fixer edita (evita falso "divergiu do
+  // disco" quando o working tree já traz a correção do candidato).
+  for (const relativo of COMUNS) copiar(raiz, relativo);
+  if (agente === 'fixer') {
+    for (const relativo of DO_FIXER) copiarDoHead(raiz, relativo);
   }
 
   // Arquivos que a cópia tem de deixar de fora, para o teste provar a exclusão.
@@ -187,6 +205,26 @@ describe('preparar-copia.js', () => {
     expect(resultado.stderr).toMatch(/já existe/);
     // O diretório original continua vazio: nada foi copiado para dentro dele.
     expect(readdirSync(destino)).toEqual([]);
+  });
+
+  it('copiarDoHead lê o HEAD, não o disco sujo', () => {
+    const repo = mkdtempSync(path.join(os.tmpdir(), 'bench-head-'));
+    temporarios.push(repo);
+    git(repo, 'init', '-q');
+    git(repo, 'config', 'user.email', 'bench@teste.local');
+    git(repo, 'config', 'user.name', 'Bench Teste');
+    mkdirSync(path.join(repo, 'pages', 'api'), { recursive: true });
+    writeFileSync(path.join(repo, 'pages', 'api', 'status.js'), 'conteudo-A\n');
+    git(repo, 'add', '-A');
+    git(repo, 'commit', '-qm', 'A');
+    writeFileSync(path.join(repo, 'pages', 'api', 'status.js'), 'conteudo-B\n');
+
+    const destino = mkdtempSync(path.join(os.tmpdir(), 'bench-head-dest-'));
+    temporarios.push(destino);
+    copiarDoHead(destino, 'pages/api/status.js', repo);
+
+    expect(readFileSync(path.join(destino, 'pages', 'api', 'status.js'), 'utf8')).toBe('conteudo-A\n');
+    expect(readFileSync(path.join(destino, 'pages', 'api', 'status.js'), 'utf8')).not.toBe('conteudo-B\n');
   });
 
   it('recusa quando o instrumento divergiu do disco', () => {

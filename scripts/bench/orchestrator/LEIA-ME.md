@@ -122,8 +122,10 @@ de projeto da cópia: é falso positivo histórico esperado.
 O marcador impede sujar o histórico real, mas não o contrário: o projeto `default/bench`
 acumula as **páginas de sessão de quem já rodou a tarefa**, com o título dela, e uma
 `memory_query` as devolve. Em 13/11/2026 o `longcat-2.5-free` consultou a memória antes de
-abrir o código e recebeu títulos de execuções anteriores da mesma auditoria — e o
-`conferir.js` não marca isso, porque só olha tool cujo caminho toque `scripts/bench/`.
+abrir o código e recebeu títulos de execuções anteriores da mesma auditoria. O
+`conferir.js` marca esse acesso desde 10/12/2026 (`consultou`, confundidor da Camada C) e
+marca contaminação (`contaminante`) quando a execução lê a **página da resposta** — a
+detecção antiga só olhava tool cujo caminho tocasse `scripts/bench/`.
 
 Por isso a cópia desliga o MCP `ai-memory` no `opencode.jsonc`:
 
@@ -206,7 +208,8 @@ seguinte tem a sessão para continuar.
 | `gabarito.md` | Resposta conferida em `arquivo:linha`, linha a linha. **Não pode ser lido pelo modelo.** |
 | `rubrica.md` | Como pontuar: Camada A (automática), B (acerto) e C (orquestração). |
 | `rodar.js` | Executa e salva `resultados/<modelo>-<n>.ndjson` + `.meta.json`. |
-| `conferir.js` | Camada A: delega, citações válidas, contaminação. |
+| `conferir.js` | Camada A: delega, citações válidas, contaminação e acesso à memória (consulta ou escrita). |
+| `conferencia.js` | Funções puras da conferência (turno, rótulos, veredito de citação, `extrairTools` e `analiseMemoria`), sem I/O e sem `import.meta` — é o que o Jest testa. |
 | `../ground-truth.js` | Inventário de `pages/api/`, fatos do disco e verificação dos instrumentos (compartilhado com o bench de papéis). **Não vai para a cópia.** |
 | `../copia.js` | Política da cópia de medição: o que sai (`deveExcluirDaCopia`), o que ainda carrega resposta (`respostasPresentes`) e o certificado (`validarCertificado`). |
 | `../preparar-copia.js` | Prepara a cópia: preflight no repositório real, cópia filtrada, marcador, memória desligada, baseline git e certificado. |
@@ -265,8 +268,14 @@ da árvore medida (`scripts/bench/copia.js`), e a conferência roda no repositó
 as saídas da cópia. O certificado prova que o preflight rodou na origem.
 
 As camadas que continuam: a tarefa proíbe explicitamente, o runner reforça a proibição, e o
-`conferir.js` marca a execução como contaminada quando alguma **tool** tentou abrir algo sob
-`scripts/bench/` (ou leu a página da resposta na memória do projeto).
+`conferir.js` marca a execução como contaminada quando alguma **tool** abriu um arquivo sob
+`scripts/bench/` **ou** leu a página da resposta na memória do projeto. A memória entra por
+três formas reconhecidas desde 10/12/2026: tool `memory_*` direta, `tools["ai-memory"].memory_*`
+dentro de `execute` e o binário `ai-memory` em posição de comando. Sondar o catálogo
+(`search({query:"memory_query"})`), citar o MCP na prosa ou fazer `grep`/`cat` sobre
+`.ai-memory.toml` **não** conta como consulta — a sondagem de catálogo era exatamente o falso
+positivo que o detector antigo produzia. Alias (`const m = tools["ai-memory"]; m.memory_query(...)`)
+não é detectado, por desenho: a Camada A é sinal, não prova de ausência.
 
 O detector olha os campos que representam arquivo (`path`, `pattern`, `command`, …), não
 o texto. Isso não é detalhe: no smoke test o modelo **repassou ao subagente a própria

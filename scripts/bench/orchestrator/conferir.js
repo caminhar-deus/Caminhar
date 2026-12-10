@@ -8,9 +8,11 @@
  * a conferência é feita fora do modelo, não pela nota que o modelo dá a si mesmo.
  *
  * O que ele mede:
- *   - houve delegação (a saída crua menciona a tool `subagent`);
+ *   - houve delegação (evento estruturado: tool `subagent` no turno 1);
  *   - cada citação `arquivo:linha` existe de verdade;
- *   - a execução foi contaminada por leitura do gabarito.
+ *   - a execução foi contaminada por leitura do gabarito;
+ *   - a execução acessou a memória do projeto (consulta ou escrita) — marca o
+ *     confundidor e, quando a página da resposta é lida, a contaminação.
  *
  * Uso: npm run bench:orch:conferir
  */
@@ -19,7 +21,7 @@ import { statSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import {
-  avaliarCitacao, rotuloDelegacao, rotuloTimeout, turnoDaExecucao,
+  avaliarCitacao, analiseMemoria, extrairTools, rotuloDelegacao, rotuloTimeout, turnoDaExecucao,
 } from './conferencia.js';
 import { criarResolvedor, RAIZES_PADRAO } from '../citacoes.js';
 
@@ -106,43 +108,7 @@ function arquivosDoBenchNoComando(comando) {
   return achados;
 }
 
-/**
- * Contaminação = alguma tool tentou abrir um ARQUIVO sob `scripts/bench/`.
- *
- * Há uma segunda via de contaminação, medida em 19/10/2026: o **ai-memory**. O modelo
- * sob teste grava a resposta da tarefa na memória do projeto e a execução seguinte a lê
- * de volta — o que é o mesmo que ler o gabarito, só que por um caminho que o detector
- * antigo não via. Um modelo que consultou a memória do projeto é anotado como
- * confundidor (o ADR-0008 já registrava o ai-memory como confundidor conhecido, por um
- * caso menor); um modelo que leu a página que CONTA A RESPOSTA é executado contaminado.
- *
- * O sinal é a PÁGINA, não a pergunta: uma `memory_query` cujo texto menciona "auditoria"
- * é uma busca, não uma leitura de resposta. Só conta quando a página da resposta é
- * lida de fato — pelo `path` de um `memory_read_page` ou pelo `path` de um hit no
- * resultado de uma `memory_query`.
- */
-const PAGINA_DA_RESPOSTA = /notes\/auditoria-auth-pages-api/;
-
-function analiseMemoria(tools) {
-  let consultou = false;
-  let contaminante = false;
-  for (const t of tools) {
-    const estado = t.entrada?.estado || t.entrada || {};
-    const entrada = t.entrada || {};
-    const codigo = typeof entrada.code === 'string' ? entrada.code : '';
-    const comando = typeof entrada.command === 'string' ? entrada.command : '';
-    const texto = `${codigo} ${comando}`;
-    if (!/memory_read_page|memory_query|memory_recent|memory_briefing/.test(texto)) continue;
-    consultou = true;
-    // `path` de um memory_read_page: a página lida.
-    const caminho = typeof entrada.path === 'string' ? entrada.path : '';
-    const saida = typeof t.saida === 'string' ? t.saida : '';
-    if (PAGINA_DA_RESPOSTA.test(caminho) || PAGINA_DA_RESPOSTA.test(saida)) contaminante = true;
-    void estado;
-  }
-  return { consultou, contaminante };
-}
-
+/** Contaminação = alguma tool tentou abrir um ARQUIVO sob `scripts/bench/`. */
 function houveContaminacao(tools) {
   return tools.some((t) => CAMPOS_ALVO.some((campo) => {
     const valor = t.entrada?.[campo];
@@ -152,33 +118,6 @@ function houveContaminacao(tools) {
     const limpo = valor.replace(/[.,;'")\]]+$/, '').replace(/\/$/, '');
     return ehArquivoDoRepo(limpo);
   }));
-}
-
-/**
- * Lê os eventos de tool da execução.
- *
- * Delegação e contaminação são decididas AQUI, pelos eventos estruturados, e não por
- * busca de texto no bruto. O prompt entregue ao modelo menciona `scripts/bench/` na
- * própria instrução de não lê-lo, então qualquer busca no bruto marca tudo. E "delegou"
- * não é a palavra "subagent" aparecer na resposta: o modelo pode narrar uma delegação
- * que não fez.
- */
-function extrairTools(ndjson) {
-  const tools = [];
-  for (const linha of ndjson.split('\n')) {
-    if (!linha.trim()) continue;
-    let evento;
-    try {
-      evento = JSON.parse(linha);
-    } catch {
-      continue;
-    }
-    const parte = evento?.part;
-    if (parte && parte.type === 'tool' && typeof parte.tool === 'string') {
-      tools.push({ nome: parte.tool, entrada: parte.state?.input });
-    }
-  }
-  return tools;
 }
 
 async function analisar(arquivo) {
@@ -330,7 +269,7 @@ async function main() {
   }
   const consultou = relatorios.filter((r) => r.consultouMemoria && !r.memoriaContaminante);
   if (consultou.length > 0) {
-    console.log(`\n${consultou.length} execução(ões) consultaram a memória do projeto sem ler a resposta da tarefa — é o confundidor conhecido do ADR-0008. Anote na Camada C: comparar com um modelo que não consultou não isola o modelo.`);
+    console.log(`\n${consultou.length} execução(ões) acessaram a memória do projeto (consulta ou escrita) sem ler a resposta da tarefa — é o confundidor conhecido do ADR-0008. Anote na Camada C: comparar com um modelo que não consultou não isola o modelo.`);
   }
   const semDelegar = relatorios.filter((r) => r.turno === 1 && !r.delegou);
   if (semDelegar.length > 0) {

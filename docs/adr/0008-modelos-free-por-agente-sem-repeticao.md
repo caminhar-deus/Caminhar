@@ -2459,7 +2459,8 @@ Dois falsos positivos de conferidor foram observados e não contam contra os mod
 `search({query:"memory_query"})` para descobrir que o MCP está desligado na cópia; (b) o
 `conferir-fixer.js` reprova "suíte verde" porque roda a suíte **com o patch aplicado** — o
 `bench-preparar-copia.test.js` falha com a árvore suja. Na árvore limpa, `npx jest --ci`
-passou com 269 suítes / 2.493 testes.
+passou com 269 suítes / 2.493 testes. **Os dois foram corrigidos e travados por teste em
+10/12/2026 (noite) — ver a seção "10/12/2026 (noite)", antes de "Consequências".**
 
 ### Decisão
 
@@ -2587,6 +2588,44 @@ e colocado `lib/api/adminCrudHandler.js:311` em contradição):
 - Gates estáticos: `npm run lint`, `npm run lint:chars` (`862` arquivos),
   `npm run security:check-sql` (`282` arquivos), `npm run security:check-credentials` (`119`
   arquivos), `npm run lint:workflows` (`actionlint 1.7.12`) e `npm run knip` com exit `0`.
+
+## 10/12/2026 (noite): dois falsos positivos do bench fechados — fixture do `fixer` no HEAD e detector de memória por chamada real
+
+A conferência de 10/12/2026 sobre as evidências gravadas em 09/12 (`/tmp/opencode/fixer-val-2026-12-10`
+e `/tmp/opencode/orch-val-2026-12-10`, HEAD `a757a470`, árvore limpa) reproduziu dois falsos positivos
+que nenhum teste travava:
+
+| Sintoma | Causa | Correção | Trava |
+|---|---|---|---|
+| `conferir-fixer` dizia "suíte inteira verde: **não**" para um candidato que corrigiu `pages/api/status.js` | `tests/unit/scripts/bench-preparar-copia.test.js` montava a fixture do `fixer` copiando `pages/api/status.js` da **árvore de trabalho**, já corrigida pelo candidato; `preparar-copia.js` comparava esse disco com o `gabarito-fixer.md` (calibrado no HEAD) e acusava "instrumento divergiu do disco" | `criarOrigem('fixer')` passou a ler os arquivos que o gabarito do `fixer` cita de `git show HEAD:<arquivo>` (`copiarDoHead`); `COMUNS` (design system, CSS) e `scripts/bench` continuam do disco | teste `copiarDoHead lê o HEAD, não o disco sujo` (repo temporário mínimo, conteúdo A commitado × B só no disco) |
+| `conferir` do orchestrator dizia "1 execução consultou a memória" para o `muse`, cujo único evento era `execute` com `search({query:"memory_query"})` — sondagem de catálogo | `analiseMemoria` marcava `consultou` por regex no texto do `code`/`command`, sem olhar a tool chamada; e `extrairTools` nunca preenchia `saida`, então o ramo de contaminação pela saída estava morto | `analiseMemoria`/`extrairTools` foram para `orchestrator/conferencia.js` (módulo puro testável); `consultou` exige chamada real (`memory_*`, `tools["ai-memory"].memory_*` em `execute`, binário `ai-memory` em posição de comando); `contaminante` exige `memory_read_page` com a página no argumento ou a página na saída | suíte `bench-conferencia.test.js` (sondagem, chamada real, optional chaining, CLI multilinha, saída) |
+
+A doutrina é a mesma da recalibração de 30/11/2026: **o instrumento descreve o HEAD; a árvore de
+trabalho pode estar com a correção do candidato.** Em produção `preparar-copia.js` exige árvore limpa
+(HEAD == disco); o falso positivo só aparecia porque o replay do `conferir-fixer` roda a suíte com o
+patch do candidato aplicado. Não se mexeu em `SUITES_DO_INSTRUMENTO` — isentar a suíte mascararia um
+candidato que edite `scripts/bench/`.
+
+A varredura horizontal (§0.3.5 do `AGENTS.md`) encontrou a mesma classe de bug em
+`papeis/contaminacao.js`: `textoDaSaida` lia `state.content`, que **nunca** ocorre nos `.ndjson` reais
+(o real é `state.output`), então a detecção de contaminação pela saída também estava morta nos papéis.
+Passou a ler `output` com `content` como fallback, e a fixture de `bench-contaminacao.test.js` ganhou
+o formato real.
+
+Limitação registrada (por desenho): alias (`const m = tools["ai-memory"]; m.memory_query(...)`) e
+desestruturação não são detectados — alargar a regex reintroduziria o falso positivo de sondagem.
+Reprocessar `.ndjson` históricos pode reclassificar execuções porque a saída passou a ser lida de
+verdade; comparações com conferências antigas publicadas mudam.
+
+### Verificação
+
+- `npx jest tests/unit/scripts/bench-conferencia.test.js tests/unit/scripts/bench-contaminacao.test.js tests/unit/scripts/bench-preparar-copia.test.js tests/unit/scripts/bench-ground-truth.test.js --no-coverage`:
+  `4/4` suítes, `54/54` testes.
+- `node scripts/bench/papeis/conferir-fixer.js --saida /tmp/opencode/fixer-val-2026-12-10`: "suíte
+  inteira verde: sim" (antes: "não").
+- `node scripts/bench/orchestrator/conferir.js --saida /tmp/opencode/orch-val-2026-12-10`: nenhuma
+  execução marcada com memória (antes: `1`), e o `muse` segue com `46` arquivos/`82` linhas citados.
+- `npm run lint`, `npm run lint:chars` (`862` arquivos) e `npm run knip`: exit `0`.
 
 ## Consequências
 

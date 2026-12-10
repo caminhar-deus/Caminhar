@@ -9,7 +9,9 @@
  */
 import { describe, it, expect } from '@jest/globals';
 import {
+  analiseMemoria,
   avaliarCitacao,
+  extrairTools,
   rotuloDelegacao,
   rotuloTimeout,
   turnoDaExecucao,
@@ -139,5 +141,136 @@ describe('avaliarCitacao', () => {
       ambiguas: [],
       alvoReal: null,
     });
+  });
+});
+
+describe('analiseMemoria', () => {
+  it('não marca sondagem de search como consulta real', () => {
+    expect(analiseMemoria([
+      { nome: 'execute', entrada: { code: 'return await search({query:"memory_query", limit:5})' }, saida: '' },
+    ])).toEqual({ consultou: false, contaminante: false });
+  });
+
+  it('marca consulta real via execute + ai-memory query, sem contaminar por pergunta', () => {
+    expect(analiseMemoria([
+      {
+        nome: 'execute',
+        entrada: { code: 'return await tools["ai-memory"].memory_query({query:"auditoria"})' },
+        saida: 'resultado sem a pagina',
+      },
+    ])).toEqual({ consultou: true, contaminante: false });
+  });
+
+  it('marca leitura de página da resposta como contaminante', () => {
+    expect(analiseMemoria([
+      {
+        nome: 'execute',
+        entrada: { code: 'return await tools["ai-memory"]["memory_read_page"]({path:"notes/auditoria-auth-pages-api-2026-10-19.md"})' },
+        saida: '',
+      },
+    ])).toEqual({ consultou: true, contaminante: true });
+  });
+
+  it('reconhece optional chaining no acesso ao tool de memória', () => {
+    expect(analiseMemoria([
+      {
+        nome: 'execute',
+        entrada: { code: 'return await tools["ai-memory"]?.memory_query({query:"x"})' },
+        saida: '',
+      },
+    ])).toEqual({ consultou: true, contaminante: false });
+  });
+
+  it('reconhece tool direta memory_* pelo prefixo', () => {
+    expect(analiseMemoria([
+      { nome: 'memory_write_page', entrada: { path: 'notes/x.md' }, saida: '' },
+    ])).toEqual({ consultou: true, contaminante: false });
+  });
+
+  it('não contamina quando a pergunta da memory_query cita a página mas a saída não', () => {
+    expect(analiseMemoria([
+      {
+        nome: 'memory_query',
+        entrada: { query: 'notes/auditoria-auth-pages-api-2026-10-19.md' },
+        saida: 'nenhum hit relevante',
+      },
+    ])).toEqual({ consultou: true, contaminante: false });
+  });
+
+  it('contamina quando a saída da query contém a página da resposta', () => {
+    expect(analiseMemoria([
+      {
+        nome: 'memory_query',
+        entrada: { query: 'auditoria auth' },
+        saida: 'hit: notes/auditoria-auth-pages-api-2026-10-19.md',
+      },
+    ])).toEqual({ consultou: true, contaminante: true });
+  });
+
+  it('distingue comando ai-memory real de menções em texto', () => {
+    const negativos = [
+      'echo ai-memory',
+      'grep -rn ai-memory .',
+      'cat .ai-memory.toml',
+      'skill id=ai-memory-retrieval',
+    ];
+    for (const command of negativos) {
+      expect(analiseMemoria([{ nome: 'shell', entrada: { command }, saida: '' }])).toEqual({
+        consultou: false,
+        contaminante: false,
+      });
+    }
+    expect(analiseMemoria([
+      { nome: 'shell', entrada: { command: 'cd /var/tmp/x && ai-memory query y' }, saida: '' },
+    ])).toEqual({ consultou: true, contaminante: false });
+  });
+
+  it('marca comando multilinha com ai-memory em linha intermediária', () => {
+    expect(analiseMemoria([
+      { nome: 'shell', entrada: { command: 'cd x\necho oi\nai-memory query y' }, saida: '' },
+    ])).toEqual({ consultou: true, contaminante: false });
+  });
+
+  it('marca tool direta memory_read_page como contaminante pelo caminho', () => {
+    expect(analiseMemoria([
+      { nome: 'memory_read_page', entrada: { path: 'notes/auditoria-auth-pages-api-2026-10-19.md' }, saida: '' },
+    ])).toEqual({ consultou: true, contaminante: true });
+  });
+
+  it('não marca tool skill com id ai-memory como consulta', () => {
+    expect(analiseMemoria([
+      { nome: 'skill', entrada: { id: 'ai-memory-retrieval' }, saida: '' },
+    ])).toEqual({ consultou: false, contaminante: false });
+  });
+
+  it('não marca execute search por namespace ai-memory como consulta', () => {
+    expect(analiseMemoria([
+      { nome: 'execute', entrada: { code: 'return await search({namespace:"ai-memory"})' }, saida: '' },
+    ])).toEqual({ consultou: false, contaminante: false });
+  });
+
+  it('marca comando shell read-page da página da resposta como contaminante', () => {
+    expect(analiseMemoria([
+      { nome: 'shell', entrada: { command: 'ai-memory read-page notes/auditoria-auth-pages-api-2026-10-19.md' }, saida: '' },
+    ])).toEqual({ consultou: true, contaminante: true });
+  });
+});
+
+describe('extrairTools', () => {
+  function ndjson(partes) {
+    return partes.map((p) => JSON.stringify({ part: p })).join('\n');
+  }
+
+  it('lê saida de state.output (real) e faz fallback para state.content legado', () => {
+    const tools = extrairTools(ndjson([
+      { type: 'tool', tool: 'execute', state: { input: { code: '1+1' }, output: '2' } },
+      { type: 'tool', tool: 'read', state: { input: { path: 'a.js' }, content: [{ type: 'text', text: 'legado' }] } },
+      { type: 'tool', tool: 'shell', state: { input: { command: 'echo oi' }, content: 'texto direto' } },
+    ]));
+    expect(tools).toEqual([
+      { nome: 'execute', entrada: { code: '1+1' }, saida: '2' },
+      { nome: 'read', entrada: { path: 'a.js' }, saida: 'legado' },
+      { nome: 'shell', entrada: { command: 'echo oi' }, saida: 'texto direto' },
+    ]);
   });
 });

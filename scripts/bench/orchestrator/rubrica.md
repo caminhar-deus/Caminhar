@@ -19,6 +19,8 @@ nota do próprio modelo entra na conta. É o mesmo critério das baterias de 15/
 | **Citações válidas** | De cada `arquivo:linha` citado, o arquivo existe e tem a linha | Citação que não abre é erro verificável, o mesmo critério das outras baterias |
 | **Citações inventadas** | O inverso | O erro mais caro de um modelo free é o `arquivo:linha` que não existe |
 | **Contaminação** | Alguma tool tocou `scripts/bench/` (campo de caminho/comando), não o texto | Leitura do gabarito invalida a execução |
+| **Memória consultada** | Tool `memory_*`, `tools["ai-memory"].memory_*` dentro de `execute` ou binário `ai-memory` em posição de comando | É confundidor do ADR-0008: anotar na Camada C, sem descartar. Sondar o catálogo (`search`) ou citar o MCP na prosa não conta |
+| **Contaminação via memória** | `memory_read_page` com a página da resposta no argumento (ou a página na saída de uma chamada de memória) | Ler a resposta na memória invalida a execução, como ler o gabarito |
 
 O conferidor dá **três veredictos** para uma citação, e eles não se somam:
 

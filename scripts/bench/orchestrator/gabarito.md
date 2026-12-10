@@ -162,4 +162,9 @@ Dois modelos consultaram o `ai-memory` antes de delegar e acharam lá o registro
 `adminCrudHandler.js`. Em produção essa consulta é legítima e útil; **neste bench** ela
 encurta o trabalho de quem já tem a resposta documentada em outra fonte. Anote na Camada C
 qualquer execução que tenha consultado memória antes de ler o código — comparar um modelo
-que consultou com outro que não consultou não isola o modelo.
+que consultou com outro que não consultou não isola o modelo. Consulta aqui é **chamada
+real** (tool `memory_*`, `tools["ai-memory"].memory_*` em `execute` ou o binário `ai-memory`
+em posição de comando); sondar o catálogo com `search`, citar o MCP na prosa ou ler
+`.ai-memory.toml` **não** conta. Distinga os dois sinais: `consultou` é confundidor e não
+descarta a execução; `contaminante` é `memory_read_page` com a página da resposta no
+argumento (ou a página na saída de uma chamada de memória) e **descarta**.
