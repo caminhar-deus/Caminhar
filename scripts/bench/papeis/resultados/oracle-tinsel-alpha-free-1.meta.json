@@ -1,0 +1,17 @@
+{
+  "agente": "oracle",
+  "modelo": "opencode/tinsel-alpha-free",
+  "repeticao": 1,
+  "raiz": "/var/tmp/bench-oracle-2026-12-09",
+  "tarefa": "scripts/bench/papeis/tarefa-oracle.md",
+  "sessionID": "ses_da2457244ffeugqa6GYg6RyV0O",
+  "codigoSaida": 1,
+  "excedeuTimeout": false,
+  "interrompido": false,
+  "duracaoMs": 574,
+  "executadoEm": "2026-12-10T02:13:56.667Z",
+  "comando": "run --agent oracle --model opencode/tinsel-alpha-free --title bench-papel oracle-tinsel-alpha-free-1 --format json --auto <prompt 1971 chars>",
+  "arquivosEditados": [],
+  "repoRestaurado": true,
+  "stderr": ""
+}

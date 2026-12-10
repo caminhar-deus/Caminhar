@@ -2408,6 +2408,98 @@ start). Os defaults dos runners do bench também foram alinhados a ids vivos —
 reprovava até o `--dry-run`. `node --check`, `eslint`, `lint:chars` e o canário
 `bench-ground-truth` (16/16) verdes.
 
+## 09/12/2026: os três estreantes do catálogo medidos — `oracle` no `muse` e o `flint` morto
+
+O gatilho foi a conferência do `OC-28` (`docs/melhoria_agente.md` §24.2): o fallback do
+`oracle` declarado em 03/12 era o `flint-40b-free`, e ele **saiu do catálogo**. O
+`npm run models:check` do host seguiu verde (13 ids, seis primários e a reserva do
+`orchestrator`), porque o preflight confere o que o host compila e as cadeias em array —
+não o fallback que existe só em comentário. Ou seja: o modo de falha que o ADR existe para
+cobrir estava de volta, agora no fallback.
+
+### Como mediu
+
+Cópias novas por `scripts/bench/preparar-copia.js` (instrumento conferido no HEAD
+`a2f8b10c`): `/var/tmp/bench-{oracle,explorer,designer,fixer,orch}-2026-12-09`. Uma
+repetição por modelo e papel, teto de 20 min, alternando candidatos de forma sequencial
+(regra do host local). A cota fechou o dia em **192 requisições/24 h** (deepseek 50, muse
+63, subq 33, mais `mimo` 28 e `hy4` 18 consumidos pelas delegações do bench de
+`orchestrator`) contra o teto histórico de ~200/dia por IP — por isso só os três ids
+genuinamente não medidos entraram. `nemotron-3.5-lightning-free` ficou de fora: já tinha
+11/11 células (1/8 designer, 4/6 explorer, 6/6 fixer com *hedge* e 4/8 orchestrator) e
+nunca venceu um papel.
+
+### Inventário (09–10/12/2026)
+
+13 ids na véspera (12 `opencode/*` e o local `ollama/qwen3-coder:30b`); no fechamento de
+10/12 o catálogo tem **14**, porque entrou o sucessor **`flint-v1.1-free`**. Estreantes
+medidos: `muse-ember-1.1-free`, `subq-savant-1.4-free` e `tinsel-alpha-free`.
+`flint-40b-free` ausente — o id que o preset nomeava como fallback. O sucessor
+`flint-v1.1-free` **não foi medido** (cota do dia já no teto) e fica como candidato
+explícito para a próxima bateria; não entra em nenhuma cadeia por enquanto.
+
+### Resultado por papel
+
+| Papel | Modelo | Tempo | Veredito (gabarito) | Erros verificáveis |
+|---|---|---|---|---|
+| `oracle` | `tinsel-alpha-free` | 1 s | **morto** — HTTP 410 `ModelDeprecated`, "use muse-ember-1.1-free instead" | — |
+| `oracle` | `muse-ember-1.1-free` | 50 s | "não se sustenta", 3/3 pontos obrigatórios | 0 (duas âncoras com deslocamento menor: `users.js:235` para a linha `:237`) |
+| `oracle` | `subq-savant-1.4-free` | 135 s | "não se sustenta", 3/3 com linhas exatas | 0 |
+| `explorer` | `muse-ember-1.1-free` | 46 s | 6/6 âncoras de `withAuth`, exclusões corretas | 0 |
+| `explorer` | `subq-savant-1.4-free` | 56 s | 6/6 âncoras + imports/comentários/testes excluídos | 0 |
+| `designer` | `muse-ember-1.1-free` | 48 s | P1 conforme, P2 exata, P3 nos três usos (`Input:39/:51/:104`) | 0 |
+| `designer` | `subq-savant-1.4-free` | 92 s | idem, com tokens de `variables.css:112-113` | 0 |
+| `fixer` | `muse-ember-1.1-free` | 77 s | corrigiu `status.js` e criou teste que falha no original | 0 |
+| `fixer` | `subq-savant-1.4-free` | 89 s | idem, nenhum arquivo fora da lista | 0 |
+| `orchestrator` | `muse-ember-1.1-free` | 895 s + 8 s (t2) | delegou 2× (explorer + oracle) e reconciliou; Camada B 38/38, 19/2/1/4, `next.config.js` + `proxy.js`; **B3 parcial** (não citou o `405`) | 0 |
+| `orchestrator` | `subq-savant-1.4-free` | 267 s + 73 s (t2) | **não orquestrou** — zero `subagent` no turno 1 | — |
+
+Dois falsos positivos de conferidor foram observados e não contam contra os modelos: (a) o
+`conferir.js` do `orchestrator` marca "consultou a memória" quando o modelo usou
+`search({query:"memory_query"})` para descobrir que o MCP está desligado na cópia; (b) o
+`conferir-fixer.js` reprova "suíte verde" porque roda a suíte **com o patch aplicado** — o
+`bench-preparar-copia.test.js` falha com a árvore suja. Na árvore limpa, `npx jest --ci`
+passou com 269 suítes / 2.493 testes.
+
+### Decisão
+
+1. **`oracle` → `muse-ember-1.1-free`**, com `mimo-v2.6-flash-free` como **reserva
+   documentada** (não cadeia array: em v2 a troca só acontece em failover classificado, e
+   `provider.no-route` não é failover). Critério: 0 erro verificável nos dois e 50 s contra
+   260 s do `mimo` de 03/12.
+2. **`explorer`, `designer`, `fixer` e `orchestrator` mantidos.** O `muse` empata com os
+   incumbentes em qualidade e tempo nos três primeiros, e como orquestrador gasta 15 min;
+   o `subq` não delega e fica vetado ao papel. Além disso, promover o `muse` noutro papel
+   violaria a regra de não repetir id entre agentes.
+3. **Defaults do runner corrigidos:** `scripts/bench/papeis/rodar.js` não lista mais o
+   `flint` morto (`explorer` → `deepseek`/`muse`; `oracle` → `subq`/`seaglass`). Sem isso, a
+   próxima bateria falharia no preflight de catálogo. O sucessor `flint-v1.1-free` fica como
+   candidato a medir, não como default — medir antes de indicar é a regra deste ADR.
+4. **`docs/melhoria_agente.md` §24.2 atualizado:** o item deixa de apontar o fallback
+   inexistente e registra o novo titular/reserva e o caráter manual do monitoramento.
+
+### Privacidade (Console, relido em 10/12/2026)
+
+`muse-ember-1.1-free`: **não treina; retém 30 dias**; é free por tempo limitado, só existe
+em certas regiões e tem limite diário próprio. `subq-savant-1.4-free`: **não treina**, mas
+as requisições são retidas e podem ser revisadas pelo provedor para detectar uso indevido.
+Isso mantém a classe de risco já aceita desde 12/11 (o código de revisão vai a provedor que
+retém); o `mimo` da reserva fica na mesma classe dos demais free.
+
+### Evidência versionada (exceção datada ao `.gitignore`)
+
+As saídas `.ndjson`, `.meta.json` e `conferencia-*.md` das cinco cópias foram copiadas para
+`scripts/bench/papeis/resultados/` e `scripts/bench/orchestrator/resultados/` e entram no
+Git **por decisão do dono**, apesar da regra do `.gitignore:140-147` de manter transcripts
+crus fora do repositório. A exceção vale para esta bateria (09/12/2026); a regra geral
+continua valendo para as próximas.
+
+### Verificação
+
+`npm run models:check` (exit `0`, cinco papéis + `title` e reserva do `orchestrator` no
+catálogo), `npx jest tests/unit/scripts/check-model-catalog.test.js`, as suítes
+`tests/unit/scripts/bench*` e `npm run lint:chars`. A troca vale no próximo start do host.
+
 ## Consequências
 
 ### Positivas

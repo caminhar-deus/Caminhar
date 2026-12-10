@@ -1,0 +1,17 @@
+{
+  "agente": "explorer",
+  "modelo": "opencode/subq-savant-1.4-free",
+  "repeticao": 1,
+  "raiz": "/var/tmp/bench-explorer-2026-12-09",
+  "tarefa": "scripts/bench/papeis/tarefa-explorer.md",
+  "sessionID": "ses_da240a987ffe9Dativ5KLA7PzU",
+  "codigoSaida": 0,
+  "excedeuTimeout": false,
+  "interrompido": false,
+  "duracaoMs": 56207,
+  "executadoEm": "2026-12-10T02:19:10.146Z",
+  "comando": "run --agent explorer --model opencode/subq-savant-1.4-free --title <prompt 43 chars> --format json --auto <prompt 1974 chars>",
+  "arquivosEditados": [],
+  "repoRestaurado": true,
+  "stderr": ""
+}

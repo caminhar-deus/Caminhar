@@ -1,0 +1,17 @@
+{
+  "agente": "designer",
+  "modelo": "opencode/subq-savant-1.4-free",
+  "repeticao": 1,
+  "raiz": "/var/tmp/bench-designer-2026-12-09",
+  "tarefa": "scripts/bench/papeis/tarefa-designer.md",
+  "sessionID": "ses_da23e436fffefh37oKD91GVjaV",
+  "codigoSaida": 0,
+  "excedeuTimeout": false,
+  "interrompido": false,
+  "duracaoMs": 92285,
+  "executadoEm": "2026-12-10T02:21:47.356Z",
+  "comando": "run --agent designer --model opencode/subq-savant-1.4-free --title <prompt 43 chars> --format json --auto <prompt 1706 chars>",
+  "arquivosEditados": [],
+  "repoRestaurado": true,
+  "stderr": ""
+}

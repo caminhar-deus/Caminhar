@@ -1,0 +1,17 @@
+{
+  "agente": "oracle",
+  "modelo": "opencode/muse-ember-1.1-free",
+  "repeticao": 1,
+  "raiz": "/var/tmp/bench-oracle-2026-12-09",
+  "tarefa": "scripts/bench/papeis/tarefa-oracle.md",
+  "sessionID": "ses_da2456fe3ffeZ6Z7BvHlpw7aTP",
+  "codigoSaida": 0,
+  "excedeuTimeout": false,
+  "interrompido": false,
+  "duracaoMs": 50468,
+  "executadoEm": "2026-12-10T02:13:57.242Z",
+  "comando": "run --agent oracle --model opencode/muse-ember-1.1-free --title bench-papel oracle-muse-ember-1.1-free-1 --format json --auto <prompt 1971 chars>",
+  "arquivosEditados": [],
+  "repoRestaurado": true,
+  "stderr": ""
+}

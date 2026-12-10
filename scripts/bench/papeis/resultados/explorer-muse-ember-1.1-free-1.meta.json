@@ -1,0 +1,17 @@
+{
+  "agente": "explorer",
+  "modelo": "opencode/muse-ember-1.1-free",
+  "repeticao": 1,
+  "raiz": "/var/tmp/bench-explorer-2026-12-09",
+  "tarefa": "scripts/bench/papeis/tarefa-explorer.md",
+  "sessionID": "ses_da2415ca4ffelbolvAGrHojUiM",
+  "codigoSaida": 0,
+  "excedeuTimeout": false,
+  "interrompido": false,
+  "duracaoMs": 45806,
+  "executadoEm": "2026-12-10T02:18:24.336Z",
+  "comando": "run --agent explorer --model opencode/muse-ember-1.1-free --title <prompt 42 chars> --format json --auto <prompt 1974 chars>",
+  "arquivosEditados": [],
+  "repoRestaurado": true,
+  "stderr": ""
+}

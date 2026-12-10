@@ -81,15 +81,16 @@ const PADRAO_MODELOS = {
   // explorer: candidatos da bateria do papel de 22/10/2026 (longcat-2.5-preview-free saiu do
   // catálogo). O deepseek venceu aquela rodada (0 erros verificáveis), mas desde 04/11 é
   // primário do orchestrator; o preset do explorer usa pulse-alpha-free (ADR-0008). Esta lista
-  // é de candidatos a medir, não espelho do preset. flint-40b-free caiu com provider 503 na
-  // única execução. Ids conferidos com `opencode models` — fora do catálogo, o spawn falha em
-  // silêncio.
-  explorer: ['opencode/deepseek-v4.1-flash-free', 'opencode/flint-40b-free'],
+  // é de candidatos a medir, não espelho do preset. `flint-40b-free` saiu do catálogo (09/12) e
+  // `muse-ember-1.1-free` estreou no papel em 46 s com 6/6 âncoras — candidato vivo. Ids
+  // conferidos com `opencode models` — fora do catálogo, o spawn falha em silêncio.
+  explorer: ['opencode/deepseek-v4.1-flash-free', 'opencode/muse-ember-1.1-free'],
   // oracle: papel novo (22/10/2026) — triagem de achado de auditoria com fundamento em
-  // decisão de projeto (tarefa-oracle.md + gabarito-oracle.md). Candidatos medidos em
-  // 03/12/2026: flint 3/3 em 481 s e seaglass 3/3 em 731 s; o incumbent é o
-  // `mimo-v2.6-flash-free` (3/3 em 260 s) e o `glm-5.3-flash-free` saiu do catálogo.
-  oracle: ['opencode/flint-40b-free', 'opencode/seaglass-alpha-free'],
+  // decisão de projeto (tarefa-oracle.md + gabarito-oracle.md). `flint-40b-free` saiu do
+  // catálogo (09/12) e o incumbent é o `muse-ember-1.1-free` (3/3 em 50 s); restam como
+  // candidatos o `subq-savant-1.4-free` (3/3 em 135 s) e o `seaglass-alpha-free` (3/3 em
+  // 731 s). `tinsel-alpha-free` responde 410 `ModelDeprecated` mesmo listado no Console.
+  oracle: ['opencode/subq-savant-1.4-free', 'opencode/seaglass-alpha-free'],
 };
 
 function parseArgs(argv) {

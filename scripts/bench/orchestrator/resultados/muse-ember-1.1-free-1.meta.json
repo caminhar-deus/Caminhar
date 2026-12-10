@@ -1,0 +1,13 @@
+{
+  "modelo": "opencode/muse-ember-1.1-free",
+  "repeticao": 1,
+  "turno": 1,
+  "titulo": "bench-orch muse-ember-1.1-free-1",
+  "sessionID": "ses_da2364d51ffe4lAXFLieSY3FE6",
+  "codigoSaida": 0,
+  "excedeuTimeout": false,
+  "duracaoMs": 894919,
+  "executadoEm": "2026-12-10T02:30:29.148Z",
+  "comando": "run --model opencode/muse-ember-1.1-free --title bench-orch muse-ember-1.1-free-1 --format json --auto <prompt 2011 chars>",
+  "stderr": ""
+}

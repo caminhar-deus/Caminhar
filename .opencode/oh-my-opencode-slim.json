@@ -286,7 +286,18 @@
       // os elegíveis. Risco declarado: o mimo é volátil (751 s no explorer e `free-limit` de
       // 15,5 h no fixer em 30/11) — o `flint` é o fallback se ele cair por cota. Ver ADR-0008
       // §"03/12/2026 (tarde)".
-      "oracle":       { "model": "opencode/mimo-v2.6-flash-free",
+      // ORACLE — 09/12/2026: o `flint-40b-free` SAIU do catálogo — o fallback declarado em 03/12
+      // virou letra morta. (O sucessor `flint-v1.1-free` entrou no catálogo em 10/12 e NÃO foi
+      // medido; não entra em cadeia antes da bateria do papel.) Bateria do papel nas cópias `/var/tmp/bench-*-2026-12-09` (instrumento
+      // conferido no HEAD `a2f8b10c`): `muse-ember-1.1-free` 3/3 em 50 s e `subq-savant-1.4-free`
+      // 3/3 em 135 s, ambos com 0 erro verificável; `tinsel-alpha-free` morto no upstream (HTTP 410
+      // `ModelDeprecated`, "use muse-ember-1.1-free instead") apesar de ainda listado no Console.
+      // Entra o `muse`: 0 erro e 5× mais rápido que o `mimo` de 03/12 (260 s), e resolve o buraco do
+      // fallback. O `mimo` fica como reserva DOCUMENTADA (não vira cadeia array: em v2 a troca só
+      // ocorre em failover classificado, e `provider.no-route` não é failover). O `muse` tem limite
+      // diário próprio, só existe em certas regiões e retém 30 dias SEM treino (Console, lido em
+      // 10/12/2026). Ver ADR-0008 §"09/12/2026".
+      "oracle":       { "model": "opencode/muse-ember-1.1-free",
                         // Skill do Front-End-Checklist para a revisão (obrigatória no fluxo: oracle revisa sem editar):
                         "skills_add": ["frontend-checklist-global"]
                       },

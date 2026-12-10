@@ -1,0 +1,17 @@
+{
+  "agente": "oracle",
+  "modelo": "opencode/subq-savant-1.4-free",
+  "repeticao": 1,
+  "raiz": "/var/tmp/bench-oracle-2026-12-09",
+  "tarefa": "scripts/bench/papeis/tarefa-oracle.md",
+  "sessionID": "ses_da244aa9dffenkbr6NEYte6wai",
+  "codigoSaida": 0,
+  "excedeuTimeout": false,
+  "interrompido": false,
+  "duracaoMs": 135272,
+  "executadoEm": "2026-12-10T02:14:47.714Z",
+  "comando": "run --agent oracle --model opencode/subq-savant-1.4-free --title <prompt 41 chars> --format json --auto <prompt 1971 chars>",
+  "arquivosEditados": [],
+  "repoRestaurado": true,
+  "stderr": ""
+}

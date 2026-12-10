@@ -1,0 +1,20 @@
+{
+  "agente": "fixer",
+  "modelo": "opencode/muse-ember-1.1-free",
+  "repeticao": 1,
+  "raiz": "/var/tmp/bench-fixer-2026-12-09",
+  "tarefa": "scripts/bench/papeis/tarefa-fixer.md",
+  "sessionID": "ses_da23c3fb6ffer9nBDh7Sj9llL3",
+  "codigoSaida": 0,
+  "excedeuTimeout": false,
+  "interrompido": false,
+  "duracaoMs": 76721,
+  "executadoEm": "2026-12-10T02:23:59.395Z",
+  "comando": "run --agent fixer --model opencode/muse-ember-1.1-free --title bench-papel fixer-muse-ember-1.1-free-1 --format json --auto <prompt 2027 chars>",
+  "arquivosEditados": [
+    "pages/api/status.js",
+    "tests/integration/api/status-db-error.test.js"
+  ],
+  "repoRestaurado": true,
+  "stderr": ""
+}

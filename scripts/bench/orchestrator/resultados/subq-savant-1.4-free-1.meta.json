@@ -1,0 +1,13 @@
+{
+  "modelo": "opencode/subq-savant-1.4-free",
+  "repeticao": 1,
+  "turno": 1,
+  "titulo": "bench-orch subq-savant-1.4-free-1",
+  "sessionID": "ses_da226eb17ffe64ZkX5ZpZ3oUZ1",
+  "codigoSaida": 0,
+  "excedeuTimeout": false,
+  "duracaoMs": 266653,
+  "executadoEm": "2026-12-10T02:47:17.327Z",
+  "comando": "run --model opencode/subq-savant-1.4-free --title bench-orch subq-savant-1.4-free-1 --format json --auto <prompt 2011 chars>",
+  "stderr": ""
+}

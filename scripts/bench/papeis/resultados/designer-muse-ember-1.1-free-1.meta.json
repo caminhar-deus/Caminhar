@@ -1,0 +1,17 @@
+{
+  "agente": "designer",
+  "modelo": "opencode/muse-ember-1.1-free",
+  "repeticao": 1,
+  "raiz": "/var/tmp/bench-designer-2026-12-09",
+  "tarefa": "scripts/bench/papeis/tarefa-designer.md",
+  "sessionID": "ses_da23efe91ffeZraqqLyDfCbDzn",
+  "codigoSaida": 0,
+  "excedeuTimeout": false,
+  "interrompido": false,
+  "duracaoMs": 47866,
+  "executadoEm": "2026-12-10T02:20:59.487Z",
+  "comando": "run --agent designer --model opencode/muse-ember-1.1-free --title <prompt 42 chars> --format json --auto <prompt 1706 chars>",
+  "arquivosEditados": [],
+  "repoRestaurado": true,
+  "stderr": ""
+}

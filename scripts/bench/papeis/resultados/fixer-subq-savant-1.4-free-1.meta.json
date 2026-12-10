@@ -1,0 +1,20 @@
+{
+  "agente": "fixer",
+  "modelo": "opencode/subq-savant-1.4-free",
+  "repeticao": 1,
+  "raiz": "/var/tmp/bench-fixer-2026-12-09",
+  "tarefa": "scripts/bench/papeis/tarefa-fixer.md",
+  "sessionID": "ses_da23b13f4ffe7i1dw0ovIKvCBV",
+  "codigoSaida": 0,
+  "excedeuTimeout": false,
+  "interrompido": false,
+  "duracaoMs": 89181,
+  "executadoEm": "2026-12-10T02:25:16.120Z",
+  "comando": "run --agent fixer --model opencode/subq-savant-1.4-free --title bench-papel fixer-subq-savant-1.4-free-1 --format json --auto <prompt 2027 chars>",
+  "arquivosEditados": [
+    "pages/api/status.js",
+    "tests/integration/api/status-db-error.test.js"
+  ],
+  "repoRestaurado": true,
+  "stderr": ""
+}
