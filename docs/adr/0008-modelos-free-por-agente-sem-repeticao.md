@@ -2435,8 +2435,8 @@ nunca venceu um papel.
 10/12 o catálogo tem **14**, porque entrou o sucessor **`flint-v1.1-free`**. Estreantes
 medidos: `muse-ember-1.1-free`, `subq-savant-1.4-free` e `tinsel-alpha-free`.
 `flint-40b-free` ausente — o id que o preset nomeava como fallback. O sucessor
-`flint-v1.1-free` **não foi medido** (cota do dia já no teto) e fica como candidato
-explícito para a próxima bateria; não entra em nenhuma cadeia por enquanto.
+`flint-v1.1-free` **não foi medido** naquele dia (cota já no teto) e ficou como candidato
+explícito; foi medido em 10/12 — ver a seção seguinte.
 
 ### Resultado por papel
 
@@ -2499,6 +2499,56 @@ continua valendo para as próximas.
 `npm run models:check` (exit `0`, cinco papéis + `title` e reserva do `orchestrator` no
 catálogo), `npx jest tests/unit/scripts/check-model-catalog.test.js`, as suítes
 `tests/unit/scripts/bench*` e `npm run lint:chars`. A troca vale no próximo start do host.
+
+## 10/12/2026: `flint-v1.1-free` medido no papel `oracle` — 0 erro, 440 s e **nenhuma troca**
+
+O sucessor do `flint-40b-free` entrou no catálogo em 10/12 e não tinha medição. Rodou a
+bateria do papel `oracle` numa cópia nova por `scripts/bench/preparar-copia.js`
+(`/var/tmp/bench-oracle-2026-12-10`, instrumento no HEAD `c67ba24e`), 1 repetição, teto de
+20 min. A cota fechou em 297 requisições/24 h, das quais 34 do `flint-v1.1` — por isso só o
+papel que motivou a medição, não a matriz inteira.
+
+### Resultado
+
+| Sinal | Resultado |
+|---|---|
+| Tempo | 440 s |
+| Resposta | 7.509 chars |
+| Edições | nenhuma |
+| Contaminação | não (o único `scripts/bench` é um `grep -v` do próprio modelo) |
+| Citações | válidas; 2 abreviadas resolvidas (`adminCrudHandler.js`, `permissions.js`) |
+| Veredito | correto — "não se sustenta como classificação de brecha", com o ADR-0010 como fundamento |
+| Pontos obrigatórios | 3/3 — `lib/api/permissions.js:55-57`, `pages/api/admin/users.js:13-16`/`:121`, `pages/api/admin/users.js:237` |
+| Erros críticos | 0 |
+
+Rigor acima do esperado: apontou que o cenário exato do achado (caller **só** com a
+permissão `Usuários` criando usuário `admin`) **não tem teste**, e listou quatro referências
+de linha desatualizadas no ADR-0010 (`:44`, `:46`, `:59-60`, `:80`) — todas conferidas no
+código atual. Imprecisões menores, que não mudam o veredito: o bloco de comentário e a
+chamada do `adminCrudHandler` foram citados com 1–2 linhas de deslocamento (`:160-162` e
+`:164-165`; o real é `:160-163` e a chamada em `:166`), e os mocks de
+`tests/integration/api/admin/users.test.js:119`/`:157` foram descritos como "403/outros"
+quando são 200 e 400 (há ainda um terceiro mock em `:429`), mas a lacuna de teste apontada
+se confirma no arquivo.
+
+### Decisão: distribuição mantida
+
+`muse-ember-1.1-free` segue titular do `oracle` (50 s, 0 erro) e `mimo-v2.6-flash-free` segue
+reserva documentada (zero-retention, 260 s, 0 erro em 03/12). O `flint-v1.1` fica como
+**terceira opção medida** do papel, atrás dos dois: 440 s é ~9× o `muse`, e a política do
+Console para o `Flint 1.1 Free` diz que, no período free, os dados coletados **podem ser
+usados para melhorar o modelo** (retidos 30 dias) — pior que o `mimo`. Não entra em cadeia.
+
+### Evidência versionada
+
+`oracle-flint-v1.1-free-1.ndjson`, `.meta.json` e `conferencia-2026-12-10-oracle.md`
+entram em `scripts/bench/papeis/resultados/` por decisão do dono, no mesmo critério da
+exceção datada de 09/12 ao `.gitignore:140-147`.
+
+### Verificação
+
+`npm run models:check` (exit `0`; o preset só mudou em comentário), `npm run lint:chars` e
+`npx jest tests/unit/scripts/check-model-catalog.test.js`.
 
 ## Consequências
 

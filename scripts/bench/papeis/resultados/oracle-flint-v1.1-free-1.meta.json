@@ -1,0 +1,17 @@
+{
+  "agente": "oracle",
+  "modelo": "opencode/flint-v1.1-free",
+  "repeticao": 1,
+  "raiz": "/var/tmp/bench-oracle-2026-12-10",
+  "tarefa": "scripts/bench/papeis/tarefa-oracle.md",
+  "sessionID": "ses_da205e4a1ffe6gpKTSiDmUsJd9",
+  "codigoSaida": 0,
+  "excedeuTimeout": false,
+  "interrompido": false,
+  "duracaoMs": 439725,
+  "executadoEm": "2026-12-10T03:23:21.676Z",
+  "comando": "run --agent oracle --model opencode/flint-v1.1-free --title bench-papel oracle-flint-v1.1-free-1 --format json --auto <prompt 1971 chars>",
+  "arquivosEditados": [],
+  "repoRestaurado": true,
+  "stderr": ""
+}
