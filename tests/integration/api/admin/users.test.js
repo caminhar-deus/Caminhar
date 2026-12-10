@@ -178,6 +178,54 @@ describe('API Admin - Gestão de Usuários (/api/admin/users)', () => {
       expect(logActivity).toHaveBeenCalledWith('admin_user', 'CRIAR USUÁRIO', 'USER', 5, expect.any(String), expect.any(String));
     });
 
+    it('permite que um cargo com apenas a permissão `Usuários` crie um usuário `admin` (modelo declarado no ADR-0010)', async () => {
+      verifyToken.mockReturnValue({ userId: 2, username: 'editor', role: 'editor' });
+      query.mockImplementation(async (sql, params) => {
+        if (sql.includes('SELECT permissions FROM roles')) return { rows: [{ permissions: ['Usuários'] }] };
+        if (sql.includes('SELECT name FROM roles WHERE name')) return { rows: [{ name: params?.[0] }] };
+        return { rows: [] }; // `SELECT id FROM users ...` vazio: username livre
+      });
+      createRecord.mockResolvedValueOnce({ id: 9, username: 'novo_admin', role: 'admin' });
+
+      const { req, res } = createMocks({
+        method: 'POST',
+        body: { username: 'novo_admin', password: 'SenhaForte123', role: 'admin' },
+      });
+      await handler(req, res);
+
+      expect(res._getStatusCode()).toBe(201);
+      expect(createRecord).toHaveBeenCalledWith(
+        'users',
+        { username: 'novo_admin', password: 'hashed_password_123', role: 'admin' },
+        ['id', 'username', 'role'],
+      );
+      expect(logActivity).toHaveBeenCalledWith(
+        'editor',
+        'CRIAR USUÁRIO',
+        'USER',
+        9,
+        'Criou o usuário: novo_admin',
+        expect.any(String),
+      );
+    });
+
+    it('nega com 403 o POST que pede cargo `admin` quando o cargo do solicitante não tem `Usuários` nem `Segurança`', async () => {
+      verifyToken.mockReturnValue({ userId: 3, username: 'autor', role: 'editor' });
+      query.mockImplementation(async (sql) => {
+        if (sql.includes('SELECT permissions FROM roles')) return { rows: [{ permissions: ['Posts/Artigos'] }] };
+        return { rows: [] };
+      });
+
+      const { req, res } = createMocks({
+        method: 'POST',
+        body: { username: 'novo_admin', password: 'SenhaForte123', role: 'admin' },
+      });
+      await handler(req, res);
+
+      expect(res._getStatusCode()).toBe(403);
+      expect(createRecord).not.toHaveBeenCalled();
+    });
+
     // ── Regressão ADR-0010: integridade do nome do cargo ────────────────
 
     it('deve retornar 400 nomeando o cargo quando `role` não existe na tabela roles', async () => {

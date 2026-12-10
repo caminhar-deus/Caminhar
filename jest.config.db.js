@@ -29,6 +29,14 @@ export default {
     'pages/api/admin/stats.js',
     '!**/*.test.js'
   ],
+  // Gate da suíte de banco real (ADR-0039/ADR-0060). Só as chaves abaixo: os
+  // demais arquivos coletados são exercitados (e gateados) pela suíte jsdom,
+  // e um agregado global misturaria duas medições diferentes. Valores medidos
+  // em 10/12/2026, arredondados para baixo.
+  coverageThreshold: {
+    'lib/domain/': { branches: 42, functions: 55, lines: 56, statements: 54 },
+    'pages/api/admin/stats.js': { branches: 35, functions: 100, lines: 100, statements: 100 },
+  },
   setupFilesAfterEnv: ['<rootDir>/tests/setup.db.js'],
   globalTeardown: '<rootDir>/jest.teardown.js',
   transformIgnorePatterns: [

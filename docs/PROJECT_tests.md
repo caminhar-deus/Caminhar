@@ -589,6 +589,9 @@ As suítes `clear-db`, `clear-musicas`, `reset-password` e `seed-all` agora **im
 | **Testes Unitários** | 138 arquivos |
 | **Total Geral** | **233 arquivos** |
 
+> **Contagem conferida em 10/12/2026:** **283 arquivos `*.test.js`** — `205` em `tests/unit/`, `75` em `tests/integration/` (dos quais `14` são `*.db.test.js`, com `118` testes em PostgreSQL real), `2` em `tests/examples/` e `1` em `tests/mocks/`. No run jsdom (`npx jest --ci --coverage`) as suítes `*.db.test.js` ficam fora por `testPathIgnorePatterns`: **269 suítes / 2.495 testes, 0 skipped**. Cobertura global: `97,31% Stmts/Lines | 89,29% Branch | 96,95% Funcs`.
+> **Gates de cobertura por arquivo (10/12/2026, [ADR-0060](adr/0060-gates-de-cobertura-por-arquivo-e-suite-de-banco.md)):** as seis rotas do contrato MP/checkout/pedidos (`pages/api/{checkout,products}.js`, `pages/api/admin/{orders,internal-products}.js`, `pages/api/customer/orders.js`, `pages/api/webhooks/mercadopago.js`), `lib/api/{adminCrudHandler,permissions}.js` e `lib/domain/{posts,orders}.js` têm threshold próprio em `jest.config.js`; `jest.config.db.js` passou a ter `coverageThreshold` para `lib/domain/` e `pages/api/admin/stats.js`.
+
 ---
 
 > **Nota:** Este documento reflete a análise atual dos arquivos em `/tests`. Em caso de divergência com documentos anteriores, prevalece esta análise.

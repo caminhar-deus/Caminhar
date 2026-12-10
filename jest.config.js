@@ -15,6 +15,11 @@ export default {
 
   testEnvironment: 'jsdom',
   testMatch: ['**/*.test.js'],
+  // As suítes `*.db.test.js` rodam em `jest.config.db.js` (PostgreSQL real) e
+  // aqui se auto-skipam: sem esta exclusão, `npm test` reporta "14 skipped"
+  // e um `.skip` acidental some dentro do mesmo contador. O guard de skip real
+  // do CI continua sendo `scripts/diagnostics/check-db-suites-ran.js`.
+  testPathIgnorePatterns: ['/node_modules/', '\\.db\\.test\\.js$'],
   
   // Usar o provedor V8 evita conflitos com o plugin Istanbul do Babel
   coverageProvider: 'v8',
@@ -50,10 +55,10 @@ export default {
   // concentrada em um módulo crítico passe despercebida na média global.
   coverageThreshold: {
     global: {
-      branches: 80,
-      functions: 85,
-      lines: 90,
-      statements: 90
+      branches: 87,
+      functions: 94,
+      lines: 95,
+      statements: 95
     },
     'proxy.js': {
       branches: 90,
@@ -144,7 +149,20 @@ export default {
       functions: 90,
       lines: 90,
       statements: 90
-    }
+    },
+    // Gates por arquivo do contrato MP/checkout/pedidos (AGENTS.md §7.9) e do
+    // RBAC central. Ratchet no medido (arredondado para baixo em 10/12/2026);
+    // valores < 100 podem subir quando o teste correspondente for ampliado.
+    'lib/api/adminCrudHandler.js': { branches: 88, functions: 83, lines: 95, statements: 95 },
+    'lib/api/permissions.js': { branches: 100, functions: 100, lines: 100, statements: 100 },
+    'lib/domain/orders.js': { branches: 82, functions: 100, lines: 94, statements: 94 },
+    'lib/domain/posts.js': { branches: 80, functions: 88, lines: 92, statements: 92 },
+    'pages/api/checkout.js': { branches: 88, functions: 100, lines: 98, statements: 98 },
+    'pages/api/products.js': { branches: 90, functions: 100, lines: 98, statements: 98 },
+    'pages/api/admin/orders.js': { branches: 82, functions: 100, lines: 96, statements: 96 },
+    'pages/api/admin/internal-products.js': { branches: 82, functions: 100, lines: 98, statements: 98 },
+    'pages/api/customer/orders.js': { branches: 95, functions: 100, lines: 100, statements: 100 },
+    'pages/api/webhooks/mercadopago.js': { branches: 85, functions: 100, lines: 94, statements: 94 }
   },
 
   // Lista de pacotes ESM que precisam ser transformados pelo Babel.
