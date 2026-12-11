@@ -85,6 +85,17 @@ on:
     # ID 46992054176). O diagnóstico em `scripts/diagnostics/check-github-actions.js`
     # monitora lacunas > 30h / > 36h e contabiliza viradas pós-meia-noite UTC.
     #
+    # ATUALIZAÇÃO (04–10/12/2026 — OCOR-2026-12-10-03 / ADR-0061): entre o #61
+    # (`2026-12-03T03:53:36Z`, slot 02/12 com +23h37m) e o #62 (`2026-12-04T05:17:04Z`,
+    # slot 04/12 com +1h00m) o slot diário de 03/12 foi omitido (intervalo bruto
+    # de 25,39h), e nos runs #62–#68 (04–10/12, 7/7 `success`) o atraso voltou a
+    # escalar monotonicamente de +1h00m até +15h29m (mediana +11,23h,
+    # `maxScheduleGapHours` 32,13h). `scripts/diagnostics/check-github-actions.js`
+    # monitora também slots diários omitidos (`missedScheduleSlots`) e escalada
+    # progressiva (`consecutiveDelayIncreases`); ver
+    # `docs/adr/0061-k6-schedule-policy-and-cadence-observability.md` pela decisão
+    # formal de manter `cron: '17 4 * * *'` com contingência manual `workflow_dispatch`.
+    #
     # Origem do atraso: não é o `concurrency` group nem a fila de runners deste
     # repo — o `created_at` do run já nasce horas depois do horário do cron, ou
     # seja, o run é criado atrasado antes de qualquer step deste workflow. Isso

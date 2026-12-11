@@ -70,6 +70,7 @@ apoio, não a fonte oficial; a decisão não é duplicada como página de memór
 | [0058](0058-public-listings-tested-by-fixtures-not-seed.md) | Listagens públicas do site testadas por fixture, não por seed no E2E | Aceito | 2026-12-08 |
 | [0059](0059-orders-status-timestamps-paid-at-and-cancelled-at.md) | Timestamps dedicados `paid_at` e `cancelled_at` em `orders` e exibição condicionada em `/minha-conta` | Aceito | 2026-12-08 |
 | [0060](0060-gates-de-cobertura-por-arquivo-e-suite-de-banco.md) | Gates de cobertura por arquivo e threshold da suíte de banco | Aceito | 2026-12-10 |
+| [0061](0061-k6-schedule-policy-and-cadence-observability.md) | Política de agendamento da suíte k6 (`17 4 * * *`) e observabilidade de cadência | Aceito | 2026-12-10 |
 
 ## Quando criar um ADR
 

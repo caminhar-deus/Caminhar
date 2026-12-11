@@ -3,7 +3,7 @@
 /**
  * Digest da bateria k6 para o `$GITHUB_STEP_SUMMARY`.
  *
- * O cron semanal "Load Tests (k6)" sobe `reports/k6-summaries/` como artifact
+ * O cron diário "Load Tests (k6)" sobe `reports/k6-summaries/` como artifact
  * (`k6-load-test-reports`), mas baixar o zip exige autenticação — este script
  * publica um resumo legível na própria página do run, sem download.
  *
@@ -30,6 +30,10 @@
  */
 import fs from 'fs';
 import path from 'path';
+import {
+  DEFAULT_K6_SCHEDULE_CRON,
+  parseDailyCronUtc,
+} from './diagnostics/github-actions-helper.js';
 
 /** Diretório padrão dos relatórios (relativo à raiz do projeto). */
 const DEFAULT_REPORTS_DIR = path.join(process.cwd(), 'reports', 'k6-summaries');
@@ -182,27 +186,66 @@ function formatDelayHours(delayHours) {
 }
 
 /**
- * Extrai metadados de gatilho e atraso do cron (04:17 UTC) a partir do
- * ambiente do GitHub Actions e do `orchestrator-results.json`.
+ * Extrai metadados de gatilho e atraso do cron a partir do ambiente do
+ * GitHub Actions e do `orchestrator-results.json`.
  *
  * @param {object} [env={}]
  * @param {object|null} [results=null]
  * @param {object} [options]
- * @returns {{eventName: string, timestamp: string|null, delayHours: number|null, highDelay: boolean}|null}
+ * @returns {{eventName: string, timestamp: string|null, timestampSource: string|null, scheduledLabel: string, delayHours: number|null, highDelay: boolean}|null}
  */
-export function buildScheduleMeta(
-  env = {},
-  results = null,
-  { scheduledHourUtc = 4, scheduledMinuteUtc = 17, highDelayHours = 12 } = {}
-) {
+export function buildScheduleMeta(env = {}, results = null, options = {}) {
   const eventName = env?.GITHUB_EVENT_NAME ? String(env.GITHUB_EVENT_NAME).trim() : '';
   if (!eventName) {
     return null;
   }
 
-  const rawTimestamp = results?.startTime || env?.GITHUB_RUN_CREATED_AT || null;
-  const createdMs = rawTimestamp ? Date.parse(rawTimestamp) : NaN;
-  const timestamp = Number.isFinite(createdMs) ? new Date(createdMs).toISOString() : null;
+  const {
+    scheduledHourUtc,
+    scheduledMinuteUtc,
+    highDelayHours = 12,
+    fallbackTimestamp = null,
+  } = options || {};
+
+  const defaultCron = parseDailyCronUtc(DEFAULT_K6_SCHEDULE_CRON) || {
+    hourUtc: 4,
+    minuteUtc: 17,
+    label: '04:17 UTC',
+  };
+
+  let targetHourUtc;
+  let targetMinuteUtc;
+  let scheduledLabel;
+  if (scheduledHourUtc === undefined && scheduledMinuteUtc === undefined) {
+    const envCron = parseDailyCronUtc(env?.GITHUB_EVENT_SCHEDULE);
+    targetHourUtc = envCron ? envCron.hourUtc : defaultCron.hourUtc;
+    targetMinuteUtc = envCron ? envCron.minuteUtc : defaultCron.minuteUtc;
+    scheduledLabel = envCron ? envCron.label : defaultCron.label;
+  } else {
+    targetHourUtc = scheduledHourUtc ?? defaultCron.hourUtc;
+    targetMinuteUtc = scheduledMinuteUtc ?? defaultCron.minuteUtc;
+    scheduledLabel = `${String(targetHourUtc).padStart(2, '0')}:${String(targetMinuteUtc).padStart(2, '0')} UTC`;
+  }
+
+  const candidates = [
+    ['github_run_created_at', env?.GITHUB_RUN_CREATED_AT],
+    ['orchestrator_start_time', results?.startTime],
+    ['fallback_now', fallbackTimestamp],
+  ];
+
+  let timestamp = null;
+  let timestampSource = null;
+  let createdMs = NaN;
+  for (const [source, rawValue] of candidates) {
+    if (!rawValue) continue;
+    const parsedMs = Date.parse(rawValue);
+    if (Number.isFinite(parsedMs)) {
+      createdMs = parsedMs;
+      timestamp = new Date(parsedMs).toISOString();
+      timestampSource = source;
+      break;
+    }
+  }
 
   let delayHours = null;
   if (eventName === 'schedule' && Number.isFinite(createdMs)) {
@@ -211,8 +254,8 @@ export function buildScheduleMeta(
       d.getUTCFullYear(),
       d.getUTCMonth(),
       d.getUTCDate(),
-      scheduledHourUtc,
-      scheduledMinuteUtc,
+      targetHourUtc,
+      targetMinuteUtc,
       0
     );
     if (createdMs < schedMs) {
@@ -224,9 +267,32 @@ export function buildScheduleMeta(
   return {
     eventName,
     timestamp,
+    timestampSource,
+    scheduledLabel,
     delayHours,
     highDelay: delayHours !== null && delayHours >= highDelayHours,
   };
+}
+
+/**
+ * Formata a linha de telemetria de gatilho/atraso para o `$GITHUB_STEP_SUMMARY`.
+ * @param {object|null} scheduleMeta
+ * @returns {string|null}
+ */
+function formatScheduleLine(scheduleMeta) {
+  if (!scheduleMeta?.eventName) return null;
+  if (scheduleMeta.eventName === 'schedule' && scheduleMeta.delayHours !== null) {
+    const delayStr = formatDelayHours(scheduleMeta.delayHours);
+    const schedLabel = scheduleMeta.scheduledLabel || '04:17 UTC';
+    const prefix = scheduleMeta.highDelay ? '⚠️ ' : '';
+    const sourceNote = scheduleMeta.timestampSource === 'fallback_now'
+      ? '; estimado no step de resumo'
+      : '';
+    const extra = scheduleMeta.highDelay ? ' — atraso elevado de agendamento do GitHub Actions' : '';
+    return `${prefix}**Gatilho:** \`schedule\` (${delayStr} sobre ${schedLabel}${sourceNote}${extra}).`;
+  }
+  const manualHint = scheduleMeta.eventName === 'workflow_dispatch' ? ' (execução manual)' : '';
+  return `**Gatilho:** \`${scheduleMeta.eventName}\`${manualHint}.`;
 }
 
 /**
@@ -237,24 +303,27 @@ export function buildScheduleMeta(
  * @returns {string} Markdown pronto para o summary
  */
 export function buildMarkdown({ results, reports, scheduleMeta = null }) {
+  const scheduleLine = formatScheduleLine(scheduleMeta);
+
   // Sem orquestrador e sem relatórios: a bateria não chegou a gerar nada
   // (setup falhou antes do Run Tests, ou o step rodou sem os arquivos).
   if (!results && reports.length === 0) {
+    if (scheduleLine) {
+      return [
+        '## Load tests (k6)',
+        '',
+        scheduleLine,
+        '',
+        '⚠️ Relatórios k6 não foram gerados nesta execução — nada a resumir.',
+      ].join('\n');
+    }
     return '⚠️ Relatórios k6 não foram gerados nesta execução — nada a resumir.';
   }
 
   const linhas = ['## Load tests (k6)', ''];
 
-  if (scheduleMeta?.eventName) {
-    if (scheduleMeta.eventName === 'schedule' && scheduleMeta.delayHours !== null) {
-      const delayStr = formatDelayHours(scheduleMeta.delayHours);
-      const prefix = scheduleMeta.highDelay ? '⚠️ ' : '';
-      const extra = scheduleMeta.highDelay ? ' — atraso elevado de agendamento do GitHub Actions' : '';
-      linhas.push(`${prefix}**Gatilho:** \`schedule\` (${delayStr} sobre 04:17 UTC${extra}).`, '');
-    } else {
-      const manualHint = scheduleMeta.eventName === 'workflow_dispatch' ? ' (execução manual)' : '';
-      linhas.push(`**Gatilho:** \`${scheduleMeta.eventName}\`${manualHint}.`, '');
-    }
+  if (scheduleLine) {
+    linhas.push(scheduleLine, '');
   }
 
   // 1. Totais e duração (só existem com o consolidação do orquestrador).
@@ -350,13 +419,15 @@ function emitir(markdown, env) {
  * cobrem a execução real via CLI.
  *
  * @param {string[]} args argumentos de CLI (sem `node` e sem o script)
- * @param {object} env ambiente (lê só `GITHUB_STEP_SUMMARY`)
+ * @param {object} env ambiente (`GITHUB_STEP_SUMMARY`, `GITHUB_EVENT_NAME`, `GITHUB_RUN_CREATED_AT`, `GITHUB_EVENT_SCHEDULE`)
  */
 export function main(args = process.argv.slice(2), env = process.env) {
   const dir = args[0] ? path.resolve(args[0]) : DEFAULT_REPORTS_DIR;
   try {
     const readResult = readReports(dir);
-    const scheduleMeta = buildScheduleMeta(env, readResult.results);
+    const scheduleMeta = buildScheduleMeta(env, readResult.results, {
+      fallbackTimestamp: new Date().toISOString(),
+    });
     emitir(buildMarkdown({ ...readResult, scheduleMeta }), env);
   } catch (error) {
     // Cintura-e-suspensório: o contrato é nunca derrubar o job (ver header).

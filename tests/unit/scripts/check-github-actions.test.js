@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {
   DEFAULT_ACTIONS_SNAPSHOT_REL,
+  DEFAULT_K6_SCHEDULE_CRON,
   DEFAULT_MAX_SNAPSHOT_AGE_HOURS,
   buildActionsSnapshot,
   buildRunsApiPath,
@@ -17,6 +18,7 @@ import {
   fetchRecentWorkflowRuns,
   formatLogMetaEnd,
   formatLogMetaStart,
+  parseDailyCronUtc,
   parseDiagnosticsCliArgs,
   parseLogMeta,
   partitionFailedRuns,
@@ -795,6 +797,130 @@ describe('github-actions-helper e run-with-log', () => {
       expect(maskedManual.warnings.some((w) => w.includes('mascarado por execução manual'))).toBe(true);
 
       expect(evaluateScheduledWorkflowCadence([], { now }).warnings[0]).toContain('Nenhuma execução');
+    });
+
+    it('parseDailyCronUtc aceita crons diários válidos e rejeita inválidos ou semanais', () => {
+      expect(parseDailyCronUtc(DEFAULT_K6_SCHEDULE_CRON)).toEqual({
+        minuteUtc: 17,
+        hourUtc: 4,
+        label: '04:17 UTC',
+      });
+      expect(parseDailyCronUtc(' 5  0 * * * ')).toEqual({
+        minuteUtc: 5,
+        hourUtc: 0,
+        label: '00:05 UTC',
+      });
+      expect(parseDailyCronUtc('60 4 * * *')).toBeNull();
+      expect(parseDailyCronUtc('17 24 * * *')).toBeNull();
+      expect(parseDailyCronUtc('17 4 * * 1')).toBeNull();
+      expect(parseDailyCronUtc('17.5 4 * * *')).toBeNull();
+      expect(parseDailyCronUtc('')).toBeNull();
+      expect(parseDailyCronUtc(null)).toBeNull();
+    });
+
+    it('detecta slot diário omitido mesmo quando o intervalo bruto é < 36h (cenário #61 -> #62)', () => {
+      const gapMasked = evaluateScheduledWorkflowCadence(
+        [
+          // #61: slot de 2026-12-02 04:17Z disparado em 2026-12-03T03:53:36Z (+23,61h)
+          { id: 61, run_number: 61, name: 'Load Tests (k6)', event: 'schedule', conclusion: 'success', created_at: '2026-12-03T03:53:36Z' },
+          // #62: slot de 2026-12-04 04:17Z disparado em 2026-12-04T05:17:04Z (+1,00h) -> slot 2026-12-03 foi omitido
+          { id: 62, run_number: 62, name: 'Load Tests (k6)', event: 'schedule', conclusion: 'success', created_at: '2026-12-04T05:17:04Z' },
+        ],
+        { now: new Date('2026-12-04T12:00:00Z') }
+      );
+
+      expect(gapMasked.maxScheduleGapHours).toBeLessThan(36);
+      expect(gapMasked.missedScheduleSlots).toEqual(['2026-12-03']);
+      expect(gapMasked.warnings.some((w) => w.includes('Slot(s) diário(s) "schedule" omitido(s)') && w.includes('2026-12-03'))).toBe(true);
+    });
+
+    it('detecta escalada progressiva real (#62-#68) e não dispara falso positivo em deriva pequena ou recuperação', () => {
+      const escalating = evaluateScheduledWorkflowCadence(
+        [
+          { id: 68, run_number: 68, name: 'Load Tests (k6)', event: 'schedule', conclusion: 'success', created_at: '2026-12-10T19:45:51Z' },
+          { id: 67, run_number: 67, name: 'Load Tests (k6)', event: 'schedule', conclusion: 'success', created_at: '2026-12-09T17:57:37Z' },
+          { id: 66, run_number: 66, name: 'Load Tests (k6)', event: 'schedule', conclusion: 'success', created_at: '2026-12-08T15:33:22Z' },
+          { id: 65, run_number: 65, name: 'Load Tests (k6)', event: 'schedule', conclusion: 'success', created_at: '2026-12-07T15:30:44Z' },
+          { id: 64, run_number: 64, name: 'Load Tests (k6)', event: 'schedule', conclusion: 'success', created_at: '2026-12-06T13:35:56Z' },
+          { id: 63, run_number: 63, name: 'Load Tests (k6)', event: 'schedule', conclusion: 'success', created_at: '2026-12-05T13:25:03Z' },
+          { id: 62, run_number: 62, name: 'Load Tests (k6)', event: 'schedule', conclusion: 'success', created_at: '2026-12-04T05:17:04Z' },
+        ],
+        { now: new Date('2026-12-10T21:32:17Z') }
+      );
+
+      expect(escalating.missedScheduleSlots).toEqual([]);
+      expect(escalating.consecutiveDelayIncreases).toBe(6);
+      expect(escalating.escalationDetected).toBe(true);
+      expect(escalating.delayDriftHours).toBeCloseTo(14.48, 2);
+      expect(escalating.scheduleSeries.map((item) => item.run_number)).toEqual([62, 63, 64, 65, 66, 67, 68]);
+      expect(escalating.warnings.some((w) => w.includes('Maior atraso de agendamento'))).toBe(true);
+      expect(escalating.warnings.some((w) => w.includes('Escalada progressiva de atraso') && w.includes('6 aumento(s) consecutivo(s)'))).toBe(true);
+
+      // Controle negativo 1: deriva pequena (< 4h) não gera alerta de escalada
+      const smallDrift = evaluateScheduledWorkflowCadence(
+        [
+          { id: 1, run_number: 1, name: 'Load Tests (k6)', event: 'schedule', conclusion: 'success', created_at: '2026-12-01T05:17:00Z' },
+          { id: 2, run_number: 2, name: 'Load Tests (k6)', event: 'schedule', conclusion: 'success', created_at: '2026-12-02T05:23:00Z' },
+          { id: 3, run_number: 3, name: 'Load Tests (k6)', event: 'schedule', conclusion: 'success', created_at: '2026-12-03T05:29:00Z' },
+          { id: 4, run_number: 4, name: 'Load Tests (k6)', event: 'schedule', conclusion: 'success', created_at: '2026-12-04T05:35:00Z' },
+        ],
+        { now: new Date('2026-12-04T08:00:00Z') }
+      );
+      expect(smallDrift.consecutiveDelayIncreases).toBe(3);
+      expect(smallDrift.escalationDetected).toBe(false);
+      expect(smallDrift.warnings).toEqual([]);
+
+      // Controle negativo 2: recuperação recente quebra a sequência crescente
+      const recovered = evaluateScheduledWorkflowCadence(
+        [
+          { id: 1, run_number: 1, name: 'Load Tests (k6)', event: 'schedule', conclusion: 'success', created_at: '2026-12-01T05:17:00Z' },
+          { id: 2, run_number: 2, name: 'Load Tests (k6)', event: 'schedule', conclusion: 'success', created_at: '2026-12-02T10:17:00Z' },
+          { id: 3, run_number: 3, name: 'Load Tests (k6)', event: 'schedule', conclusion: 'success', created_at: '2026-12-03T19:17:00Z' },
+          { id: 4, run_number: 4, name: 'Load Tests (k6)', event: 'schedule', conclusion: 'success', created_at: '2026-12-04T06:17:00Z' },
+        ],
+        { now: new Date('2026-12-04T08:00:00Z') }
+      );
+      expect(recovered.consecutiveDelayIncreases).toBe(0);
+      expect(recovered.escalationDetected).toBe(false);
+    });
+
+    it('CLI --from-snapshot imprime síntese de cadência e alerta de escalada para Load Tests (k6)', () => {
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'caminhar-k6-cli-'));
+      try {
+        const logsDir = path.join(tmpDir, 'logs');
+        fs.mkdirSync(logsDir, { recursive: true });
+        const snap = buildActionsSnapshot({
+          repo: 'caminhar-deus/Caminhar',
+          capturedAt: '2026-12-10T21:32:17.491Z',
+          sevenDaysAgo: '2026-12-03T21:32:09.322Z',
+          runsResult: {
+            totalCount: 7,
+            pagesFetched: 1,
+            truncated: false,
+            recentRuns: [
+              { id: 68, run_number: 68, name: 'Load Tests (k6)', event: 'schedule', head_branch: 'main', conclusion: 'success', status: 'completed', created_at: '2026-12-10T19:45:51Z', html_url: 'https://github.com/caminhar-deus/Caminhar/actions/runs/68' },
+              { id: 67, run_number: 67, name: 'Load Tests (k6)', event: 'schedule', head_branch: 'main', conclusion: 'success', status: 'completed', created_at: '2026-12-09T17:57:37Z', html_url: 'https://github.com/caminhar-deus/Caminhar/actions/runs/67' },
+              { id: 66, run_number: 66, name: 'Load Tests (k6)', event: 'schedule', head_branch: 'main', conclusion: 'success', status: 'completed', created_at: '2026-12-08T15:33:22Z', html_url: 'https://github.com/caminhar-deus/Caminhar/actions/runs/66' },
+              { id: 65, run_number: 65, name: 'Load Tests (k6)', event: 'schedule', head_branch: 'main', conclusion: 'success', status: 'completed', created_at: '2026-12-07T15:30:44Z', html_url: 'https://github.com/caminhar-deus/Caminhar/actions/runs/65' },
+              { id: 64, run_number: 64, name: 'Load Tests (k6)', event: 'schedule', head_branch: 'main', conclusion: 'success', status: 'completed', created_at: '2026-12-06T13:35:56Z', html_url: 'https://github.com/caminhar-deus/Caminhar/actions/runs/64' },
+              { id: 63, run_number: 63, name: 'Load Tests (k6)', event: 'schedule', head_branch: 'main', conclusion: 'success', status: 'completed', created_at: '2026-12-05T13:25:03Z', html_url: 'https://github.com/caminhar-deus/Caminhar/actions/runs/63' },
+              { id: 62, run_number: 62, name: 'Load Tests (k6)', event: 'schedule', head_branch: 'main', conclusion: 'success', status: 'completed', created_at: '2026-12-04T05:17:04Z', html_url: 'https://github.com/caminhar-deus/Caminhar/actions/runs/62' },
+            ],
+          },
+        });
+        fs.writeFileSync(path.join(logsDir, 'snap.json'), JSON.stringify(snap), 'utf8');
+
+        const out = execFileSync(
+          process.execPath,
+          [diagScriptPath, '--from-snapshot', 'logs/snap.json'],
+          { cwd: tmpDir, env: { ...process.env, GITHUB_TOKEN: '' }, encoding: 'utf8' }
+        );
+        expect(out).toContain('⏱️ Cadência (Load Tests (k6)): 7 schedule | 0 manual | atraso mediana +11.2h | máx +15.5h | maior intervalo 32.1h | tendência +1.0h → +15.5h (6 aumento(s) consecutivo(s)) | slots omitidos: 0');
+        expect(out).toContain('⏱️ Alertas de cadência (Load Tests (k6)):');
+        expect(out).toContain('Escalada progressiva de atraso em "Load Tests (k6)"');
+      } finally {
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+      }
     });
 
     it('detecta apagão total (0 runs do k6) na CLI quando load-tests.yml existe no repo', () => {

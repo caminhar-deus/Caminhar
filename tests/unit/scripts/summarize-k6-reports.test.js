@@ -331,4 +331,106 @@ describe('summarize-k6-reports.js — digest da bateria k6', () => {
       expect(writtenManual).toContain('**Gatilho:** `workflow_dispatch` (execução manual).');
     });
   });
+
+  describe('buildScheduleMeta() e telemetria resiliente sem relatórios', () => {
+    it('prioriza GITHUB_RUN_CREATED_AT sobre results.startTime e fallbackTimestamp, registrando timestampSource', () => {
+      const fromEnv = buildScheduleMeta(
+        {
+          GITHUB_EVENT_NAME: 'schedule',
+          GITHUB_RUN_CREATED_AT: '2026-12-10T10:17:00.000Z',
+        },
+        { startTime: '2026-12-10T10:25:00.000Z' },
+        { fallbackTimestamp: '2026-12-10T10:45:00.000Z' }
+      );
+      expect(fromEnv.timestampSource).toBe('github_run_created_at');
+      expect(fromEnv.delayHours).toBeCloseTo(6.0, 4);
+
+      const fromResults = buildScheduleMeta(
+        { GITHUB_EVENT_NAME: 'schedule' },
+        { startTime: '2026-12-10T06:17:00.000Z' },
+        { fallbackTimestamp: '2026-12-10T10:45:00.000Z' }
+      );
+      expect(fromResults.timestampSource).toBe('orchestrator_start_time');
+      expect(fromResults.delayHours).toBeCloseTo(2.0, 4);
+
+      const fromFallback = buildScheduleMeta(
+        { GITHUB_EVENT_NAME: 'schedule' },
+        null,
+        { fallbackTimestamp: '2026-12-10T17:17:00.000Z' }
+      );
+      expect(fromFallback.timestampSource).toBe('fallback_now');
+      expect(fromFallback.highDelay).toBe(true);
+      expect(fromFallback.delayHours).toBeCloseTo(13.0, 4);
+
+      const noTimestamp = buildScheduleMeta({ GITHUB_EVENT_NAME: 'schedule' }, null);
+      expect(noTimestamp.timestamp).toBeNull();
+      expect(noTimestamp.timestampSource).toBeNull();
+      expect(noTimestamp.delayHours).toBeNull();
+    });
+
+    it('deriva o horário agendado de GITHUB_EVENT_SCHEDULE e faz fallback seguro para 04:17 UTC', () => {
+      const dynamicCron = buildScheduleMeta(
+        {
+          GITHUB_EVENT_NAME: 'schedule',
+          GITHUB_EVENT_SCHEDULE: '23 6 * * *',
+          GITHUB_RUN_CREATED_AT: '2026-12-10T08:23:00.000Z',
+        },
+        null
+      );
+      expect(dynamicCron.scheduledLabel).toBe('06:23 UTC');
+      expect(dynamicCron.delayHours).toBeCloseTo(2.0, 4);
+
+      const md = buildMarkdown({
+        results: null,
+        reports: [{ name: 'alpha', metrics: reportFixtureA().metrics }],
+        scheduleMeta: dynamicCron,
+      });
+      expect(md).toContain('**Gatilho:** `schedule` (+2h00m sobre 06:23 UTC).');
+
+      const invalidCron = buildScheduleMeta(
+        {
+          GITHUB_EVENT_NAME: 'schedule',
+          GITHUB_EVENT_SCHEDULE: 'invalido',
+          GITHUB_RUN_CREATED_AT: '2026-12-10T05:17:00.000Z',
+        },
+        null
+      );
+      expect(invalidCron.scheduledLabel).toBe('04:17 UTC');
+      expect(invalidCron.delayHours).toBeCloseTo(1.0, 4);
+    });
+
+    it('emite telemetria mesmo quando não há relatórios ou diretório inexistente (falha precoce)', () => {
+      const fallbackMeta = buildScheduleMeta(
+        { GITHUB_EVENT_NAME: 'schedule' },
+        null,
+        { fallbackTimestamp: '2026-12-10T18:17:00.000Z' }
+      );
+      const mdNoReports = buildMarkdown({
+        results: null,
+        reports: [],
+        scheduleMeta: fallbackMeta,
+      });
+      expect(mdNoReports).toContain('## Load tests (k6)');
+      expect(mdNoReports).toContain('⚠️ **Gatilho:** `schedule` (+14h00m sobre 04:17 UTC; estimado no step de resumo — atraso elevado de agendamento do GitHub Actions).');
+      expect(mdNoReports).toContain('⚠️ Relatórios k6 não foram gerados nesta execução — nada a resumir.');
+
+      // Sem scheduleMeta, preserva exatamente a linha única anterior
+      expect(buildMarkdown({ results: null, reports: [] })).toBe(
+        '⚠️ Relatórios k6 não foram gerados nesta execução — nada a resumir.'
+      );
+
+      const inexistente = path.join(tmpDir, 'nao-existe-schedule');
+      const summaryFile = path.join(tmpDir, 'step-summary-early-fail.md');
+      main([inexistente], {
+        GITHUB_STEP_SUMMARY: summaryFile,
+        GITHUB_EVENT_NAME: 'schedule',
+        GITHUB_EVENT_SCHEDULE: '17 4 * * *',
+      });
+      const written = fs.readFileSync(summaryFile, 'utf-8');
+      expect(written).toContain('## Load tests (k6)');
+      expect(written).toContain('**Gatilho:** `schedule`');
+      expect(written).toContain('estimado no step de resumo');
+      expect(written).toContain('não foram gerados');
+    });
+  });
 });

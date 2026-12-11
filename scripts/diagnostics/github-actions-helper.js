@@ -5,6 +5,9 @@
 
 export const DEFAULT_ACTIONS_SNAPSHOT_REL = 'logs/github-actions-snapshot.json';
 export const DEFAULT_MAX_SNAPSHOT_AGE_HOURS = 24;
+export const DEFAULT_K6_SCHEDULE_CRON = '17 4 * * *';
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 const SPEC_RESULT_LINE_RE = /^\s*(?:✓|✔|✕|×|○)\s/;
 const GH_LOG_TIMESTAMP_RE = /^\d{4}-\d{2}-\d{2}T[\d:.]+Z\s+/;
@@ -432,7 +435,34 @@ export function buildActionsSnapshot({
 }
 
 /**
- * Avalia cadência, atraso de agendamento e lacunas temporais de um workflow agendado (ex.: Load Tests (k6)).
+ * Interpreta uma expressão cron diária em UTC no formato `M H * * *`.
+ * @param {string|null|undefined} cronExpr
+ * @returns {{minuteUtc: number, hourUtc: number, label: string}|null}
+ */
+export function parseDailyCronUtc(cronExpr) {
+  if (typeof cronExpr !== 'string') return null;
+  const parts = cronExpr.trim().split(/\s+/);
+  if (parts.length !== 5) return null;
+
+  const [minuteRaw, hourRaw, dom, month, dow] = parts;
+  if (dom !== '*' || month !== '*' || dow !== '*') return null;
+  if (!/^\d+$/.test(minuteRaw) || !/^\d+$/.test(hourRaw)) return null;
+
+  const minuteUtc = Number(minuteRaw);
+  const hourUtc = Number(hourRaw);
+  if (!Number.isInteger(minuteUtc) || minuteUtc < 0 || minuteUtc > 59) return null;
+  if (!Number.isInteger(hourUtc) || hourUtc < 0 || hourUtc > 23) return null;
+
+  return {
+    minuteUtc,
+    hourUtc,
+    label: `${String(hourUtc).padStart(2, '0')}:${String(minuteUtc).padStart(2, '0')} UTC`,
+  };
+}
+
+/**
+ * Avalia cadência, atraso de agendamento, slots diários omitidos, escalada progressiva
+ * e lacunas temporais de um workflow agendado (ex.: Load Tests (k6)).
  */
 export function evaluateScheduledWorkflowCadence(
   recentRuns = [],
@@ -444,6 +474,8 @@ export function evaluateScheduledWorkflowCadence(
     scheduledHourUtc = 4,
     scheduledMinuteUtc = 17,
     highDelayHours = 12,
+    minEscalationSteps = 3,
+    minEscalationDriftHours = 4,
   } = {}
 ) {
   const wfRuns = (Array.isArray(recentRuns) ? recentRuns : [])
@@ -468,6 +500,7 @@ export function evaluateScheduledWorkflowCadence(
 
   const scheduleDelays = [];
   const scheduleTimestampsMs = [];
+  const seriesInternal = [];
   let maxDelayHours = null;
   for (const run of scheduleRuns) {
     const createdMs = Date.parse(run.created_at);
@@ -485,7 +518,7 @@ export function evaluateScheduledWorkflowCadence(
     );
     // Disparo entre 00:00 e o horário do cron UTC pertence ao slot do dia anterior (atraso >= ~19h43m)
     if (createdMs < schedMs) {
-      schedMs -= 24 * 60 * 60 * 1000;
+      schedMs -= MS_PER_DAY;
     }
 
     const delayHours = (createdMs - schedMs) / (1000 * 60 * 60);
@@ -493,7 +526,71 @@ export function evaluateScheduledWorkflowCadence(
     if (maxDelayHours === null || delayHours > maxDelayHours) {
       maxDelayHours = delayHours;
     }
+
+    seriesInternal.push({
+      id: run.id ?? null,
+      run_number: run.run_number ?? null,
+      created_at: run.created_at,
+      slotDateUtc: new Date(schedMs).toISOString().slice(0, 10),
+      delayHours,
+      createdMs,
+      schedMs,
+    });
   }
+
+  seriesInternal.sort(
+    (a, b) => a.createdMs - b.createdMs || Number(a.run_number || 0) - Number(b.run_number || 0)
+  );
+
+  const coveredSlotMs = new Set(seriesInternal.map((entry) => entry.schedMs));
+  const missedScheduleSlots = [];
+  if (coveredSlotMs.size >= 2) {
+    const minSlotMs = Math.min(...coveredSlotMs);
+    const maxSlotMs = Math.max(...coveredSlotMs);
+    for (let slotMs = minSlotMs + MS_PER_DAY; slotMs < maxSlotMs; slotMs += MS_PER_DAY) {
+      if (!coveredSlotMs.has(slotMs)) {
+        missedScheduleSlots.push(new Date(slotMs).toISOString().slice(0, 10));
+      }
+    }
+  }
+
+  const delayDriftHours = seriesInternal.length >= 2
+    ? seriesInternal[seriesInternal.length - 1].delayHours - seriesInternal[0].delayHours
+    : null;
+
+  let consecutiveDelayIncreases = 0;
+  let streakStartIdx = seriesInternal.length - 1;
+  for (let i = seriesInternal.length - 1; i > 0; i -= 1) {
+    if (seriesInternal[i].delayHours > seriesInternal[i - 1].delayHours) {
+      consecutiveDelayIncreases += 1;
+      streakStartIdx = i - 1;
+    } else {
+      break;
+    }
+  }
+
+  const streakStartDelayHours = consecutiveDelayIncreases > 0
+    ? seriesInternal[streakStartIdx].delayHours
+    : null;
+  const lastDelayHours = seriesInternal.length > 0
+    ? seriesInternal[seriesInternal.length - 1].delayHours
+    : null;
+  const streakDriftHours = consecutiveDelayIncreases > 0 && lastDelayHours !== null
+    ? lastDelayHours - streakStartDelayHours
+    : 0;
+  const escalationDetected =
+    consecutiveDelayIncreases >= minEscalationSteps
+    && streakDriftHours >= minEscalationDriftHours;
+
+  const scheduleSeries = seriesInternal.map(
+    ({ id, run_number, created_at, slotDateUtc, delayHours }) => ({
+      id,
+      run_number,
+      created_at,
+      slotDateUtc,
+      delayHours,
+    })
+  );
 
   let medianDelayHours = null;
   if (scheduleDelays.length > 0) {
@@ -552,6 +649,16 @@ export function evaluateScheduledWorkflowCadence(
         `Maior intervalo entre execuções "schedule" de "${workflowName}": ${maxScheduleGapHours.toFixed(1)}h (> limite de ${maxGapHours}h).`
       );
     }
+    if (missedScheduleSlots.length > 0) {
+      warnings.push(
+        `Slot(s) diário(s) "schedule" omitido(s) de "${workflowName}": ${missedScheduleSlots.join(', ')}.`
+      );
+    }
+    if (escalationDetected) {
+      warnings.push(
+        `Escalada progressiva de atraso em "${workflowName}": ${consecutiveDelayIncreases} aumento(s) consecutivo(s) (+${streakStartDelayHours.toFixed(1)}h → +${lastDelayHours.toFixed(1)}h; risco de virada > 24h).`
+      );
+    }
   }
 
   return {
@@ -573,6 +680,11 @@ export function evaluateScheduledWorkflowCadence(
     maxDelayHours,
     medianDelayHours,
     maxScheduleGapHours,
+    missedScheduleSlots,
+    consecutiveDelayIncreases,
+    delayDriftHours,
+    escalationDetected,
+    scheduleSeries,
     warnings,
   };
 }

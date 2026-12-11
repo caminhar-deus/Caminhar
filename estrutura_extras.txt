@@ -781,6 +781,7 @@ scripts/seed-videos.js → scripts/utils/load-env.js
 scripts/setup-test-db.js → scripts/db/connection.js
 scripts/setup-test-db.js → scripts/utils/init-table-utils.js
 scripts/setup-test-db.js → scripts/utils/load-env.js
+scripts/summarize-k6-reports.js → scripts/diagnostics/github-actions-helper.js
 scripts/utils/cleanup-test-data.js → scripts/utils/cleanup.js
 scripts/utils/list-settings.js → lib/infra/db.js
 scripts/utils/list-table-columns.js → lib/infra/db.js
@@ -1247,6 +1248,8 @@ tests/unit/domain/videos.test.js → lib/crud/crud.js
 tests/unit/domain/videos.test.js → lib/domain/videos.js
 tests/unit/domain/videos.test.js → lib/infra/db.js
 tests/unit/domain/videos.test.js → tests/mocks/db-module.js
+tests/unit/github-workflows/load-tests-workflow.test.js → scripts/diagnostics/github-actions-helper.js
+tests/unit/github-workflows/load-tests-workflow.test.js → scripts/summarize-k6-reports.js
 tests/unit/github-workflows/test-db-coverage-guard.test.js → scripts/diagnostics/check-db-suites-ran.js
 tests/unit/hooks/AuthProvider.test.js → hooks/AuthContext.js
 tests/unit/hooks/AuthProvider.test.js → hooks/AuthProvider.js

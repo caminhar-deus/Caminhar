@@ -199,6 +199,7 @@ scripts/seed-videos.js → scripts/utils/load-env.js
 scripts/setup-test-db.js → scripts/db/connection.js
 scripts/setup-test-db.js → scripts/utils/init-table-utils.js
 scripts/setup-test-db.js → scripts/utils/load-env.js
+scripts/summarize-k6-reports.js → scripts/diagnostics/github-actions-helper.js
 scripts/utils/cleanup-test-data.js → scripts/utils/cleanup.js
 scripts/view-backup-logs.js → scripts/backup.js
 scripts/view-backup-logs.js → scripts/utils/load-env.js

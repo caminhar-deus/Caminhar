@@ -385,6 +385,33 @@ function printRunsReport({
   const hasLoadTestsWorkflow = fs.existsSync(
     path.resolve(process.cwd(), '.github', 'workflows', 'load-tests.yml')
   );
+  if (k6Cadence.total > 0) {
+    const summaryParts = [
+      `${k6Cadence.scheduleCount} schedule`,
+      `${k6Cadence.manualCount} manual`,
+    ];
+    if (k6Cadence.medianDelayHours !== null) {
+      summaryParts.push(`atraso mediana +${k6Cadence.medianDelayHours.toFixed(1)}h`);
+    }
+    if (k6Cadence.maxDelayHours !== null) {
+      summaryParts.push(`máx +${k6Cadence.maxDelayHours.toFixed(1)}h`);
+    }
+    if (k6Cadence.maxScheduleGapHours !== null) {
+      summaryParts.push(`maior intervalo ${k6Cadence.maxScheduleGapHours.toFixed(1)}h`);
+    }
+    if (k6Cadence.scheduleSeries.length >= 2) {
+      const firstD = k6Cadence.scheduleSeries[0].delayHours;
+      const lastD = k6Cadence.scheduleSeries[k6Cadence.scheduleSeries.length - 1].delayHours;
+      summaryParts.push(
+        `tendência +${firstD.toFixed(1)}h → +${lastD.toFixed(1)}h (${k6Cadence.consecutiveDelayIncreases} aumento(s) consecutivo(s))`
+      );
+    }
+    summaryParts.push(`slots omitidos: ${k6Cadence.missedScheduleSlots.length}`);
+    console.log(`⏱️ Cadência (${k6Cadence.workflowName}): ${summaryParts.join(' | ')}`);
+    if (k6Cadence.warnings.length === 0) {
+      console.log('');
+    }
+  }
   if ((k6Cadence.total > 0 || hasLoadTestsWorkflow) && k6Cadence.warnings.length > 0) {
     console.log(`⏱️ Alertas de cadência (${k6Cadence.workflowName}):`);
     for (const warning of k6Cadence.warnings) {
