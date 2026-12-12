@@ -1022,6 +1022,11 @@ tests/unit/hooks/useApiFetch.test.js → utils/adminSession.js
 tests/unit/hooks/useApiFetch.test.js → tests/helpers/index.js
 tests/unit/hooks/usePerformanceMetrics.test.js → hooks/usePerformanceMetrics.js
 tests/unit/index.test.js → tests/mocks/next-setup.js
+tests/unit/lib/api/adminCrudHandler.test.js → lib/api/adminCrudHandler.js
+tests/unit/lib/api/adminCrudHandler.test.js → lib/api/permissions.js
+tests/unit/lib/api/adminCrudHandler.test.js → lib/cache/cache.js
+tests/unit/lib/api/adminCrudHandler.test.js → lib/domain/audit.js
+tests/unit/lib/api/adminCrudHandler.test.js → lib/infra/logger.js
 tests/unit/lib/api/helpers.ip.test.js → lib/api/helpers.js
 tests/unit/lib/api/permissions.test.js → lib/api/permissions.js
 tests/unit/lib/api/permissions.test.js → lib/infra/db.js

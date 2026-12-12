@@ -21,6 +21,7 @@ import fs from 'fs';
 import path from 'path';
 import { describe, it, expect, beforeEach } from '@jest/globals';
 import YAML from 'yaml';
+import jestConfig from '../../../jest.config.js';
 
 const CAMINHO_WORKFLOW = path.resolve(process.cwd(), '.github/workflows/test-coverage.yml');
 const JOB = 'coverage-report';
@@ -58,8 +59,8 @@ const TABELA_COBERTURA = [
 ].join('\n');
 
 const MOTIVO_THRESHOLD = [
-  'Jest: "global" coverage threshold for branches (80%) not met: 79.5%',
-  'Jest: "global" coverage threshold for functions (85%) not met: 84.2%',
+  'Jest: "global" coverage threshold for branches (87%) not met: 86.5%',
+  'Jest: "global" coverage threshold for functions (94%) not met: 93.2%',
   ''
 ].join('\n');
 
@@ -120,7 +121,7 @@ function scriptDoStep() {
  * Executa o script do step com `github`/`context` simulados e devolve a chamada
  * de `createComment`, com `require('fs')` apontando a amostra para a memória.
  */
-async function publicarComentario(amostra) {
+async function publicarComentario(amostra, { omitJestConfig = false } = {}) {
   const chamadas = [];
   const github = {
     rest: {
@@ -134,7 +135,10 @@ async function publicarComentario(amostra) {
   };
   const context = { repo: { owner: 'caminhar-deus', repo: 'Caminhar' }, issue: { number: 42 } };
   const fsSimulado = {
-    existsSync: caminho => caminho === ARQUIVO_AMOSTRA || fs.existsSync(caminho),
+    existsSync: caminho => {
+      if (omitJestConfig && caminho === 'jest.config.js') return false;
+      return caminho === ARQUIVO_AMOSTRA || fs.existsSync(caminho);
+    },
     readFileSync: (caminho, codificacao) =>
       caminho === ARQUIVO_AMOSTRA ? amostra : fs.readFileSync(caminho, codificacao)
   };
@@ -192,7 +196,19 @@ describe('test-coverage.yml — comentário de cobertura', () => {
     it('preserva a tabela de cobertura e o motivo do threshold', () => {
       expect(comentario.body).toContain('Uncovered Line #s');
       expect(comentario.body).toContain('% Stmts');
-      expect(comentario.body).toContain('coverage threshold for branches (80%) not met');
+      expect(comentario.body).toContain('coverage threshold for branches (87%) not met');
+    });
+
+    it('reflete dinamicamente os thresholds globais do jest.config.js e usa fallback seguro se ausente', async () => {
+      const { branches, functions, lines, statements } = jestConfig.coverageThreshold.global;
+      expect(comentario.body).toContain(
+        `Global — Branches: ${branches}% | Functions: ${functions}% | Lines: ${lines}% | Statements: ${statements}%`
+      );
+      expect(comentario.body).toContain('além dos gates por diretório e por arquivo');
+      expect(comentario.body).not.toContain('Branches: 80% | Functions: 85%');
+
+      const semConfig = await publicarComentario(amostraComTabela(), { omitJestConfig: true });
+      expect(semConfig.body).toContain('abaixo dos thresholds definidos em `jest.config.js`.');
     });
 
     it('preserva o resumo da execução', () => {
@@ -321,6 +337,14 @@ describe('test-coverage.yml — gatilhos, guards e configuração do gate', () =
 
       const noiseGate = stepDe('coverage', 'Verify Zero Jest Console Noise');
       expect(noiseGate.run).toContain('npm run test:check-console-noise -- coverage-output.txt');
+
+      const skipGate = stepDe('coverage', 'Verify Zero Skipped Tests');
+      expect(skipGate.run).toContain(
+        'node scripts/diagnostics/check-db-suites-ran.js --mode=jsdom coverage-output.txt'
+      );
+      const coverageSteps = wf.jobs.coverage.steps.map(step => step.name);
+      expect(coverageSteps.indexOf('Verify Zero Jest Console Noise'))
+        .toBeLessThan(coverageSteps.indexOf('Verify Zero Skipped Tests'));
     });
 
     it('executa npm run lint:chars no job lint', () => {

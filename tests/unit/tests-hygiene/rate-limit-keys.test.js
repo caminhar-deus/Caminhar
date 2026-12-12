@@ -163,4 +163,107 @@ describe('Contrato e extração de chaves de rate limit (lib/api/rate-limit-keys
     expect(normalizeRateLimitIp('2001:db8::1')).toBe('2001:db8::1');
     expect(normalizeRateLimitIp(null)).toBe('');
   });
+
+  it('cobre IPv6 dual-stack (sufixo IPv4), formatos inválidos, api:admin:<ip> direto e fallbacks genéricos (5.22)', () => {
+    // IPv6 dual-stack válido com sufixo IPv4 após `::`
+    expect(extractIpAndLimit('rate_limit:api:custom:64:ff9b::192.0.2.128')).toEqual({
+      ip: '64:ff9b::192.0.2.128',
+      limit: 5,
+    });
+    expect(extractIpAndLimit('rate_limit:api:custom:64:ff9b::1:192.0.2.128')).toEqual({
+      ip: '64:ff9b::1:192.0.2.128',
+      limit: 5,
+    });
+    expect(extractIpAndLimit('rate_limit:api:custom:::192.0.2.128')).toEqual({
+      ip: '::192.0.2.128',
+      limit: 5,
+    });
+
+    // IPv6 completo (8 grupos), IPv6 com `::` à direita e ::ffff: em rota genérica
+    expect(extractIpAndLimit('rate_limit:api:custom:2001:0db8:0000:0000:0000:0000:0000:0001')).toEqual({
+      ip: '2001:0db8:0000:0000:0000:0000:0000:0001',
+      limit: 5,
+    });
+    expect(extractIpAndLimit('rate_limit:api:custom:2001:db8::')).toEqual({
+      ip: '2001:db8::',
+      limit: 5,
+    });
+    expect(extractIpAndLimit('rate_limit:api:custom:::ffff:192.0.2.128')).toEqual({
+      ip: '::ffff:192.0.2.128',
+      limit: 5,
+    });
+
+    // IPv6 inválidos em `api:admin:<candidato>` (grupos excedentes, hex inválido, duplo `::`, > 45 chars):
+    // `isLikelyIpv6` retorna false e cai no split por `:` em vez de preservar a string inteira
+    expect(extractIpAndLimit('rate_limit:api:admin:1:2:3:4:5:6:7::192.0.2.128')).toEqual({
+      ip: '2:3:4:5:6:7::192.0.2.128',
+      limit: 30,
+    });
+    expect(extractIpAndLimit('rate_limit:api:admin:64:ff9b::zzzz:192.0.2.128')).toEqual({
+      ip: 'ff9b::zzzz:192.0.2.128',
+      limit: 30,
+    });
+    expect(extractIpAndLimit('rate_limit:api:admin:zzzz::192.0.2.128')).toEqual({
+      ip: ':192.0.2.128',
+      limit: 30,
+    });
+    expect(extractIpAndLimit('rate_limit:api:admin:2001::db8::1')).toEqual({
+      ip: ':db8::1',
+      limit: 30,
+    });
+    expect(extractIpAndLimit('rate_limit:api:admin:2001:zzzz::1')).toEqual({
+      ip: 'zzzz::1',
+      limit: 30,
+    });
+    expect(extractIpAndLimit('rate_limit:api:admin:2001::zzzz')).toEqual({
+      ip: ':zzzz',
+      limit: 30,
+    });
+    expect(extractIpAndLimit('rate_limit:api:admin:1:2:3:4::5:6:7:8')).toEqual({
+      ip: '2:3:4::5:6:7:8',
+      limit: 30,
+    });
+    expect(extractIpAndLimit(`rate_limit:api:admin:${'a:'.repeat(24)}1`)).toEqual({
+      ip: `${'a:'.repeat(23)}1`,
+      limit: 30,
+    });
+
+    // `api:admin:<ip>` direto sem subrecurso e fallback sem subrecurso não-IP
+    expect(extractIpAndLimit('rate_limit:api:admin:203.0.113.5')).toEqual({
+      ip: '203.0.113.5',
+      limit: 30,
+    });
+    expect(extractIpAndLimit('rate_limit:api:admin:2001:db8::5')).toEqual({
+      ip: '2001:db8::5',
+      limit: 30,
+    });
+    expect(extractIpAndLimit('rate_limit:api:admin:semip')).toEqual({
+      ip: 'semip',
+      limit: 30,
+    });
+    expect(extractIpAndLimit('rate_limit:api:admin:')).toEqual({
+      ip: 'api:admin:',
+      limit: 30,
+    });
+
+    // Fallbacks genéricos `api:*` não-IP (lastColon), prefixo vazio e entrada vazia/nula
+    expect(extractIpAndLimit('rate_limit:api:custom:user123')).toEqual({
+      ip: 'user123',
+      limit: 5,
+    });
+    expect(extractIpAndLimit('rate_limit:api:custom:2001::zzzz')).toEqual({
+      ip: 'zzzz',
+      limit: 5,
+    });
+    expect(extractIpAndLimit('rate_limit:api:custom:')).toEqual({
+      ip: 'api:custom:',
+      limit: 5,
+    });
+    expect(extractIpAndLimit('rate_limit:api:auth:login:')).toEqual({
+      ip: 'api:auth:login:',
+      limit: 5,
+    });
+    expect(extractIpAndLimit('')).toEqual({ ip: '', limit: 5 });
+    expect(extractIpAndLimit(null)).toEqual({ ip: '', limit: 5 });
+  });
 });

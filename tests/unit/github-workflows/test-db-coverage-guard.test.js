@@ -6,7 +6,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import yaml from 'js-yaml';
 import { describe, it, expect } from '@jest/globals';
-import { analyzeDbSuitesOutput } from '../../../scripts/diagnostics/check-db-suites-ran.js';
+import { analyzeDbSuitesOutput, analyzeJestSuitesOutput } from '../../../scripts/diagnostics/check-db-suites-ran.js';
 import jestDbConfig from '../../../jest.config.db.js';
 
 const ROOT = process.cwd();
@@ -143,6 +143,63 @@ describe('test-db-coverage.yml e guard de execução real de banco (5.13)', () =
       expect(missingErr).not.toBeNull();
       expect(missingErr.status).toBe(1);
       expect(missingErr.stderr).toContain('não encontrado');
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it('suporta --mode=jsdom para barrar skips na suíte principal preservando mensagens do modo DB', () => {
+    const okJsdom = [
+      'Test Suites: 270 passed, 270 total',
+      'Tests:       2522 passed, 2522 total',
+    ].join('\n');
+    expect(analyzeJestSuitesOutput(okJsdom, { suiteLabel: 'suíte principal (jsdom)' }).ok).toBe(true);
+
+    const skipJsdom = [
+      'Test Suites: 1 skipped, 269 passed, 269 of 270 total',
+      'Tests:       2 skipped, 2520 passed, 2520 of 2522 total',
+    ].join('\n');
+    const skipAnalysis = analyzeJestSuitesOutput(skipJsdom, { suiteLabel: 'suíte principal (jsdom)' });
+    expect(skipAnalysis.ok).toBe(false);
+    expect(skipAnalysis.reasons.some((r) => r.includes('suíte principal (jsdom)'))).toBe(true);
+
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'caminhar-jsdom-guard-'));
+    try {
+      const okFile = path.join(tmpDir, 'coverage-ok.txt');
+      fs.writeFileSync(okFile, okJsdom, 'utf8');
+      const stdout = execFileSync(process.execPath, [SCRIPT_PATH, '--mode=jsdom', okFile], {
+        encoding: 'utf8',
+      });
+      expect(stdout).toContain('Suíte principal (jsdom) executou integralmente sem skips (270/270 suítes, 2522/2522 testes).');
+
+      const skipFile = path.join(tmpDir, 'coverage-skip.txt');
+      fs.writeFileSync(skipFile, skipJsdom, 'utf8');
+      let skipErr = null;
+      try {
+        execFileSync(process.execPath, [SCRIPT_PATH, '--mode', 'jsdom', skipFile], {
+          encoding: 'utf8',
+          stdio: 'pipe',
+        });
+      } catch (err) {
+        skipErr = err;
+      }
+      expect(skipErr).not.toBeNull();
+      expect(skipErr.status).toBe(1);
+      expect(skipErr.stderr).toContain('Skip detectado em 1 suíte(s)');
+      expect(skipErr.stderr).toContain('Skip detectado em 2 teste(s)');
+
+      let invalidModeErr = null;
+      try {
+        execFileSync(process.execPath, [SCRIPT_PATH, '--mode=invalido', okFile], {
+          encoding: 'utf8',
+          stdio: 'pipe',
+        });
+      } catch (err) {
+        invalidModeErr = err;
+      }
+      expect(invalidModeErr).not.toBeNull();
+      expect(invalidModeErr.status).toBe(1);
+      expect(invalidModeErr.stderr).toContain('Modo inválido');
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }

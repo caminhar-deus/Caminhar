@@ -625,6 +625,133 @@ describe('API Admin - Gestão de Vendas / Pedidos (/api/admin/orders)', () => {
       await handler(reqBad, resBad);
       expect(resBad._getStatusCode()).toBe(400);
     });
+
+    it('cobre filtros GET inválidos, falha silenciosa de logActivity no sync=1, erros 400/409/503/404 de estorno, expire_abandoned com MP ativo e 500 inesperado', async () => {
+      // GET: paymentStatus e orderStatus fora do enum -> 400
+      const badPayStatus = createMocks({ method: 'GET', query: { paymentStatus: 'invalido' } });
+      await handler(badPayStatus.req, badPayStatus.res);
+      expect(badPayStatus.res._getStatusCode()).toBe(400);
+
+      const badOrderStatus = createMocks({ method: 'GET', query: { orderStatus: 'invalido' } });
+      await handler(badOrderStatus.req, badOrderStatus.res);
+      expect(badOrderStatus.res._getStatusCode()).toBe(400);
+
+      // GET: sync=1 com syncedCount > 0 e falha de logActivity é tolerada (retorna 200)
+      getAdminOrders.mockResolvedValueOnce({
+        data: [{ id: 30, payment_status: 'pending' }],
+        pagination: { page: 1, limit: 10, total: 1, totalPages: 1 },
+      });
+      reconcilePendingOrders.mockResolvedValueOnce({
+        orders: [{ id: 30, payment_status: 'approved' }],
+        syncedCount: 1,
+      });
+      logActivity.mockRejectedValueOnce(new Error('audit write failed'));
+      const syncAuditFail = createMocks({ method: 'GET', query: { sync: '1' } });
+      await handler(syncAuditFail.req, syncAuditFail.res);
+      expect(syncAuditFail.res._getStatusCode()).toBe(200);
+      expect(JSON.parse(syncAuditFail.res._getData()).syncedCount).toBe(1);
+
+      // GET: erro inesperado propagado ao createAdminHandler -> 500
+      const errSpy = filterConsoleError(['Erro no handler Order', 'Falha ao estornar pedido #']);
+      try {
+        getAdminOrders.mockRejectedValueOnce(new Error('DB crash getAdminOrders'));
+        const get500 = createMocks({ method: 'GET' });
+        await handler(get500.req, get500.res);
+        expect(get500.res._getStatusCode()).toBe(500);
+
+        // PUT: estorno com status 400, 409 e 503 mapeados para Bad Request / Conflict / Service Unavailable
+        for (const [status, errorName] of [
+          [400, 'Bad Request'],
+          [409, 'Conflict'],
+          [503, 'Service Unavailable'],
+        ]) {
+          getAdminOrderById.mockResolvedValueOnce({
+            id: 40,
+            payment_status: 'approved',
+            mp_payment_id: 'ORD40',
+          });
+          const mpErr = new Error(`MP_${status}`);
+          mpErr.status = status;
+          refundMercadoPagoOrder.mockRejectedValueOnce(mpErr);
+          const { req, res } = createMocks({
+            method: 'PUT',
+            body: { id: 40, order_status: 'cancelled', refund_payment: true },
+          });
+          await handler(req, res);
+          expect(res._getStatusCode()).toBe(status);
+          expect(res._getJSONData().error).toBe(errorName);
+        }
+
+        // PUT: estorno sucedido mas updateAdminOrder retorna null -> 404
+        getAdminOrderById.mockResolvedValueOnce({
+          id: 41,
+          payment_status: 'approved',
+          mp_payment_id: 'ORD41',
+        });
+        refundMercadoPagoOrder.mockResolvedValueOnce({
+          refundMode: 'live',
+          mpOrderStatus: 'refunded',
+          refundedAt: '2026-12-10T10:00:00Z',
+        });
+        updateAdminOrder.mockResolvedValueOnce(null);
+        const refundNotFound = createMocks({
+          method: 'PUT',
+          body: { id: 41, order_status: 'cancelled', refund_payment: true },
+        });
+        await handler(refundNotFound.req, refundNotFound.res);
+        expect(refundNotFound.res._getStatusCode()).toBe(404);
+
+        // PUT: erro inesperado em updateAdminOrder -> 500 via createAdminHandler
+        updateAdminOrder.mockRejectedValueOnce(new Error('DB crash updateAdminOrder'));
+        const put500 = createMocks({
+          method: 'PUT',
+          body: { id: 42, order_status: 'preparing' },
+        });
+        await handler(put500.req, put500.res);
+        expect(put500.res._getStatusCode()).toBe(500);
+      } finally {
+        errSpy.mockRestore();
+      }
+
+      // PUT: expire_abandoned com TTLs, limit e MP_ACCESS_TOKEN configurado
+      const prevMpToken = process.env.MP_ACCESS_TOKEN;
+      process.env.MP_ACCESS_TOKEN = 'TEST-token-orders';
+      try {
+        expireAbandonedOrders.mockResolvedValueOnce({
+          dryRun: false,
+          checkedCount: 0,
+          expiredCount: 0,
+          reconciledToPaidCount: 0,
+          skippedCount: 0,
+          errorCount: 0,
+          expiredOrderIds: [],
+          reconciledOrderIds: [],
+          errors: [],
+        });
+        const expCustom = createMocks({
+          method: 'PUT',
+          body: {
+            action: 'expire_abandoned',
+            pix_max_age_minutes: 60,
+            ticket_max_age_minutes: 180,
+            limit: 25,
+          },
+        });
+        await handler(expCustom.req, expCustom.res);
+        expect(expCustom.res._getStatusCode()).toBe(200);
+        expect(expireAbandonedOrders).toHaveBeenCalledWith({
+          dryRun: false,
+          pixMaxAgeMinutes: 60,
+          ticketMaxAgeMinutes: 180,
+          limit: 25,
+          reconcilePayment: expect.any(Function),
+          cancelPayment: expect.any(Function),
+        });
+      } finally {
+        if (prevMpToken === undefined) delete process.env.MP_ACCESS_TOKEN;
+        else process.env.MP_ACCESS_TOKEN = prevMpToken;
+      }
+    });
   });
 
   describe('Métodos não permitidos', () => {

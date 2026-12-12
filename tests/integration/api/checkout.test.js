@@ -871,6 +871,158 @@ describe('API Checkout (/api/checkout)', () => {
         else process.env.MP_ENABLE_DEBIT_CARD = prevFlag;
       }
     });
+
+    it('cobre quantity e installments em string numérica, strip de cardNumber com token, debit_card habilitado, mpError 400->422 e idempotencyKey no body', async () => {
+      getAuthenticatedCustomer.mockReturnValue({ customerId: 8 });
+      getCustomerById.mockResolvedValue({
+        id: 8,
+        name: 'Carlos',
+        email: 'carlos@test.com',
+        default_address: 'invalido',
+      });
+
+      // 1) quantity: '2' e credit_card com installments: '3' + token (sem MP_ACCESS_TOKEN) -> strip cardNumber e 201
+      createInternalOrder.mockResolvedValueOnce({
+        id: 891,
+        customer_id: 8,
+        product_id: 25,
+        product_name: 'Terço',
+        total_amount: 100,
+      });
+      createMercadoPagoPayment.mockResolvedValueOnce({
+        mpPaymentId: 'ORD_CC_891',
+        mpPreferenceId: null,
+        paymentStatus: 'approved',
+        paymentPayload: {},
+      });
+      attachOrderPaymentInfo.mockResolvedValueOnce({
+        id: 891,
+        payment_method: 'credit_card',
+        payment_status: 'approved',
+        order_status: 'paid',
+      });
+
+      const ccReq = createMocks({
+        method: 'POST',
+        body: {
+          productId: 25,
+          quantity: '2',
+          deliveryAddress: validAddress,
+          paymentMethod: 'credit_card',
+          idempotencyKey: 'chk_body_key_891',
+          paymentDetails: {
+            installments: '3',
+            token: 'tok_3x_card',
+            paymentMethodId: 'visa',
+            cardNumber: '4111111111111111',
+          },
+        },
+      });
+      await handler(ccReq.req, ccReq.res);
+      expect(ccReq.res._getStatusCode()).toBe(201);
+      expect(createInternalOrder).toHaveBeenCalledWith(
+        expect.objectContaining({ quantity: 2, idempotencyKey: 'chk_body_key_891' })
+      );
+      expect(updateCustomerProfile).toHaveBeenCalledWith(8, { defaultAddress: validAddress });
+      expect(createMercadoPagoPayment).toHaveBeenCalledWith(
+        expect.objectContaining({
+          paymentDetails: expect.objectContaining({
+            token: 'tok_3x_card',
+            cardNumber: undefined,
+          }),
+        })
+      );
+
+      // 2) installments string não-numérica ('abc') -> 400
+      const badInstStr = createMocks({
+        method: 'POST',
+        body: {
+          productId: 25,
+          quantity: 1,
+          deliveryAddress: validAddress,
+          paymentMethod: 'credit_card',
+          paymentDetails: { installments: 'abc' },
+        },
+      });
+      await handler(badInstStr.req, badInstStr.res);
+      expect(badInstStr.res._getStatusCode()).toBe(400);
+
+      // 3) GET com produto external -> 404
+      query.mockResolvedValueOnce({
+        rows: [{ id: 26, modality: 'external', published: true }],
+      });
+      const extGet = createMocks({ method: 'GET', query: { productId: '26' } });
+      await handler(extGet.req, extGet.res);
+      expect(extGet.res._getStatusCode()).toBe(404);
+
+      // 4) debit_card habilitado com 1x e mpError.statusCode = 400 -> 422
+      const prevDebit = process.env.MP_ENABLE_DEBIT_CARD;
+      process.env.MP_ENABLE_DEBIT_CARD = 'true';
+      const errSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        createInternalOrder.mockResolvedValueOnce({
+          id: 892,
+          customer_id: 8,
+          product_id: 25,
+          product_name: 'Terço',
+          total_amount: 50,
+        });
+        const mp400 = new Error('MP 400');
+        mp400.statusCode = 400;
+        createMercadoPagoPayment.mockRejectedValueOnce(mp400);
+
+        const debitFail = createMocks({
+          method: 'POST',
+          body: {
+            productId: 25,
+            quantity: 1,
+            deliveryAddress: validAddress,
+            paymentMethod: 'debit_card',
+            paymentDetails: { installments: '1' },
+          },
+        });
+        await handler(debitFail.req, debitFail.res);
+        expect(debitFail.res._getStatusCode()).toBe(422);
+
+        // 5) mpError sem message e BELOW_MIN_PAYMENT_AMOUNT sem minAmount -> fallbacks 502 e 400
+        createInternalOrder.mockResolvedValueOnce({
+          id: 893,
+          customer_id: 8,
+          product_id: 25,
+          product_name: 'Terço',
+          total_amount: 50,
+        });
+        createMercadoPagoPayment.mockRejectedValueOnce({});
+        const mpEmptyErr = createMocks({
+          method: 'POST',
+          body: {
+            productId: 25,
+            quantity: 1,
+            deliveryAddress: validAddress,
+            paymentMethod: 'pix',
+          },
+        });
+        await handler(mpEmptyErr.req, mpEmptyErr.res);
+        expect(mpEmptyErr.res._getStatusCode()).toBe(502);
+
+        createInternalOrder.mockRejectedValueOnce(new Error('BELOW_MIN_PAYMENT_AMOUNT'));
+        const minNoProp = createMocks({
+          method: 'POST',
+          body: {
+            productId: 25,
+            quantity: 1,
+            deliveryAddress: validAddress,
+            paymentMethod: 'pix',
+          },
+        });
+        await handler(minNoProp.req, minNoProp.res);
+        expect(minNoProp.res._getStatusCode()).toBe(400);
+      } finally {
+        errSpy.mockRestore();
+        if (prevDebit === undefined) delete process.env.MP_ENABLE_DEBIT_CARD;
+        else process.env.MP_ENABLE_DEBIT_CARD = prevDebit;
+      }
+    });
   });
 
   describe('Métodos não permitidos', () => {

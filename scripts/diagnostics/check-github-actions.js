@@ -18,6 +18,7 @@ import {
   evaluateScheduledWorkflowCadence,
   extractErrorLinesFromJobLog,
   fetchRecentWorkflowRuns,
+  filterSnapshotRunsByWindow,
   parseDiagnosticsCliArgs,
   partitionFailedRuns,
   summarizeCronLogHealth,
@@ -458,21 +459,47 @@ function printRunsReport({
   }
 }
 
-function handleContingency(motivo, defaultSnapshotAbsPath, maxAgeHours, includeResolved = false) {
-  const snapEval = tryReadLocalSnapshot(defaultSnapshotAbsPath, maxAgeHours);
+function printAuditBanner(periodLine) {
+  console.log(`\n======================================================`);
+  console.log(`🔍 AUDITORIA DO GITHUB ACTIONS — REPOSITÓRIO: ${REPO}`);
+  console.log(periodLine);
+  console.log(`======================================================\n`);
+}
+
+function handleContingency(motivo, defaultSnapshotAbsPath, cli) {
+  const snapEval = tryReadLocalSnapshot(defaultSnapshotAbsPath, cli.maxAgeHours);
   if (snapEval.valid && !snapEval.stale) {
+    const windowed = filterSnapshotRunsByWindow(snapEval.snapshot, {
+      windowMode: cli.windowMode,
+      since: cli.since,
+    });
+    const periodLabel = cli.windowMode === 'now' || cli.since
+      ? `Período analisado (recorte temporal sobre snapshot): ${windowed.effectiveSinceIso} até ${windowed.effectiveUntilIso}`
+      : `Período analisado (snapshot): ${windowed.effectiveSinceIso} até ${windowed.effectiveUntilIso}`;
+    printAuditBanner(periodLabel);
+
     console.log(`⚠️ API ao vivo indisponível (${motivo}).`);
-    console.log(`📦 FONTE REMOTA: SNAPSHOT LOCAL PRÉ-COLETADO (${path.relative(process.cwd(), defaultSnapshotAbsPath)}, capturado em ${snapEval.snapshot.capturedAt}, idade=${snapEval.ageHours.toFixed(1)}h)\n`);
+    console.log(`📦 FONTE REMOTA: SNAPSHOT LOCAL PRÉ-COLETADO (${path.relative(process.cwd(), defaultSnapshotAbsPath)}, capturado em ${snapEval.snapshot.capturedAt}, idade=${snapEval.ageHours.toFixed(1)}h)`);
+    if (windowed.droppedCount > 0) {
+      console.log(
+        `ℹ️ ${windowed.droppedCount} execução(ões) fora da janela (${windowed.effectiveSinceIso} .. ${windowed.effectiveUntilIso}) ignorada(s) no snapshot.`
+      );
+    }
+    console.log('');
     printRunsReport({
       ...snapEval.snapshot,
-      includeResolved,
-      referenceNow: snapEval.snapshot.capturedAt ? new Date(snapEval.snapshot.capturedAt) : new Date(),
+      recentRuns: windowed.runs,
+      failedRunDetails: windowed.failedRunDetails,
+      resolvedFailedRunDetails: windowed.resolvedFailedRunDetails,
+      includeResolved: cli.includeResolved,
+      referenceNow: windowed.referenceNow,
     });
     console.log('');
     printLocalLogsAndWorkflows();
     return;
   }
 
+  printAuditBanner(`Período analisado: Últimos 7 dias (desde ${SEVEN_DAYS_AGO.toISOString()})`);
   const notice = snapEval.exists ? snapEval.reason : null;
   diagnosticoLocal(motivo, notice);
 }
@@ -481,10 +508,10 @@ async function main() {
   const cli = parseDiagnosticsCliArgs(process.argv.slice(2));
   const defaultSnapshotAbsPath = path.resolve(process.cwd(), DEFAULT_ACTIONS_SNAPSHOT_REL);
 
-  console.log(`\n======================================================`);
-  console.log(`🔍 AUDITORIA DO GITHUB ACTIONS — REPOSITÓRIO: ${REPO}`);
-  console.log(`Período analisado: Últimos 7 dias (desde ${SEVEN_DAYS_AGO.toISOString()})`);
-  console.log(`======================================================\n`);
+  if (cli.since && Number.isNaN(Date.parse(cli.since))) {
+    console.error(`❌ Data inválida em --since: "${cli.since}". Use formato ISO-8601 (ex.: 2026-12-03T21:31:10Z).`);
+    process.exit(1);
+  }
 
   if (cli.fromSnapshotPath) {
     const snapAbsPath = path.resolve(process.cwd(), cli.fromSnapshotPath);
@@ -502,15 +529,35 @@ async function main() {
       process.exit(1);
     }
 
+    const windowed = filterSnapshotRunsByWindow(snapEval.snapshot, {
+      windowMode: cli.windowMode,
+      since: cli.since,
+    });
+    const periodLabel = cli.windowMode === 'now' || cli.since
+      ? `Período analisado (recorte temporal sobre snapshot): ${windowed.effectiveSinceIso} até ${windowed.effectiveUntilIso}`
+      : `Período analisado (snapshot): ${windowed.effectiveSinceIso} até ${windowed.effectiveUntilIso}`;
+    printAuditBanner(periodLabel);
+
     console.log(`📦 FONTE: SNAPSHOT LOCAL (${path.relative(process.cwd(), snapAbsPath)}, capturado em ${snapEval.snapshot.capturedAt}, idade=${snapEval.ageHours.toFixed(1)}h)`);
     if (snapEval.stale) {
       console.log(`⚠️ Aviso: ${snapEval.reason}`);
+      if (cli.windowMode === 'snapshot' && !cli.since) {
+        console.log('💡 Dica: use --window=now para recortar contra os últimos 7 dias atuais ou gere novo snapshot com `npm run diag:actions:snapshot`.');
+      }
+    }
+    if (windowed.droppedCount > 0) {
+      console.log(
+        `ℹ️ ${windowed.droppedCount} execução(ões) fora da janela (${windowed.effectiveSinceIso} .. ${windowed.effectiveUntilIso}) ignorada(s) no snapshot.`
+      );
     }
     console.log('');
     printRunsReport({
       ...snapEval.snapshot,
+      recentRuns: windowed.runs,
+      failedRunDetails: windowed.failedRunDetails,
+      resolvedFailedRunDetails: windowed.resolvedFailedRunDetails,
       includeResolved: cli.includeResolved,
-      referenceNow: snapEval.snapshot.capturedAt ? new Date(snapEval.snapshot.capturedAt) : new Date(),
+      referenceNow: windowed.referenceNow,
     });
     console.log('');
     printLocalLogsAndWorkflows();
@@ -521,8 +568,7 @@ async function main() {
     handleContingency(
       'GITHUB_TOKEN não encontrado no ambiente nem em .env.local.',
       defaultSnapshotAbsPath,
-      cli.maxAgeHours,
-      cli.includeResolved
+      cli
     );
     return;
   }
@@ -538,11 +584,12 @@ async function main() {
       handleContingency(
         `Erro ao consultar runs da API (HTTP ${runsResult.statusCode})`,
         defaultSnapshotAbsPath,
-        cli.maxAgeHours,
-        cli.includeResolved
+        cli
       );
       return;
     }
+
+    printAuditBanner(`Período analisado: Últimos 7 dias (desde ${SEVEN_DAYS_AGO.toISOString()})`);
 
     const { activeFailedRuns, resolvedFailedRuns } = partitionFailedRuns(runsResult.recentRuns);
     const failedRunDetails = await collectFailedRunDetails(activeFailedRuns);
@@ -582,8 +629,7 @@ async function main() {
       handleContingency(
         `Rede indisponível ou isolamento de sandbox (${err.code || err.message})`,
         defaultSnapshotAbsPath,
-        cli.maxAgeHours,
-        cli.includeResolved
+        cli
       );
       return;
     }

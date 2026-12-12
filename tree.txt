@@ -375,8 +375,10 @@
 │   │   ├── Select.js.html
 │   │   ├── TextArea.js.html
 │   │   └── index.html
+│   ├── adminCrudHandler.js.html
 │   ├── base.css
 │   ├── block-navigation.js
+│   ├── checkout.js.html
 │   ├── clean-orphaned-images.js.html
 │   ├── components
 │   │   ├── Admin
@@ -751,8 +753,10 @@
 │   │   │   ├── Select.js.html
 │   │   │   ├── TextArea.js.html
 │   │   │   └── index.html
+│   │   ├── adminCrudHandler.js.html
 │   │   ├── base.css
 │   │   ├── block-navigation.js
+│   │   ├── checkout.js.html
 │   │   ├── clean-orphaned-images.js.html
 │   │   ├── components
 │   │   │   ├── Admin
@@ -943,6 +947,7 @@
 │   │   │       └── index.html
 │   │   ├── login.js.html
 │   │   ├── minha-conta.js.html
+│   │   ├── orders.js.html
 │   │   ├── pages
 │   │   │   ├── api
 │   │   │   │   ├── admin
@@ -1003,14 +1008,18 @@
 │   │   │   ├── entrar.js.html
 │   │   │   ├── index.html
 │   │   │   └── minha-conta.js.html
+│   │   ├── posts.js.html
 │   │   ├── prettify.css
 │   │   ├── prettify.js
+│   │   ├── products.js.html
 │   │   ├── proxy.js.html
+│   │   ├── rate-limit-keys.js.html
 │   │   ├── scripts
 │   │   │   ├── check-env.js.html
 │   │   │   └── index.html
 │   │   ├── sort-arrow-sprite.png
 │   │   ├── sorter.js
+│   │   ├── usePerformanceMetrics.js.html
 │   │   └── utils
 │   │       ├── adminSession.js.html
 │   │       ├── csvExport.js.html
@@ -1079,6 +1088,7 @@
 │   │       └── index.html
 │   ├── login.js.html
 │   ├── minha-conta.js.html
+│   ├── orders.js.html
 │   ├── pages
 │   │   ├── api
 │   │   │   ├── admin
@@ -1139,14 +1149,18 @@
 │   │   ├── entrar.js.html
 │   │   ├── index.html
 │   │   └── minha-conta.js.html
+│   ├── posts.js.html
 │   ├── prettify.css
 │   ├── prettify.js
+│   ├── products.js.html
 │   ├── proxy.js.html
+│   ├── rate-limit-keys.js.html
 │   ├── scripts
 │   │   ├── check-env.js.html
 │   │   └── index.html
 │   ├── sort-arrow-sprite.png
 │   ├── sorter.js
+│   ├── usePerformanceMetrics.js.html
 │   └── utils
 │       ├── adminSession.js.html
 │       ├── csvExport.js.html
@@ -2092,6 +2106,7 @@
 │       ├── index.test.js
 │       ├── lib
 │       │   ├── api
+│       │   │   ├── adminCrudHandler.test.js
 │       │   │   ├── helpers.ip.test.js
 │       │   │   └── permissions.test.js
 │       │   ├── auth
@@ -2251,4 +2266,4 @@
     ├── reorder.js
     └── resolve-next.js
 
-313 directories, 1939 files
+313 directories, 1954 files

@@ -15,7 +15,35 @@ const NOISE_SPEC_LINE_RE = /^(?:✓|✔|○)\s/;
 const NOISE_NPM_BLANK_RE = /^npm (?:ERR!|error)\s*$/i;
 const NOISE_NPM_HELP_RE = /^npm (?:ERR!|error)\s+(?:--\S|\s{2,}|aliases:|Run "npm help|Usage:|See:|For more info)/i;
 const NOISE_GH_MARKER_RE = /^##\[(?:end-action|group|endgroup|debug)\]/i;
-const CANDIDATE_ERROR_RE = /error|fail|exception|fatal|reprov|eusage|assertion|expected:|received:|^\s*●\s|^\s*(?:✕|×)\s/i;
+const GH_EXIT_CODE_ERROR_RE = /^##\[error\]Process completed with exit code\s+\d+/i;
+const CONTEXT_BEFORE_EXIT_ERROR = 8;
+
+const KNIP_HIGH_SIGNAL_PATTERNS = [
+  '^(?:Unused (?:files|dependencies|devDependencies|optionalPeerDependencies|unlisted|binaries|exports|types|enum members|nsExports|nsTypes|class members)|Unlisted (?:dependencies|binaries)|Unresolved imports|Duplicate exports|Configuration hints)\\b',
+  '^(?:Error loading\\b|Reason:\\s)',
+];
+const ESLINT_HIGH_SIGNAL_PATTERNS = [
+  '^(?:✖|×)\\s+\\d+\\s+problems?\\b',
+  '^\\d+:\\d+\\s+error\\s+\\S',
+];
+const BUILD_AND_WORKFLOW_HIGH_SIGNAL_PATTERNS = [
+  '^(?:Failed to compile\\.?|Build error occurred|Module not found:|Syntax error:|Type error:)',
+  '^\\.github\\/(?:workflows|actions)\\/[^\\s:]+\\.ya?ml:\\d+:\\d+:',
+];
+const GENERIC_HIGH_SIGNAL_PATTERNS = [
+  '^(?:Error|RangeError|URIError|EvalError|AggregateError):',
+  '^❌\\s',
+];
+
+const CANDIDATE_ERROR_RE = new RegExp(
+  [
+    'error|fail|exception|fatal|reprov|eusage|assertion|expected:|received:|unused|unlisted|unresolved|configuration hints|reason:|problems?\\b|module not found',
+    '^\\s*●\\s',
+    '^\\s*(?:✕|×|✖|❌)\\s',
+    '^\\.github\\/(?:workflows|actions)\\/[^\\s:]+\\.ya?ml:\\d+:\\d+:',
+  ].join('|'),
+  'i'
+);
 const HIGH_SIGNAL_ERROR_RE = new RegExp(
   [
     '^npm (?:ERR!|error)\\s+(?:code\\s+|`?npm ci|Invalid:|Missing:|Cannot\\b|ERESOLVE|EUSAGE|.*\\bin sync\\b)',
@@ -28,6 +56,10 @@ const HIGH_SIGNAL_ERROR_RE = new RegExp(
     '^Tests:.*failed',
     'Summary of all failing tests',
     '(?:AssertionError|TypeError|ReferenceError|SyntaxError):',
+    ...KNIP_HIGH_SIGNAL_PATTERNS,
+    ...ESLINT_HIGH_SIGNAL_PATTERNS,
+    ...BUILD_AND_WORKFLOW_HIGH_SIGNAL_PATTERNS,
+    ...GENERIC_HIGH_SIGNAL_PATTERNS,
   ].join('|'),
   'i'
 );
@@ -49,13 +81,15 @@ export function buildRunsApiPath({ repo, sinceDateIso, page = 1, perPage = 100 }
 /**
  * Interpreta argumentos de linha de comando do script `check-github-actions.js`.
  * @param {string[]} [argv=[]]
- * @returns {{writeSnapshotPath: string|null, fromSnapshotPath: string|null, maxAgeHours: number, includeResolved: boolean}}
+ * @returns {{writeSnapshotPath: string|null, fromSnapshotPath: string|null, maxAgeHours: number, includeResolved: boolean, windowMode: 'snapshot'|'now', since: string|null}}
  */
 export function parseDiagnosticsCliArgs(argv = []) {
   let writeSnapshotPath = null;
   let fromSnapshotPath = null;
   let maxAgeHours = DEFAULT_MAX_SNAPSHOT_AGE_HOURS;
   let includeResolved = false;
+  let windowMode = 'snapshot';
+  let since = null;
 
   const args = Array.isArray(argv) ? argv : [];
   for (let i = 0; i < args.length; i += 1) {
@@ -63,6 +97,40 @@ export function parseDiagnosticsCliArgs(argv = []) {
 
     if (arg === '--include-resolved') {
       includeResolved = true;
+      continue;
+    }
+
+    if (arg === '--window') {
+      const next = args[i + 1];
+      if (next === 'snapshot' || next === 'now') {
+        windowMode = next;
+        i += 1;
+      }
+      continue;
+    }
+
+    if (arg.startsWith('--window=')) {
+      const value = arg.slice('--window='.length).trim();
+      if (value === 'snapshot' || value === 'now') {
+        windowMode = value;
+      }
+      continue;
+    }
+
+    if (arg === '--since') {
+      const next = args[i + 1];
+      if (next && !String(next).startsWith('--')) {
+        since = String(next).trim();
+        i += 1;
+      }
+      continue;
+    }
+
+    if (arg.startsWith('--since=')) {
+      const value = arg.slice('--since='.length).trim();
+      if (value) {
+        since = value;
+      }
       continue;
     }
 
@@ -122,6 +190,8 @@ export function parseDiagnosticsCliArgs(argv = []) {
     fromSnapshotPath,
     maxAgeHours,
     includeResolved,
+    windowMode,
+    since,
   };
 }
 
@@ -291,8 +361,7 @@ export function extractErrorLinesFromJobLog(rawLog, limit = 15) {
   const maxLines = Number.isFinite(limit) ? Math.max(0, Math.floor(limit)) : 15;
   if (maxLines === 0) return [];
 
-  const candidates = [];
-  const highSignal = [];
+  const cleanLines = [];
 
   for (const rawLine of String(rawLog || '').split(/\r?\n/)) {
     const trimmed = rawLine.trim();
@@ -311,15 +380,54 @@ export function extractErrorLinesFromJobLog(rawLog, limit = 15) {
       continue;
     }
 
-    if (!CANDIDATE_ERROR_RE.test(body)) continue;
+    const isHighSignal = HIGH_SIGNAL_ERROR_RE.test(body);
+    const isCandidate = isHighSignal || CANDIDATE_ERROR_RE.test(body);
+    const isExitCodeError = GH_EXIT_CODE_ERROR_RE.test(body);
 
-    candidates.push(trimmed);
-    if (HIGH_SIGNAL_ERROR_RE.test(body)) {
-      highSignal.push(trimmed);
-    }
+    cleanLines.push({
+      raw: trimmed,
+      body,
+      isHighSignal,
+      isCandidate,
+      isExitCodeError,
+    });
   }
 
-  const chosen = highSignal.length > 0 ? highSignal : candidates;
+  const highSignalIndices = new Set();
+  const candidateIndices = new Set();
+
+  cleanLines.forEach((entry, idx) => {
+    if (entry.isCandidate) candidateIndices.add(idx);
+    if (entry.isHighSignal) highSignalIndices.add(idx);
+  });
+
+  // Se `##[error]Process completed with exit code ...` não tiver nenhuma linha
+  // descritiva de alto sinal imediatamente antes (ex.: falha de Knip ou script
+  // estático sem marcador específico), inclui a janela anterior não-ruído.
+  cleanLines.forEach((entry, idx) => {
+    if (!entry.isExitCodeError) return;
+    const windowStart = Math.max(0, idx - CONTEXT_BEFORE_EXIT_ERROR);
+    let hasPrecedingSignal = false;
+    for (let j = windowStart; j < idx; j += 1) {
+      if (cleanLines[j].isHighSignal && !cleanLines[j].isExitCodeError) {
+        hasPrecedingSignal = true;
+        break;
+      }
+    }
+    if (!hasPrecedingSignal) {
+      for (let j = windowStart; j < idx; j += 1) {
+        if (!cleanLines[j].body.startsWith('##[')) {
+          highSignalIndices.add(j);
+        }
+      }
+    }
+  });
+
+  const chosenIndices = highSignalIndices.size > 0
+    ? Array.from(highSignalIndices).sort((a, b) => a - b)
+    : Array.from(candidateIndices).sort((a, b) => a - b);
+
+  const chosen = chosenIndices.map((idx) => cleanLines[idx].raw);
   if (chosen.length <= maxLines) {
     return chosen;
   }
@@ -820,6 +928,70 @@ export function evaluateActionsSnapshot(
       ? `Snapshot expirado (${ageHours.toFixed(1)}h > limite de ${maxAgeHours}h).`
       : null,
     snapshot,
+  };
+}
+
+/**
+ * Recorta `recentRuns` (e respectivos detalhes de falhas) de um snapshot offline
+ * pela janela temporal solicitada (`snapshot` ou `now`, com `--since` opcional).
+ */
+export function filterSnapshotRunsByWindow(
+  snapshot,
+  { windowMode = 'snapshot', since = null, now = new Date(), windowDays = 7 } = {}
+) {
+  const nowMs = new Date(now).getTime();
+  const safeNowMs = Number.isFinite(nowMs) ? nowMs : Date.now();
+  const capturedMsRaw = snapshot?.capturedAt ? Date.parse(snapshot.capturedAt) : NaN;
+  const capturedMs = Number.isFinite(capturedMsRaw) ? capturedMsRaw : safeNowMs;
+
+  const parsedSinceMs = since ? Date.parse(since) : NaN;
+  const hasValidSince = Boolean(since) && Number.isFinite(parsedSinceMs);
+
+  let effectiveUntilMs;
+  let effectiveSinceMs;
+
+  if (hasValidSince) {
+    effectiveSinceMs = parsedSinceMs;
+    effectiveUntilMs = windowMode === 'now' ? safeNowMs : capturedMs;
+  } else if (windowMode === 'now') {
+    effectiveUntilMs = safeNowMs;
+    effectiveSinceMs = effectiveUntilMs - windowDays * MS_PER_DAY;
+  } else {
+    effectiveUntilMs = capturedMs;
+    const parsedWindowSince = snapshot?.windowSince ? Date.parse(snapshot.windowSince) : NaN;
+    effectiveSinceMs = Number.isFinite(parsedWindowSince)
+      ? parsedWindowSince
+      : effectiveUntilMs - windowDays * MS_PER_DAY;
+  }
+
+  const originalRuns = Array.isArray(snapshot?.recentRuns) ? snapshot.recentRuns : [];
+  const enforceUpperBound = windowMode === 'now' || hasValidSince;
+
+  const filteredRuns = originalRuns.filter((run) => {
+    const createdMs = run?.created_at ? Date.parse(run.created_at) : NaN;
+    if (!Number.isFinite(createdMs)) return false;
+    if (createdMs < effectiveSinceMs) return false;
+    if (enforceUpperBound && createdMs > effectiveUntilMs) return false;
+    return true;
+  });
+
+  const keptIds = new Set(
+    filteredRuns
+      .map((run) => run?.id)
+      .filter((id) => id !== undefined && id !== null)
+  );
+  const filterDetails = (details) =>
+    (Array.isArray(details) ? details : []).filter((entry) => keptIds.has(entry?.runId));
+
+  return {
+    runs: filteredRuns,
+    droppedCount: originalRuns.length - filteredRuns.length,
+    effectiveSinceIso: new Date(effectiveSinceMs).toISOString(),
+    effectiveUntilIso: new Date(effectiveUntilMs).toISOString(),
+    referenceNow: new Date(effectiveUntilMs),
+    failedRunDetails: filterDetails(snapshot?.failedRunDetails),
+    resolvedFailedRunDetails: filterDetails(snapshot?.resolvedFailedRunDetails),
+    windowMode,
   };
 }
 

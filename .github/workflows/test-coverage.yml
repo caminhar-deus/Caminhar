@@ -206,6 +206,12 @@ jobs:
       - name: Verify Zero Jest Console Noise
         run: npm run test:check-console-noise -- coverage-output.txt
 
+      # Gate bloqueante anti-skip (ADR-0060 / 5.18): com `*.db.test.js`
+      # excluídos de `jest.config.js`, o esperado na suíte jsdom é 0 skips;
+      # reprova qualquer `.skip`/`xit`/`xdescribe` acidental.
+      - name: Verify Zero Skipped Tests
+        run: node scripts/diagnostics/check-db-suites-ran.js --mode=jsdom coverage-output.txt
+
       # `always()` mantém a saída publicada mesmo quando os thresholds reprovam
       # a execução: é justamente esse arquivo que o `coverage-report` baixa para
       # publicar o comentário no PR.
@@ -364,7 +370,24 @@ jobs:
               output = truncationMarker + output.slice(-(MAX_CHARS - truncationMarker.length));
             }
 
-            const comment = `### ❌ Cobertura de Testes Abaixo do Mínimo Exigido\nSua alteração resultou em uma cobertura de testes abaixo dos thresholds definidos (Branches: 80% | Functions: 85% | Lines: 90% | Statements: 90%).\n\n<details>\n<summary>📊 Ver Detalhes da Cobertura</summary>\n\n\`\`\`text\n${output}\n\`\`\`\n</details>`;
+            let thresholdSummary = 'abaixo dos thresholds definidos em `jest.config.js`';
+            if (fs.existsSync('jest.config.js')) {
+              const jestConfigSource = fs.readFileSync('jest.config.js', 'utf8');
+              const globalBlockMatch = jestConfigSource.match(/global\s*:\s*\{([\s\S]*?)\}/);
+              if (globalBlockMatch) {
+                const block = globalBlockMatch[1];
+                const readMetric = (key) => block.match(new RegExp(`${key}\\s*:\\s*(\\d+)`))?.[1];
+                const branches = readMetric('branches');
+                const functions = readMetric('functions');
+                const lines = readMetric('lines');
+                const statements = readMetric('statements');
+                if (branches && functions && lines && statements) {
+                  thresholdSummary = `abaixo dos thresholds definidos em \`jest.config.js\` (Global — Branches: ${branches}% | Functions: ${functions}% | Lines: ${lines}% | Statements: ${statements}%, além dos gates por diretório e por arquivo)`;
+                }
+              }
+            }
+
+            const comment = `### ❌ Cobertura de Testes Abaixo do Mínimo Exigido\nSua alteração resultou em uma cobertura de testes ${thresholdSummary}.\n\n<details>\n<summary>📊 Ver Detalhes da Cobertura</summary>\n\n\`\`\`text\n${output}\n\`\`\`\n</details>`;
 
             await github.rest.issues.createComment({
               issue_number: context.issue.number,

@@ -114,17 +114,156 @@ describe('Domain - Posts (lib/domain/posts.js)', () => {
         position: 0,          // Assumiu o fallback 0
       }, {});
     });
+
+    it('deve persistir category_ids em transação própria quando options.client não for informado', async () => {
+      createRecord.mockResolvedValueOnce({ id: 25, title: 'Com Categorias' });
+      query
+        .mockResolvedValueOnce({ rows: [] }) // DELETE post_categories
+        .mockResolvedValueOnce({ rows: [{ count: '2' }] }) // SELECT COUNT(*) categories
+        .mockResolvedValueOnce({ rows: [] }); // INSERT post_categories
+
+      const result = await createPost({
+        title: 'Com Categorias',
+        slug: 'com-categorias',
+        excerpt: 'Resumo',
+        content: 'Texto',
+        image_url: '/img.jpg',
+        published: true,
+        position: 3,
+        category_ids: [1, 2],
+      });
+
+      expect(result).toEqual({ id: 25, title: 'Com Categorias' });
+      expect(transaction).toHaveBeenCalledTimes(1);
+      expect(createRecord).toHaveBeenCalledWith(
+        'posts',
+        {
+          title: 'Com Categorias',
+          slug: 'com-categorias',
+          excerpt: 'Resumo',
+          content: 'Texto',
+          image_url: '/img.jpg',
+          published: true,
+          position: 3,
+        },
+        { client: { isFakeClient: true } }
+      );
+      expect(query).toHaveBeenNthCalledWith(
+        1,
+        'DELETE FROM post_categories WHERE post_id = $1',
+        [25],
+        { client: { isFakeClient: true } }
+      );
+      expect(query).toHaveBeenNthCalledWith(
+        2,
+        'SELECT COUNT(*) FROM categories WHERE id = ANY($1)',
+        [[1, 2]],
+        { client: { isFakeClient: true } }
+      );
+      expect(query).toHaveBeenNthCalledWith(
+        3,
+        'INSERT INTO post_categories (post_id, category_id) VALUES ($1, $2), ($1, $3)',
+        [25, 1, 2],
+        { client: { isFakeClient: true } }
+      );
+    });
+
+    it('deve reutilizar options.client externo ao criar post com category_ids sem abrir nova transação', async () => {
+      const externalClient = { isExternalClient: true };
+      createRecord.mockResolvedValueOnce({ id: 26, title: 'Com Client Externo' });
+      query
+        .mockResolvedValueOnce({ rows: [] })
+        .mockResolvedValueOnce({ rows: [{ count: '1' }] })
+        .mockResolvedValueOnce({ rows: [] });
+
+      const result = await createPost(
+        { title: 'Com Client Externo', slug: 'externo', content: 'Texto', category_ids: [7] },
+        { client: externalClient }
+      );
+
+      expect(result).toEqual({ id: 26, title: 'Com Client Externo' });
+      expect(transaction).not.toHaveBeenCalled();
+      expect(createRecord).toHaveBeenCalledWith('posts', expect.any(Object), { client: externalClient });
+      expect(query).toHaveBeenCalledWith(
+        'DELETE FROM post_categories WHERE post_id = $1',
+        [26],
+        { client: externalClient }
+      );
+    });
   });
 
   describe('updatePost() e deletePost()', () => {
     it('updatePost deve formatar dados e incluir o timestamp atual via função raw', async () => {
       updateRecords.mockResolvedValueOnce([{ id: 1 }]);
-      await updatePost(1, { title: 'Editado', content: 'C', slug: 'e' });
-      
+      await updatePost(1, {
+        title: 'Editado',
+        content: 'C',
+        slug: 'e',
+        excerpt: 'E',
+        image_url: '/a.jpg',
+        published: true,
+      });
+
       expect(updateRecords).toHaveBeenCalledWith('posts', expect.objectContaining({
         title: 'Editado',
+        excerpt: 'E',
+        image_url: '/a.jpg',
+        published: true,
         updated_at: 'RAW(CURRENT_TIMESTAMP)' // Valida que a data será sobreescrita na query
       }), { id: 1 }, {});
+    });
+
+    it('updatePost com category_ids abre transação própria, substitui vínculos e ignora quando post não existe', async () => {
+      updateRecords.mockResolvedValueOnce([{ id: 10, title: 'Atualizado' }]);
+      query
+        .mockResolvedValueOnce({ rows: [] })
+        .mockResolvedValueOnce({ rows: [{ count: '2' }] })
+        .mockResolvedValueOnce({ rows: [] });
+
+      const updated = await updatePost(10, { title: 'Atualizado', category_ids: [4, 5] });
+      expect(updated).toEqual({ id: 10, title: 'Atualizado' });
+      expect(transaction).toHaveBeenCalledTimes(1);
+      expect(updateRecords).toHaveBeenCalledWith(
+        'posts',
+        { title: 'Atualizado', updated_at: 'RAW(CURRENT_TIMESTAMP)' },
+        { id: 10 },
+        { client: { isFakeClient: true } }
+      );
+      expect(query).toHaveBeenNthCalledWith(
+        3,
+        'INSERT INTO post_categories (post_id, category_id) VALUES ($1, $2), ($1, $3)',
+        [10, 4, 5],
+        { client: { isFakeClient: true } }
+      );
+
+      // Reutiliza client externo com category_ids: [] (limpa vínculos sem nova transação)
+      const externalClient = { isExternalClient: true };
+      transaction.mockClear();
+      query.mockClear();
+      updateRecords.mockResolvedValueOnce([{ id: 11 }]);
+      query.mockResolvedValueOnce({ rows: [] });
+
+      await updatePost(11, { category_ids: [] }, { client: externalClient });
+      expect(transaction).not.toHaveBeenCalled();
+      expect(updateRecords).toHaveBeenCalledWith(
+        'posts',
+        { updated_at: 'RAW(CURRENT_TIMESTAMP)' },
+        { id: 11 },
+        { client: externalClient }
+      );
+      expect(query).toHaveBeenCalledTimes(1);
+
+      // Post inexistente (updateRecords retorna []) não chama setPostCategories
+      query.mockClear();
+      updateRecords.mockResolvedValueOnce([]);
+      const missing = await updatePost(999, { category_ids: [1] });
+      expect(missing).toBeUndefined();
+      expect(query).not.toHaveBeenCalled();
+
+      // Payload vazio sem campos nem category_ids não adiciona updated_at
+      updateRecords.mockResolvedValueOnce([{ id: 12 }]);
+      await updatePost(12, {});
+      expect(updateRecords).toHaveBeenLastCalledWith('posts', {}, { id: 12 }, {});
     });
 
     it('deletePost deve chamar deleteRecords do CRUD', async () => {

@@ -419,29 +419,29 @@ export default async function handler(req, res) {
 
         if (isPublic) {
           // GET público não exige autenticação nem permissão
-          return handlePublicGet(req, res);
+          return await handlePublicGet(req, res);
         }
 
         // GET do painel (inclui rascunhos) — exige permissão
         if (!requireAuth(req, res)) return;
         if (!(await requirePermission(req, res))) return;
-        return handleAdminGet(req, res);
+        return await handleAdminGet(req, res);
       }
 
       case 'POST':
         if (!requireAuth(req, res)) return;
         if (!(await requirePermission(req, res))) return;
-        return handlePost(req, res);
+        return await handlePost(req, res);
 
       case 'PUT':
         if (!requireAuth(req, res)) return;
         if (!(await requirePermission(req, res))) return;
-        return handlePut(req, res);
+        return await handlePut(req, res);
 
       case 'DELETE':
         if (!requireAuth(req, res)) return;
         if (!(await requirePermission(req, res))) return;
-        return handleDelete(req, res);
+        return await handleDelete(req, res);
 
       default:
         res.setHeader('Allow', ['GET', 'POST', 'PUT', 'DELETE']);

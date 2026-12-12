@@ -1793,5 +1793,325 @@ describe('Domínio de Pedidos Internos — lib/domain/orders.js', () => {
         skippedCount: 1,
       });
     });
+
+    it('expireAbandonedOrders trata varredura vazia, skipped em reconcile terminal e todos os 5 desfechos divergentes de cancelPayment', async () => {
+      const now = new Date('2026-11-26T20:00:00Z');
+      const baseCandidate = {
+        product_id: 10,
+        quantity: 1,
+        payment_method: 'pix',
+        payment_status: 'pending',
+        order_status: 'awaiting_payment',
+        stock_restored: false,
+        mp_payload: null,
+        created_at: '2026-11-24T10:00:00Z',
+      };
+      const pendingReconcile = jest.fn(async () => ({
+        paymentStatus: 'pending',
+        statusDetail: 'pending_waiting_transfer',
+        mpOrderStatus: 'action_required',
+      }));
+
+      // 1) Varredura inicial vazia (rows.length === 0)
+      query.mockReset();
+      query.mockResolvedValueOnce({ rows: [] });
+      const emptySummary = await expireAbandonedOrders({ now });
+      expect(emptySummary).toMatchObject({ checkedCount: 0, expiredCount: 0, errorCount: 0 });
+
+      // 2) reconcilePayment terminal (rejected) mas syncOrderPaymentStatus devolve null (corrida) -> skippedCount
+      query.mockReset();
+      query
+        .mockResolvedValueOnce({ rows: [{ ...baseCandidate, id: 501, mp_payment_id: 'ORD_RECON_SKIP' }] })
+        .mockResolvedValueOnce({ rows: [] }) // FOR UPDATE em syncOrderPaymentStatus sem linha
+        .mockResolvedValueOnce({ rows: [] }); // próximo lote
+      const reconSkipSummary = await expireAbandonedOrders({
+        now,
+        reconcilePayment: async () => ({ paymentStatus: 'rejected', statusDetail: 'cc_rejected' }),
+      });
+      expect(reconSkipSummary).toMatchObject({
+        skippedCount: 1,
+        reconciledTerminalCount: 0,
+        expiredCount: 0,
+      });
+
+      // 3) cancelPayment retorna sem paymentStatus -> errorCount (stage: 'cancel') sem tocar estoque
+      query.mockReset();
+      query
+        .mockResolvedValueOnce({ rows: [{ ...baseCandidate, id: 502, mp_payment_id: 'ORD_CANCEL_EMPTY' }] })
+        .mockResolvedValueOnce({ rows: [] });
+      const cancelEmptySummary = await expireAbandonedOrders({
+        now,
+        reconcilePayment: pendingReconcile,
+        cancelPayment: async () => ({ statusDetail: 'unknown' }),
+      });
+      expect(cancelEmptySummary).toMatchObject({ errorCount: 1, expiredCount: 0, cancelledCount: 0 });
+      expect(cancelEmptySummary.errors[0]).toEqual({
+        orderId: 502,
+        stage: 'cancel',
+        message: 'Cancelamento no Mercado Pago não retornou status de pagamento',
+      });
+      expect(query).not.toHaveBeenCalledWith(
+        expect.stringContaining('SET stock = stock + $1'),
+        expect.anything(),
+        expect.anything()
+      );
+
+      // 4) cancelPayment retorna approved tardio -> promove para pago com gateway_cancelled: false
+      const approvedCand = { ...baseCandidate, id: 503, mp_payment_id: 'ORD_CANCEL_APPROVED' };
+      query.mockReset();
+      query
+        .mockResolvedValueOnce({ rows: [approvedCand] })
+        .mockResolvedValueOnce({ rows: [approvedCand] }) // FOR UPDATE
+        .mockResolvedValueOnce({ rows: [{ ...approvedCand, payment_status: 'approved', order_status: 'paid' }] })
+        .mockResolvedValueOnce({ rows: [] });
+      const cancelApprovedSummary = await expireAbandonedOrders({
+        now,
+        reconcilePayment: pendingReconcile,
+        cancelPayment: async () => ({
+          paymentStatus: 'approved',
+          statusDetail: 'accredited',
+          mpOrderStatus: 'processed',
+        }),
+      });
+      expect(cancelApprovedSummary).toMatchObject({
+        reconciledToPaidCount: 1,
+        reconciledOrderIds: [503],
+        expiredCount: 0,
+        cancelledCount: 0,
+      });
+      const approvedUpdate = query.mock.calls.find(([sql]) => String(sql).includes('UPDATE orders'));
+      expect(JSON.parse(approvedUpdate[1][3])).toMatchObject({
+        reconciled_before_expiration: true,
+        gateway_cancelled: false,
+      });
+      expect(query).not.toHaveBeenCalledWith(
+        expect.stringContaining('SET stock = stock + $1'),
+        expect.anything(),
+        expect.anything()
+      );
+
+      // 5) cancelPayment retorna in_process e authorized -> mantém pendente (keptPendingCount)
+      for (const [idx, transientStatus] of ['in_process', 'authorized'].entries()) {
+        const orderId = 504 + idx;
+        const transientCand = { ...baseCandidate, id: orderId, mp_payment_id: `ORD_CANCEL_${transientStatus}` };
+        query.mockReset();
+        query
+          .mockResolvedValueOnce({ rows: [transientCand] })
+          .mockResolvedValueOnce({ rows: [transientCand] }) // FOR UPDATE
+          .mockResolvedValueOnce({
+            rows: [{ ...transientCand, payment_status: transientStatus, order_status: 'awaiting_payment' }],
+          })
+          .mockResolvedValueOnce({ rows: [] });
+
+        const keptSummary = await expireAbandonedOrders({
+          now,
+          reconcilePayment: pendingReconcile,
+          cancelPayment: async () => ({
+            paymentStatus: transientStatus,
+            statusDetail: 'pending_review',
+            mpOrderStatus: 'in_process',
+          }),
+        });
+        expect(keptSummary).toMatchObject({ keptPendingCount: 1, expiredCount: 0, cancelledCount: 0 });
+        const keptUpdate = query.mock.calls.find(([sql]) => String(sql).includes('UPDATE orders'));
+        expect(JSON.parse(keptUpdate[1][3])).toMatchObject({
+          reconciled_before_expiration: true,
+          gateway_cancelled: false,
+          kept_pending: true,
+        });
+      }
+
+      // 6a) cancelPayment retorna terminal real (refunded) -> preserva status terminal e contabiliza reconciledTerminalCount
+      const refundedCand = { ...baseCandidate, id: 506, mp_payment_id: 'ORD_CANCEL_REFUNDED' };
+      query.mockReset();
+      query
+        .mockResolvedValueOnce({ rows: [refundedCand] })
+        .mockResolvedValueOnce({ rows: [refundedCand] }) // FOR UPDATE
+        .mockResolvedValueOnce({ rows: [] }) // UPDATE products SET stock = stock + $1
+        .mockResolvedValueOnce({
+          rows: [{ ...refundedCand, payment_status: 'refunded', order_status: 'cancelled', stock_restored: true }],
+        })
+        .mockResolvedValueOnce({ rows: [] });
+      const cancelRefundedSummary = await expireAbandonedOrders({
+        now,
+        reconcilePayment: pendingReconcile,
+        cancelPayment: async () => ({
+          paymentStatus: 'refunded',
+        }),
+      });
+      expect(cancelRefundedSummary).toMatchObject({
+        reconciledTerminalCount: 1,
+        expiredCount: 0,
+        cancelledCount: 0,
+        skippedCount: 0,
+      });
+
+      // 6b) cancelPayment retorna terminal real (charged_back) mas corrida FOR UPDATE devolve null -> skippedCount
+      const chargedBackCand = { ...baseCandidate, id: 507, mp_payment_id: 'ORD_CANCEL_CB' };
+      query.mockReset();
+      query
+        .mockResolvedValueOnce({ rows: [chargedBackCand] })
+        .mockResolvedValueOnce({ rows: [] }) // FOR UPDATE vazio -> syncOrderPaymentStatus null
+        .mockResolvedValueOnce({ rows: [] });
+      const cancelTerminalSkipSummary = await expireAbandonedOrders({
+        now,
+        reconcilePayment: pendingReconcile,
+        cancelPayment: async () => ({
+          paymentStatus: 'charged_back',
+          statusDetail: 'charged_back',
+          mpOrderStatus: 'charged_back',
+        }),
+      });
+      expect(cancelTerminalSkipSummary).toMatchObject({
+        skippedCount: 1,
+        reconciledTerminalCount: 0,
+        expiredCount: 0,
+      });
+
+      // 7) cancelPayment retorna status inesperado ('pending') -> errorCount (stage: 'cancel') sem devolver estoque
+      const unexpectedCand = { ...baseCandidate, id: 508, mp_payment_id: 'ORD_CANCEL_UNEXPECTED' };
+      query.mockReset();
+      query
+        .mockResolvedValueOnce({ rows: [unexpectedCand] })
+        .mockResolvedValueOnce({ rows: [] });
+      const cancelUnexpectedSummary = await expireAbandonedOrders({
+        now,
+        reconcilePayment: pendingReconcile,
+        cancelPayment: async () => ({ paymentStatus: 'pending' }),
+      });
+      expect(cancelUnexpectedSummary).toMatchObject({
+        errorCount: 1,
+        expiredCount: 0,
+        cancelledCount: 0,
+      });
+      expect(cancelUnexpectedSummary.errors[0]).toEqual({
+        orderId: 508,
+        stage: 'cancel',
+        message: 'Cancelamento no Mercado Pago retornou status inesperado: pending',
+      });
+      expect(query).not.toHaveBeenCalledWith(
+        expect.stringContaining('SET stock = stock + $1'),
+        expect.anything(),
+        expect.anything()
+      );
+
+      // 8) Fallbacks de payload nulo em cancelPayment ('approved' / 'authorized' / 'cancelled' sem metadados opcionais)
+      // + reconcilePayment lançando erro sem message e retornando authorized com transactionId
+      const fallbackApproved = { ...baseCandidate, id: 509, mp_payment_id: 'ORD_FB_APP' };
+      query.mockReset();
+      query
+        .mockResolvedValueOnce({ rows: [fallbackApproved] })
+        .mockResolvedValueOnce({ rows: [fallbackApproved] })
+        .mockResolvedValueOnce({ rows: [{ ...fallbackApproved, payment_status: 'approved', order_status: 'paid' }] })
+        .mockResolvedValueOnce({ rows: [] });
+      await expireAbandonedOrders({
+        now,
+        reconcilePayment: pendingReconcile,
+        cancelPayment: async () => ({ paymentStatus: 'approved' }),
+      });
+
+      const fallbackCancelled = {
+        ...baseCandidate,
+        id: 510,
+        product_id: null,
+        mp_payment_id: 'ORD_FB_CANC',
+        mp_payload: '{"pix":true}',
+      };
+      query.mockReset();
+      query
+        .mockResolvedValueOnce({ rows: [fallbackCancelled] })
+        .mockResolvedValueOnce({ rows: [fallbackCancelled] })
+        .mockResolvedValueOnce({ rows: [] })
+        .mockResolvedValueOnce({ rows: [] });
+      const fbCancelledRes = await expireAbandonedOrders({
+        now,
+        reconcilePayment: async () => ({ paymentStatus: 'pending' }),
+        cancelPayment: async () => ({ paymentStatus: 'cancelled' }),
+      });
+      expect(fbCancelledRes).toMatchObject({ expiredCount: 1, cancelledCount: 1 });
+      const fbCancUpdate = query.mock.calls.find(([sql]) => String(sql).includes('UPDATE orders'));
+      expect(JSON.parse(fbCancUpdate[1][0])).toMatchObject({
+        pix: true,
+        gateway_cancelled: true,
+        gateway_cancel_mode: null,
+        gateway_cancelled_at: now.toISOString(),
+      });
+
+      // reconcilePayment com authorized + transactionId e erros sem .message
+      const reconAuth = { ...baseCandidate, id: 511, mp_payment_id: 'ORD_RECON_AUTH' };
+      query.mockReset();
+      query
+        .mockResolvedValueOnce({ rows: [reconAuth] })
+        .mockResolvedValueOnce({ rows: [reconAuth] })
+        .mockResolvedValueOnce({ rows: [{ ...reconAuth, payment_status: 'authorized' }] })
+        .mockResolvedValueOnce({ rows: [] });
+      const reconAuthRes = await expireAbandonedOrders({
+        now,
+        reconcilePayment: async () => ({ paymentStatus: 'authorized', transactionId: 'TX_511' }),
+      });
+      expect(reconAuthRes).toMatchObject({ keptPendingCount: 1 });
+
+      query.mockReset();
+      query
+        .mockResolvedValueOnce({ rows: [{ ...baseCandidate, id: 512, mp_payment_id: 'ORD_ERR_NOMSG' }] })
+        .mockResolvedValueOnce({ rows: [] });
+      const errNoMsgRes = await expireAbandonedOrders({
+        now,
+        reconcilePayment: async () => {
+          throw {};
+        },
+      });
+      expect(errNoMsgRes.errors[0].message).toBe('Falha ao consultar Mercado Pago antes da expiração');
+
+      query.mockReset();
+      query
+        .mockResolvedValueOnce({ rows: [{ ...baseCandidate, id: 513, mp_payment_id: 'ORD_CANC_NOMSG' }] })
+        .mockResolvedValueOnce({ rows: [] });
+      const cancelNoMsgRes = await expireAbandonedOrders({
+        now,
+        reconcilePayment: pendingReconcile,
+        cancelPayment: async () => {
+          throw {};
+        },
+      });
+      expect(cancelNoMsgRes.errors[0]).toMatchObject({
+        orderId: 513,
+        stage: 'cancel',
+        message: 'Falha ao cancelar pedido no Mercado Pago',
+      });
+    });
+
+    it('cobre fallbacks de calculateShippingCost, buildStoredPayload, attachOrderPaymentInfo nulo e calculateShippingCost default', async () => {
+      expect(calculateShippingCost({ shipping_type: 'calculated', shipping_cost: 0 }, 3)).toBe(28.9);
+      expect(calculateShippingCost({ shipping_type: 'unknown' }, 1)).toBe(0);
+      expect(calculateShippingCost({ shipping_type: 'fixed', shipping_cost: null })).toBe(0);
+
+      // attachOrderPaymentInfo sem payload nem preferenceId e pedido ausente em rejeição imediata
+      query.mockResolvedValueOnce({ rows: [] });
+      await expect(
+        attachOrderPaymentInfo(999, { mpPaymentId: null, paymentStatus: 'rejected' })
+      ).resolves.toBeNull();
+
+      query.mockResolvedValueOnce({
+        rows: [
+          {
+            id: 93,
+            unit_price: '20.00',
+            shipping_cost: '0.00',
+            total_amount: '20.00',
+            mp_payment_id: null,
+            payment_status: 'pending',
+            order_status: 'awaiting_payment',
+            mp_payload: null,
+          },
+        ],
+      });
+      const attachedNoPayload = await attachOrderPaymentInfo(93, {
+        mpPaymentId: null,
+        mpPreferenceId: null,
+        paymentPayload: null,
+      });
+      expect(attachedNoPayload.payment_payload).toBeNull();
+    });
   });
 });

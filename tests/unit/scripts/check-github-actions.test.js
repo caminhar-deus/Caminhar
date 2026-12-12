@@ -16,6 +16,7 @@ import {
   evaluateScheduledWorkflowCadence,
   extractErrorLinesFromJobLog,
   fetchRecentWorkflowRuns,
+  filterSnapshotRunsByWindow,
   formatLogMetaEnd,
   formatLogMetaStart,
   parseDailyCronUtc,
@@ -260,6 +261,8 @@ describe('github-actions-helper e run-with-log', () => {
         fromSnapshotPath: null,
         maxAgeHours: DEFAULT_MAX_SNAPSHOT_AGE_HOURS,
         includeResolved: false,
+        windowMode: 'snapshot',
+        since: null,
       });
 
       expect(
@@ -270,19 +273,34 @@ describe('github-actions-helper e run-with-log', () => {
           '--max-snapshot-age-hours',
           '12',
           '--include-resolved',
+          '--window=now',
+          '--since=2026-12-03T21:31:10Z',
         ])
       ).toEqual({
         writeSnapshotPath: 'logs/custom.json',
         fromSnapshotPath: 'logs/read.json',
         maxAgeHours: 12,
         includeResolved: true,
+        windowMode: 'now',
+        since: '2026-12-03T21:31:10Z',
       });
 
-      expect(parseDiagnosticsCliArgs(['--write-snapshot', '--from-snapshot'])).toEqual({
+      expect(
+        parseDiagnosticsCliArgs([
+          '--write-snapshot',
+          '--from-snapshot',
+          '--window',
+          'now',
+          '--since',
+          '2026-12-04T00:00:00Z',
+        ])
+      ).toEqual({
         writeSnapshotPath: DEFAULT_ACTIONS_SNAPSHOT_REL,
         fromSnapshotPath: DEFAULT_ACTIONS_SNAPSHOT_REL,
         maxAgeHours: DEFAULT_MAX_SNAPSHOT_AGE_HOURS,
         includeResolved: false,
+        windowMode: 'now',
+        since: '2026-12-04T00:00:00Z',
       });
     });
 
@@ -415,6 +433,55 @@ describe('github-actions-helper e run-with-log', () => {
         'FAIL suite-8.test.js',
         'FAIL suite-9.test.js',
       ]);
+    });
+
+    it('extrai erros não-Jest (Knip, ESLint, Next build, actionlint) e preserva janela anterior a exit code', () => {
+      const knipRawLog = [
+        '2026-12-04T23:07:45.100Z > caminhar@1.4.0 knip',
+        '2026-12-04T23:07:45.200Z > knip',
+        '2026-12-04T23:07:48.100Z Error loading /home/runner/work/Caminhar/cypress.config.js',
+        '2026-12-04T23:07:48.101Z Reason: Chrome for Testing não instalado.',
+        '2026-12-04T23:07:48.102Z Unused files (1)',
+        '2026-12-04T23:07:48.103Z Configuration hints (1)',
+        '2026-12-04T23:07:48.701Z ##[error]Process completed with exit code 2.',
+      ].join('\n');
+      const knipErrors = extractErrorLinesFromJobLog(knipRawLog, 15);
+      expect(knipErrors.some((l) => l.includes('Error loading'))).toBe(true);
+      expect(knipErrors.some((l) => l.includes('Reason: Chrome for Testing'))).toBe(true);
+      expect(knipErrors.some((l) => l.includes('Unused files (1)'))).toBe(true);
+      expect(knipErrors.some((l) => l.includes('Configuration hints (1)'))).toBe(true);
+      expect(knipErrors.some((l) => l.includes('exit code 2'))).toBe(true);
+
+      const eslintRawLog = [
+        '2026-12-04T10:00:00Z /app/scripts/foo.js',
+        '2026-12-04T10:00:01Z 14:7  error  Unexpected control character(s)  no-control-regex',
+        '2026-12-04T10:00:02Z ✖ 1 problem (1 error, 0 warnings)',
+        '2026-12-04T10:00:03Z ##[error]Process completed with exit code 1.',
+      ].join('\n');
+      const eslintErrors = extractErrorLinesFromJobLog(eslintRawLog, 15);
+      expect(eslintErrors.some((l) => l.includes('no-control-regex'))).toBe(true);
+      expect(eslintErrors.some((l) => l.includes('✖ 1 problem'))).toBe(true);
+
+      const nextBuildRawLog = [
+        '2026-12-04T11:00:00Z Failed to compile.',
+        '2026-12-04T11:00:01Z Module not found: Can\'t resolve \'./missing-mod\'',
+        '2026-12-04T11:00:02Z .github/workflows/test-coverage.yml:10:5: unexpected key "foo"',
+        '2026-12-04T11:00:03Z ##[error]Process completed with exit code 1.',
+      ].join('\n');
+      const nextErrors = extractErrorLinesFromJobLog(nextBuildRawLog, 15);
+      expect(nextErrors.some((l) => l.includes('Failed to compile.'))).toBe(true);
+      expect(nextErrors.some((l) => l.includes('Module not found:'))).toBe(true);
+      expect(nextErrors.some((l) => l.includes('.github/workflows/test-coverage.yml:10:5:'))).toBe(true);
+
+      const genericToolRawLog = [
+        '2026-12-04T12:00:00Z Linha antiga irrelevante',
+        '2026-12-04T12:00:01Z Verificando caracteres inválidos...',
+        '2026-12-04T12:00:02Z docs/arquivo.md linha 42 contém U+200B zero-width space',
+        '2026-12-04T12:00:03Z ##[error]Process completed with exit code 2.',
+      ].join('\n');
+      const genericErrors = extractErrorLinesFromJobLog(genericToolRawLog, 15);
+      expect(genericErrors.some((l) => l.includes('U+200B zero-width space'))).toBe(true);
+      expect(genericErrors.some((l) => l.includes('exit code 2'))).toBe(true);
     });
 
     it('agrega execuções por workflow ordenadas pelo último run', () => {
@@ -638,8 +705,8 @@ describe('github-actions-helper e run-with-log', () => {
         // Caso 1: apenas falha histórica superada -> nenhuma falha ativa exibida
         const onlyResolvedSnap = buildActionsSnapshot({
           repo: 'caminhar-deus/Caminhar',
-          capturedAt: new Date().toISOString(),
-          sevenDaysAgo: new Date(Date.now() - 86400000).toISOString(),
+          capturedAt: '2026-11-27T02:00:00.000Z',
+          sevenDaysAgo: '2026-11-20T02:00:00.000Z',
           runsResult: {
             totalCount: 2,
             pagesFetched: 1,
@@ -663,8 +730,8 @@ describe('github-actions-helper e run-with-log', () => {
         // Caso 2: falha histórica + falha ativa -> exibe apenas a falha ativa #20 e omite #10
         const mixedSnap = buildActionsSnapshot({
           repo: 'caminhar-deus/Caminhar',
-          capturedAt: new Date().toISOString(),
-          sevenDaysAgo: new Date(Date.now() - 86400000).toISOString(),
+          capturedAt: '2026-11-27T02:00:00.000Z',
+          sevenDaysAgo: '2026-11-20T02:00:00.000Z',
           runsResult: {
             totalCount: 4,
             pagesFetched: 1,
@@ -691,8 +758,8 @@ describe('github-actions-helper e run-with-log', () => {
         // Caso 3: --include-resolved exibe detalhes de resolvedFailedRunDetails sem quebrar padrão
         const snapWithResolvedDetails = buildActionsSnapshot({
           repo: 'caminhar-deus/Caminhar',
-          capturedAt: new Date().toISOString(),
-          sevenDaysAgo: new Date(Date.now() - 86400000).toISOString(),
+          capturedAt: '2026-11-27T02:00:00.000Z',
+          sevenDaysAgo: '2026-11-20T02:00:00.000Z',
           runsResult: {
             totalCount: 2,
             pagesFetched: 1,
@@ -727,6 +794,94 @@ describe('github-actions-helper e run-with-log', () => {
         expect(outWithResolved).toContain('FALHAS HISTÓRICAS SUPERADAS NA JANELA (1 falha(s))');
         expect(outWithResolved).toContain('Run ESLint');
         expect(outWithResolved).toContain('error no-control-regex');
+      } finally {
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+      }
+    });
+
+    it('filterSnapshotRunsByWindow e --from-snapshot recortam runs fora da janela e respeitam --window=now / --since', () => {
+      const nowIso = new Date().toISOString();
+      const fourDaysAgoIso = new Date(Date.now() - 4 * 24 * 60 * 60 * 1000).toISOString();
+      const nineDaysAgoIso = new Date(Date.now() - 9 * 24 * 60 * 60 * 1000).toISOString();
+      const twoDaysAgoIso = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString();
+
+      const snapObj = {
+        schemaVersion: 1,
+        repo: 'caminhar-deus/Caminhar',
+        capturedAt: nowIso,
+        windowSince: fourDaysAgoIso,
+        totalCount: 3,
+        pagesFetched: 1,
+        truncated: false,
+        recentRuns: [
+          { id: 1, run_number: 101, name: 'Lint & Test Coverage Gate', event: 'push', head_branch: 'main', conclusion: 'success', status: 'completed', created_at: twoDaysAgoIso },
+          { id: 2, run_number: 102, name: 'Lint & Test Coverage Gate', event: 'push', head_branch: 'main', conclusion: 'failure', status: 'completed', created_at: nineDaysAgoIso },
+        ],
+        failedRunDetails: [],
+        resolvedFailedRunDetails: [{ runId: 2, jobs: [] }],
+      };
+
+      const filteredDefault = filterSnapshotRunsByWindow(snapObj);
+      expect(filteredDefault.runs.map((r) => r.id)).toEqual([1]);
+      expect(filteredDefault.droppedCount).toBe(1);
+      expect(filteredDefault.resolvedFailedRunDetails).toEqual([]);
+
+      const filteredSince = filterSnapshotRunsByWindow(snapObj, {
+        since: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString(),
+      });
+      expect(filteredSince.runs.map((r) => r.id)).toEqual([1, 2]);
+      expect(filteredSince.droppedCount).toBe(0);
+
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'caminhar-snap-window-'));
+      try {
+        const logsDir = path.join(tmpDir, 'logs');
+        fs.mkdirSync(logsDir, { recursive: true });
+        fs.writeFileSync(path.join(logsDir, 'snap.json'), JSON.stringify(snapObj), 'utf8');
+
+        const outDefault = execFileSync(
+          process.execPath,
+          [diagScriptPath, '--from-snapshot', 'logs/snap.json'],
+          { cwd: tmpDir, env: { ...process.env, GITHUB_TOKEN: '' }, encoding: 'utf8' }
+        );
+        expect(outDefault).toContain('Período analisado (snapshot):');
+        expect(outDefault).toContain('1 execução(ões) fora da janela');
+        expect(outDefault).toContain('Run #101 (ID: 1)');
+        expect(outDefault).not.toContain('Run #102 (ID: 2)');
+
+        const outNow = execFileSync(
+          process.execPath,
+          [diagScriptPath, '--from-snapshot', 'logs/snap.json', '--window=now'],
+          { cwd: tmpDir, env: { ...process.env, GITHUB_TOKEN: '' }, encoding: 'utf8' }
+        );
+        expect(outNow).toContain('Período analisado (recorte temporal sobre snapshot):');
+        expect(outNow).toContain('Run #101 (ID: 1)');
+        expect(outNow).not.toContain('Run #102 (ID: 2)');
+
+        const outSince = execFileSync(
+          process.execPath,
+          [
+            diagScriptPath,
+            '--from-snapshot',
+            'logs/snap.json',
+            `--since=${new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString()}`,
+          ],
+          { cwd: tmpDir, env: { ...process.env, GITHUB_TOKEN: '' }, encoding: 'utf8' }
+        );
+        expect(outSince).toContain('Período analisado (recorte temporal sobre snapshot):');
+        expect(outSince).toContain('1 execução(ões) fora da janela');
+
+        let badSinceErr = null;
+        try {
+          execFileSync(
+            process.execPath,
+            [diagScriptPath, '--from-snapshot', 'logs/snap.json', '--since=data-invalida'],
+            { cwd: tmpDir, env: { ...process.env, GITHUB_TOKEN: '' }, encoding: 'utf8', stdio: 'pipe' }
+          );
+        } catch (err) {
+          badSinceErr = err;
+        }
+        expect(badSinceErr).not.toBeNull();
+        expect(badSinceErr.status).toBe(1);
       } finally {
         fs.rmSync(tmpDir, { recursive: true, force: true });
       }

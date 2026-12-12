@@ -883,5 +883,79 @@ describe('API Pública/Admin - Produtos (/api/products)', () => {
       expect(putNullCategory.res._getStatusCode()).toBe(200);
       expect(updateProduct.mock.calls.at(-1)[1].category).toBeUndefined();
     });
+
+    it('deve validar search/filtros em handlePublicGet e handleAdminGet e propagar erros 500 inesperados', async () => {
+      // handlePublicGet: price array / >20 chars / negativo e category array / >200 chars -> 400
+      for (const badQuery of [
+        { public: 'true', minPrice: ['10', '20'] },
+        { public: 'true', maxPrice: '1'.repeat(21) },
+        { public: 'true', minPrice: '-5' },
+        { public: 'true', category: ['A', 'B'] },
+        { public: 'true', category: 'c'.repeat(201) },
+      ]) {
+        const { req, res } = createMocks({ method: 'GET', query: badQuery });
+        await handler(req, res);
+        expect(res._getStatusCode()).toBe(400);
+      }
+
+      // handlePublicGet: erro inesperado propagado ao catch externo -> 500
+      getPaginatedProducts.mockRejectedValueOnce(new Error('DB crash public'));
+      const pubErr = createMocks({ method: 'GET', query: { public: 'true' } });
+      await handler(pubErr.req, pubErr.res);
+      expect(pubErr.res._getStatusCode()).toBe(500);
+
+      // handleAdminGet: search array e search > 200 chars -> 400; erro inesperado -> 500
+      getAuthToken.mockReturnValue('valid-token');
+      verifyToken.mockReturnValue({ username: 'admin', role: 'admin' });
+      query.mockResolvedValue({ rows: [{ permissions: '["Gestão de Produtos"]' }] });
+
+      const adminArrSearch = createMocks({ method: 'GET', query: { search: ['a', 'b'] } });
+      await handler(adminArrSearch.req, adminArrSearch.res);
+      expect(adminArrSearch.res._getStatusCode()).toBe(400);
+
+      const adminLongSearch = createMocks({ method: 'GET', query: { search: 'x'.repeat(201) } });
+      await handler(adminLongSearch.req, adminLongSearch.res);
+      expect(adminLongSearch.res._getStatusCode()).toBe(400);
+
+      getAllProducts.mockRejectedValueOnce(new Error('DB crash admin'));
+      const adminErr = createMocks({ method: 'GET' });
+      await handler(adminErr.req, adminErr.res);
+      expect(adminErr.res._getStatusCode()).toBe(500);
+
+      // PUT reorder com 1 item (singular) e PUT/DELETE com id via req.query.id
+      const singleReorder = createMocks({
+        method: 'PUT',
+        body: { action: 'reorder', items: [{ id: 8, position: 1 }] },
+      });
+      await handler(singleReorder.req, singleReorder.res);
+      expect(singleReorder.res._getStatusCode()).toBe(200);
+      expect(logActivity).toHaveBeenLastCalledWith(
+        'admin',
+        'REORDENAR PRODUTOS',
+        'PRODUCT',
+        8,
+        'Reordenou 1 produto',
+        expect.any(String)
+      );
+
+      updateProduct.mockResolvedValueOnce({ id: 8 });
+      const putQueryId = createMocks({ method: 'PUT', query: { id: '8' }, body: { published: false } });
+      await handler(putQueryId.req, putQueryId.res);
+      expect(putQueryId.res._getStatusCode()).toBe(200);
+      expect(logActivity).toHaveBeenLastCalledWith(
+        'admin',
+        'ATUALIZAR PRODUTO',
+        'PRODUCT',
+        8,
+        'Atualizou o produto: 8',
+        expect.any(String)
+      );
+
+      deleteProduct.mockResolvedValueOnce({ id: 8 });
+      const delQueryId = createMocks({ method: 'DELETE', query: { id: '8' } });
+      await handler(delQueryId.req, delQueryId.res);
+      expect(delQueryId.res._getStatusCode()).toBe(200);
+      expect(deleteProduct).toHaveBeenLastCalledWith(8, { expectedModality: 'external' });
+    });
   });
 });
