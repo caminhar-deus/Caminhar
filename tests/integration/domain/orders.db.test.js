@@ -671,9 +671,120 @@ describeIf('Pedidos e Webhooks (orders) — Integração com PostgreSQL Real', (
     expect(summary.cancelledOrderIds).toContain(expiredCandidate.id);
     expect(summary.reconciledOrderIds).toContain(alreadyPaidCandidate.id);
 
+    // ADR-0052 item 4: o cancelamento confirmado no gateway precisa sobreviver no
+    // mp_payload para auditoria/reconciliação (antes só o resumo era conferido).
+    const expiredStored = await tx.query(
+      'SELECT mp_payload, cancelled_at FROM orders WHERE id = $1',
+      [expiredCandidate.id]
+    );
+    const expiredPayload = JSON.parse(expiredStored.rows[0].mp_payload);
+    expect(expiredPayload.gateway_cancelled).toBe(true);
+    expect(expiredPayload.gateway_cancel_mode).toBe('live');
+    expect(expiredPayload.expired_automatically).toBe(true);
+    expect(expiredStored.rows[0].cancelled_at).toBeTruthy();
+
     const stockAfter = await tx.query('SELECT stock FROM products WHERE id = $1', [product.id]);
     // 10 iniciais - 2 (paidOrder devolvido +2) - 3 (expired devolvido +3) - 1 (reconciliado pago) = 9
     expect(stockAfter.rows[0].stock).toBe(9);
+  });
+
+  it('mantém pedido e estoque intactos quando a transação local de expiração falha e conclui no retry (savepoint)', async () => {
+    const customer = await insertTestCustomer();
+    const product = await insertTestProduct({ stock: 4 });
+    const order = await createInternalOrder({
+      customerId: customer.id,
+      productId: product.id,
+      quantity: 2,
+      deliveryAddress: { cep: '01001-000' },
+      paymentMethod: 'pix',
+    });
+    const mpId = `ORD-DB-FAIL-${Date.now()}`;
+    await attachOrderPaymentInfo(order.id, {
+      mpPaymentId: mpId,
+      paymentStatus: 'pending',
+      paymentPayload: { date_of_expiration: '2025-01-01T00:00:00Z' },
+    });
+
+    const now = new Date('2026-11-26T20:00:00Z');
+    const reconcilePayment = async () => ({
+      paymentStatus: 'pending',
+      statusDetail: 'pending_waiting_transfer',
+      mpOrderStatus: 'action_required',
+    });
+    const cancelPayment = async () => ({
+      paymentStatus: 'cancelled',
+      statusDetail: 'canceled',
+      mpOrderStatus: 'canceled',
+      cancelMode: 'live',
+    });
+
+    // O harness roda tudo em uma transação externa; o savepoint reproduz o ROLLBACK
+    // que `lib/infra/db.js` executa em produção quando a transação local de expiração
+    // falha, sem abortar a transação do teste.
+    let savepointCounter = 0;
+    mockDbTransaction = async (callback) => {
+      const savepoint = `sp_expire_${++savepointCounter}`;
+      await tx.query(`SAVEPOINT ${savepoint}`);
+      try {
+        const result = await callback(tx);
+        await tx.query(`RELEASE SAVEPOINT ${savepoint}`);
+        return result;
+      } catch (error) {
+        await tx.query(`ROLLBACK TO SAVEPOINT ${savepoint}`);
+        throw error;
+      }
+    };
+
+    // Falha injetada no UPDATE final de cancelamento, depois do incremento de estoque:
+    // prova que a devolução de estoque e o cancelamento são atômicos (fail-closed).
+    const baseQuery = (text, params) => tx.query(text, params);
+    mockDbQuery = (text, params) => {
+      if (/UPDATE orders\s+SET payment_status = 'cancelled'/.test(text)) {
+        throw new Error('falha simulada na transação local de expiração');
+      }
+      return baseQuery(text, params);
+    };
+
+    await expect(
+      expireAbandonedOrders({ now, reconcilePayment, cancelPayment })
+    ).rejects.toThrow('falha simulada na transação local de expiração');
+
+    mockDbQuery = baseQuery;
+    mockDbTransaction = async (callback) => callback(tx);
+
+    const pending = await tx.query(
+      'SELECT order_status, payment_status, stock_restored, mp_payload, cancelled_at FROM orders WHERE id = $1',
+      [order.id]
+    );
+    expect(pending.rows[0].order_status).toBe('awaiting_payment');
+    expect(pending.rows[0].payment_status).toBe('pending');
+    expect(pending.rows[0].stock_restored).toBe(false);
+    expect(pending.rows[0].cancelled_at).toBeNull();
+    expect(JSON.parse(pending.rows[0].mp_payload).expired_automatically).toBeUndefined();
+
+    const stockAfterFailure = await tx.query('SELECT stock FROM products WHERE id = $1', [product.id]);
+    expect(stockAfterFailure.rows[0].stock).toBe(2); // 4 iniciais - 2 reservados; devolução desfeita pelo rollback
+
+    // Retry (cancelamento idempotente no gateway) conclui a expiração
+    const retrySummary = await expireAbandonedOrders({ now, reconcilePayment, cancelPayment });
+    expect(retrySummary.expiredOrderIds).toEqual([order.id]);
+    expect(retrySummary.cancelledOrderIds).toEqual([order.id]);
+
+    const stockAfterRetry = await tx.query('SELECT stock FROM products WHERE id = $1', [product.id]);
+    expect(stockAfterRetry.rows[0].stock).toBe(4);
+
+    const expired = await tx.query(
+      'SELECT order_status, payment_status, stock_restored, mp_payload, cancelled_at FROM orders WHERE id = $1',
+      [order.id]
+    );
+    expect(expired.rows[0].order_status).toBe('cancelled');
+    expect(expired.rows[0].payment_status).toBe('cancelled');
+    expect(expired.rows[0].stock_restored).toBe(true);
+    expect(expired.rows[0].cancelled_at).toBeTruthy();
+    const retryPayload = JSON.parse(expired.rows[0].mp_payload);
+    expect(retryPayload.gateway_cancelled).toBe(true);
+    expect(retryPayload.gateway_cancel_mode).toBe('live');
+    expect(retryPayload.expired_automatically).toBe(true);
   });
 
   it('persiste paid_at e cancelled_at por transição de status sem corromper em edições posteriores (migration 026)', async () => {

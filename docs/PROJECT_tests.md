@@ -225,7 +225,7 @@ Testes de endpoints administrativos com autenticação.
 
 ### 4.5 Domínio com Banco Real (`/tests/integration/domain/`)
 
-Testes de integração com PostgreSQL real via Testcontainers (`14` arquivos `*.db.test.js`, **`115` testes**).
+Testes de integração com PostgreSQL real via Testcontainers (`14` arquivos `*.db.test.js`, **`119` testes**).
 
 | Arquivo | Propósito |
 |---------|-----------|
@@ -237,7 +237,7 @@ Testes de integração com PostgreSQL real via Testcontainers (`14` arquivos `*.
 | `dicas.db.test.js` | `getPaginatedDicas` (`id ASC`, busca `ILIKE`, defaults da tabela `dicas`) (`2` testes) |
 | `images.db.test.js` | `saveImage` (`images`, FK opcional `user_id`, validação Zod) (`2` testes) |
 | `musicas.db.test.js` | Operações de músicas com banco real (`create`, `update`, `delete`, constraints) (`19` testes) |
-| `orders.db.test.js` | Pedidos e webhooks (`orders`, `payment_webhook_events`, `FOR UPDATE`, reserva/devolução de estoque, idempotência) (`8` testes) |
+| `orders.db.test.js` | Pedidos e webhooks (`orders`, `payment_webhook_events`, `FOR UPDATE`, reserva/devolução de estoque, idempotência, expiração com cancelamento no gateway e `mp_payload`, atomicidade/fail-closed via `SAVEPOINT`) (`11` testes) |
 | `permissions.db.test.js` | Fronteira `roles.permissions` (`TEXT` JSON normalizado por `getRolePermissions`) (`3` testes) |
 | `posts.db.test.js` | Operações de posts com banco real (`full-text search`, transações) (`15` testes) |
 | `products.db.test.js` | Operações de produtos com banco real (paginação, filtros, modalidades, `LOWER(BTRIM(category))`, preservação de `shipping_type`/`shipping_cost`/`stock` em `PUT` parcial) (`19` testes) |
@@ -611,6 +611,7 @@ As suítes `clear-db`, `clear-musicas`, `reset-password` e `seed-all` agora **im
 | **Total Geral** | **233 arquivos** |
 
 > **Contagem conferida em 11/12/2026:** **318 arquivos `.js` em `tests/`**, sendo **285 arquivos `*.test.js`** — `207` em `tests/unit/`, `75` em `tests/integration/` (dos quais `14` são `*.db.test.js`, com `118` testes em PostgreSQL real), `2` em `tests/examples/` e `1` em `tests/mocks/`. No run jsdom (`npm run test:coverage:log` / `npx jest --ci --coverage`) as suítes `*.db.test.js` ficam fora por `testPathIgnorePatterns`: **271 suítes / 2.542 testes, 0 skipped** (`6/6` snapshots). Cobertura global: `98,22% Stmts/Lines | 90,47% Branch | 97,76% Funcs`.
+> **Atualização de 12/12/2026 (`5.20` — complemento de banco real):** [`tests/integration/domain/orders.db.test.js`](../tests/integration/domain/orders.db.test.js) passou de `10` para `11` testes (sem novo arquivo), elevando a suíte PostgreSQL real a **`119` testes** nos `14` arquivos `*.db.test.js`; a contagem física de arquivos permanece **318 `.js`** / **285 `*.test.js`**. Validação local com Docker: **`14/14` suítes / `119/119` testes**, `0` skips, thresholds do `jest.config.db.js` verdes.
 > **Gates de cobertura por arquivo (10/12/2026, [ADR-0060](adr/0060-gates-de-cobertura-por-arquivo-e-suite-de-banco.md)):** as seis rotas do contrato MP/checkout/pedidos (`pages/api/{checkout,products}.js`, `pages/api/admin/{orders,internal-products}.js`, `pages/api/customer/orders.js`, `pages/api/webhooks/mercadopago.js`), `lib/api/{adminCrudHandler,permissions}.js` e `lib/domain/{posts,orders}.js` têm threshold próprio em `jest.config.js`; `jest.config.db.js` passou a ter `coverageThreshold` para `lib/domain/` e `pages/api/admin/stats.js`.
 
 ---
