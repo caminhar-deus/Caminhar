@@ -1,6 +1,6 @@
 # Login — spec de implementação (override do MASTER)
 
-> Última atualização: 2026-11-28 (alinhamento de `.input` para `--border-radius-lg`, uso do token `var(--color-error-halo)` e remoção da nota obsoleta sobre `npm run lint`. Anterior: 2026-11-21 — `sessionNotice`).
+> Última atualização: 2026-12-12 (Ciclo 3 / `DS-08`: inclusão de `<a href="#main-content" className="skip-link">` e `id="main-content"` em `<main>` de `pages/login.js`; confirmada conformidade pré-existente de `.summaryList a` em `Login.module.css` com `--color-error-800`, sublinhado, `min-height: 44px` e foco duplo azul. Anteriores: 2026-11-28; 2026-11-21 — `sessionNotice`).
 > Página de login geral do site. Override de `design-system/MASTER.md`: tudo aqui vence
 > o MASTER; o que não for mencionado segue o MASTER. Stack: Pages Router + CSS Modules
 > (sem Tailwind). Somente criar arquivos novos — **não alterar** `pages/api/auth/login.js`,
@@ -44,7 +44,7 @@
 Página (`min-height: 100vh`, fundo `--color-bg-secondary`, `display: flex`,
 `align-items: center`, `justify-content: center`, padding `var(--spacing-4)` 16px):
 
-1. Cartão `main`: `width: 100%`, `max-width: 440px`, fundo `--color-bg-primary`,
+1. Skip-link e cartão `main`: incluir `<a href="#main-content" className="skip-link">` antes do `<main id="main-content" className={styles.card}>`; `width: 100%`, `max-width: 440px`, fundo `--color-bg-primary`,
    `border-radius: var(--border-radius-xl)` 12px, `box-shadow: var(--shadow-md)`,
    padding `var(--spacing-6)` 24px no mobile e `var(--spacing-10)` 40px a partir de 640px.
 2. Cabeçalho: `p` eyebrow 12px (`--font-size-xs`, `semibold`, `letter-spacing-wider`,
@@ -178,7 +178,7 @@ Aviso de sessão (`role="status"`): "Sua sessão foi encerrada automaticamente a
 
 ## 7. Acessibilidade
 
-`h1` único; labels associados; `aria-describedby` campo↔erro; `aria-invalid`;
+`h1` único; `skip-link` para `<main id="main-content">`; labels associados; `aria-describedby` campo↔erro; `aria-invalid`;
 resumo `role="alert"` + `tabindex="-1"` focado após falha; toggle de senha com
 `aria-label` + `aria-pressed`; `autocomplete` correto; colar permitido; foco visível
 em tudo (par do MASTER §7: `outline: 2px solid var(--color-focus-primary)` +

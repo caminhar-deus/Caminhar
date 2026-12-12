@@ -1,4 +1,6 @@
 import React from 'react';
+import fs from 'node:fs';
+import path from 'node:path';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 import '../../mocks/next-setup.js';
@@ -923,5 +925,114 @@ describe('Página Minha Conta do Visitante (pages/minha-conta.js)', () => {
       const trackingItem = article.querySelector('time').parentElement.parentElement.previousElementSibling.children[4];
       expect(trackingItem.textContent).toBe(expectedText);
     }
+  });
+
+  it('inclui skip-link com destino #main-content, estiliza links e eleva botões de ação acima de size="sm" (DS-08)', async () => {
+    fetchMock.mockImplementation(async (url) => {
+      const urlStr = String(url);
+      if (urlStr.includes('/api/customer/auth')) {
+        return {
+          ok: true,
+          json: async () => ({
+            authenticated: true,
+            customer: { id: 10, name: 'Ana Silva', email: 'ana@exemplo.com' },
+          }),
+        };
+      }
+      if (urlStr.includes('/api/customer/orders')) {
+        return {
+          ok: true,
+          json: async () => ({
+            orders: [
+              {
+                id: 951,
+                product_name: 'Terço PIX',
+                quantity: 1,
+                formatted_unit_price: 'R$ 30,00',
+                formatted_shipping_cost: 'Grátis',
+                formatted_total_amount: 'R$ 30,00',
+                payment_method: 'pix',
+                payment_status: 'pending',
+                order_status: 'awaiting_payment',
+                created_at: '2026-12-08T12:00:00Z',
+                payment_payload: {
+                  qr_code: '000201PIX951',
+                  ticket_url: 'https://www.mercadopago.com.br/sandbox/payments/951/qr',
+                },
+              },
+              {
+                id: 952,
+                product_name: 'Livro Boleto',
+                quantity: 1,
+                formatted_unit_price: 'R$ 40,00',
+                formatted_shipping_cost: 'Grátis',
+                formatted_total_amount: 'R$ 40,00',
+                payment_method: 'ticket',
+                payment_status: 'pending',
+                order_status: 'awaiting_payment',
+                created_at: '2026-12-08T12:05:00Z',
+                payment_payload: {
+                  digitable_line: '23793380296060108770738006333306316330000004000',
+                  ticket_url: 'https://www.mercadopago.com.br/sandbox/payments/952/ticket',
+                },
+              },
+            ],
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({}) };
+    });
+
+    const { container, unmount } = render(<MinhaContaPage />);
+
+    expect(container.querySelector('a.skip-link[href="#main-content"]')).toBeInTheDocument();
+    expect(container.querySelector('main#main-content')).toBeInTheDocument();
+
+    const logoutBtn = await screen.findByRole('button', { name: /Sair da conta/i });
+    const refreshBtn = screen.getByRole('button', { name: /Atualizar status/i });
+    expect(logoutBtn).toBeInTheDocument();
+    expect(refreshBtn).toBeInTheDocument();
+
+    const pixLink = screen.getByRole('link', { name: /Abrir comprovante\/QR no Mercado Pago/i });
+    const boletoLink = screen.getByRole('link', { name: /Abrir boleto para pagamento/i });
+    expect(pixLink.querySelector('svg')).not.toBeNull();
+    expect(boletoLink.querySelector('svg')).not.toBeNull();
+    unmount();
+
+    // Estado vazio: link inline para Produtos Religiosos também renderizado
+    fetchMock.mockImplementation(async (url) => {
+      const urlStr = String(url);
+      if (urlStr.includes('/api/customer/auth')) {
+        return {
+          ok: true,
+          json: async () => ({
+            authenticated: true,
+            customer: { id: 10, name: 'Ana Silva', email: 'ana@exemplo.com' },
+          }),
+        };
+      }
+      if (urlStr.includes('/api/customer/orders')) {
+        return { ok: true, json: async () => ({ orders: [] }) };
+      }
+      return { ok: true, json: async () => ({}) };
+    });
+
+    render(<MinhaContaPage />);
+    const emptyCatalogLink = await screen.findByRole('link', { name: 'Produtos Religiosos' });
+    expect(emptyCatalogLink).toHaveAttribute('href', '/');
+
+    // Contrato estático DS-08 no componente e CSS Module reais
+    const pageSource = fs.readFileSync(path.join(process.cwd(), 'pages/minha-conta.js'), 'utf8');
+    const cssSource = fs.readFileSync(
+      path.join(process.cwd(), 'pages/styles/CustomerPages.module.css'),
+      'utf8'
+    );
+    expect(pageSource).not.toMatch(/<Button[\s\S]*?size=["']sm["']/);
+    expect(pageSource).toContain('className={styles.touchButton}');
+    expect(pageSource).toContain('className={styles.inlineLink}');
+    expect(pageSource).toContain('className={styles.actionLink}');
+    expect(cssSource).toMatch(/\.touchButton\s*\{[^}]*min-height:\s*44px/);
+    expect(cssSource).toMatch(/\.inlineLink\s*\{[^}]*text-decoration:\s*underline/);
+    expect(cssSource).toMatch(/\.actionLink\s*\{[^}]*min-height:\s*44px/);
   });
 });

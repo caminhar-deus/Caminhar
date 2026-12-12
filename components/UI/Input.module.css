@@ -207,3 +207,7 @@
   font-size: var(--font-size-xs);
   color: var(--color-text-secondary);
 }
+
+.errorMessage svg {
+  flex-shrink: 0;
+}

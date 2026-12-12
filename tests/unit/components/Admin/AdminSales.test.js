@@ -1,9 +1,10 @@
 import React from 'react';
 import fs from 'node:fs';
 import path from 'node:path';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 import toast from 'react-hot-toast';
+import { formatOrderDateTime } from '../../../../utils/format-order-date.js';
 
 jest.mock('../../../../__mocks__/styleMock.js', () => {
   const ignoredProps = new Set(['__esModule', '$$typeof', 'then']);
@@ -568,7 +569,9 @@ describe('Componente Front-End - AdminSales', () => {
 
       await waitFor(() => {
         expect(screen.getByText('C1')).toBeInTheDocument();
-        expect(screen.getByText('Pendente')).toBeInTheDocument();
+        const rowC1 = screen.getByText('C1').closest('tr');
+        expect(within(rowC1).getAllByText('Aguardando pagamento')).toHaveLength(2);
+        expect(screen.queryByText('Pendente')).not.toBeInTheDocument();
         expect(screen.getAllByText('Em análise').length).toBeGreaterThanOrEqual(2);
         expect(screen.getAllByText('Autorizado').length).toBeGreaterThanOrEqual(2);
         expect(screen.getAllByText('Contestado').length).toBeGreaterThanOrEqual(2);
@@ -1167,5 +1170,133 @@ describe('Componente Front-End - AdminSales', () => {
 
     const categoryInput = screen.getByLabelText(/Categoria/i);
     expect(categoryInput).toHaveValue('');
+  });
+
+  it('exibe created_at, paid_at e cancelled_at formatados em <time> no modal e exporta CSV em pt-BR (DS-09)', async () => {
+    const createdIso = '2026-12-08T14:00:00.000Z';
+    const paidIso = '2026-12-08T14:05:10.000Z';
+    const cancelledIso = '2026-12-08T15:30:45.000Z';
+
+    const originalBlob = global.Blob;
+    const capturedCsvParts = [];
+
+    global.fetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        data: [
+          {
+            id: 301,
+            customer_name: 'Maria Pago',
+            customer_email: 'mariapago@exemplo.com',
+            product_name: 'Terço de Cristal',
+            quantity: 1,
+            formatted_total_amount: 'R$ 50,00',
+            formatted_shipping_cost: 'Grátis',
+            mp_payment_id: 'ORD_301',
+            payment_method: 'pix',
+            payment_status: 'approved',
+            order_status: 'paid',
+            tracking_code: '',
+            created_at: createdIso,
+            paid_at: paidIso,
+            cancelled_at: null,
+          },
+          {
+            id: 302,
+            customer_name: 'Pedro Cancelado',
+            customer_email: 'pedro@exemplo.com',
+            product_name: 'Bíblia Pastoral',
+            quantity: 1,
+            formatted_total_amount: 'R$ 80,00',
+            formatted_shipping_cost: 'Grátis',
+            mp_payment_id: 'ORD_302',
+            payment_method: 'ticket',
+            payment_status: 'cancelled',
+            order_status: 'cancelled',
+            tracking_code: '',
+            created_at: createdIso,
+            paid_at: null,
+            cancelled_at: cancelledIso,
+          },
+          {
+            id: 303,
+            customer_name: 'Lucas Sem Data',
+            customer_email: 'lucas@exemplo.com',
+            product_name: 'Medalha',
+            quantity: 1,
+            formatted_total_amount: 'R$ 20,00',
+            formatted_shipping_cost: 'Grátis',
+            mp_payment_id: '',
+            payment_method: 'pix',
+            payment_status: 'pending',
+            order_status: 'awaiting_payment',
+            tracking_code: '',
+            created_at: null,
+            paid_at: null,
+            cancelled_at: null,
+          },
+        ],
+        pagination: { totalPages: 1, total: 3 },
+      }),
+    });
+
+    global.URL.createObjectURL = jest.fn(() => 'blob:orders-dates-csv');
+    global.Blob = jest.fn((parts, options) => {
+      capturedCsvParts.push(parts);
+      return new originalBlob(parts, options);
+    });
+
+    try {
+      render(<AdminSales />);
+
+      await waitFor(() => {
+        expect(screen.getByText('Maria Pago')).toBeInTheDocument();
+      });
+
+      const manageButtons = screen.getAllByRole('button', { name: 'Gerenciar' });
+
+      // Modal do pedido pago (#301): created_at + paid_at
+      fireEvent.click(manageButtons[0]);
+      const modalPaid = screen.getByRole('dialog');
+      const paidTimes = modalPaid.querySelectorAll('time');
+      expect(paidTimes).toHaveLength(2);
+      expect(paidTimes[0]).toHaveAttribute('datetime', createdIso);
+      expect(paidTimes[0]).toHaveTextContent(formatOrderDateTime(createdIso));
+      expect(paidTimes[1]).toHaveAttribute('datetime', paidIso);
+      expect(paidTimes[1]).toHaveTextContent(formatOrderDateTime(paidIso));
+      expect(within(modalPaid).queryByText(/Data do cancelamento:/i)).not.toBeInTheDocument();
+      fireEvent.click(within(modalPaid).getByRole('button', { name: 'Cancelar' }));
+
+      // Modal do pedido cancelado (#302): created_at + cancelled_at
+      fireEvent.click(manageButtons[1]);
+      const modalCancelled = screen.getByRole('dialog');
+      const cancelledTimes = modalCancelled.querySelectorAll('time');
+      expect(cancelledTimes).toHaveLength(2);
+      expect(cancelledTimes[0]).toHaveTextContent(formatOrderDateTime(createdIso));
+      expect(cancelledTimes[1]).toHaveAttribute('datetime', cancelledIso);
+      expect(cancelledTimes[1]).toHaveTextContent(formatOrderDateTime(cancelledIso));
+      expect(within(modalCancelled).queryByText(/Data do pagamento:/i)).not.toBeInTheDocument();
+      fireEvent.click(within(modalCancelled).getByRole('button', { name: 'Cancelar' }));
+
+      // Modal do pedido sem datas (#303): fallback '-' e selo 'Aguardando pagamento'
+      fireEvent.click(manageButtons[2]);
+      const modalEmpty = screen.getByRole('dialog');
+      expect(modalEmpty.querySelectorAll('time')).toHaveLength(0);
+      expect(modalEmpty).toHaveTextContent('Data do pedido: -');
+      expect(modalEmpty).toHaveTextContent('PIX — Aguardando pagamento');
+      fireEvent.click(within(modalEmpty).getByRole('button', { name: 'Cancelar' }));
+
+      // Exportação CSV formatada em pt-BR
+      fireEvent.click(screen.getByRole('button', { name: /Exportar CSV/i }));
+      expect(capturedCsvParts).toHaveLength(1);
+      const csvText = capturedCsvParts[0].join('');
+      const [headerLine, linePaid, lineCancelled, lineEmpty] = csvText.replace(/^\uFEFF/, '').split('\n');
+      expect(headerLine).toContain('Data do Pedido,Data do Pagamento,Data do Cancelamento');
+      expect(linePaid).toContain(`${formatOrderDateTime(createdIso)},${formatOrderDateTime(paidIso)},-`);
+      expect(lineCancelled).toContain(`${formatOrderDateTime(createdIso)},-,${formatOrderDateTime(cancelledIso)}`);
+      expect(lineEmpty).toContain('-,-,-');
+    } finally {
+      global.Blob = originalBlob;
+    }
   });
 });

@@ -1,4 +1,6 @@
 import React from 'react';
+import fs from 'node:fs';
+import path from 'node:path';
 import { render, screen, waitFor, fireEvent, act } from '@testing-library/react';
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 import '../../mocks/next-setup.js';
@@ -1437,5 +1439,53 @@ describe('Página de Checkout do Visitante (pages/checkout/[id].js)', () => {
     expect(await screen.findByText('Linha copiada!')).toBeInTheDocument();
     await jest.advanceTimersByTimeAsync(2500);
     expect(screen.getByText('Copiar linha digitável')).toBeInTheDocument();
+  });
+
+  it('inclui skip-link com destino #main-content e botões de ação >= md com classe touchButton (DS-08)', async () => {
+    setupCheckoutFetch({
+      product: { ...defaultProduct, price: 2.0, formatted_price: 'R$ 2,00' },
+      onPost: async () => ({
+        ok: true,
+        status: 201,
+        json: async () => ({
+          order: {
+            id: 91,
+            product_name: 'Terço de Madeira',
+            quantity: 1,
+            formatted_total_amount: 'R$ 2,00',
+            payment_method: 'pix',
+            payment_status: 'pending',
+            order_status: 'awaiting_payment',
+            payment_payload: {
+              qr_code: '000201PIX91',
+            },
+          },
+        }),
+      }),
+    });
+
+    const { container } = render(<CheckoutPage />);
+    expect(container.querySelector('a.skip-link[href="#main-content"]')).toBeInTheDocument();
+    expect(container.querySelector('main#main-content')).toBeInTheDocument();
+
+    expect(await screen.findByText('Terço de Madeira')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: /Boleto/i }));
+    const adjustBtn = screen.getByRole('button', { name: /Ajustar quantidade/i });
+    expect(adjustBtn).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('radio', { name: /PIX/i }));
+    fireEvent.change(screen.getByLabelText(/CPF ou CNPJ/i), {
+      target: { value: '19119119100' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+
+    const copyPixBtn = await screen.findByRole('button', { name: /Copiar código PIX/i });
+    const verifyBtn = screen.getByRole('button', { name: /Verificar pagamento agora/i });
+    expect(copyPixBtn).toBeInTheDocument();
+    expect(verifyBtn).toBeInTheDocument();
+
+    const checkoutSource = fs.readFileSync(path.join(process.cwd(), 'pages/checkout/[id].js'), 'utf8');
+    expect(checkoutSource).not.toMatch(/<Button[\s\S]*?size=["']sm["']/);
+    expect(checkoutSource).toContain('className={styles.touchButton}');
   });
 });

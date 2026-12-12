@@ -110,4 +110,21 @@ describe('pages/login.js — Avisos de sessão encerrada e registro de atividade
     expect(localStorage.getItem(ADMIN_REFRESH_STORAGE_KEY)).toBeNull();
     expect(mockPush).not.toHaveBeenCalled();
   });
+
+  it('inclui skip-link apontando para main#main-content e preserva links de resumo de erro (DS-08)', () => {
+    const { container } = render(<LoginPage />);
+
+    expect(container.querySelector('a.skip-link[href="#main-content"]')).toBeInTheDocument();
+    expect(container.querySelector('main#main-content')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Entrar/i }));
+    expect(screen.getByRole('link', { name: 'Informe seu nome de usuário.' })).toHaveAttribute(
+      'href',
+      '#login-usuario'
+    );
+    expect(screen.getByRole('link', { name: 'Informe sua senha.' })).toHaveAttribute(
+      'href',
+      '#login-senha'
+    );
+  });
 });

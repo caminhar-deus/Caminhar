@@ -138,18 +138,18 @@ export default function CrudTable({
               Array.from({ length: 5 }).map((_, index) => (
                 <tr key={`skeleton-${index}`}>
                   {reorderable && !searchTerm && (
-                    <td><div className={`${styles.skeletonBox} skeleton-box`} style={{ width: '20px', margin: '0 auto' }}></div></td>
+                    <td><div className={`${styles.skeletonBox} ${styles.skeletonDrag} skeleton-box`}></div></td>
                   )}
                   {columns.map(col => (
                     <td key={`skeleton-col-${col.key}`}>
-                      <div className={`${styles.skeletonBox} skeleton-box`} style={{ width: col.width ? '100%' : '80%' }}></div>
+                      <div className={`${styles.skeletonBox} ${col.width ? styles.skeletonFull : styles.skeleton80} skeleton-box`}></div>
                     </td>
                   ))}
                   {!readOnly && (
                     <td>
                       <div className={styles.actionButtons}>
-                        <div className={`${styles.skeletonBox} skeleton-box`} style={{ height: '32px', width: '60px' }}></div>
-                        <div className={`${styles.skeletonBox} skeleton-box`} style={{ height: '32px', width: '60px' }}></div>
+                        <div className={`${styles.skeletonBox} ${styles.skeletonAction} skeleton-box`}></div>
+                        <div className={`${styles.skeletonBox} ${styles.skeletonAction} skeleton-box`}></div>
                       </div>
                     </td>
                   )}

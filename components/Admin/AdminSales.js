@@ -11,6 +11,7 @@ import { Button, Modal, Pagination } from '@/components/UI';
 import { AppIcon } from '@/components/UI/icons';
 import { handleReorder } from '@/utils/reorder';
 import { exportToCSV } from '@/utils/csvExport';
+import { formatOrderDateTime, resolveOrderDateTime } from '@/utils/format-order-date';
 import { notifyAdminUnauthorized } from '@/utils/adminSession';
 import { normalizePrice } from '@/lib/api/utils';
 import { formatGatewayPaymentDetail } from '@/lib/payment/payment-status-messages';
@@ -242,7 +243,7 @@ function getPaymentMethodLabel(method) {
 
 function getPaymentBadge(status) {
   if (status === 'approved') return { label: 'Aprovado', cls: salesStyles.badgeApproved };
-  if (status === 'pending') return { label: 'Pendente', cls: salesStyles.badgePending };
+  if (status === 'pending') return { label: 'Aguardando pagamento', cls: salesStyles.badgePending };
   if (status === 'in_process') return { label: 'Em análise', cls: salesStyles.badgeInfo };
   if (status === 'authorized') return { label: 'Autorizado', cls: salesStyles.badgeInfo };
   if (status === 'rejected') return { label: 'Recusado', cls: salesStyles.badgeRejected };
@@ -296,6 +297,9 @@ export default function AdminSales({ readOnly = false, initialSubTab = 'orders' 
   const [syncingOrders, setSyncingOrders] = useState(false);
   const [expiringOrders, setExpiringOrders] = useState(false);
   const selectedOrderGatewayDetail = formatGatewayPaymentDetail(selectedOrder?.payment_payload);
+  const selectedOrderCreatedAt = resolveOrderDateTime(selectedOrder?.created_at);
+  const selectedOrderPaidAt = resolveOrderDateTime(selectedOrder?.paid_at);
+  const selectedOrderCancelledAt = resolveOrderDateTime(selectedOrder?.cancelled_at);
 
   const fetchOrders = useCallback(async ({ explicitSync = false } = {}) => {
     if (explicitSync) {
@@ -494,7 +498,21 @@ export default function AdminSales({ readOnly = false, initialSubTab = 'orders' 
       { key: 'order_status', header: 'Status Pedido' },
       { key: 'mp_payment_id', header: 'ID Mercado Pago' },
       { key: 'tracking_code', header: 'Rastreio' },
-      { key: 'created_at', header: 'Data do Pedido' },
+      {
+        key: 'created_at',
+        header: 'Data do Pedido',
+        format: (value) => formatOrderDateTime(value),
+      },
+      {
+        key: 'paid_at',
+        header: 'Data do Pagamento',
+        format: (value) => formatOrderDateTime(value),
+      },
+      {
+        key: 'cancelled_at',
+        header: 'Data do Cancelamento',
+        format: (value) => formatOrderDateTime(value),
+      },
     ];
     const formattedData = orders.map((order) => ({
       ...order,
@@ -754,6 +772,26 @@ export default function AdminSales({ readOnly = false, initialSubTab = 'orders' 
                     <strong>Pagamento:</strong> {getPaymentMethodLabel(selectedOrder.payment_method)} —{' '}
                     {getPaymentBadge(selectedOrder.payment_status).label}
                   </div>
+                  <div>
+                    <strong>Data do pedido:</strong>{' '}
+                    {selectedOrderCreatedAt ? (
+                      <time dateTime={selectedOrderCreatedAt.iso}>{selectedOrderCreatedAt.formatted}</time>
+                    ) : (
+                      '-'
+                    )}
+                  </div>
+                  {selectedOrderPaidAt && (
+                    <div>
+                      <strong>Data do pagamento:</strong>{' '}
+                      <time dateTime={selectedOrderPaidAt.iso}>{selectedOrderPaidAt.formatted}</time>
+                    </div>
+                  )}
+                  {selectedOrderCancelledAt && (
+                    <div>
+                      <strong>Data do cancelamento:</strong>{' '}
+                      <time dateTime={selectedOrderCancelledAt.iso}>{selectedOrderCancelledAt.formatted}</time>
+                    </div>
+                  )}
                   {selectedOrderGatewayDetail && (
                     <div>
                       <strong>Meio processado no Mercado Pago:</strong> {selectedOrderGatewayDetail}

@@ -16,11 +16,19 @@
  *   compartilhamento do blog e nas 8 barras do gráfico em `AdminDashboard.js`.
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { describe, it, expect } from '@jest/globals';
 
 const RAIZ_PROJETO = process.cwd();
-const DIRETORIOS_IGNORADOS = new Set(['node_modules', '.next', 'coverage', '.git']);
+const DIRETORIOS_IGNORADOS = new Set([
+  'node_modules',
+  '.next',
+  'coverage',
+  'coverage-db',
+  '.git',
+  '.eslintcache',
+]);
 
 /**
  * Variáveis dinâmicas injetadas via prop `style` pelos componentes de layout,
@@ -40,18 +48,17 @@ const VARIAVEIS_DINAMICAS_PERMITIDAS = {
 
 /**
  * Baseline congelada de `style={{` em JSX fora de `pages/api/`.
- * Arquivos saneados (`AdminSales.js`, `checkout/[id].js`, `blog/[slug].js`, `404.js`)
- * e qualquer novo arquivo DEVEM permanecer com 0 ocorrências.
+ * Arquivos saneados (`AdminSales.js`, `AdminAudit.js`, `CrudTable.js`,
+ * `Input.js`, `Select.js`, `TextArea.js`, `checkout/[id].js`, `blog/[slug].js`,
+ * `404.js`) e qualquer novo arquivo DEVEM permanecer com 0 ocorrências.
  * Reduções abaixo do teto são aceitas (e devem reduzir este baseline).
  */
 const BASELINE_STYLE_INLINE = {
-  'components/Admin/AdminAudit.js': 4,
   'components/Admin/AdminCategories.js': 2,
   'components/Admin/AdminDashboard.js': 1,
   'components/Admin/AdminPosts.js': 3,
   'components/Admin/AdminRolesTab.js': 1,
   'components/Admin/CrudForm.js': 1,
-  'components/Admin/CrudTable.js': 4,
   'components/Admin/fields/ExternalDataButton.js': 1,
   'components/Features/Products/ProductCard.js': 1,
   'components/Layout/Grid.js': 2,
@@ -59,11 +66,34 @@ const BASELINE_STYLE_INLINE = {
   'components/Performance/ImageOptimized.js': 3,
   'components/Performance/LazyIframe.js': 5,
   'components/UI/Button.js': 1,
-  'components/UI/Input.js': 1,
-  'components/UI/Select.js': 1,
-  'components/UI/TextArea.js': 1,
   'components/UI/Toast.js': 1,
 };
+
+/**
+ * Cores hexadecimais literais permitidas fora de `pages/styles/variables.css`,
+ * restritas exclusivamente a cores oficiais de marcas externas com contraste
+ * WCAG AA validado (`>= 4,5:1`).
+ */
+const HEXES_MARCA_PERMITIDOS = {
+  'components/Features/Music/styles/MusicCard.module.css': new Set(['#1db954']),
+  'components/Features/Products/styles/ProductCard.module.css': new Set([
+    '#ffe600',
+    '#c53316',
+    '#ff9900',
+  ]),
+  'pages/blog/Blog.module.css': new Set(['#3b5998', '#25d366', '#c13584']),
+};
+
+const PAGINAS_EXCECAO_SKIP_LINK = new Set([
+  'pages/_app.js',
+  'pages/_document.js',
+  'pages/design-system.js',
+]);
+
+const PAGINAS_EXCECAO_BUTTON_SM = new Set([
+  'pages/admin.js',
+  'pages/design-system.js',
+]);
 
 /**
  * Exceções auditadas de foco duplo:
@@ -338,6 +368,110 @@ function detectarTextoTerciarioIndevido(conteudoCss, arquivoRelativo) {
   return violacoes;
 }
 
+function detectarSkipLinkAusenteEmPagina(conteudoJs, arquivoRelativo) {
+  if (PAGINAS_EXCECAO_SKIP_LINK.has(arquivoRelativo)) return [];
+  if (!/<main\b/.test(conteudoJs)) return [];
+
+  const temSkipLink = /<a\b[^>]*className=["']skip-link["'][^>]*href=["']#main-content["']|<a\b[^>]*href=["']#main-content["'][^>]*className=["']skip-link["']/.test(
+    conteudoJs
+  );
+  const temDestinoMain = /\b(?:id|mainId)=["']main-content["']/.test(conteudoJs);
+
+  if (!temSkipLink || !temDestinoMain) {
+    return [{
+      arquivo: arquivoRelativo,
+      temSkipLink,
+      temDestinoMain,
+    }];
+  }
+  return [];
+}
+
+function extrairTagsAberturaButton(conteudoJs) {
+  const tags = [];
+  const reInicio = /<Button\b/g;
+  let match;
+
+  while ((match = reInicio.exec(conteudoJs)) !== null) {
+    let i = match.index + match[0].length;
+    let braceDepth = 0;
+    let quote = null;
+
+    while (i < conteudoJs.length) {
+      const ch = conteudoJs[i];
+      if (quote) {
+        if (ch === '\\') {
+          i += 2;
+          continue;
+        }
+        if (ch === quote) quote = null;
+        i += 1;
+        continue;
+      }
+      if (ch === '"' || ch === "'" || ch === '`') {
+        quote = ch;
+        i += 1;
+        continue;
+      }
+      if (ch === '{') {
+        braceDepth += 1;
+        i += 1;
+        continue;
+      }
+      if (ch === '}') {
+        braceDepth = Math.max(0, braceDepth - 1);
+        i += 1;
+        continue;
+      }
+      if (ch === '>' && braceDepth === 0) {
+        tags.push({
+          inicio: match.index,
+          tag: conteudoJs.slice(match.index, i + 1),
+        });
+        break;
+      }
+      i += 1;
+    }
+  }
+  return tags;
+}
+
+function detectarButtonSmPublico(conteudoJs, arquivoRelativo) {
+  if (PAGINAS_EXCECAO_BUTTON_SM.has(arquivoRelativo)) return [];
+  const violacoes = [];
+
+  for (const { inicio, tag } of extrairTagsAberturaButton(conteudoJs)) {
+    if (/\bsize\s*=\s*(?:["']sm["']|\{\s*["']sm["']\s*\})/.test(tag)) {
+      const linha = conteudoJs.slice(0, inicio).split(/\r?\n/).length;
+      violacoes.push({ arquivo: arquivoRelativo, linha });
+    }
+  }
+  return violacoes;
+}
+
+function detectarHexesNaoAutorizados(conteudoCss, arquivoRelativo) {
+  if (arquivoRelativo === 'pages/styles/variables.css') return [];
+  const permitidos = HEXES_MARCA_PERMITIDOS[arquivoRelativo] || new Set();
+  const semComentarios = conteudoCss.replace(/\/\*[\s\S]*?\*\//g, '');
+  const violacoes = [];
+
+  semComentarios.split(/\r?\n/).forEach((linha, indice) => {
+    const semUrls = linha.replace(/url\([^)]*\)/gi, '');
+    for (const match of semUrls.matchAll(/#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\b/g)) {
+      const hex = match[0].toLowerCase();
+      if (!permitidos.has(hex)) {
+        violacoes.push({
+          arquivo: arquivoRelativo,
+          linha: indice + 1,
+          hex,
+        });
+      }
+    }
+  });
+
+  return violacoes;
+}
+
 describe('Higiene de CSS e Design System', () => {
   const variablesPath = path.join(RAIZ_PROJETO, 'pages/styles/variables.css');
   const variablesCss = fs.readFileSync(variablesPath, 'utf8');
@@ -355,6 +489,34 @@ describe('Higiene de CSS e Design System', () => {
     }
 
     expect(todasViolacoes).toEqual([]);
+  });
+
+  it('ignora coverage-db/ e coverage/ na varredura de arquivos CSS mesmo quando os diretórios existem no disco', () => {
+    const arquivosCss = listarArquivosCss();
+    expect(arquivosCss.length).toBeGreaterThanOrEqual(45);
+    for (const arquivoAbs of arquivosCss) {
+      const rel = caminhoRelativo(arquivoAbs);
+      expect(rel.startsWith('coverage-db/')).toBe(false);
+      expect(rel.startsWith('coverage/')).toBe(false);
+    }
+
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'css-tokens-ignore-'));
+    try {
+      fs.mkdirSync(path.join(tempRoot, 'coverage-db', 'lcov-report'), { recursive: true });
+      fs.mkdirSync(path.join(tempRoot, 'coverage', 'lcov-report'), { recursive: true });
+      fs.mkdirSync(path.join(tempRoot, '.eslintcache'), { recursive: true });
+      fs.mkdirSync(path.join(tempRoot, 'pages', 'styles'), { recursive: true });
+
+      fs.writeFileSync(path.join(tempRoot, 'coverage-db', 'lcov-report', 'base.css'), 'body { color: #123456; }\n');
+      fs.writeFileSync(path.join(tempRoot, 'coverage', 'lcov-report', 'prettify.css'), 'span { color: #abcdef; }\n');
+      fs.writeFileSync(path.join(tempRoot, '.eslintcache', 'cached.css'), 'div { color: #000000; }\n');
+      const legitCss = path.join(tempRoot, 'pages', 'styles', 'legit.module.css');
+      fs.writeFileSync(legitCss, '.ok { color: var(--color-text-primary); }\n');
+
+      expect(listarArquivosCss(tempRoot)).toEqual([legitCss]);
+    } finally {
+      fs.rmSync(tempRoot, { recursive: true, force: true });
+    }
   });
 
   it('sanidade do detector: reprova token inexistente e aceita token global ou local', () => {
@@ -375,14 +537,19 @@ describe('Higiene de CSS e Design System', () => {
     ];
 
     const arquivosZeroObrigatorio = [
+      'components/Admin/AdminAudit.js',
       'components/Admin/AdminSales.js',
+      'components/Admin/CrudTable.js',
       'components/Admin/Managers/CacheManager.js',
       'components/Features/Blog/BlogSection.js',
       'components/Features/Blog/PostCard.js',
       'components/Features/Music/MusicCard.js',
       'components/Features/Testimonials/index.js',
       'components/Features/Video/VideoCard.js',
+      'components/UI/Input.js',
+      'components/UI/Select.js',
       'components/UI/StateMessages.js',
+      'components/UI/TextArea.js',
       'pages/checkout/[id].js',
       'pages/blog/[slug].js',
       'pages/404.js',
@@ -558,5 +725,111 @@ describe('Higiene de CSS e Design System', () => {
     expect(blocoMedia[1]).toMatch(/animation-duration:\s*0\.01ms/);
     expect(blocoMedia[1]).toMatch(/transition-duration:\s*0\.01ms/);
     expect(blocoMedia[1]).toMatch(/scroll-behavior:\s*auto/);
+  });
+
+  it('exige skip-link apontando para #main-content em toda página com <main>', () => {
+    const arquivosPaginas = listarArquivosPorExtensao(
+      path.join(RAIZ_PROJETO, 'pages'),
+      ['.js', '.jsx'],
+      new Set(['pages/api'])
+    );
+    expect(arquivosPaginas.length).toBeGreaterThanOrEqual(8);
+
+    const violacoes = [];
+    for (const arquivoAbs of arquivosPaginas) {
+      const rel = caminhoRelativo(arquivoAbs);
+      const conteudo = fs.readFileSync(arquivoAbs, 'utf8');
+      violacoes.push(...detectarSkipLinkAusenteEmPagina(conteudo, rel));
+    }
+    expect(violacoes).toEqual([]);
+
+    // Sanidade do detector
+    expect(
+      detectarSkipLinkAusenteEmPagina('<main id="main-content">Conteúdo</main>', 'pages/exemplo.js')
+    ).toEqual([{ arquivo: 'pages/exemplo.js', temSkipLink: false, temDestinoMain: true }]);
+    expect(
+      detectarSkipLinkAusenteEmPagina(
+        '<a href="#main-content" className="skip-link">Pular</a><main>Conteúdo</main>',
+        'pages/exemplo.js'
+      )
+    ).toEqual([{ arquivo: 'pages/exemplo.js', temSkipLink: true, temDestinoMain: false }]);
+    expect(
+      detectarSkipLinkAusenteEmPagina(
+        '<a href="#main-content" className="skip-link">Pular</a><main id="main-content">Conteúdo</main>',
+        'pages/exemplo.js'
+      )
+    ).toEqual([]);
+    expect(
+      detectarSkipLinkAusenteEmPagina('<div>Sem main</div>', 'pages/exemplo.js')
+    ).toEqual([]);
+  });
+
+  it('proíbe <Button size="sm"> em páginas e componentes de features públicas (alvo >= 44px)', () => {
+    const arquivosPublicos = [
+      ...listarArquivosPorExtensao(
+        path.join(RAIZ_PROJETO, 'pages'),
+        ['.js', '.jsx'],
+        new Set(['pages/api'])
+      ),
+      ...listarArquivosPorExtensao(path.join(RAIZ_PROJETO, 'components', 'Features'), ['.js', '.jsx']),
+    ];
+
+    const violacoes = [];
+    for (const arquivoAbs of arquivosPublicos) {
+      const rel = caminhoRelativo(arquivoAbs);
+      const conteudo = fs.readFileSync(arquivoAbs, 'utf8');
+      violacoes.push(...detectarButtonSmPublico(conteudo, rel));
+    }
+    expect(violacoes).toEqual([]);
+
+    // Sanidade do detector (inclui expressão com => antes de size="sm")
+    expect(
+      detectarButtonSmPublico(
+        '<Button onClick={() => fn(1 > 0)} size="sm">Ação</Button>',
+        'pages/minha-conta.js'
+      )
+    ).toEqual([{ arquivo: 'pages/minha-conta.js', linha: 1 }]);
+    expect(
+      detectarButtonSmPublico(
+        '<Button variant="secondary"\n  size=\'sm\'>Ação</Button>',
+        'components/Features/Products/ProductCard.js'
+      )
+    ).toEqual([{ arquivo: 'components/Features/Products/ProductCard.js', linha: 1 }]);
+    expect(
+      detectarButtonSmPublico(
+        '<Button size="md" className={styles.touchButton}>Ação</Button>',
+        'pages/minha-conta.js'
+      )
+    ).toEqual([]);
+  });
+
+  it('proíbe hexes literais fora de variables.css exceto marcas externas autorizadas', () => {
+    const arquivosCss = listarArquivosCss();
+    expect(arquivosCss.length).toBeGreaterThanOrEqual(45);
+
+    const violacoes = [];
+    for (const arquivoAbs of arquivosCss) {
+      const rel = caminhoRelativo(arquivoAbs);
+      const conteudo = fs.readFileSync(arquivoAbs, 'utf8');
+      violacoes.push(...detectarHexesNaoAutorizados(conteudo, rel));
+    }
+    expect(violacoes).toEqual([]);
+
+    // Sanidade do detector
+    expect(
+      detectarHexesNaoAutorizados('.box { background-color: #e5e5e5; }', 'components/Layout/Stack.module.css')
+    ).toEqual([{ arquivo: 'components/Layout/Stack.module.css', linha: 1, hex: '#e5e5e5' }]);
+    expect(
+      detectarHexesNaoAutorizados('.btn { background-color: #1db954; }', 'pages/styles/CustomerPages.module.css')
+    ).toEqual([{ arquivo: 'pages/styles/CustomerPages.module.css', linha: 1, hex: '#1db954' }]);
+    expect(
+      detectarHexesNaoAutorizados(
+        '.spotifyButton { background-color: #1DB954; }',
+        'components/Features/Music/styles/MusicCard.module.css'
+      )
+    ).toEqual([]);
+    expect(
+      detectarHexesNaoAutorizados('.box { background-color: var(--color-border-light); }', 'components/Layout/Stack.module.css')
+    ).toEqual([]);
   });
 });

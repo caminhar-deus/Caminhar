@@ -257,3 +257,7 @@
   color: var(--color-text-secondary);
   text-align: center;
 }
+
+.errorMessage svg {
+  flex-shrink: 0;
+}

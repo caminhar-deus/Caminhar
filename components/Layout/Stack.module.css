@@ -118,7 +118,7 @@
 /* Divider */
 .divider {
   border: 0;
-  background-color: #e5e5e5;
+  background-color: var(--color-border-light);
 }
 
 .column > .divider {

@@ -115,6 +115,10 @@ export default function MinhaContaPage() {
         <meta name="robots" content="noindex,nofollow" />
       </Head>
 
+      <a href="#main-content" className="skip-link">
+        Pular para o conteúdo principal
+      </a>
+
       <main id="main-content" className={styles.container}>
         <div className={styles.topBar}>
           <Link href="/" className={styles.backLink}>
@@ -122,7 +126,12 @@ export default function MinhaContaPage() {
             Voltar ao site
           </Link>
           {customer && (
-            <Button variant="secondary" size="sm" onClick={handleLogout}>
+            <Button
+              variant="secondary"
+              size="md"
+              className={styles.touchButton}
+              onClick={handleLogout}
+            >
               <AppIcon name="logout" size={16} />
               Sair da conta
             </Button>
@@ -150,7 +159,13 @@ export default function MinhaContaPage() {
             <h2 id="orders-heading" className={styles.sectionTitle}>
               Minhas Compras Internas
             </h2>
-            <Button variant="secondary" size="sm" onClick={loadAccountData} disabled={loading}>
+            <Button
+              variant="secondary"
+              size="md"
+              className={styles.touchButton}
+              onClick={loadAccountData}
+              disabled={loading}
+            >
               <AppIcon name="refresh" size={16} />
               Atualizar status
             </Button>
@@ -166,7 +181,10 @@ export default function MinhaContaPage() {
           {!loading && !error && orders.length === 0 && (
             <p className={styles.pageSubtitle}>
               Você ainda não possui compras internas registradas. Visite a aba{' '}
-              <Link href="/">Produtos Religiosos</Link> para conhecer nossos itens de venda direta.
+              <Link href="/" className={styles.inlineLink}>
+                Produtos Religiosos
+              </Link>{' '}
+              para conhecer nossos itens de venda direta.
             </p>
           )}
 
@@ -300,7 +318,9 @@ export default function MinhaContaPage() {
                           href={normalizeMercadoPagoTicketUrl(payload.ticket_url)}
                           target="_blank"
                           rel="noopener noreferrer"
+                          className={styles.actionLink}
                         >
+                          <AppIcon name="externalLink" size={16} />
                           Abrir comprovante/QR no Mercado Pago
                         </a>
                       )}
@@ -318,7 +338,9 @@ export default function MinhaContaPage() {
                           href={normalizeMercadoPagoTicketUrl(payload.ticket_url)}
                           target="_blank"
                           rel="noopener noreferrer"
+                          className={styles.actionLink}
                         >
+                          <AppIcon name="externalLink" size={16} />
                           Abrir boleto para pagamento
                         </a>
                       )}

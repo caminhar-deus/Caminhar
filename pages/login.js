@@ -173,7 +173,11 @@ export default function LoginPage() {
         <meta name="robots" content="noindex,follow" />
       </Head>
 
-      <main className={styles.card}>
+      <a href="#main-content" className="skip-link">
+        Pular para o conteúdo principal
+      </a>
+
+      <main id="main-content" className={styles.card}>
         <header className={styles.header}>
           <p className={styles.eyebrow}>Acesso à conta</p>
           <h1 className={styles.title}>Entrar</h1>

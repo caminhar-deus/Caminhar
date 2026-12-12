@@ -703,6 +703,10 @@ export default function CheckoutPage() {
         <meta name="robots" content="noindex,nofollow" />
       </Head>
 
+      <a href="#main-content" className="skip-link">
+        Pular para o conteúdo principal
+      </a>
+
       <main id="main-content" className={styles.container}>
         <div className={styles.topBar}>
           <Link href="/" className={styles.backLink}>
@@ -785,7 +789,8 @@ export default function CheckoutPage() {
                       <Button
                         type="button"
                         variant="secondary"
-                        size="sm"
+                        size="md"
+                        className={styles.touchButton}
                         onClick={() => handleCopyText('pix', completedOrder.payment_payload.qr_code)}
                       >
                         <AppIcon name="clipboard" size={16} />
@@ -821,7 +826,8 @@ export default function CheckoutPage() {
                         <Button
                           type="button"
                           variant="secondary"
-                          size="sm"
+                          size="md"
+                          className={styles.touchButton}
                           onClick={() =>
                             handleCopyText('boleto', completedOrder.payment_payload.digitable_line)
                           }
@@ -857,6 +863,7 @@ export default function CheckoutPage() {
                     type="button"
                     variant="secondary"
                     size="md"
+                    className={styles.touchButton}
                     loading={verifyingPayment}
                     onClick={() => verifyOrderStatus({ silent: false })}
                   >
@@ -869,6 +876,7 @@ export default function CheckoutPage() {
                     type="button"
                     variant="primary"
                     size="md"
+                    className={styles.touchButton}
                     onClick={() => {
                       clearSensitiveCardFields();
                       checkoutAttemptKeyRef.current = generateCheckoutIdempotencyKey();
@@ -1080,7 +1088,8 @@ export default function CheckoutPage() {
                             <Button
                               type="button"
                               variant="secondary"
-                              size="sm"
+                              size="md"
+                              className={styles.touchButton}
                               onClick={() => {
                                 setQuantity(minUnitsNeeded);
                                 setError('');

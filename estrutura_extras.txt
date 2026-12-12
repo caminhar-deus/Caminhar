@@ -115,6 +115,7 @@ components/Admin/AdminSales.js → lib/api/utils.js
 components/Admin/AdminSales.js → lib/payment/payment-status-messages.js
 components/Admin/AdminSales.js → utils/adminSession.js
 components/Admin/AdminSales.js → utils/csvExport.js
+components/Admin/AdminSales.js → utils/format-order-date.js
 components/Admin/AdminSales.js → utils/reorder.js
 components/Admin/AdminUsers.js → components/Admin/AdminRolesTab.js
 components/Admin/AdminUsers.js → components/Admin/AdminUsersTab.js
@@ -1150,6 +1151,7 @@ tests/unit/components/Admin/AdminRolesTab.test.js → components/Admin/AdminRole
 tests/unit/components/Admin/AdminRolesTab.test.js → components/Admin/CrudTable.js
 tests/unit/components/Admin/AdminSales.test.js → components/Admin/AdminSales.js
 tests/unit/components/Admin/AdminSales.test.js → utils/adminSession.js
+tests/unit/components/Admin/AdminSales.test.js → utils/format-order-date.js
 tests/unit/components/Admin/AdminSales.test.js → tests/helpers/index.js
 tests/unit/components/Admin/AdminUsers.test.js → components/Admin/AdminUsers.js
 tests/unit/components/Admin/AdminUsersTab.test.js → components/Admin/AdminUsersTab.js

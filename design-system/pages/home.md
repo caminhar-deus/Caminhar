@@ -1,6 +1,6 @@
 # Página pública inicial (home) — spec de implementação (override do MASTER)
 
-> Última atualização: 2026-11-28 (eliminação de estilos inline estáticos em `BlogSection`, `PostCard`, `VideoCard`, `MusicCard` e `Testimonials`; botão `"Ver todas as postagens"` padronizado com `min-height: 44px`, `--border-radius-lg` e foco duplo; contraste AA de `.totalInfo` e `.imageLoading`/`.noImage` em `--color-text-secondary`; rolagem suave na paginação das galerias irmãs. Anteriores: 2026-11-21 — alinhamento em linha única da barra de filtros de `ProductList` em desktop; 2026-11-19 — contraste AA dos botões de marketplace em `ProductCard.module.css`; 2026-11-08 — ADR-0037).
+> Última atualização: 2026-12-12 (Ciclo 3 / `PR-10`: reconciliação de §1.6 e §8 com o estado saneado do seletor de Vídeos e de `ARQUITETURA_SITE_PUBLICO.md`. Anteriores: 2026-11-28 — estilos inline, `"Ver todas as postagens"`, `--color-text-secondary` e paginação; 2026-11-21 — alinhamento em linha única da barra de filtros de `ProductList` em desktop; 2026-11-19 — contraste AA dos botões de marketplace em `ProductCard.module.css`; 2026-11-08 — ADR-0037).
 > Override de `design-system/MASTER.md`. Tudo aqui vence o MASTER; o que não for mencionado segue o MASTER. Stack: Next.js Pages Router + React + CSS Modules + variáveis CSS (sem Tailwind). Idioma da interface: pt-BR. Tokens: sempre a variável, nunca hex.
 
 > Escopo: a página única com abas (`pages/index.js` + `components/Features/ContentTabs`). Esta spec cobre os 6 itens definidos no `docs/PLANO_ACAO_SITE_PUBLICO.md` (F1.3, F1.4, F1.6, F2.3 + decisões de design) e não toca lógica de negócio nem o painel administrativo.
@@ -56,7 +56,7 @@
 - Hover: borda `--color-primary-500`, fundo inalterado.
 - Focus: `outline: 2px solid var(--color-focus-primary); outline-offset: 2px; box-shadow: var(--color-focus-ring);` + borda `--color-primary-500`.
 - Desabilitado (pageLoading): conforme 1.2.
-- Nota (decisão D2.1): o seletor de Vídeos hoje viola a norma (apenas anel cru `0 0 0 3px rgba(52,152,219,0.1)` + `outline: none`). Corrigir aplicando a declaração exata acima + borda `--color-primary-500`, tokenizando o `box-shadow` em `--color-focus-ring`.
+- Estado atual em Vídeos (decisão D2.1 aplicada): o seletor de `VideoGallery.module.css` já segue a norma com `border-color: var(--color-primary-500)`, foco duplo azul (`outline: 2px solid var(--color-focus-primary); outline-offset: 2px; box-shadow: var(--color-focus-ring);`), altura mínima `44px` e cobertura contínua pelo guard `tests/unit/tests-hygiene/css-tokens.test.js`.
 
 ---
 
@@ -209,13 +209,14 @@
 - Vídeos — link: "Assistir no YouTube".
 - Paginação (todas as abas): "❮ Anterior", "Página X de Y (Z itens)", "Próxima ❯".
 
-## 8. O que o doc (ARQUITETURA_SITE_PUBLICO.md) deverá passar a dizer (para outro agente reconciliar)
+## 8. Reconciliação com ARQUITETURA_SITE_PUBLICO.md (concluída)
 
+Os pontos abaixo já estão conciliados em `docs/ARQUITETURA_SITE_PUBLICO.md`:
 - §3.3 Músicas: opções do seletor "Padrão | Posicionados | Mais antigos | A-Z | Z-A"; "Padrão" = Mais recentes; "Posicionados" exposto (curadoria funciona no painel).
-- §3.4 Vídeos: "Padrão" = Mais recentes (renomear "Mais recentes" → "Padrão"); cartão termina com link externo "Assistir no YouTube".
-- §3.5 Produtos: novo seletor "Ordenar por:" com "Padrão, Posicionados, Mais antigos, Menor preço, Maior preço" (expõe "Posicionados" desde 2026-10-21); grade "3 colunas x 4 linhas = 12"; paginação padrão "❮ Anterior | Página X de Y (Z produtos) | Próxima ❯".
+- §3.4 Vídeos: "Padrão" = Mais recentes; cartão termina com link externo "Assistir no YouTube".
+- §3.5 Produtos: seletor "Ordenar por:" com "Padrão, Posicionados, Mais antigos, Menor preço, Maior preço" (expõe "Posicionados" desde 2026-10-21); grade "3 colunas x 4 linhas = 12"; paginação padrão "❮ Anterior | Página X de Y (Z produtos) | Próxima ❯".
 - §3.1 Reflexões: rodapé alinhado ao fundo (bug corrigido globalmente no BaseCard).
-- §7 item 6: pode ser marcado como resolvido após F1.4.
+- §7 item 6: já marcado como resolvido em `2026-10-21`.
 
 ## 9. O que NÃO decidi / limites desta spec
 
@@ -223,4 +224,4 @@
 - A unificação da grade de Reflexões em `repeat(3,1fr)` é recomendação, não obrigação (item 5.3).
 - A legenda auxiliar de "Posicionados" (item 2.2) foi **não aprovada** (decisão D6): o rótulo "Posicionados" já comunica a origem da ordenação; a legenda seria ruído visual e não é requisito de acessibilidade. Estado atual: sem legenda. Reabrir se a curadoria precisar ser sinalizada.
 - Não especifico cores novas nem tokens novos — tudo reusa o MASTER.
-- Não altero `docs/ARQUITETURA_SITE_PUBLICO.md` (reconciliação é de outro agente).
+- Reconciliação com `docs/ARQUITETURA_SITE_PUBLICO.md` concluída e mantida sincronizada nas entregas subsequentes.

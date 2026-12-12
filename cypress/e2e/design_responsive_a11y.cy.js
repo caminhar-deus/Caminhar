@@ -149,6 +149,9 @@ describe('Design System, Responsividade (4 viewports) e Acessibilidade (PR-03)',
     cy.visit('/entrar');
     cy.wait('@getCustomerAuthEntrar');
 
+    cy.get('a.skip-link[href="#main-content"]').should('exist');
+    cy.get('main#main-content').should('exist');
+
     assertAcrossViewports('Visitante /entrar');
 
     // Verifica guard prefers-reduced-motion carregado nas folhas de estilo
@@ -180,6 +183,8 @@ describe('Design System, Responsividade (4 viewports) e Acessibilidade (PR-03)',
     });
 
     cy.visit('/login?reason=inactivity');
+    cy.get('a.skip-link[href="#main-content"]').should('exist');
+    cy.get('main#main-content').should('exist');
     cy.get('[role="status"]').should('be.visible');
     assertAcrossViewports('Login /login?reason=inactivity');
 
@@ -381,6 +386,10 @@ describe('Design System, Responsividade (4 viewports) e Acessibilidade (PR-03)',
             order_status: 'awaiting_payment',
             tracking_code: null,
             created_at: '2026-12-08T18:00:00.000Z',
+            payment_payload: {
+              qr_code: '000201PIX904',
+              ticket_url: 'https://www.mercadopago.com.br/sandbox/payments/904/qr',
+            },
           },
           {
             id: 905,
@@ -416,6 +425,29 @@ describe('Design System, Responsividade (4 viewports) e Acessibilidade (PR-03)',
 
     cy.visit('/minha-conta');
     cy.wait(['@getCustomerAuthAccount', '@getCustomerOrdersAccount']);
+
+    cy.get('a.skip-link[href="#main-content"]').should('exist');
+    cy.get('main#main-content').should('exist');
+
+    // Alvos clicáveis >= 44px e affordance visível de links (DS-08 / PR-09)
+    cy.contains('a', 'Voltar ao site').should(($el) => {
+      expect($el[0].getBoundingClientRect().height).to.be.at.least(44);
+    });
+    cy.contains('button', 'Sair da conta').should(($el) => {
+      expect($el[0].getBoundingClientRect().height).to.be.at.least(44);
+    });
+    cy.contains('button', 'Atualizar status').should(($el) => {
+      expect($el[0].getBoundingClientRect().height).to.be.at.least(44);
+    });
+    cy.window().then((win) => {
+      const bodyColor = win.getComputedStyle(win.document.body).color;
+      cy.contains('a', 'Abrir comprovante/QR no Mercado Pago').should(($el) => {
+        const style = win.getComputedStyle($el[0]);
+        expect($el[0].getBoundingClientRect().height).to.be.at.least(44);
+        expect(style.textDecorationLine).to.include('underline');
+        expect(style.color).to.not.equal(bodyColor);
+      });
+    });
 
     const expectedOrderTrackingAndDates = [
       {
@@ -528,5 +560,132 @@ describe('Design System, Responsividade (4 viewports) e Acessibilidade (PR-03)',
     assertAcrossViewports('Visitante /minha-conta', (width) => {
       [901, 904, 905].forEach((orderId) => assertOrderCardLayout(orderId, width));
     });
+
+    // Validação empírica da faixa estreita 641–680px em .orderDatesRow (C3-B01 / DS-10)
+    [660, 645].forEach((narrowWidth) => {
+      cy.viewport(narrowWidth, 800);
+      assertNoHorizontalOverflow(`Visitante /minha-conta (${narrowWidth}x800)`);
+      [901, 902].forEach((orderId) => {
+        cy.get(`article[aria-label="Pedido #${orderId}"] time`).then(($times) => {
+          const datesRowEl = $times[0].parentElement.parentElement;
+          const dateItems = [...datesRowEl.children];
+          const itemRects = dateItems.map((el) => el.getBoundingClientRect());
+          [...$times].forEach((timeNode) => {
+            const timeRect = timeNode.getBoundingClientRect();
+            const parentRect = timeNode.parentElement.getBoundingClientRect();
+            expect(
+              timeRect.right,
+              `sem corte horizontal do timestamp (#${orderId} ${narrowWidth}px)`
+            ).to.be.at.most(parentRect.right + 1);
+          });
+          for (let i = 0; i < itemRects.length - 1; i += 1) {
+            if (Math.abs(itemRects[i].top - itemRects[i + 1].top) <= 4) {
+              expect(
+                itemRects[i].right,
+                `sem sobreposição entre colunas de data ${i}/${i + 1} (#${orderId} ${narrowWidth}px)`
+              ).to.be.at.most(itemRects[i + 1].left + 1);
+            }
+          }
+        });
+      });
+    });
+  });
+
+  it('Visitante (/checkout/[id]): skip-link, alvos >= 44px e zero overflow nos 4 viewports (formulário e PIX)', () => {
+    cy.intercept('GET', '/api/customer/auth', {
+      statusCode: 200,
+      body: {
+        authenticated: true,
+        customer: {
+          id: 10,
+          name: 'Ana Silva',
+          email: 'ana@exemplo.com',
+          default_address: {
+            cep: '01001-000',
+            street: 'Praça da Sé',
+            number: '100',
+            complement: 'Apto 12',
+            neighborhood: 'Sé',
+            city: 'São Paulo',
+            state: 'SP',
+          },
+        },
+      },
+    }).as('getCustomerAuthCheckout');
+
+    cy.intercept('GET', '/api/checkout?productId=101', {
+      statusCode: 200,
+      body: {
+        product: {
+          id: 101,
+          name: 'Terço de Madeira São Bento',
+          price: 45,
+          formatted_price: 'R$ 45,00',
+          modality: 'internal',
+          stock: 5,
+          shipping_type: 'free',
+          shipping_cost: 0,
+        },
+      },
+    }).as('getCheckoutProduct');
+
+    cy.intercept('POST', '/api/checkout', {
+      statusCode: 201,
+      body: {
+        order: {
+          id: 777,
+          product_id: 101,
+          product_name: 'Terço de Madeira São Bento',
+          quantity: 1,
+          formatted_unit_price: 'R$ 45,00',
+          formatted_shipping_cost: 'Grátis',
+          formatted_total_amount: 'R$ 45,00',
+          payment_method: 'pix',
+          payment_status: 'pending',
+          order_status: 'awaiting_payment',
+          payment_payload: {
+            qr_code: '000201PIX777',
+            ticket_url: 'https://www.mercadopago.com.br/sandbox/payments/777/qr',
+          },
+        },
+      },
+    }).as('createCheckoutOrder');
+
+    cy.visit('/checkout/101');
+    cy.wait(['@getCustomerAuthCheckout', '@getCheckoutProduct']);
+
+    cy.get('a.skip-link[href="#main-content"]').should('exist');
+    cy.get('main#main-content').should('exist');
+    cy.contains('a', 'Voltar para Produtos Religiosos').should(($el) => {
+      expect($el[0].getBoundingClientRect().height).to.be.at.least(44);
+    });
+    cy.contains('a', /Minha Conta/).should(($el) => {
+      expect($el[0].getBoundingClientRect().height).to.be.at.least(44);
+    });
+    cy.contains('button', 'Confirmar e Pagar').should(($el) => {
+      expect($el[0].getBoundingClientRect().height).to.be.at.least(44);
+    });
+
+    assertAcrossViewports('Checkout /checkout/101 (formulário)');
+
+    cy.viewport(1440, 900);
+    cy.get('#payer-document').type('12345678909');
+    cy.contains('button', 'Confirmar e Pagar').click();
+    cy.wait('@createCheckoutOrder');
+
+    cy.contains('button', 'Copiar código PIX').should(($el) => {
+      expect($el[0].getBoundingClientRect().height).to.be.at.least(44);
+    });
+    cy.contains('button', 'Verificar pagamento agora').should(($el) => {
+      expect($el[0].getBoundingClientRect().height).to.be.at.least(44);
+    });
+    cy.contains('a', 'Abrir comprovante/QR no Mercado Pago').should(($el) => {
+      expect($el[0].getBoundingClientRect().height).to.be.at.least(44);
+    });
+    cy.contains('a', 'Acompanhar meu pedido em Minha Conta').should(($el) => {
+      expect($el[0].getBoundingClientRect().height).to.be.at.least(44);
+    });
+
+    assertAcrossViewports('Checkout /checkout/101 (PIX gerado)');
   });
 });

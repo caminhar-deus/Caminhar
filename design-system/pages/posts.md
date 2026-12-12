@@ -1,6 +1,6 @@
 # Posts & Categorias — spec de implementação (override do MASTER)
 
-> Última atualização: 2026-11-28 (correção de `--color-text-tertiary` para `--color-text-secondary` em `.categoryEmpty`, remoção de estilos inline de `BlogSection`/`PostCard` e documentação de `/blog` e `/blog/[slug]`. Anterior: 2026-10-27 — ADR-0024).
+> Última atualização: 2026-12-12 (Ciclo 3 / `PR-10`: atualização de §3.2 com a implementação real do toggle em CSS Module `adminPosts.module.css` no lugar do exemplo legado com `style={{`, além da remoção de fallbacks hex redundantes em `pages/blog/Blog.module.css`. Anteriores: 2026-11-28; 2026-10-27 — ADR-0024).
 > Override de `design-system/MASTER.md`. Tudo aqui vence o MASTER; o que não for mencionado segue o MASTER. Stack: Next.js Pages Router + React + CSS Modules + variáveis CSS (sem Tailwind). Tokens: sempre a variável, nunca hex. Idioma da interface: pt-BR.
 
 > Escopo: (a) chips de categoria no `PostCard` público; (b) campo de atribuição de categorias no formulário de post do painel; (c) CRUD de categorias dentro da aba "Posts/Artigos" do painel. Não altera lógica de negócio nem permissões (reuso de `Posts/Artigos`).
@@ -115,31 +115,39 @@ Adicionar (dentro do bloco "PostCard Styles"):
 **Sub-cabeçalho com toggle "Posts | Categorias"** (segmented control), em vez de seção abaixo da lista ou aba nova. Motivo: mantém uma única área de foco por vez, evita duas formulários abertos simultaneamente e não exige permissão nova (reuso de `Posts/Artigos`). A aba externa do painel continua "Posts/Artigos".
 
 ### 3.2 Estrutura em `components/Admin/AdminPosts.js`
-- Adicionar `const [view, setView] = useState('posts')` (default `'posts'`).
-- No topo do retorno, renderizar o toggle:
+- Estado `const [view, setView] = useState('posts')` (default `'posts'`).
+- No topo do retorno, o controle segmentado usa exclusivamente classes de `components/Admin/styles/adminPosts.module.css` (zero `style={{` inline, conforme `css-tokens.test.js`):
   ```jsx
-  <div role="group" aria-label="Visualização da aba Posts/Artigos"
-       style={{ display: 'inline-flex', gap: 0, marginBottom: 'var(--spacing-4)',
-                border: '1px solid var(--color-border-light)', borderRadius: 'var(--border-radius-lg)',
-                overflow: 'hidden' }}>
-    <button type="button" aria-pressed={view === 'posts'}
-            onClick={() => setView('posts')}
-            style={{ padding: 'var(--spacing-2) var(--spacing-4)', border: 'none',
-                     background: view === 'posts' ? 'var(--color-primary-500)' : 'var(--color-bg-primary)',
-                     color: view === 'posts' ? 'var(--color-text-inverse)' : 'var(--color-text-primary)',
-                     fontWeight: 'var(--font-weight-medium)', cursor: 'pointer', minHeight: 40 }}>
+  const toggleButtonClass = (active) => (
+    active ? `${styles.toggleButton} ${styles.toggleButtonActive}` : styles.toggleButton
+  );
+
+  <div
+    role="group"
+    aria-label="Visualização da aba Posts/Artigos"
+    className={styles.toggle}
+  >
+    <button
+      type="button"
+      aria-pressed={view === 'posts'}
+      onClick={() => setView('posts')}
+      className={toggleButtonClass(view === 'posts')}
+    >
       Posts
     </button>
-    <button type="button" aria-pressed={view === 'categories'}
-            onClick={() => setView('categories')}
-            style={{ ... mesmos estilos, borda esquerda 1px solid var(--color-border-light) }}>
+    <button
+      type="button"
+      aria-pressed={view === 'categories'}
+      onClick={() => setView('categories')}
+      className={toggleButtonClass(view === 'categories')}
+    >
       Categorias
     </button>
   </div>
   ```
-  (Pode-se extrair para CSS Module se preferir; inline segue o padrão atual de `AdminPosts.js`.)
-- Se `view === 'posts'`: renderizar o `AdminCrudBase` de posts existente, sem alteração.
-- Se `view === 'categories'`: renderizar `<AdminCategories />` (novo componente).
+  Nota de implementação: `.toggle` omite `overflow: hidden` para não recortar o anel de foco duplo exigido em §3.3 (`outline-offset: 2px`), aplicando os cantos externos arredondados diretamente em `.toggleButton:first-child` e `.toggleButton:last-child` (`calc(var(--border-radius-lg) - 1px)`).
+- Se `view === 'posts'`: renderizar o `AdminCrudBase` de posts existente.
+- Se `view === 'categories'`: renderizar `<AdminCategories />`.
 
 ### 3.3 Foco visível do toggle
 Ambos os botões usam o par do MASTER: `:focus-visible { outline: 2px solid var(--color-focus-primary); outline-offset: 2px; box-shadow: var(--color-focus-ring); }`. Nunca `outline: none` seco.

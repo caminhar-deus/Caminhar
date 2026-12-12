@@ -2,7 +2,7 @@
 
 > **Data:** 23/09/2026  
 > **Última atualização completa:** 23/09/2026  
-> **Último acréscimo pontual:** 05/12/2026 — `AdminSales.js` (Ciclo 3 Mercado Pago): texto contextual de `needs_manual_refund` (`admin_cancelled_without_api_refund` × aprovação tardia sem estoque), novo alerta `logistics_attention_required` para estorno/contestação em pedido em separação/expedido/entregue e contagem atualizada (`942` linhas). Acréscimo anterior: 28/11/2026 — inclusão de `AdminSales.js` e `AdminSales.module.css` (Gestão de Vendas — Modalidade B), atualização de `AdminProducts.js` (`modality=external`) e sincronização do Ciclo 2 de Design System (`StateMessages.module.css`, `VideoCard.module.css`, `AdminDashboard`, `CacheManager`, `adminPosts.module.css`, `Pagination.module.css`, galerias irmãs e higiene global de estilos inline/`--color-text-tertiary`).
+> **Último acréscimo pontual:** 12/12/2026 (Design System / Ciclo 3): `AdminSales.js` (`980` linhas) passou a exibir `Data do pedido`, `Data do pagamento` (`paid_at`) e `Data do cancelamento` (`cancelled_at`) em `<time>` no modal `"Gerenciar Pedido"`, exportar as 3 datas formatadas em pt-BR no CSV (`formatOrderDateTime`) e unificar o selo `pending` para `"Aguardando pagamento"`; `AdminAudit.js` e `CrudTable.js` migraram os skeletons inline para classes `.skeleton*` em `crud.module.css`; `Input`/`Select`/`TextArea` moveram `flex-shrink: 0` para `.errorMessage svg` (`Input.module.css` após linha 209); e `Stack.module.css`, `ImageOptimized.module.css` e `ImageLightbox.module.css` tokenizaram os últimos hexes não-marca. Anteriores: 05/12/2026 — `AdminSales.js` (Ciclo 3 Mercado Pago); 28/11/2026 — inclusão de `AdminSales.js`/`AdminSales.module.css`, `AdminProducts.js` (`modality=external`) e sincronização do Ciclo 2 de Design System.
 > **Objetivo:** Documentar todos os arquivos da pasta `components/`, descrevendo localização, propósito, funcionalidades e responsabilidades de cada módulo, com base na análise atual do código.
 
 ---
@@ -52,7 +52,7 @@ Todos delegam ao `AdminCrudBase`, configurando campos, colunas e validação.
 
 **AdminProducts.js** (`AdminProducts.js`) — Gestão de Produtos (Modalidade A — links externos de marketplace, 217 linhas). Filtra estritamente `modality=external`, exige `link` obrigatório no schema Zod, possui botão `"Puxar Dados"` (Mercado Livre/Amazon/Shopee) e campo `image_url` com múltiplas URLs (uma por linha para carrossel).
 
-**AdminSales.js** (`AdminSales.js`) — Aba #6 **Gestão de Vendas** (Modalidade B — venda interna com Checkout Transparente do Mercado Pago, `ADR-0037` / `ADR-0044` / `ADR-0045` / `ADR-0051`, 942 linhas). Organizada em 2 subabas horizontais (`Pedidos` e `Produtos Internos` via `AdminCrudBase`), traz busca server-side com wrapper de lupa (`AppIcon name="search"`) e botão `"Limpar busca"` (`AppIcon name="close"`), 3 filtros (`status de pagamento` com os 8 estados, `status do pedido` e `meio de pagamento` em pt-BR), selos semânticos separados, pré-carregamento da contagem da subaba `Pedidos`, botões `"Sincronizar MP"`, `"Expirar vencidos"` (`action: 'expire_abandoned'`) e `"Exportar CSV"`, guarda unificada de HTTP `401` (`ADR-0043`) e modal `"Gerenciar Pedido"` exibindo meio/bandeira real (`formatGatewayPaymentDetail`), alerta visual de `needs_manual_refund` com texto por causa (`admin_cancelled_without_api_refund` × aprovação tardia), alerta `logistics_attention_required` para estorno/contestação após o pedido entrar em separação e checkbox opt-in explícito para estorno automático via Orders API (`refund_payment: true`).
+**AdminSales.js** (`AdminSales.js`) — Aba #6 **Gestão de Vendas** (Modalidade B — venda interna com Checkout Transparente do Mercado Pago, `ADR-0037` / `ADR-0044` / `ADR-0045` / `ADR-0051` / `ADR-0059`, `980` linhas). Organizada em 2 subabas horizontais (`Pedidos` e `Produtos Internos` via `AdminCrudBase`), traz busca server-side com wrapper de lupa (`AppIcon name="search"`) e botão `"Limpar busca"` (`AppIcon name="close"`), 3 filtros (`status de pagamento` com os 8 estados, `status do pedido` e `meio de pagamento` em pt-BR), selos semânticos separados (com `pending` unificado em `"Aguardando pagamento"`), pré-carregamento da contagem da subaba `Pedidos`, botões `"Sincronizar MP"`, `"Expirar vencidos"` (`action: 'expire_abandoned'`) e `"Exportar CSV"` (formatando `created_at`, `paid_at` e `cancelled_at` em pt-BR via `formatOrderDateTime`), guarda unificada de HTTP `401` (`ADR-0043`) e modal `"Gerenciar Pedido"` exibindo datas em `<time>` (`resolveOrderDateTime`), meio/bandeira real (`formatGatewayPaymentDetail`), alerta visual de `needs_manual_refund` com texto por causa (`admin_cancelled_without_api_refund` × aprovação tardia), alerta `logistics_attention_required` para estorno/contestação após o pedido entrar em separação e checkbox opt-in explícito para estorno automático via Orders API (`refund_payment: true`).
 
 **AdminDicas.js** (`AdminDicas.js`) — Gestão de Dicas no painel administrativo (alimenta o bloco público "Dicas do Dia"). Delega ao `AdminCrudBase`. Documentação JSDoc detalhada. 123 linhas.
 
@@ -109,7 +109,7 @@ Adaptadores que delegam para os componentes base da UI, mantendo a API específi
 |---------|-----------|
 | `login.module.css` | Estilos do formulário de login e painel admin (`withAdminAuth.js`). |
 | `dashboard.module.css` | Cards de estatística (`.statCardWide`, `.statColumns` com empilhamento em `≤ 480px`), gráfico de barras AA, grid responsivo (`AdminDashboard.js`). |
-| `crud.module.css` | Tabela, formulário, botões de ação, paginação, status badges, skeleton loading, form Actions (`AdminCrudBase.js`, `AdminMusicas.js`). |
+| `crud.module.css` | Tabela, formulário, botões de ação, paginação, status badges, skeleton loading (`.skeletonW*`/`.skeletonMaxW300`/`.skeletonDrag`/`.skeletonFull`/`.skeleton80`/`.skeletonAction` usados por `CrudTable` e `AdminAudit`), form Actions (`AdminCrudBase.js`, `AdminMusicas.js`). |
 | `adminPosts.module.css` | Estilos de categorias/formulário em `AdminPosts` (116 linhas, incluindo `.categoryHint` em `--color-text-secondary`). |
 | `AdminSales.module.css` | Estilos da aba Gestão de Vendas (`AdminSales.js`, 335 linhas): subabas horizontais (`.subTabButton` `--border-radius-lg`), busca com lupa e botão limpar (`.searchWrapper`, `.clearSearchButton`), filtros e foco com `border-color: var(--color-primary-500)`, cabeçalho e ações (`Sincronizar MP`, `Expirar vencidos`, `Exportar CSV`), selos semânticos, alerta `.modalWarningBox` (`needs_manual_refund` e `logistics_attention_required`, `--border-radius-lg`) e bloco `.refundOptionBox`. |
 | `tabs.module.css` | Abas, painel de abas, indicador ativo, ícones (`AdminUsers.js`). |
@@ -231,7 +231,7 @@ Componentes de funcionalidades públicas do site, agrupados por domínio.
 |------------|---------|-----------|
 | Container | `Layout/Container.module.css` | Tamanhos (sm/md/lg/xl/2xl/full), modo fluid, padding responsivo, Section e Article. |
 | Grid | `Layout/Grid.module.css` | Colunas 1-12, gaps (row/col), align/justify, spans, auto grid, responsivo via variáveis `--cols-*`. |
-| Stack | `Layout/Stack.module.css` | Direção column/row, spacing via `--stack-gap`, align/justify, wrap, responsive. |
+| Stack | `Layout/Stack.module.css` | Direção column/row, spacing via `--stack-gap`, align/justify, wrap, responsive e divisor tokenizado (`--color-border-light`). |
 | Sidebar | `Layout/Sidebar.module.css` | Sidebar colapsável esquerda/direita, larguras sm/md/lg, overlay mobile com breakpoint 1024px. |
 
 ---
@@ -281,7 +281,7 @@ Componentes de funcionalidades públicas do site, agrupados por domínio.
 
 | Arquivo | Propósito |
 |---------|-----------|
-| `ImageOptimized.module.css` | Animação de skeleton loader via `@keyframes pulse`. |
+| `ImageOptimized.module.css` | Skeleton loader tokenizado (`--color-bg-tertiary`) e animação via `@keyframes pulse`. |
 | `criticalCSSRaw.js` | CSS crítico como string raw para inline. Usa `.js` em vez de `.css` para evitar conflitos com o Turbopack. Contém: reset básico, prevenção de FOIT/FOUT, layout crítico, skip link para acessibilidade, skeleton loading, e suporte a `prefers-reduced-motion`. |
 
 ---
@@ -303,19 +303,19 @@ Componentes de funcionalidades públicas do site, agrupados por domínio.
 
 ### 6.2 Input.js
 
-**Localização:** `UI/Input.js`
+**Localização:** `UI/Input.js` (zero `style={{` estático; ícone usa `.errorMessage svg` em `Input.module.css` após linha 209)
 
 **Propósito:** Campo de texto. Tamanhos sm/md/lg, variantes (default, filled, flushed), addons, clearable, erro com mensagem, helper text, `forwardRef`. 145 linhas.
 
 ### 6.3 TextArea.js
 
-**Localização:** `UI/TextArea.js`
+**Localização:** `UI/TextArea.js` (zero `style={{` estático; ícone usa `.errorMessage svg` em `TextArea.module.css`)
 
 **Propósito:** Área de texto. Auto-resize, contador, bloqueio no limite, erro, helper text. Tamanhos sm/md/lg. 179 linhas.
 
 ### 6.4 Select.js
 
-**Localização:** `UI/Select.js`
+**Localização:** `UI/Select.js` (ícone de erro usa `.errorMessage svg` em `Select.module.css`)
 
 **Propósito:** Select com modo nativo e modo custom (searchable + clearable). Dropdown estilizado, busca textual com debounce, teclado. ARIA: combobox custom com `id` associado ao label (`htmlFor`) e botão de limpar anunciável (`aria-label`). 304 linhas.
 

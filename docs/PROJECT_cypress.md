@@ -2,7 +2,7 @@
 
 ## Visão Geral
 
-A pasta `/cypress` contém os testes end-to-end (E2E) do projeto, utilizando o framework **Cypress** (`^16.5.1`). A estrutura conta com **12 arquivos de teste**, **51 cenários** distribuídos em 12 frentes/sistemas públicos e administrativos, e suporte com `fixtures/` e `support/`.
+A pasta `/cypress` contém os testes end-to-end (E2E) do projeto, utilizando o framework **Cypress** (`^16.5.1`). A estrutura conta com **12 arquivos de teste**, **52 cenários** distribuídos em 12 frentes/sistemas públicos e administrativos, e suporte com `fixtures/` e `support/`.
 
 A configuração global do Cypress está em `cypress.config.js` (na raiz do projeto), e os scripts de execução estão definidos no `package.json`.
 
@@ -15,7 +15,7 @@ cypress/
 ├── e2e/
 │   ├── image_zoom.cy.js             (12 cenários) — Zoom de imagem (lightbox)
 │   ├── checkout.cy.js               (6 cenários)  — Checkout transparente e Minha Conta (com cy.intercept)
-│   ├── design_responsive_a11y.cy.js (5 cenários)  — Design system, responsividade (4 viewports), acessibilidade, Código de rastreio e datas em /minha-conta (PR-03 / ADR-0059)
+│   ├── design_responsive_a11y.cy.js (6 cenários)  — Design system, responsividade (4 viewports + 660/645px), acessibilidade (`skip-link`, ≥ 44px, links), Código de rastreio, datas em `/minha-conta` e `/checkout/[id]` (PR-03 / ADR-0059 / Ciclo 3)
 │   ├── home.cy.js                   (4 cenários)  — Página inicial isolada por fixtures (posts, settings, dicas, auth)
 │   ├── blog.cy.js                   (3 cenários)  — Listagem do blog
 │   ├── post.cy.js                   (3 cenários)  — Post individual (conteúdo; lightbox em image_zoom)
@@ -436,19 +436,20 @@ Testa a jornada pública de compra interna (Modalidade B — Checkout Transparen
 
 ### `/cypress/e2e/design_responsive_a11y.cy.js`
 
-**Localização:** `cypress/e2e/design_responsive_a11y.cy.js` — 5 cenários (532 linhas)
+**Localização:** `cypress/e2e/design_responsive_a11y.cy.js` — 6 cenários (691 linhas)
 
 **Propósito:**
-Executa a validação visual, responsiva nos 4 viewports obrigatórios (`375×812`, `768×1024`, `1024×768`, `1440×900`), navegação/alvos de toque e acessibilidade (`PR-03`), integrada ao `npm run test:e2e:isolated` (`.github/workflows/e2e.yml`).
+Executa a validação visual, responsiva nos 4 viewports obrigatórios (`375×812`, `768×1024`, `1024×768`, `1440×900`) mais faixa intermediária `660×800`/`645×800`, navegação/alvos de toque (`≥ 44px`), affordance de links e acessibilidade (`PR-03` / Ciclo 3), integrada ao `npm run test:e2e:isolated` (`.github/workflows/e2e.yml`).
 
 **Cenários:**
 1. Home (`/`), cabeçalho público (`a[href="/entrar"]` com altura ≥ 40px), ordem protegida das 5 abas com `"Em Desenvolvimento"` desabilitada e aba `Produtos Religiosos` sem overflow horizontal nos 4 viewports (com barra de filtros alinhada em linha única no desktop `1440×900`)
 2. Artigo público (`/blog/mulher-virtuosa`) acessível nos 4 viewports com `skip-link`, `<main id="main-content">`, hierarquia `h1` → `h2`, alvos de toque `≥ 44px` nos 3 botões de compartilhamento e lightbox de zoom operado por `<button data-testid="image-zoom-container">` + tecla `Esc`
-3. Visitante (`/entrar`), `/login?reason=inactivity` e `/404` nos 4 viewports, validando guard `@media (prefers-reduced-motion: reduce)` nas folhas de estilo carregadas, foco duplo em `#customer-email` (`outline` + `box-shadow`), `skip-link` e alvo `≥ 44px` no link de retorno da página 404
+3. Visitante (`/entrar`), `/login?reason=inactivity` e `/404` nos 4 viewports, validando guard `@media (prefers-reduced-motion: reduce)` nas folhas de estilo carregadas, foco duplo em `#customer-email` (`outline` + `box-shadow`), `skip-link` + `<main id="main-content">` em `/entrar` e `/login`, e alvo `≥ 44px` no link de retorno da página 404
 4. Painel Administrativo (`/admin`) validando empilhamento vertical de `.statColumns` (`Pagamento` acima de `Andamento`) em `375×812` e fluxo de busca + botão `"Limpar busca"` em `Gestão de Vendas` sem overflow horizontal
-5. Visitante (`/minha-conta`): com 6 pedidos representativos (`#901`–`#906`: `paid` com e sem código, `cancelled`, `shipped`, `awaiting_payment` e `preparing`), valida exibição condicionada de `Código de rastreio` (`Aguardando pagamento`, `Aguardando postagem`, código cadastrado e em branco em `Cancelado`), além de `Data do pedido`, `Data do cancelamento` (somente `Cancelado`) e `Data do pagamento` (somente `Pago`) em `dd/mm/aaaa - HH:mm:ss` na mesma linha abaixo de `Forma de pagamento:` nos viewports `1440×900`, `1024×768` e `768×1024`, empilhamento em `375×812` e `<time>` sem quebra de linha (`height < 32`) — `ADR-0059`
+5. Visitante (`/minha-conta`): `skip-link` + `<main id="main-content">`, altura `≥ 44px` em botões/links (`Voltar ao site`, `Sair da conta`, `Atualizar status`, `Abrir comprovante/QR no Mercado Pago`) com affordance computada de link (`underline` e cor diferente do `body`) e 6 pedidos representativos (`#901`–`#906`) validando `Código de rastreio`, `Data do pedido`, `Data do cancelamento` e `Data do pagamento` nos 4 viewports (`1440/1024/768/375`) mais validação empírica de `.orderDatesRow` em `660×800` e `645×800` (sem overflow, corte do `<time>` nem sobreposição) — `ADR-0059` / `C3-B01`
+6. Visitante (`/checkout/[id]`): `skip-link` + `<main id="main-content">`, alvos `≥ 44px` (`Voltar para Produtos Religiosos`, `Minha Conta`, `Confirmar e Pagar` e, após gerar PIX, `Copiar código PIX`, `Verificar pagamento agora`, `Abrir comprovante/QR no Mercado Pago` e `Acompanhar meu pedido em Minha Conta`) e zero overflow nos 4 viewports — `PR-09`
 
-**Observação:** Utiliza `cy.intercept()` para sessão de visitante, catálogo de produtos, verificação auth/stats do `/admin` e listagens de `Gestão de Vendas`, mantendo o artigo `/blog/mulher-virtuosa` sobre o post fixture semeado pelo `scripts/e2e-isolated.js`. Validação confirmada na CI em `28/11/2026`: workflow `E2E Isolated (Cypress)` (`.github/workflows/e2e.yml`), Run `#197` (`ID: 46189108173`), commit `67a13f4d`, `conclusion: "success"`, `2026-11-28T20:57:59Z`.
+**Observação:** Utiliza `cy.intercept()` para sessão de visitante, catálogo/checkout, verificação auth/stats do `/admin`, pedidos de `/minha-conta` e listagens de `Gestão de Vendas`, mantendo o artigo `/blog/mulher-virtuosa` sobre o post fixture semeado pelo `scripts/e2e-isolated.js`. Suíte completa `npm run test:e2e:isolated` validada localmente em `12/12/2026` (Chrome for Testing 158 + PostgreSQL 15 via Testcontainers): **`12/12` specs / `52/52` cenários aprovados** (`00:36` Cypress).
 
 ---
 
@@ -516,12 +517,12 @@ Valida o catálogo real de `Produtos Religiosos` (modalidades `external` e `inte
 | Métrica | Valor |
 |---------|-------|
 | Total de arquivos de teste | 12 |
-| Total de cenários (`it`) | 51 |
+| Total de cenários (`it`) | 52 |
 | Total de grupos de teste (`describe`/`context`) | 16 |
 | Total de comandos customizados | 6 |
 | Arquivos de suporte | 3 (`commands.js`, `public-home.js`, `e2e.js`) |
 | Arquivos de fixture | 5 (`posts.json`, `dicas.json`, `musicas.json`, `videos.json`, `placeholder.svg`) |
-| Total de linhas (todos os testes) | 1518 |
+| Total de linhas (todos os testes) | 1746 |
 | Diretórios de artefatos | 2 (`videos/`, `screenshots/` — gerados por execução e fora do Git) |
 
 ---

@@ -219,7 +219,7 @@ Arquivos com função puramente utilitária (helper) ou de suporte visual (CSS) 
   - Contrato da API: `POST /api/auth/login` com `{ username, password }` (cookie `httpOnly`).
 - **Propósito:** página de login geral do site, na rota `/login` (spec em `design-system/pages/login.md`, override do MASTER).
 - **Funcionalidades:**
-  - Formulário com validação por campo no `blur` e no submit, com mensagens próprias para credenciais inválidas, rate limit, falha de rede e campos vazios (`MSG`).
+  - Formulário com validação por campo no `blur` e no submit, com mensagens próprias para credenciais inválidas, rate limit, falha de rede e campos vazios (`MSG`), acessível via `<a href="#main-content" className="skip-link">` → `<main id="main-content">`.
   - Envio via `fetch('/api/auth/login', …)` e, no sucesso, `router.push(resolveNext(router.query))`.
   - Campo de senha com botão mostrar/ocultar (`EyeIcon` inline), `aria-invalid`/`aria-describedby` ligados às mensagens de erro e `aria-busy` no submit; inputs desabilitados durante o carregamento; `noValidate` no `<form>` (a validação é a própria).
 - **Observação:** arquivo **criado em 03/10/2026** (commit `73dbc86`, depois ajustado em 04/10/2026 por `5beabc7`) — ambos posteriores à análise de 23/09/2026, data do cabeçalho deste documento; ver "Histórico de Mudanças Relevantes".
@@ -883,7 +883,7 @@ Já documentado na seção [2. API Pública](#2-api-pública) — serve de supor
   - Reset (`box-sizing`, `margin`, `padding` em `*`).
   - `html, body` com `font-family: var(--font-family-body)`, background `var(--color-bg-secondary)`, texto `var(--color-text-primary)`, `overflow-y: auto`.
   - `body.modal-open { overflow: hidden; }` — **lock de scroll** para modais (gerenciado pelo componente Modal).
-  - `.skip-link` / `.skip-link:focus` com anel duplo visível (`outline: 2px solid var(--color-focus-primary)` + `box-shadow: var(--color-focus-ring)`).
+  - `.skip-link` (`border-radius: var(--border-radius-lg)`) e `.skip-link:focus` com anel duplo visível (`outline: 2px solid var(--color-focus-primary)` + `box-shadow: var(--color-focus-ring)`).
   - Guard global `@media (prefers-reduced-motion: reduce)` desligando animações, transições e rolagem suave.
   - Links herdam cor e perdem sublinhado.
 
@@ -925,7 +925,7 @@ Já documentado na seção [2. API Pública](#2-api-pública) — serve de supor
 
 - **Caminho:** `/pages/styles/CustomerPages.module.css`
 - **Arquivos acionados/relacionados:** importado por `pages/entrar.js`, `pages/minha-conta.js` e `pages/checkout/[id].js` (`design-system/pages/customer.md`).
-- **Propósito:** estilos do portal de visitante e checkout transparente usando exclusivamente tokens de `variables.css` (`612` linhas, validado pelo guard `tests/unit/tests-hygiene/css-tokens.test.js`), com estado `.googleButtonHostBusy`, controles unificados em `--border-radius-lg`, `.divider` em `--color-text-secondary`, `border-color: var(--color-primary-500)` no foco, foco duplo acessível e classes responsivas dos cartões de pedido em `/minha-conta` (`.orderDetailsGrid`, `.orderQuantityItem`, `.orderPaymentMethodItem`, `.orderDatesRow`, `.orderDateValue`, `.orderAddress`).
+- **Propósito:** estilos do portal de visitante e checkout transparente usando exclusivamente tokens de `variables.css` (`664` linhas, validado pelo guard `tests/unit/tests-hygiene/css-tokens.test.js`), com estado `.googleButtonHostBusy`, controles e alertas/caixas (`.alert*`, `.pixBox`, `.qrImage`) unificados em `--border-radius-lg`, `.divider` em `--color-text-secondary`, `.inlineLink`, `.actionLink` (`min-height: 44px`), `.touchButton` (`min-height: 44px`), `border-color: var(--color-primary-500)` no foco, foco duplo acessível e classes responsivas dos cartões de pedido em `/minha-conta` (`.orderDetailsGrid`, `.orderQuantityItem`, `.orderPaymentMethodItem`, `.orderDatesRow`, `.orderDateValue`, `.orderAddress`).
 
 ---
 
@@ -969,3 +969,4 @@ Já documentado na seção [2. API Pública](#2-api-pública) — serve de supor
 - **02/12/2026 (Rate Limiting e chaves por endpoint — `OCOR-2026-12-02-02`):** `/pages/api/posts.js` passou a usar chaves distintas `api:public:posts:search` (`100`) e `api:public:posts:list` (`300`), enquanto `/pages/api/admin/rate-limit.js` migrou `ENDPOINT_LIMITS`, `extractIpAndLimit` e `normalizeRateLimitIp` para `lib/api/rate-limit-keys.js`, passou a normalizar `::ffff:` na whitelist (`GET`/`POST`/`DELETE`) e comparar o IP exato extraído em `deleteRateLimitKeysForIp`.
 - **05/12/2026 (Ciclo 3 Mercado Pago — `ADR-0051`):** Sincronização das rotas de pagamento: binding de `data.id` restrito à query assinada e `Cache-Control: no-store, private` no webhook; `parsePositiveInt` e mensagem pública genérica para `401` do gateway no checkout; validação de corpo plano/enums/`parsePositiveInt` e whitelist de status `{400, 409, 422, 502, 503}` no estorno de `admin/orders.js`; default de `shipping_type` restrito à criação em `admin/internal-products.js`. Ver [`docs/melhoria_mercadopago.md`](melhoria_mercadopago.md) §3.12.
 - **08/12/2026 (Datas em `/minha-conta` — `ADR-0059`):** Atualização de `/pages/minha-conta.js` e `CustomerPages.module.css` (`612` linhas) para exibir `Data do pedido`, `Data do cancelamento` (somente `Cancelado`) e `Data do pagamento` (somente `Pago`) na mesma linha (`.orderDatesRow`) abaixo da linha `Forma de pagamento:`, consumindo `resolveOrderDateTime` de `utils/format-order-date.js`. Ver [`design-system/pages/customer.md`](../design-system/pages/customer.md) e [`docs/ARQUITETURA_SITE_PUBLICO.md`](ARQUITETURA_SITE_PUBLICO.md) §5.1.
+- **12/12/2026 (Design System / Ciclo 3 — `DS-08`, `DS-10`, `PR-09`):** Adição de `<a href="#main-content" className="skip-link">` em `pages/minha-conta.js`, `pages/checkout/[id].js`, `pages/entrar.js` e `pages/login.js` (mais `id="main-content"` em `pages/login.js`); criação de `.inlineLink`, `.actionLink` (`min-height: 44px` + `AppIcon name="externalLink"`) e `.touchButton` (`min-height: 44px`) em `CustomerPages.module.css` (`664` linhas) aplicados aos links/botões de `minha-conta.js` e `checkout/[id].js`; unificação de `.alert*`, `.pixBox`, `.qrImage` e `.skip-link` (`globals.css`) para `--border-radius-lg`; e remoção de fallbacks hex redundantes em `pages/blog/Blog.module.css`. Contagem física inalterada: **58 arquivos**.

@@ -284,6 +284,10 @@ export default function EntrarPage() {
         <meta name="robots" content="noindex,nofollow" />
       </Head>
 
+      <a href="#main-content" className="skip-link">
+        Pular para o conteúdo principal
+      </a>
+
       <main id="main-content" className={styles.narrowCard}>
         <div className={styles.topBar}>
           <Link href="/" className={styles.backLink}>

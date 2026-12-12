@@ -63,8 +63,8 @@
 
 .errorBanner {
   text-align: center;
-  color: var(--color-error-800, #991b1b);
-  background-color: var(--color-error-100, #fee2e2);
+  color: var(--color-error-800);
+  background-color: var(--color-error-100);
   padding: var(--spacing-5);
   border-radius: var(--border-radius-lg);
   margin: var(--spacing-5) auto;

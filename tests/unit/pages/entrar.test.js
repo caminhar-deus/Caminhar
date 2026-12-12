@@ -499,4 +499,10 @@ describe('Página de Acesso do Visitante (pages/entrar.js)', () => {
     );
     expect(retryBtn).not.toBeInTheDocument();
   });
+
+  it('inclui skip-link apontando para main#main-content (DS-08)', () => {
+    const { container } = render(<EntrarPage />);
+    expect(container.querySelector('a.skip-link[href="#main-content"]')).toBeInTheDocument();
+    expect(container.querySelector('main#main-content')).toBeInTheDocument();
+  });
 });

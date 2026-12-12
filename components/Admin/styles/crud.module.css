@@ -505,6 +505,41 @@
   animation: skeleton-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
+.skeletonW80 {
+  width: 80px;
+}
+
+.skeletonW100 {
+  width: 100px;
+}
+
+.skeletonW130 {
+  width: 130px;
+}
+
+.skeletonMaxW300 {
+  width: 100%;
+  max-width: 300px;
+}
+
+.skeletonDrag {
+  width: 20px;
+  margin: 0 auto;
+}
+
+.skeletonFull {
+  width: 100%;
+}
+
+.skeleton80 {
+  width: 80%;
+}
+
+.skeletonAction {
+  height: 32px;
+  width: 60px;
+}
+
 /* Empty states */
 .emptyCell {
   color: var(--color-text-secondary);

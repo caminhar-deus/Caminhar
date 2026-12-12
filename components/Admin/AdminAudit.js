@@ -161,10 +161,10 @@ export default function AdminAudit() {
             {loading && logs.length === 0 ? (
               Array.from({ length: 8 }).map((_, index) => (
                 <tr key={`skeleton-${index}`}>
-                  <td><div className={crudStyles.skeletonBox} style={{ width: '130px' }} /></td>
-                  <td><div className={crudStyles.skeletonBox} style={{ width: '80px' }} /></td>
-                  <td><div className={crudStyles.skeletonBox} style={{ width: '100px' }} /></td>
-                  <td><div className={crudStyles.skeletonBox} style={{ width: '100%', maxWidth: '300px' }} /></td>
+                  <td><div className={`${crudStyles.skeletonBox} ${crudStyles.skeletonW130}`} /></td>
+                  <td><div className={`${crudStyles.skeletonBox} ${crudStyles.skeletonW80}`} /></td>
+                  <td><div className={`${crudStyles.skeletonBox} ${crudStyles.skeletonW100}`} /></td>
+                  <td><div className={`${crudStyles.skeletonBox} ${crudStyles.skeletonMaxW300}`} /></td>
                 </tr>
               ))
             ) : filteredLogs.length === 0 ? (
