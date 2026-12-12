@@ -202,3 +202,9 @@ jobs:
         # quando a bateria reprova — e este script nunca sai com código ≠ 0 (o
         # gate real continua sendo o exit code do `Run Tests`).
         node scripts/summarize-k6-reports.js
+        # O GitHub não expõe o step summary pela API; copiar o arquivo do step
+        # (exclusivo desta execução) para o diretório publicado no artifact
+        # `k6-load-test-reports` torna o digest consultável via `gh run download`.
+        if [ -f "$GITHUB_STEP_SUMMARY" ]; then
+          cp "$GITHUB_STEP_SUMMARY" reports/k6-summaries/summary.md
+        fi

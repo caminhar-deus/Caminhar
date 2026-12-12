@@ -121,8 +121,18 @@ describe('load-tests.yml — contrato de agendamento, segurança e observabilida
     expect(String(job.with['seed-db'])).toContain("github.event_name == 'schedule'");
     expect(String(job.with['admin-username'])).toContain("'admin'");
     expect(String(job.with['admin-password'])).toContain("'password123'");
-    expect(job.with['extra-steps']).toContain('mkdir -p reports/k6-summaries');
-    expect(job.with['extra-steps']).toContain('node scripts/summarize-k6-reports.js');
+
+    const extraSteps = String(job.with['extra-steps']);
+    expect(extraSteps).toContain('mkdir -p reports/k6-summaries');
+    expect(extraSteps).toContain('node scripts/summarize-k6-reports.js');
+    // O step summary não é exposto pela API: o digest é copiado para o diretório
+    // publicado no artifact `k6-load-test-reports` (depois de ser gerado).
+    expect(extraSteps).toContain(
+      'cp "$GITHUB_STEP_SUMMARY" reports/k6-summaries/summary.md'
+    );
+    expect(extraSteps.indexOf('summarize-k6-reports.js')).toBeLessThan(
+      extraSteps.indexOf('summary.md')
+    );
 
     const baseSteps = baseWf.jobs['run-tests'].steps;
     const extraIdx = baseSteps.findIndex((step) => step.name === 'Extra Steps');
