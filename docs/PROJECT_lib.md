@@ -3,7 +3,7 @@
 > **Data da análise:** 23/09/2026
 > **Projeto:** O Caminhar com Deus
 > **Objetivo:** Documentar de forma objetiva, técnica e organizada todos os arquivos da pasta `lib/` e suas subpastas, descrevendo localização, propósito, funcionalidades e responsabilidades de cada módulo.
-> **Atualização pontual:** 05/12/2026 — Ciclo 3 Mercado Pago (`ADR-0051`): `expireAbandonedOrders` com cursor `(created_at, id)`, preservação de `in_process`/`authorized` e status terminais via `syncOrderPaymentStatus`; `applyPaymentStatusTransition` grava `logistics_attention_required` em estorno/contestação após separação; `createMercadoPagoPayment`/`parseMercadoPagoError` separam diagnóstico operacional (`adminMessage`) de mensagem pública. **05/12/2026 — itens opcionais (`ADR-0052`/`ADR-0053`):** `cancelMercadoPagoOrder` + cancelamento ativo em `expireAbandonedOrders` (fail-closed) e idempotência durável do checkout em `orders.idempotency_key` (`findOrderByIdempotencyKey`, replay em corrida `23505`). **08/12/2026 (`ADR-0059`):** `lib/domain/orders.js` passa a gravar/preservar `paid_at` e `cancelled_at` nas transições de status (com cast explícito `::text` para evitar erro `42P18` no PostgreSQL), e `tableSchemas.orders` em `lib/crud/crud.js` inclui ambos os campos.
+> **Atualização pontual:** 05/12/2026 — Ciclo 3 Mercado Pago (`ADR-0051`): `expireAbandonedOrders` com cursor `(created_at, id)`, preservação de `in_process`/`authorized` e status terminais via `syncOrderPaymentStatus`; `applyPaymentStatusTransition` grava `logistics_attention_required` em estorno/contestação após separação; `createMercadoPagoPayment`/`parseMercadoPagoError` separam diagnóstico operacional (`adminMessage`) de mensagem pública. **05/12/2026 — itens opcionais (`ADR-0052`/`ADR-0053`):** `cancelMercadoPagoOrder` + cancelamento ativo em `expireAbandonedOrders` (fail-closed) e idempotência durável do checkout em `orders.idempotency_key` (`findOrderByIdempotencyKey`, replay em corrida `23505`). **08/12/2026 (`ADR-0059`):** `lib/domain/orders.js` passa a gravar/preservar `paid_at` e `cancelled_at` nas transições de status (com cast explícito `::text` para evitar erro `42P18` no PostgreSQL), e `tableSchemas.orders` em `lib/crud/crud.js` inclui ambos os campos. **12/12/2026 (`ADR-0062`):** nova subpasta `lib/maintenance/` — `expire-orders.js` (execução compartilhada de `expireAbandonedOrders` por CLI, `/admin` e agendador) e `order-expiration-scheduler.js` (varredura automática a cada 5 min sob `pg_try_advisory_lock`, ligada por `instrumentation.js` na raiz, fail-closed sem `MP_ACCESS_TOKEN`).
 
 ---
 
@@ -49,7 +49,10 @@
    - [8.3 `lib/payment/reconcile-orders.js`](#83-libpaymentreconcile-ordersjs)
 9. [Subpasta `lib/seo/`](#9-subpasta-libseo)
    - [9.1 `lib/seo/config.js`](#91-libseoconfigjs)
-10. [Resumo Consolidado](#10-resumo-consolidado)
+10. [Subpasta `lib/maintenance/`](#10-subpasta-libmaintenance)
+   - [10.1 `lib/maintenance/expire-orders.js`](#101-libmaintenanceexpire-ordersjs)
+   - [10.2 `lib/maintenance/order-expiration-scheduler.js`](#102-libmaintenanceorder-expiration-schedulerjs)
+11. [Resumo Consolidado](#11-resumo-consolidado)
 
 ---
 
@@ -781,7 +784,34 @@ Camada de integração com o Checkout Transparente do Mercado Pago (Orders API `
 **Estado (ADR-0032):** `lib/seo/config` enxugado — restam apenas `siteUrl` e `siteConfig` (usados por `pages/blog/index.js` e fallback do blog). As funções utilitárias mortas foram podadas.
 
 
-## 10. Resumo Consolidado
+## 10. Subpasta `lib/maintenance/`
+
+Camada de manutenção agendada. Criada em 12/12/2026 ([ADR-0062](adr/0062-order-expiration-scheduler-in-server-process.md)) para tirar a expiração de pedidos abandonados do disparo exclusivamente manual.
+
+### 10.1 `lib/maintenance/expire-orders.js`
+
+**Localização:** `/lib/maintenance/expire-orders.js`
+
+**Responsabilidade:** implementação única de `runExpireAbandonedOrders(options, deps)`, usada pelo CLI [`scripts/maintenance/expire-abandoned-orders.js`](/scripts/maintenance/expire-abandoned-orders.js) (que a reexporta), pelo agendador e, via `expireAbandonedOrders`, pelo `/admin`.
+
+- Converte `pixHours`/`ticketHours` em minutos (`defaults` `24 h` / `120 h`, exportados como `DEFAULT_PIX_HOURS`, `DEFAULT_TICKET_HOURS` e `DEFAULT_EXPIRATION_LIMIT`).
+- Injeta `fetchMercadoPagoPaymentDetails` (reconciliação) e `cancelMercadoPagoOrder` (cancelamento ativo) **somente** quando existe `MP_ACCESS_TOKEN` e `noReconcile` não foi pedido.
+- Invalida `products:*` apenas em expiração real (`!dryRun && expiredCount > 0`), nunca no dry-run.
+- Aceita injeção de dependências (`expireFn`, `invalidateFn`, `reconcileFn`, `cancelFn`, `env`) e `options.now` para testes determinísticos.
+
+### 10.2 `lib/maintenance/order-expiration-scheduler.js`
+
+**Localização:** `/lib/maintenance/order-expiration-scheduler.js`
+
+**Responsabilidade:** decidir **se** e **quando** a varredura roda no processo do servidor Next.js e garantir execução única.
+
+- `resolveOrderExpirationSchedulerConfig(env)` — habilita só fora de `NODE_ENV=test` e da fase de build, com `MP_ACCESS_TOKEN` presente e sem `ORDER_EXPIRATION_SCHEDULER=off|false|0|disabled|no`; `ORDER_EXPIRATION_INTERVAL_MS` é limitado a `60 s`–`24 h` (padrão `5 min`) e `ORDER_EXPIRATION_INITIAL_DELAY_MS` a `0`–intervalo (padrão `15 s`). Devolve `disabledReason` (`disabled_by_env`, `test_environment`, `build_phase`, `missing_mp_token`).
+- `runScheduledOrderExpiration({ env, pool, expireFn, now })` — pega uma conexão do pool, faz `pg_try_advisory_lock(724001336)` e só então chama `runExpireAbandonedOrders`; devolve `{ skipped: true, reason }` quando desligado ou sem lock; libera o lock e a conexão no `finally` (inclusive em erro) e registra o resumo via `lib/infra/logger.js`.
+- `startOrderExpirationScheduler({ env, sweepFn })` — idempotente por processo (`globalThis` + `Symbol.for('caminhar.orderExpirationScheduler')`), timers com `unref()`, `setTimeout` inicial + `setInterval`, guarda de não sobreposição (`isRunning`) e `stop()` para desligamento/testes.
+
+---
+
+## 11. Resumo Consolidado
 
 ### Arquivos por contexto/módulo
 
@@ -814,6 +844,8 @@ Camada de integração com o Checkout Transparente do Mercado Pago (Orders API `
 | **Infra** | `infra/storage.js` | Resolução única dos diretórios de upload (ativo + legado) |
 | **Mídia** | `media/spotify.js` | Extração de IDs do Spotify |
 | **Mídia** | `media/youtube.js` | Extração de IDs do YouTube |
+| **Manutenção** | `maintenance/expire-orders.js` | Execução compartilhada de `expireAbandonedOrders` (CLI, `/admin` e agendador), com reconciliação/cancelamento MP só com token e invalidação de `products:*` apenas em expiração real |
+| **Manutenção** | `maintenance/order-expiration-scheduler.js` | Agendador in-process (`instrumentation.js`): cadência configurável, `pg_try_advisory_lock`, execução única por processo e fail-closed sem `MP_ACCESS_TOKEN` (ADR-0062) |
 | **Pagamento** | `payment/mercadopago.js` | Integração Orders API (`/v1/orders`), HMAC v2 anti-replay (`±900s`), estorno (`refundMercadoPagoOrder`) e cancelamento (`cancelMercadoPagoOrder`) |
 | **Pagamento** | `payment/payment-status-messages.js` | Mensagens pt-BR, validação CPF/CNPJ módulo 11, flag `debit_card`, normalização `ticket_url` e `formatGatewayPaymentDetail` |
 | **Pagamento** | `payment/reconcile-orders.js` | Reconciliação ativa com cooldown `15s` e deduplicação single-flight |
@@ -830,6 +862,9 @@ lib/api/*.js → lib/infra/logger.js, lib/infra/db.js, lib/auth/auth.js, lib/cac
 pages/api/{uploads/[...path],upload-image,placeholder-image,admin/integrity}.js → lib/infra/storage.js
 pages/api/customer/auth.js → lib/auth/customer-auth.js, lib/auth/google-id-token.js, lib/domain/customers.js, lib/cache/cache.js, lib/infra/logger.js
 pages/api/{checkout,webhooks/mercadopago,customer/orders,admin/orders}.js → lib/payment/*.js, lib/domain/orders.js
+instrumentation.js → lib/maintenance/order-expiration-scheduler.js → lib/maintenance/expire-orders.js → lib/domain/orders.js, lib/payment/mercadopago.js, lib/cache/cache.js
+lib/maintenance/order-expiration-scheduler.js → lib/infra/db.js (advisory lock), lib/infra/logger.js
+scripts/maintenance/expire-abandoned-orders.js → lib/maintenance/expire-orders.js
 lib/cache/cache.js → lib/infra/redis.js, lib/infra/logger.js
 ```
 

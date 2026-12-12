@@ -1,11 +1,9 @@
 #!/usr/bin/env node
 
-import { expireAbandonedOrders } from '../../lib/domain/orders.js';
-import {
-  cancelMercadoPagoOrder,
-  fetchMercadoPagoPaymentDetails,
-} from '../../lib/payment/mercadopago.js';
-import { invalidateCache } from '../../lib/cache/cache.js';
+import { runExpireAbandonedOrders } from '../../lib/maintenance/expire-orders.js';
+
+// Reexportado para manter o contrato do CLI e dos testes existentes.
+export { runExpireAbandonedOrders };
 
 /**
  * Interpreta os argumentos CLI do job de expiração de pedidos `awaiting_payment`.
@@ -44,39 +42,8 @@ export function parseExpireArgs(argv = []) {
 
 /**
  * Executa a expiração controlada de pedidos abandonados e invalida o cache da vitrine se necessário.
+ * A implementação compartilhada vive em `lib/maintenance/expire-orders.js` (CLI + agendador).
  */
-export async function runExpireAbandonedOrders(
-  options = {},
-  {
-    expireFn = expireAbandonedOrders,
-    invalidateFn = invalidateCache,
-    reconcileFn = fetchMercadoPagoPaymentDetails,
-    cancelFn = cancelMercadoPagoOrder,
-    env = process.env,
-  } = {}
-) {
-  const dryRun = Boolean(options.dryRun);
-  const pixMaxAgeMinutes = Math.round((Number(options.pixHours) || 24) * 60);
-  const ticketMaxAgeMinutes = Math.round((Number(options.ticketHours) || 120) * 60);
-  const limit = Number(options.limit) || 50;
-  const shouldReconcile = !options.noReconcile && Boolean(String(env.MP_ACCESS_TOKEN || '').trim());
-
-  const summary = await expireFn({
-    dryRun,
-    pixMaxAgeMinutes,
-    ticketMaxAgeMinutes,
-    defaultMaxAgeMinutes: pixMaxAgeMinutes,
-    limit,
-    reconcilePayment: shouldReconcile ? reconcileFn : null,
-    cancelPayment: shouldReconcile ? cancelFn : null,
-  });
-
-  if (!summary.dryRun && summary.expiredCount > 0) {
-    await invalidateFn('products:*').catch(() => {});
-  }
-
-  return summary;
-}
 
 const isDirectExecution =
   Boolean(process.argv[1]) && process.argv[1].endsWith('expire-abandoned-orders.js');

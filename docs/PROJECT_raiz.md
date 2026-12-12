@@ -1,7 +1,7 @@
 # Documentação de Análise — Arquivos da Raiz do Projeto (`/`)
 
 > **Data da análise:** 02/08/2026 — revisão completa em 23/09/2026
-> **Atualização pontual:** 05/12/2026 — `next.config.js` passa a anunciar `X-Idempotency-Key` em `Access-Control-Allow-Headers` na regra CORS de `/api/:path*` (`ADR-0051`), e `jest.config.js` passa a incluir `pages/checkout/[id].js` e `pages/minha-conta.js` em `collectCoverageFrom` e `coverageThreshold` (`MP-DIAG-17` / `AC-MP-17`).
+> **Atualização pontual:** 05/12/2026 — `next.config.js` passa a anunciar `X-Idempotency-Key` em `Access-Control-Allow-Headers` na regra CORS de `/api/:path*` (`ADR-0051`), e `jest.config.js` passa a incluir `pages/checkout/[id].js` e `pages/minha-conta.js` em `collectCoverageFrom` e `coverageThreshold` (`MP-DIAG-17` / `AC-MP-17`). **12/12/2026:** novo arquivo da raiz `instrumentation.js` (hook `register()` do Next.js que inicia o agendador de expiração de pedidos — §3.7, `ADR-0062`); `.env.example` ganhou `ORDER_EXPIRATION_SCHEDULER`, `ORDER_EXPIRATION_INTERVAL_MS` e `ORDER_EXPIRATION_INITIAL_DELAY_MS`.
 > **Objetivo:** Documentar os arquivos localizados na raiz do projeto `/home/gus/Projetos/Caminhar/`, descrevendo caminho exato, arquivos acionados/relacionados, propósito e funcionamento de cada um.
 > **Escopo:** Apenas os **35 arquivos da raiz** (subpastas e seus arquivos não entram nesta análise; são citados apenas como referência quando acionados por um arquivo da raiz). Todos os arquivos da raiz foram lidos e analisados — incluindo `.env`, `.gitignore` e `.clineignore`, que uma análise anterior registrava como bloqueados e que estão acessíveis. Os valores reais do `.env` não são reproduzidos neste documento por conterem segredos.
 
@@ -27,9 +27,9 @@
 
 Este documento registra a análise individual de todos os arquivos localizados na raiz do projeto **Caminhar** — plataforma web de conteúdo católico construída em Next.js. A raiz concentra a configuração central da aplicação (manifesto, Next.js, middleware, ambiente), a configuração das suítes de teste (Jest, Cypress), as ferramentas de qualidade e análise estática (ESLint, Knip, dependency-cruiser), a documentação de contexto e os artefatos gerados pelas ferramentas de análise. Os workflows de CI/CD não estão na raiz — ver a seção 6.
 
-A raiz do projeto concentra **35 arquivos** (excluindo subpastas). Eles se dividem em:
+A raiz do projeto concentra **36 arquivos** (excluindo subpastas). Eles se dividem em:
 
-- **Configuração principal** — `package.json`, `next.config.js`, `next-sitemap.config.js`, `proxy.js`, `.env`, `.env.example`.
+- **Configuração principal** — `package.json`, `next.config.js`, `next-sitemap.config.js`, `proxy.js`, `instrumentation.js`, `.env`, `.env.example`.
 - **Configuração de testes** — `jest.config.base.js`, `jest.config.js`, `jest.config.db.js`, `jest.teardown.js`, `babel.jest.config.js`, `cypress.config.js` (com isolamento de ambiente em `tests/setup-env.js` e setup padronizado em `tests/setup.js`).
 - **Qualidade/estática** — `eslint.config.js`, `jsconfig.json`, `knip.json`, `schema.knip.json`, `.dependency-cruiser.cjs`, `.dependency-cruiser.core.cjs`, `.dependency-cruiser.extras.cjs`, `.dependency-cruiser.isolados.cjs`.
 - **Documentação/contexto** — `README.md`, `CHANGELOG.md`, `tree.txt`.
@@ -67,6 +67,7 @@ Escopo da análise — somente os arquivos da raiz (as subpastas da raiz aparece
 ├── estrutura_extras.txt
 ├── estrutura_isolados.html
 ├── estrutura_isolados.txt
+├── instrumentation.js
 ├── jest.config.base.js
 ├── jest.config.db.js
 ├── jest.config.js
@@ -183,6 +184,16 @@ Subpastas existentes na raiz (fora do escopo, citadas como contexto ao longo do 
 **Arquivos acionados/relacionados:** `.env.example` (template versionado com a mesma estrutura); `scripts/check-env.js` (carrega o ambiente via `loadEnvConfig` do `@next/env` — a mesma lógica do Next.js — e valida as obrigatórias); `.gitignore` (ignora `.env` e `.env.*`; confirmado via `git check-ignore`: regra na linha 74). Arquivos da raiz que consomem essas variáveis: `package.json` (scripts), `next.config.js` (CORS/`ALLOWED_ORIGINS`), `proxy.js` (rate limit/Redis).
 
 **Resumo:** Arquivo real de variáveis de ambiente (43 linhas, legível), contendo valores efetivos — incluindo segredos como credenciais de banco, chaves JWT/de criptografia e token do Redis. Define 11 variáveis (contagem da análise de 23/09/2026, **não refeita aqui**: o arquivo contém segredos e não foi aberto para esta atualização): `DATABASE_URL`, `JWT_SECRET`, `BACKUP_ENCRYPTION_KEY`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `ADMIN_IP_WHITELIST`, `SITE_URL`, `ALLOWED_ORIGINS`, `NODE_ENV`. O `.env.example` **não espelha mais esse número**: desde 08/10/2026 ele tem **14** (`DATABASE_SSL`, `TRUST_PROXY` e `UPLOADS_DIR` foram acrescentados depois da análise — ver §3.5), e nada garante que o `.env` local tenha seguido. Correção de 13/10/2026: a menção anterior a uma 15ª variável `CONTEXT7_API_KEY` neste arquivo **estava errada** — essa chave nunca pertenceceu ao `.env`/`.env.example` e não está em nenhum dos dois; ver §3.5 e AGENTS.md §2.1. **Os valores não são reproduzidos neste documento** por razão de segurança. Não é versionado pelo Git.
+
+### 3.7 `instrumentation.js`
+
+**Nome do arquivo:** `instrumentation.js`
+
+**Caminho:** `/home/gus/projetos/Caminhar/instrumentation.js`
+
+**Arquivos acionados/relacionados:** `lib/maintenance/order-expiration-scheduler.js` (importado dinamicamente e iniciado no `register()`); consome as variáveis `ORDER_EXPIRATION_SCHEDULER`, `ORDER_EXPIRATION_INTERVAL_MS`, `ORDER_EXPIRATION_INITIAL_DELAY_MS` e `MP_ACCESS_TOKEN` (§3.5); decisão em [`docs/adr/0062`](adr/0062-order-expiration-scheduler-in-server-process.md).
+
+**Resumo:** Hook de inicialização chamado pelo Next.js (`16.5.1`, Pages Router) uma vez por processo do servidor. `register()` retorna imediatamente fora do runtime `nodejs` (`process.env.NEXT_RUNTIME !== 'nodejs'`) e, no runtime Node, importa `startOrderExpirationScheduler()`. A fábrica decide se liga: fica desligada em `NODE_ENV=test`, na fase de build (`NEXT_PHASE=phase-production-build`), com `ORDER_EXPIRATION_SCHEDULER=off|false|0|disabled|no` e, fail-closed, sem `MP_ACCESS_TOKEN` (cancelar localmente sem cancelar a cobrança no gateway geraria pagamento tardio/overselling). Ativa, a primeira varredura roda 15 s após o boot e depois a cada 5 min, sob `pg_try_advisory_lock` para não duplicar execução entre instâncias. Não altera o fluxo de páginas nem de APIs.
 
 ---
 
