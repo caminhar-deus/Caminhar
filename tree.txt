@@ -294,6 +294,10 @@
 │   │   │   │   ├── logger.js.html
 │   │   │   │   ├── redis.js.html
 │   │   │   │   └── storage.js.html
+│   │   │   ├── maintenance
+│   │   │   │   ├── expire-orders.js.html
+│   │   │   │   ├── index.html
+│   │   │   │   └── order-expiration-scheduler.js.html
 │   │   │   ├── media
 │   │   │   │   ├── index.html
 │   │   │   │   ├── spotify.js.html
@@ -672,6 +676,10 @@
 │   │   │   │   │   ├── logger.js.html
 │   │   │   │   │   ├── redis.js.html
 │   │   │   │   │   └── storage.js.html
+│   │   │   │   ├── maintenance
+│   │   │   │   │   ├── expire-orders.js.html
+│   │   │   │   │   ├── index.html
+│   │   │   │   │   └── order-expiration-scheduler.js.html
 │   │   │   │   ├── media
 │   │   │   │   │   ├── index.html
 │   │   │   │   │   ├── spotify.js.html
@@ -1343,6 +1351,7 @@
 │   │   ├── 0059-orders-status-timestamps-paid-at-and-cancelled-at.md
 │   │   ├── 0060-gates-de-cobertura-por-arquivo-e-suite-de-banco.md
 │   │   ├── 0061-k6-schedule-policy-and-cadence-observability.md
+│   │   ├── 0062-order-expiration-scheduler-in-server-process.md
 │   │   ├── README.md
 │   │   └── template.md
 │   ├── ai-memory-error.md
@@ -1373,6 +1382,7 @@
 │   ├── usePerformance.js
 │   ├── usePerformanceMetrics.js
 │   └── useUnauthorized.js
+├── instrumentation.js
 ├── jest.config.base.js
 ├── jest.config.db.js
 ├── jest.config.js
@@ -1416,6 +1426,9 @@
 │   │   ├── logger.js
 │   │   ├── redis.js
 │   │   └── storage.js
+│   ├── maintenance
+│   │   ├── expire-orders.js
+│   │   └── order-expiration-scheduler.js
 │   ├── media
 │   │   ├── spotify.js
 │   │   └── youtube.js
@@ -2142,6 +2155,8 @@
 │       │   ├── infra
 │       │   │   ├── logger.test.js
 │       │   │   └── redis.test.js
+│       │   ├── maintenance
+│       │   │   └── order-expiration-scheduler.test.js
 │       │   ├── payment
 │       │   │   ├── mercadopago.test.js
 │       │   │   ├── payment-status-messages.test.js
@@ -2266,4 +2281,4 @@
     ├── reorder.js
     └── resolve-next.js
 
-313 directories, 1954 files
+317 directories, 1965 files

@@ -290,8 +290,14 @@ lib/domain/videos.js → lib/crud/crud.js
 lib/domain/videos.js → lib/infra/db.js
 lib/domain/videos.js → lib/infra/logger.js
 lib/domain/videos.js → lib/domain/shared-pagination.js
+lib/maintenance/expire-orders.js → lib/cache/cache.js
+lib/maintenance/expire-orders.js → lib/domain/orders.js
+lib/maintenance/expire-orders.js → lib/payment/mercadopago.js
 lib/payment/mercadopago.js → lib/infra/logger.js
 lib/payment/mercadopago.js → lib/payment/payment-status-messages.js
+lib/maintenance/order-expiration-scheduler.js → lib/infra/db.js
+lib/maintenance/order-expiration-scheduler.js → lib/infra/logger.js
+lib/maintenance/order-expiration-scheduler.js → lib/maintenance/expire-orders.js
 lib/payment/reconcile-orders.js → lib/cache/cache.js
 lib/payment/reconcile-orders.js → lib/domain/orders.js
 lib/payment/reconcile-orders.js → lib/infra/logger.js
@@ -1085,6 +1091,7 @@ tests/unit/lib/domain/products.test.js → lib/infra/db.js
 tests/unit/lib/domain/query-schemas.test.js → lib/domain/query-schemas.js
 tests/unit/lib/infra/logger.test.js → lib/infra/logger.js
 tests/unit/lib/infra/redis.test.js → lib/infra/redis.js
+tests/unit/lib/maintenance/order-expiration-scheduler.test.js → lib/maintenance/order-expiration-scheduler.js
 tests/unit/lib/payment/mercadopago.test.js → lib/payment/mercadopago.js
 tests/unit/lib/payment/payment-status-messages.test.js → lib/payment/payment-status-messages.js
 tests/unit/lib/payment/reconcile-orders.test.js → lib/cache/cache.js
