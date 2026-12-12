@@ -24,15 +24,21 @@
 | DS-03 | Estilo inline e campo duplicado em `AdminSales`/`checkout`; texto informativo em `--color-text-tertiary` | Baixa | Corrigido nos 2 arquivos originais (19/11/2026); recorrências sistêmicas residuais fechadas globalmente em 28/11/2026 (`13` `style={{` + `13` `--color-text-tertiary`, commit `67a13f4d`) | 1 |
 | PR-01 | Correção e guard de tokens restritos a um único arquivo | Alta | Corrigido para tokens `var(--*)` e `outline: none` nos 43 `.css` (19–20/11/2026; recorrência parcial de escopo fechada globalmente em `PR-05`, `775d925d`/`67a13f4d`) | 1 |
 | PR-02 | Páginas do visitante e Gestão de Vendas sem override em `design-system/pages/` | Média | Corrigido (19/11/2026; lacunas residuais de sincronia fechadas em `PR-06`) | 1 |
-| PR-03 | Nenhuma validação visual, responsiva ou de acessibilidade registrada na janela | Média | Corrigido (`11` invariantes estáticos no Jest + spec `cypress/e2e/design_responsive_a11y.cy.js` nos 4 viewports + trava em `AGENTS.md` §7.2 entregues em `67a13f4d` e validados na CI em 28/11/2026 via `E2E Isolated (Cypress)` Run `#197` / ID `46189108173`; Opção 2B `axe-core` + `cypress-axe` preservada apenas como evolução futura opcional sob decisão do dono) | 1, 2 |
+| PR-03 | Nenhuma validação visual, responsiva ou de acessibilidade registrada na janela | Média | Corrigido (`11` invariantes estáticos no Jest + spec `cypress/e2e/design_responsive_a11y.cy.js` nos 4 viewports + trava em `AGENTS.md` §7.2 entregues em `67a13f4d` e validados na CI em 28/11/2026 via `E2E Isolated (Cypress)` Run `#197` / ID `46189108173`; fortalecido em 08/12/2026 com validação de `/minha-conta` nos 4 viewports em `ff03d38d`/`ccf4fe43`/`b8f9462f` e `29/29` runs E2E verdes na janela; lacunas residuais em `/checkout/[id]` e altura `>= 44px` registradas em `PR-09`; Opção 2B `axe-core` + `cypress-axe` preservada apenas como evolução futura opcional sob decisão do dono) | 1, 2, 3 |
 | PR-04 | Rastreabilidade: commits `ATT - …` sem escopo e sem histórico por agente | Média | Encerrado por decisão do dono (20/11/2026 — Opção 1A: padrão atual mantido) | 1 |
 | DS-04 | Correção parcial em `pages/blog/[slug].js` (`54ed1f3`): 12 `style={{`, falhas WCAG AA (WhatsApp 1,98:1 e data 2,31:1), zoom inacessível por teclado e sem `skip-link`/`<main>` | Alta | Corrigido (28/11/2026, commits `775d925d` e `67a13f4d` — inclui saneamento global das recorrências de `style={{` e `--color-text-tertiary`) | 2 |
 | DS-05 | Inconsistência de busca/foco/raios em `AdminSales` (`Pedidos`) e mistura `--border-radius-md`/`-lg` em `CustomerPages` (e `Login`) | Média | Corrigido (28/11/2026, commit `775d925d`) | 2 |
 | DS-06 | Contraste < 4,5:1 na barra `Dicas` de `AdminDashboard` (`--color-secondary-700`, 4,09:1) e aperto potencial de `.statColumns` em 375px | Média | Corrigido (28/11/2026, commit `775d925d` — `--color-secondary-800` 5,69:1 e empilhamento em `≤ 480px`) | 2 |
 | DS-07 | Assimetria de UX na paginação das galerias irmãs (`ProductList` × `MusicGallery`/`VideoGallery`) e dívidas menores pré-existentes (`Pagination`, `pages/404.js`, `pages/design-system.js`) | Baixa | Corrigido (28/11/2026, commit `775d925d`) | 2 |
-| PR-05 | Guards de `style={{` (2 arquivos) e par de foco duplo (4 de 43 `.css`) restritos em `css-tokens.test.js`, somados a ajustes pontuais sem revisão de arquivo completo/irmãos | Alta | Corrigido (28/11/2026, commits `775d925d` e `67a13f4d` — `11` invariantes cobrindo todos os `45` `.css`, `style={{` global e bloqueio global de `--color-text-tertiary` indevido) | 2 |
+| PR-05 | Guards de `style={{` (2 arquivos) e par de foco duplo (4 de 43 `.css`) restritos em `css-tokens.test.js`, somados a ajustes pontuais sem revisão de arquivo completo/irmãos | Alta | Corrigido nos guards originais (28/11/2026, commits `775d925d` e `67a13f4d` — `11` invariantes cobrindo todos os `45` `.css`, `style={{` global e bloqueio global de `--color-text-tertiary` indevido); reincidência parcial de revisão restrita ao diff em `pages/minha-conta.js` (08/12/2026, ver `DS-08` e `PR-09`) | 2, 3 |
 | PR-06 | Lacunas residuais em overrides (`login.md`, `posts.md`, `customer.md`, `/blog`) e conflito de `designer_append.md` saneado apenas no working tree em 23/11 | Média | Corrigido (23/11 OpenCode/AGENTS em `084568e6`/`6c37ecae`; 28/11 todos os overrides em `design-system/pages/` e inventários sincronizados em `775d925d` e `67a13f4d`) | 2 |
-| PR-07 | Observabilidade limitada entre OpenCode e Antigravity (`ai-memory` MCP negado + 20 warnings em `_lint/report.md`, `models:check` não verificado fora do host, 20 arquivos em working tree) | Baixa | Corrigido (working tree e `models:check` em 23/11 nos commits `6c37ecae`..`d3d3e3de`; 20 warnings originais de `_lint/report.md` saneados no OpenCode em 23–24/11; 8 grants globais do MCP `ai-memory` liberados no Antigravity em 25/11; em 28/11 confrontado ao vivo via MCP — 1 warning residual `duplicate` em `baa0d35b` × `ec087225` desambiguado levando `_lint/report.md` a `0` warnings) | 2 |
+| PR-07 | Observabilidade limitada entre OpenCode e Antigravity (`ai-memory` MCP negado + 20 warnings em `_lint/report.md`, `models:check` não verificado fora do host, 20 arquivos em working tree) | Baixa | Corrigido (working tree e `models:check` em 23/11 nos commits `6c37ecae`..`d3d3e3de`; 20 warnings originais de `_lint/report.md` saneados no OpenCode em 23–24/11; 8 grants globais do MCP `ai-memory` liberados no Antigravity em 25/11; em 28/11 confrontado ao vivo via MCP com `_lint/report.md` a `0` warnings; reconfirmado ao vivo em 12/12/2026 via MCP `ai-memory` com `0` warnings, atribuição `antigravity-cli` × `open-code` visível e `models:check` validado no host OpenCode em 09–10/12 em `c67ba24e`/`c8af84dc`, retornando `NÃO VERIFICADO` esperado fora do host) | 2, 3 |
+| DS-08 | Acessibilidade e affordance em `pages/minha-conta.js` (e irmãs do visitante): 3 links invisíveis sob `globals.css`, botões `size="sm"` (`32px < 44px`) e ausência de `skip-link` | Alta | Aberto | 3 |
+| DS-09 | Assimetria Site Público × Painel pós-ADR-0059: datas (`created_at`/`paid_at`/`cancelled_at`) ausentes no modal de `AdminSales`, CSV sem `formatOrderDateTime` e rótulo `pending` divergente (`Aguardando pagamento` × `Pendente`) | Média | Aberto | 3 |
+| DS-10 | Dívidas visuais/técnicas menores fora dos detectores ativos: 4 hexes avulsos não-marca, mistura de `--border-radius-md`/`-lg` em `CustomerPages`/`globals.css`, 11 `style={{` estáticos na baseline e indício de aperto de `.orderDatesRow` em `641–680px` | Baixa | Aberto | 3 |
+| PR-08 | `css-tokens.test.js` não ignora `coverage-db/` (criado no ADR-0060 em 10/12), varrendo 2 CSS gerados do Istanbul e mascarando contagem mínima (`47` vs `45`) | Alta | Aberto | 3 |
+| PR-09 | Lacunas de cobertura no E2E (`/checkout/[id]` fora de `design_responsive_a11y.cy.js`; altura `>= 44px` não assertada em `/minha-conta`) e no guard estático (`skip-link`, `Button size="sm"` público e hexes não-marca) | Média | Aberto | 3 |
+| PR-10 | Trechos obsoletos/contraditórios em overrides de `design-system/pages/` (`posts.md` §3.2 instruindo `style={{` já migrado em `AdminPosts.js`; `home.md` §1.6/§8 com notas resolvidas) | Baixa | Aberto | 3 |
 
 ---
 
@@ -745,9 +751,333 @@ Em **28/11/2026**, o registro do Ciclo 2 foi confrontado com o estado real do re
 
 ---
 
+# Ciclo 3 — 12/12/2026
+
+## 6.1 Identificação da auditoria
+
+- **Data e horário da execução:** 12/12/2026, 19:24 (America/Sao_Paulo, BRT — `2026-12-12T19:24:35-03:00`).
+- **Período auditado:** **05/12/2026 19:24 → 12/12/2026 19:24 (BRT)** (últimos 7 dias móveis exclusivos).
+  - **Commits na janela:** **32 commits** na branch `main` (`3649a375` em 06/12 21:13 até `9f21cf65` em 12/12 19:14; working tree limpo em `main...origin/main`), dos quais:
+    - **3 commits de UI/CSS/Design System** (todos em 08/12, focados em `/minha-conta`): `ff03d38d` (`ATT - Minha Conta Data Hora`), `ccf4fe43` (`ATT - Minha Conta Data Hora Cancelamento e Pagamento`, ADR-0059) e `b8f9462f` (`ATT - Código de Rastreio`), além de **3 micro-commits apenas de `CHANGELOG.md`** em 08/12 (`0ef83d4c`, `bc01db1b`, `e28677c1`);
+    - **2 commits de E2E público** (07–08/12): `3ca1303a` (`home.cy.js` + `placeholder.svg`) e `37c4fb39` (`music.cy.js`, `video.cy.js`, `dicas.cy.js`, `post.cy.js`);
+    - **8 commits de governança, agentes, bench e infraestrutura com reflexo no fluxo de design**: `fd26f74f`, `22d35a1d`, `c148095f` (08/12 — `AGENTS.md`, compactação de `ARQUITETURA_SITE_PRIVADO.md`, quebra de linhas em `ARQUITETURA_SITE_PUBLICO.md` e `agent-docs-contract.test.js`), `c67ba24e`, `c8af84dc` (10/12 — bateria de modelos no OpenCode, promoção de `@oracle` para `muse-ember-1.1-free` e medição de `@designer`/`@oracle`), `afa9cfa5` (10/12 — `jest.config.db.js` com `coverage-db/`), `a757a470` e `e1a7ca99` (10/12 — calibração do canário `bench-ground-truth`).
+  - **Sessões e CI na janela:** **24 sessões** no `ai-memory` (`6.066` observações, `42` páginas atualizadas, atribuindo claramente `antigravity-cli` × `open-code`) e **95 runs** de GitHub Actions no snapshot `logs/github-actions-snapshot.json` (`2026-12-12T21:16:26.232Z`): `29/29` `E2E Isolated (Cypress)`, `29/29` `Lint & Test Coverage Gate`, `29/29` `Test Coverage Gate (banco real)` e `8/8` `Load Tests (k6)` — **100% `success`, 0 falhas**.
+- **Executor:** Antigravity (auditoria semanal somente de análise e planejamento — nenhuma implementação ou alteração em arquivos protegidos/código autorizada).
+- **Escopo da análise:** fluxo completo de design do Site Público e do Painel Administrativo (`/admin`) — hierarquia normativa (`AGENTS.md`), aderência dos dois documentos de arquitetura, `design-system/MASTER.md` e os 5 overrides em `design-system/pages/`, tokens em `pages/styles/variables.css`, estilos globais e CSS Modules (`45` arquivos `.css` do app + `2` gerados em `coverage-db/`), páginas públicas e privadas (`minha-conta.js`, `entrar.js`, `checkout/[id].js`, `login.js`, `blog/[slug].js`, `blog/index.js`, `404.js`, `admin.js`), componentes de UI e painel (`AdminSales.js`, `AdminPosts.js`, `Button.module.css`), `tests/unit/tests-hygiene/css-tokens.test.js`, `cypress/e2e/design_responsive_a11y.cy.js`, `bench-ground-truth.test.js` e operação `@designer`/`@oracle`. Fora de escopo: regras de negócio puras de Mercado Pago, k6 e DB coverage já tratadas em `docs/melhoria_mercadopago.md` e `docs/retorno_da_semana.md`.
+- **Fontes consultadas (somente leitura):**
+  - Hierarquia normativa e arquitetura: `AGENTS.md` (completo, 279 linhas), `docs/ARQUITETURA_SITE_PUBLICO.md` (completo, 206 linhas), `docs/ARQUITETURA_SITE_PRIVADO.md` (completo, 253 linhas), `docs/melhoria_design.md` (Ciclos 1 e 2), `docs/adr/0059-orders-status-timestamps-paid-at-and-cancelled-at.md`, `CHANGELOG.md` (linhas 1–260).
+  - Design System e agentes: `design-system/MASTER.md`, `design-system/pages/{admin,customer,home,login,posts}.md`, `.opencode/oh-my-opencode-slim.json`, `.opencode/oh-my-opencode-slim/designer_append.md`, `scripts/bench/papeis/gabarito-designer.md`, `scripts/bench/papeis/resultados/conferencia-2026-12-09-{designer,oracle}.md`, `conferencia-2026-12-10-oracle.md`.
+  - Código, testes e configuração: `pages/minha-conta.js`, `pages/entrar.js`, `pages/checkout/[id].js`, `pages/styles/{CustomerPages.module.css,globals.css,variables.css}`, `components/Admin/{AdminSales.js,AdminPosts.js}`, `components/UI/Button.module.css`, `lib/domain/orders.js`, `jest.config.db.js`, `.gitignore`, `tests/unit/tests-hygiene/css-tokens.test.js`, `cypress/e2e/design_responsive_a11y.cy.js`, `logs/github-actions-snapshot.json`.
+  - Git e memória (`ai-memory` MCP ativo ao vivo): `git status -sb`, `git log --since`/`git diff` (`ff03d38d~1..b8f9462f`), `memory_briefing`, `memory_recent`, `memory_query`, `memory_read_page` (`notes/minha-conta-*.md`, `notes/auditoria-agentes-ciclo-5-2026-12-08.md`, `sessions/{5a6eb218,50db3362,9db1d591}*.md`) e `memory_handoff_list`.
+  - Verificações somente leitura executadas em `12/12/2026`:
+    - `npx jest tests/unit/tests-hygiene/css-tokens.test.js tests/unit/tests-hygiene/agent-docs-contract.test.js tests/unit/scripts/bench-ground-truth.test.js --no-coverage` → **3/3 suítes, 30/30 testes aprovados** (`11/11` `css-tokens`, `3/3` `agent-docs-contract`, `16/16` `bench-ground-truth` com `5/5` papéis calibrados).
+    - `npm run lint` (`0` erros), `npm run lint:chars` (`0` erros em `870` arquivos), `npm run knip` (`0 issues`), `npm run lint:workflows` (`actionlint 1.7.12`, `0` erros).
+    - `npm run models:check` → `EXIT=2` (`NÃO VERIFICADO — spawnSync opencode ENOENT`, esperado fora do host OpenCode; sintaxe válida: preset `zen`, `6` modelos, `1` reserva).
+    - Varreduras estáticas em memória (`node -e`, sem gravar arquivos): todos os `47` `.css` encontrados (`45` do projeto + `2` gerados em `coverage-db/lcov-report/`), todas as `10` páginas de `pages/` (exceto `api/`, `_app.js`, `_document.js`) para `skip-link`/`<main>`/`<h1>`–`<h3>`/`Button size="sm"`/links sem classe, todos os `35` `style={{` listados em `BASELINE_STYLE_INLINE`, literais hex/`rgba()` fora de `variables.css` e cálculo WCAG 2.x para os pares de `CustomerPages.module.css` (`4,74:1` a `16,44:1`).
+- **Limitações registradas:**
+  1. **Sem renderização em navegador vivo nesta rodada:** por ser auditoria somente de análise e planejamento, nenhum navegador foi aberto manualmente; a sobreposição potencial de `.orderDatesRow` em `641–680px` é classificada como **Indício**. Os 4 viewports principais (`375×812`, `768×1024`, `1024×768`, `1440×900`) tiveram evidência E2E recente na CI (`29/29` runs verdes).
+  2. **`npm run models:check` retornou `NÃO VERIFICADO` neste host:** comportamento esperado fora do host OpenCode (`AGENTS.md` §0.3 item 6); a última validação viva no host OpenCode ocorreu em `09–10/12` (`c67ba24e`/`c8af84dc`).
+  3. **`.env*` não lido** (`AGENTS.md` §6).
+
+## 6.2 Resumo do diagnóstico
+
+O período de **05/12 a 12/12/2026** consolidou a **estabilidade estrutural e operacional** alcançada ao fim do Ciclo 2: **nenhuma regressão** ocorreu nos `14` problemas dos Ciclos 1 e 2 (`DS-01`..`DS-07`, `PR-01`..`PR-07`), todos os `95/95` runs de CI na janela fecharam com `success` (`29/29` E2E Cypress, `29/29` Lint & Coverage, `29/29` DB Coverage, `8/8` Load Tests), o MCP `ai-memory` operou normalmente com `_lint/report.md` em **`0` warnings** (`PR-07`), e as `3` evoluções visuais da semana em `/minha-conta` (`ff03d38d`, `ccf4fe43`, `b8f9462f`) seguiram integralmente os tokens de `variables.css`, atualizaram `customer.md` e `ARQUITETURA_SITE_PUBLICO.md` no mesmo commit e validaram os `4` viewports em `cypress/e2e/design_responsive_a11y.cy.js`.
+
+Entretanto, a auditoria revelou **6 novos problemas** (**3 de implementação/design**: `DS-08` Alta, `DS-09` Média, `DS-10` Baixa; **3 de processo**: `PR-08` Alta, `PR-09` Média, `PR-10` Baixa) e **1 reincidência parcial de padrão** (`PR-05` — foco exclusivo no trecho alterado sem auditar o restante do arquivo tocado), concentrados em quatro eixos concretos:
+1. **Acessibilidade e affordance pré-existentes expostos em `pages/minha-conta.js` (`DS-08` + `PR-05`):** embora os blocos novos de 08/12 tenham contraste `4,74:1`–`16,44:1` e layout limpo, `pages/minha-conta.js` foi editada 3 vezes no mesmo dia mantendo intactos: (a) **3 links nus sem `className`** (`<Link href="/">Produtos Religiosos</Link>` e 2 `<a href={normalizeMercadoPagoTicketUrl(...)}>` de PIX/boleto), que herdam `color: inherit; text-decoration: none` de `pages/styles/globals.css:30-33` ficando visualmente indistinguíveis do texto comum; (b) **2 botões `<Button size="sm">`** (`32px` de altura) no topo da área pública (e `3` similares em `pages/checkout/[id].js`), abaixo da meta de `≥ 44×44px` do `MASTER.md` §6; e (c) **ausência de `skip-link`** (presente em `index.js`, `404.js`, `blog/`, `admin.js`, mas ausente em `minha-conta.js`, `entrar.js`, `checkout/[id].js` e `login.js`).
+2. **Vazamento silencioso de `coverage-db/` em `css-tokens.test.js` (`PR-08`):** o ADR-0060 (`afa9cfa5`, 10/12) criou `coverage-db/` (gerado pelo Jest com `lcov-report/base.css` e `prettify.css`), mas `tests/unit/tests-hygiene/css-tokens.test.js:23` ignora apenas `coverage`, fazendo o guard varrer **47 arquivos `.css`** (2 deles artefatos locais do Istanbul) e mascarar a contagem mínima `>= 45`.
+3. **Assimetria pós-ADR-0059 entre Site Público e Painel (`DS-09`):** `lib/domain/orders.js` já entrega `paid_at` e `cancelled_at` em `getAdminOrders`/`getAdminOrderById` (`SELECT o.*`), mas `components/Admin/AdminSales.js` não exibe `created_at`, `paid_at` nem `cancelled_at` no modal nem formata `created_at` no CSV, além de rotular `pending` como `"Pendente"` na tabela/badge e `"Aguardando pagamento"` no filtro/público.
+4. **Lacunas pontuais de cobertura e documentação (`PR-09`, `PR-10`, `DS-10`):** `/checkout/[id]` segue fora de `design_responsive_a11y.cy.js`, `posts.md` §3.2 ainda descreve `style={{` já migrado para `adminPosts.module.css`, e permanecem pequenas dívidas de legado (`4` hexes não-marca em `Stack`/`ImageOptimized`/`ImageLightbox`, `11` `style={{` estáticos na `BASELINE_STYLE_INLINE` e indício de aperto em `.orderDatesRow` na faixa estreita `641–680px`).
+
+### Diferenciação temporal (regra de temporalidade)
+- **Aconteceu na janela (`05/12 19:24 → 12/12 19:24`):** entregas visuais/layout de `/minha-conta` (`ff03d38d`, `ccf4fe43` / ADR-0059, `b8f9462f` em `08/12`) e atualização de `customer.md`, `ARQUITETURA_SITE_PUBLICO.md` e `design_responsive_a11y.cy.js`; `3` micro-commits de `CHANGELOG.md` em `08/12` seguidos da regra preventiva `OP-29` em `AGENTS.md` §7.6 (`fd26f74f`); compactação de `ARQUITETURA_SITE_PRIVADO.md` + criação de `agent-docs-contract.test.js` (`22d35a1d`); specs E2E públicos (`3ca1303a`, `37c4fb39`); criação de `coverage-db/` sem exclusão em `css-tokens.test.js` (`afa9cfa5`, `10/12`); promoção de `@oracle` para `muse-ember-1.1-free` e medições de `@designer`/`@oracle` (`c67ba24e`, `c8af84dc`, `09–10/12`).
+- **Pré-existente (anterior a `05/12`), exposto ou mantido durante o período:** links sem classe sob `globals.css` e `Button size="sm"` em `minha-conta.js` e `checkout/[id].js` (expostos ao revisar/editar `minha-conta.js` em `08/12`), ausência de `skip-link` nas `4` páginas de visitante/login (`entrar`, `minha-conta`, `checkout/[id]`, `login`), `<h1>` duplicado condicional em `checkout/[id].js` (L762 × L896 — mutuamente exclusivos na árvore renderizada, portanto 1 `<h1>` visível por estado), `4` hexes legados fora de `variables.css`, `11` `style={{` estáticos na `BASELINE_STYLE_INLINE` (dos `35` totais) e trecho legado em `posts.md` §3.2 (`style={{` já migrado em `AdminPosts.js`).
+
+### Validação crítica do fluxo (10 critérios do §5)
+
+| # | Critério avaliado | Resultado | Origem / Classificação | Evidência verificada |
+|---|---|---|---|---|
+| 1 | Instruções do `AGENTS.md` seguidas corretamente | **Sim (com ressalva em escopo de arquivo)** | **Processo validado** (documentação/testes) + **Confirmado** (lacuna `PR-05`/`PR-08`) | `customer.md`, `ARQUITETURA_SITE_PUBLICO.md` e `ADR-0059` atualizados nos mesmos commits (`ff03d38d`/`ccf4fe43`/`b8f9462f`); `OP-29` aplicado em `08/12`; porém revisões em `minha-conta.js` não checaram links/botões/`skip-link` do resto do arquivo e `afa9cfa5` não atualizou `css-tokens.test.js`. |
+| 2 | Agentes executando tarefas de design adequadamente | **Sim (`antigravity-cli`); `open-code` apenas em bench** | **Processo validado** | `ai-memory` comprova que todas as `3` tarefas reais de UI (`5a6eb218`, `50db3362`, `9db1d591`) rodaram no `antigravity-cli` acumulando papéis com guardrails locais. No `open-code`, `@designer` (`big-pickle`) e `@oracle` (`muse-ember-1.1-free`) passaram no bench (`0` citações inválidas), sem entrega visual real em campo na janela. |
+| 3 | Análises acontecendo antes das implementações | **Sim nos itens alterados; parcial quanto a irmãos/painel** | **Processo validado** (público) / **Confirmado** (`DS-09`) | As `3` entregas de `/minha-conta` consultaram `customer.md` e `ARQUITETURA_SITE_PUBLICO.md` antes de codar e geraram o `ADR-0059` com alternativas avaliadas; faltou análise espelho em `AdminSales.js` (`DS-09`). |
+| 4 | Arquivos corretos identificados e utilizados | **Sim (zero duplicação)** | **Processo validado** | Reutilizados `CustomerPages.module.css` (sem criar CSS paralelo), `Button`, `AppIcon`, `utils/format-order-date.js` e `design_responsive_a11y.cy.js`. |
+| 5 | Divergências entre arquitetura documentada e código real | **Sim (4 divergências pontuais identificadas)** | **Confirmado** | (a) `MASTER.md` §6 exige toque `≥ 44px`, mas `minha-conta.js` e `checkout/[id].js` usam `<Button size="sm">` (`32px`); (b) `posts.md` §3.2 descreve `style={{` já migrado em `AdminPosts.js` (`adminPosts.module.css`); (c) `AdminSales.js` exibe `"Pendente"` vs `"Aguardando pagamento"` documentado em `ARQUITETURA_SITE_PRIVADO.md` §4.8; (d) `css-tokens.test.js` lê `coverage-db/` apesar do comentário declarar cobertura apenas dos arquivos do projeto. |
+| 6 | Procedimentos redundantes ou desnecessários | **Baixo (1 erro de processo corrigido na própria janela)** | **Processo validado** | Em `08/12`, `3` micro-commits exclusivos de `CHANGELOG.md` (`0ef83d4c`, `bc01db1b`, `e28677c1`) dispararam `9` runs extras de CI; corrigido no mesmo dia pela regra `OP-29` (`AGENTS.md` §7.6, `fd26f74f`), zerando recorrências de `09/12` a `12/12`. |
+| 7 | Problemas identificados recebendo soluções definitivas | **Sim para Ciclos 1–2; novos abertos aguardam plano** | **Processo validado** | Todos os `14` problemas anteriores permaneceram resolvidos (`css-tokens.test.js` `11/11` e `29/29` E2E verdes). Os novos defeitos (`DS-08`..`PR-10`) ainda não tinham sido mapeados. |
+| 8 | Validações realizadas são suficientes | **Forte em CI/E2E, com lacunas de escopo específicas** | **Confirmado** (`PR-08`, `PR-09`) | `29/29` runs E2E em 4 viewports e `30/30` testes de higiene/canário são robustos, porém não validam `/checkout/[id]` no E2E responsivo, altura `≥ 44px` em `/minha-conta`, links sem estilo visível sob `globals.css`, `skip-link` nem ignoram `coverage-db/`. |
+| 9 | Melhorias propostas preservam funcionamento atual | **Sim** | **Processo validado** | Todas as ações propostas (`C3-A01`..`C3-B02`) preservam `100%` das regras de proteção (§8 público / §9 privado), os `5` arquivos vigiados pelo `bench-ground-truth.test.js` e as APIs/schemas existentes. |
+| 10 | Oportunidades para tornar o fluxo mais eficiente e previsível | **Sim** | **Confirmado** | Isolar `coverage-db/` (`C3-A02`), blindar `skip-link`/links/botões públicos (`C3-A01`/`C3-M02`), alinhar `AdminSales` ao `ADR-0059` (`C3-M01`) e atualizar `posts.md`/`home.md` (`C3-B01`). |
+
+## 6.3 Fluxo de trabalho identificado
+
+### 4.1 Rotinas e atores
+- **Fluxo prescrito (`AGENTS.md` §0–§7):**
+  1. Identificação da área (`Site Público`, `Site Privado` ou ambos) e leitura obrigatória dos documentos de arquitetura (`§0.1` e `§0.3`).
+  2. Leitura/atualização de `design-system/MASTER.md` e `design-system/pages/<pagina>.md` **antes** de codar (`§4`).
+  3. Execução: no `oh-my-opencode-slim`, `orchestrator` (`deepseek-v4.1-flash-free` / reserva `nemotron-3.5-super-vl-free`) → `explorer` (`hy4-flash-free`) → `designer` (`opencode/big-pickle` + skill `ui-ux-pro-max`, sem MCPs) → `fixer` (`iceman-free`) → `oracle` (`opencode/muse-ember-1.1-free` desde `10/12`, reserva documentada `mimo-v2.6-flash-free`, com skill `frontend-checklist-global` + MCP `frontend-checklist`). Fora do slim (`antigravity-cli`), o agente acumula os papéis sequencialmente com guardrails locais (`frontend-checklist-global` + `MASTER.md`).
+  4. Fechamento (`§7`): testes Jest, `css-tokens.test.js`, `agent-docs-contract.test.js` (novo em `08/12`), `bench-ground-truth.test.js` (vigiando `MASTER.md`, `variables.css`, `components/UI/{Button,Input,BaseCard}.module.css`), `cypress/e2e/design_responsive_a11y.cy.js` nos `4` viewports, `lint`, `lint:chars`, `knip`, `lint:workflows`, atualização de docs e snapshot CI.
+- **Rotinas reais observadas na janela (`05/12–12/12`):**
+  - **Execução real de UI no `antigravity-cli`:** `100%` das tarefas visuais da janela (`ff03d38d`, `ccf4fe43`, `b8f9462f`) seguiram o fluxo sequencial completo em sessão única (pesquisa → ADR/código/CSS → `customer.md` + `ARQUITETURA_SITE_PUBLICO.md` → Jest + `test:e2e:isolated` nos `4` viewports → CI).
+  - **Calibração e governança no `open-code`:** o `open-code` executou `14` sessões na janela dedicadas a testes, CI/k6, cobertura e bateria de modelos (`c67ba24e`, `c8af84dc`), confirmando `@designer` (`big-pickle`) e promovendo `@oracle` para `muse-ember-1.1-free` (`50 s`, `3/3`, `0` erros).
+  - **Rotina que precisa de ajuste:** revisão de arquivo inteiro ao editar tela existente (checklist do arquivo completo em vez de apenas o diff novo) e acoplamento entre novos diretórios de saída (`coverage-db/`) e filtros de varredura de higiene (`css-tokens.test.js`).
+
+### 4.2 Etapas e 4.3 Processos observados na janela (`05/12–12/12`)
+1. **Recebimento e compreensão:** solicitações claras do operador focadas na tela `/minha-conta` (`5a6eb218` Data do pedido, `50db3362` Data do cancelamento/pagamento, `9db1d591` Código de rastreio) e nas suítes E2E públicas (`3ca1303a`, `37c4fb39`).
+2. **Análise e arquitetura:** consulta prévia comprovada a `ARQUITETURA_SITE_PUBLICO.md` e `customer.md`; quando houve necessidade de schema (`paid_at`/`cancelled_at`), foi criado o `ADR-0059` com avaliação de alternativas antes da implementação.
+3. **Execução e sincronia documental:** `customer.md`, `ARQUITETURA_SITE_PUBLICO.md`, `README.md`, `PROJECT_*.md` e `CHANGELOG.md` foram atualizados no mesmo passo; `ARQUITETURA_SITE_PRIVADO.md` foi compactado (`63.492 → 39.249 B`) em `22d35a1d` cabendo em leitura única com guarda automatizada (`agent-docs-contract.test.js`).
+4. **Validação final:** todas as `3` entregas visuais foram validadas com Jest (`minha-conta.js` `100%` Stmts/Lines/Funcs, `98,59%` Branch), `npm run test:e2e:isolated` (`12/12` specs / `51/51` cenários com `Chrome for Testing 158`) e os `3` workflows de CI em `github-actions-snapshot.json`.
+5. **Desvio pontual corrigido e desvio residual:** os `3` commits exclusivos de `CHANGELOG.md` em `08/12` foram corrigidos por `AGENTS.md` §7.6 (`fd26f74f`); o único desvio de processo que cruzou a janela aberto foi `PR-08` (`coverage-db/` em `10/12`).
+
+### 4.6 Procedimentos que devem ser evitados (baseados nas ocorrências da janela)
+- **Revisar apenas o diff de uma tela reeditada:** editar `pages/minha-conta.js` `3` vezes mantendo links nus invisíveis, `<Button size="sm">` público e ausência de `skip-link` repete o padrão de revisão parcial visto em `DS-04`/`PR-05`.
+- **Evoluir entidade compartilhada (pedidos internos / ADR-0059) só no Site Público:** omitir `paid_at`/`cancelled_at`/`created_at` no modal de `AdminSales.js` cria assimetria de informação entre visitante e operador (`DS-09`).
+- **Criar diretórios gerados (`coverage-db/`) sem revisar varreduras estáticas:** permite que testes de higiene varram HTML/CSS de terceiros (`Istanbul`), mascarando contagens mínimas (`PR-08`).
+- **Renderizar `<Link>`/`<a>` sem `className` ou `<Button size="sm">` em páginas públicas:** `globals.css:30-33` remove sublinhado e cor de link por padrão (`color: inherit; text-decoration: none`), tornando o link invisível se não estilizado; `size="sm"` (`32px`) viola o alvo mínimo de `44×44px` (`MASTER.md` §6).
+- **Tocar nos `5` arquivos vigiados pelo canário (`MASTER.md`, `variables.css`, `Button/Input/BaseCard.module.css`) sem reexecutar `bench-ground-truth.test.js`.**
+
+### 4.7 Correções e entregas realizadas nos últimos 7 dias (evidência de execução e validação)
+
+| Data / Commit / Agente | Escopo / Problema resolvido | Aderência aos padrões | Retrabalho / Pendência |
+|---|---|---|---|
+| 07–08/12 `3ca1303a`, `37c4fb39` (`open-code` / `antigravity-cli`) | Isolamento de `home.cy.js` com fixtures + `placeholder.svg` e criação de `music.cy.js`, `video.cy.js`, `dicas.cy.js` (ADR-0057 / ADR-0058) | Alta — valida loading/erro/cards reais sem quebrar o layout | Nenhum retrabalho; faltam os fluxos visuais de `/checkout/[id]` em `design_responsive_a11y.cy.js` (`PR-09`) |
+| 08/12 `ff03d38d` (`antigravity-cli` `5a6eb218`) | `Data do pedido` em `dd/mm/aaaa - HH:mm:ss` (`format-order-date.js`), `<time dateTime>`, `tabular-nums`, `.orderDetailsGrid` `3/2/1` cols e `.orderAddress` em `CustomerPages.module.css` | Alta na parte nova — tokens canônicos, contraste `7,17:1`–`16,44:1`, `customer.md` + `ARQUITETURA_SITE_PUBLICO.md` + E2E 4 viewports | Remodelado horas depois em `ccf4fe43` para acomodar `Data do cancelamento` e `Data do pagamento` (`3` sessões sequenciais) |
+| 08/12 `ccf4fe43` (`antigravity-cli` `50db3362`) | ADR-0059 (`paid_at`/`cancelled_at` em `orders`), `.orderDetailsGrid` (`5` itens c/ spans por breakpoint) + `.orderDatesRow` (`3` colunas até `768px`, `1fr` em `≤ 640px`) | Alta na parte nova — `customer.md`, `ARQUITETURA_SITE_PUBLICO.md`, `orders.db.test.js` e `design_responsive_a11y.cy.js` validados | Exposição de links nus / `Button size="sm"` / ausência de `skip-link` em `minha-conta.js` não detectada (`DS-08`); modal `AdminSales` não espelhou as novas datas (`DS-09`) |
+| 08/12 `b8f9462f` (`antigravity-cli` `9db1d591`) | Regra condicionada de `Código de rastreio` (`resolveTrackingCodeDisplay`) em `pages/minha-conta.js` e `6` cenários de pedido no E2E | Alta — zero regressão visual, `minha-conta.test.js` (`12/12`), `checkout.cy.js` e `design_responsive_a11y.cy.js` (`5/5`) verdes | Mesmos achados pré-existentes mantidos em `minha-conta.js` (`DS-08`) |
+| 08/12 `0ef83d4c`, `bc01db1b`, `e28677c1` (`antigravity-cli`) | `3` micro-commits exclusivos para registrar Run IDs de CI no `CHANGELOG.md` | Baixa eficiência (gerou `9` runs de CI extras sem alteração funcional) | Resolvido no mesmo dia por `AGENTS.md` §7.6 (`fd26f74f` / `OP-29`) |
+| 08/12 `fd26f74f`, `22d35a1d`, `c148095f` (`antigravity-cli`) | Compactação de `ARQUITETURA_SITE_PRIVADO.md` (`39.249 B`), quebra de linhas `≤ 850` chars no Público, criação de `agent-docs-contract.test.js`, guardrail `ai-memory` `Stop` | Alta — todos os docs de arquitetura cabem em leitura única integral (`3/3` em `agent-docs-contract`) | Sem pendência de design |
+| 10/12 `c67ba24e`, `c8af84dc` (`open-code`) | Bateria de modelos free no OpenCode, promoção de `@oracle` para `muse-ember-1.1-free` (`50 s`, `3/3`, `0` erros) e medições no papel `@designer` | Alta — `models:check` verde no host OpenCode e `bench-ground-truth.test.js` (`16/16`) calibrado | Nenhuma entrega de UI real rodou no OpenCode na janela (acompanhar no Ciclo 4) |
+| 10/12 `afa9cfa5` (`open-code`) | Gates de cobertura por arquivo (`jest.config.js` e `jest.config.db.js`) criando diretório `coverage-db/` | Parcial no ecossistema de design — `coverage-db/` não foi excluído em `css-tokens.test.js` | Gerou `PR-08` (aberto) |
+
+## 6.4 Problemas encontrados
+
+### Reavaliação dos itens dos Ciclos 1 e 2 (`DS-01`..`DS-07`, `PR-01`..`PR-07`)
+- **`DS-01` a `DS-07` (Implementação/Design):** todos os **7 problemas** permanecem **corrigidos e estáveis** em 12/12/2026 (`css-tokens.test.js` `11/11` verde, `0` tokens ausentes nos `45` `.css` do app, `0` regressões de `style={{` nos arquivos saneados e `0` usos indevidos de `--color-text-tertiary`).
+- **`PR-01`, `PR-02`, `PR-04`, `PR-06`:** permanecem **corrigidos/encerrados**; uma lacuna residual distinta de sincronia nos overrides legados (`posts.md` §3.2 e `home.md` §1.6/§8) foi registrada como **`PR-10`** sem reabrir `PR-06`.
+- **`PR-03` (Validação visual/responsiva/acessibilidade):** **mantido corrigido e fortalecido** — a cobertura em `design_responsive_a11y.cy.js` foi ampliada em `08/12` para validar `/minha-conta` nos 4 viewports (`29/29` runs E2E verdes na janela). Lacunas específicas remanescentes (`/checkout/[id]` fora do spec responsivo e ausência de assertiva de altura `≥ 44px` em `/minha-conta`) são registradas como **`PR-09`**. A **Opção 2B** (`axe-core` + `cypress-axe`) segue preservada como evolução opcional sob decisão do dono.
+- **`PR-05` (Revisão restrita ao diff sem checar arquivo completo/irmãos — REINCIDÊNCIA PARCIAL):** os guards automatizados do Ciclo 2 estão verdes, porém a revisão humana/agente voltou a incidir apenas nos trechos novos de `pages/minha-conta.js` durante as `3` entregas de `08/12`, deixando expostos defeitos pré-existentes no mesmo arquivo (`DS-08`) e no módulo irmão `AdminSales.js` (`DS-09`).
+- **`PR-07` (Observabilidade e `ai-memory`):** **reconfirmado resolvido** — acesso MCP `ai-memory` validado ao vivo em `12/12/2026`, `_lint/report.md` com **`0` warnings** (`23` achados apenas `info`), atribuição `antigravity-cli` × `open-code` visível nas `24` sessões da janela e `models:check` validado no host OpenCode em `09–10/12` (`EXIT=2` `NÃO VERIFICADO` no Antigravity conforme `AGENTS.md` §0.3 item 6).
+
+---
+
+### Novos problemas identificados no Ciclo 3
+
+#### DS-08 — Acessibilidade e affordance em `pages/minha-conta.js` (e irmãs do visitante): links invisíveis sob `globals.css`, botões `size="sm"` (`32px < 44px`) e ausência de `skip-link`
+- **Classificação:** **Confirmado** *(defeitos pré-existentes expostos durante as `3` edições de `08/12` em `minha-conta.js` e confirmados nas páginas irmãs do visitante)*.
+- **Descrição:** Três falhas de conformidade com `MASTER.md` §3/§6/§7/§9/§10 e `ARQUITETURA_SITE_PUBLICO.md` §1.1/§2 coexistem na área do visitante:
+  1. **Links nus invisíveis sob o reset global:** `pages/styles/globals.css:30-33` aplica `a { color: inherit; text-decoration: none; }`. Em `pages/minha-conta.js:169` (`<Link href="/">Produtos Religiosos</Link>`), L299–305 (`Abrir comprovante/QR no Mercado Pago`) e L317–323 (`Abrir boleto para pagamento`), e em `pages/login.js:203` (`<a href={item.href}>{item.text}</a>`), os links não possuem `className` que restaure cor/sublinhado/foco, ficando visualmente idênticos ao texto comum e sem `outline`/`box-shadow` padronizado de foco (viola WCAG 2.2 SC 1.4.1 / 2.4.7 e `MASTER.md` §2/§7).
+  2. **Alvos clicáveis de `32px` em páginas públicas:** `pages/minha-conta.js:125` (`Sair da conta`) e L153 (`Atualizar status`), além de `pages/checkout/[id].js:788`, L824 e L1083 (`Copiar código PIX`, `Copiar linha digitável`, `Ajustar quantidade...`), utilizam `<Button size="sm">`, que em `components/UI/Button.module.css:35-39` possui `height: var(--spacing-8)` (`32px`), abaixo do mínimo de `40px–44px` (`≥ 44×44px`) exigido pelo `MASTER.md` §6 e `ARQUITETURA_SITE_PUBLICO.md` §1.1 item 6 para páginas públicas.
+  3. **Ausência de `skip-link` nas rotas do visitante e login:** `pages/404.js`, `pages/index.js`, `pages/blog/index.js`, `pages/blog/[slug].js` e `pages/admin.js` já possuem `<a href="#main-content" className="skip-link">`, mas `pages/minha-conta.js:118`, `pages/entrar.js:287`, `pages/checkout/[id].js:706` e `pages/login.js` têm `<main id="main-content">` sem o `skip-link`.
+- **Evidências encontradas:** leitura integral e varredura AST/regex em `pages/minha-conta.js` (L118, L125, L153, L169, L299–305, L317–323), `pages/checkout/[id].js` (L706, L788, L824, L1083), `pages/entrar.js` (L287), `pages/login.js` (L203), `pages/styles/globals.css` (L30–33, L36–56) e `components/UI/Button.module.css` (L35–39).
+- **Arquivos/componentes relacionados:** `pages/minha-conta.js`, `pages/checkout/[id].js`, `pages/entrar.js`, `pages/login.js`, `pages/styles/CustomerPages.module.css`, `pages/styles/Login.module.css`.
+- **Etapa em que ocorre:** implementação original e revisão das entregas de `08/12` (`ff03d38d`, `ccf4fe43`, `b8f9462f`).
+- **Causa identificada:** reset global `a { color: inherit; text-decoration: none; }` sem classe de link padrão aplicada nesses `<Link>`/`<a>`; escolha de `size="sm"` do painel administrativo (`32px`) em telas públicas; revisão concentrada exclusivamente nas linhas do diff de `08/12` (`PR-05`).
+- **Impactos:** baixa visibilidade de links de ação (PIX, boleto e retorno à vitrine), desconforto/erro de toque em dispositivos móveis (`32px < 44px`) e navegação por teclado sem salto ao `<main>` nas páginas de conta, login e checkout.
+- **Situação atual:** **aberto** (Prioridade Alta).
+
+#### DS-09 — Assimetria Site Público × Painel Administrativo pós-ADR-0059: datas (`created_at`/`paid_at`/`cancelled_at`) ausentes no modal de `AdminSales`, CSV sem `formatOrderDateTime` e rótulo `pending` divergente
+- **Classificação:** **Confirmado**.
+- **Descrição:** Embora `lib/domain/orders.js` (`getAdminOrders` e `getAdminOrderById`, via `SELECT o.*`) já retorne `created_at`, `paid_at` e `cancelled_at` após a migration `026` (ADR-0059, `08/12`), o painel em `components/Admin/AdminSales.js` não recebeu a contrapartida visual:
+  1. O modal `"Gerenciar Pedido #..."` (`AdminSales.js:742-806`) não exibe `Data do pedido`, `Data do pagamento` nem `Data do cancelamento` — informações que o próprio cliente passa a ver em `/minha-conta`.
+  2. O CSV exportado (`AdminSales.js:497`) envia `order.created_at` cru (ISO UTC) em vez de `formatOrderDateTime` (`dd/mm/aaaa - HH:mm:ss` já criado em `utils/format-order-date.js`), enquanto `AdminAudit` e os textos do sistema adotam formato `dd/mm/aaaa`.
+  3. O mapeamento de status `pending` em `AdminSales.js` diverge entre si e com o documento de arquitetura: o `<select>` (`L209`) e `ARQUITETURA_SITE_PRIVADO.md` §4.8 + `/minha-conta` usam `"Aguardando pagamento"`, mas `getPaymentBadge('pending')` (`L245`) exibe `"Pendente"` na tabela e no modal.
+- **Evidências encontradas:** `components/Admin/AdminSales.js` (`created_at: 1` ocorrência em L497; `paid_at: 0`, `cancelled_at: 0`, `formatOrderDateTime: 0`; L209 vs L245; L742–806), `lib/domain/orders.js` (`getAdminOrders` e `getAdminOrderById`), `utils/format-order-date.js`, `docs/ARQUITETURA_SITE_PRIVADO.md` §4.8.
+- **Arquivos/componentes relacionados:** `components/Admin/AdminSales.js`, `utils/format-order-date.js`, `tests/unit/components/Admin/AdminSales.test.js`, `docs/ARQUITETURA_SITE_PRIVADO.md` (§4.8).
+- **Etapa em que ocorre:** implementação (`ccf4fe43`) e análise transversal Público × Privado.
+- **Causa identificada:** entrega do ADR-0059 focada exclusivamente na demanda do visitante (`/minha-conta`), sem verificação de paridade no módulo irmão administrativo (`AdminSales.js`).
+- **Impactos:** operador do painel não visualiza no modal quando o pedido foi pago ou cancelado nem obtém datas legíveis em pt-BR no CSV, além de ambiguidade terminológica (`Pendente` × `Aguardando pagamento`).
+- **Situação atual:** **aberto** (Prioridade Média).
+
+#### DS-10 — Dívidas visuais/técnicas menores fora dos detectores ativos: 4 hexes avulsos não-marca, mistura de `--border-radius-md`/`-lg`, 11 `style={{` estáticos na baseline e indício de aperto de `.orderDatesRow` em `641–680px`
+- **Classificação:** **Confirmado** (hexes, raios e `style={{` estáticos) / **Indício** (largura de `.orderDatesRow` em `641–680px`).
+- **Descrição:** Varredura completa dos `45` `.css` e dos `35` `style={{` restantes na `BASELINE_STYLE_INLINE` de `css-tokens.test.js` aponta quatro dívidas menores concentradas e rastreáveis:
+  1. **4 hexes literais não-marca fora de `variables.css`:** `Stack.module.css:121` (`#e5e5e5`, idêntico a `var(--color-border-light)`/`var(--color-bg-tertiary)`), `ImageOptimized.module.css:11` (`#f0f0f0`, sem token equivalente ou substituível por `var(--color-bg-tertiary)`/`var(--color-bg-secondary)`) e `ImageLightbox.module.css:60,94` (`#ffffff`, substituível por `var(--color-text-inverse)` ou token de branco puro; as demais ocorrências em `ProductCard`/`MusicCard`/`Blog.module.css` são cores de marca documentadas ou fallbacks de `var(--color-error-*)`).
+  2. **Mistura residual de raios `--border-radius-md` (`6px`) vs `--border-radius-lg` (`8px`):** `CustomerPages.module.css:153,163,174,184,471,494` (`.alert*`, `.pixBox`, `.qrImage`) e `globals.css:45` (`.skip-link`) mantêm `6px` (`--border-radius-md`), enquanto `MASTER.md` §5 preconiza `8px` (`--border-radius-lg`) ou `12px` (`--border-radius-xl`) para caixas/contêineres e `customer.md` deixou os alertas fora da unificação do Ciclo 2.
+  3. **`11` ocorrências estáticas dentro da `BASELINE_STYLE_INLINE`:** embora `24` dos `35` `style={{` restantes em `pages/`/`components/` sejam genuinamente dinâmicos (`--cols-*`, `--main-margin`, `gridColumn`, `opacity`, `animationDuration`, `left/top`, props de `ImageOptimized`/`LazyIframe`), **`11`** são puramente estáticos (`AdminAudit.js:164-167` — `4` larguras de skeleton; `CrudTable.js:141,145,151,152` — `4` dimensões de skeleton; `Input.js:132`, `Select.js:291`, `TextArea.js:159` — `3` `<svg style={{ flexShrink: 0 }}>`).
+  4. **Indício de aperto horizontal de `.orderDatesRow` em `641–680px`:** `CustomerPages.module.css:579-582` mantém `.orderDatesRow` em `repeat(3, minmax(0, 1fr))` até `≤ 768px` (colapsando para `1fr` só em `≤ 640px`), enquanto cada `.orderDateValue` tem `white-space: nowrap` (`dd/mm/aaaa - HH:mm:ss` ≈ `145px` + rótulo `Data do cancelamento:` em linha anterior ou ao lado). O E2E valida `768px` e `375px`, mas não a faixa `641–680px`.
+- **Evidências encontradas:** varreduras estáticas em `components/Layout/Stack.module.css:121`, `components/Performance/styles/ImageOptimized.module.css:11`, `components/UI/ImageLightbox.module.css:60,94`, `pages/styles/CustomerPages.module.css:153-184,471,494,579-606`, `pages/styles/globals.css:45` e listagem das `35` linhas `style={{` de `BASELINE_STYLE_INLINE`.
+- **Arquivos/componentes relacionados:** os arquivos citados acima + `components/Admin/{AdminAudit.js,CrudTable.js}` e `components/UI/{Input,Select,TextArea}.js`.
+- **Etapa em que ocorre:** legado pré-Ciclo 1 + regra `@media (max-width: 768px)` de `ccf4fe43` (`08/12`).
+- **Causa identificada:** legado não incluído nas ondas de `67a13f4d` e recorte do E2E em `4` breakpoints fixos (`375/768/1024/1440`).
+- **Impactos:** baixo no curto prazo (nenhum defeito crítico em `768px` ou `375px`), porém mantém dívida residual na baseline e potencial sobreposição/corte de `.orderDatesRow` em larguras intermediárias (`641–680px`).
+- **Situação atual:** **aberto** (Prioridade Baixa).
+
+#### PR-08 — `css-tokens.test.js` não ignora `coverage-db/`, varrendo CSS gerados do Istanbul e mascarando a contagem real
+- **Classificação:** **Confirmado**.
+- **Descrição:** O commit `afa9cfa5` (`10/12/2026`, ADR-0060) passou a usar `coverageDirectory: 'coverage-db'` em `jest.config.db.js:22` (já listado no `.gitignore:57`). Porém, `tests/unit/tests-hygiene/css-tokens.test.js:23` define `DIRETORIOS_IGNORADOS = new Set(['node_modules', '.next', 'coverage', '.git'])`, omitindo `'coverage-db'`. Quando `npm run test:db:container` ou `jest --config jest.config.db.js --coverage` é executado localmente, os artefatos `coverage-db/lcov-report/base.css` e `coverage-db/lcov-report/prettify.css` passam a ser varridos por todos os detectores do `css-tokens.test.js` (tokens, `:focus`, `outline`, `--color-text-tertiary`) e inflam a contagem de arquivos `.css` de `45` (reais do projeto) para `47`.
+- **Evidências encontradas:** `jest.config.db.js:22`, `tests/unit/tests-hygiene/css-tokens.test.js:23,347-348,452-453,500-501`, e saída da varredura de `12/12/2026` listando `coverage-db/lcov-report/base.css` e `coverage-db/lcov-report/prettify.css` entre os `47` `.css` (com dezenas de hexes de relatório do Istanbul).
+- **Arquivos/componentes relacionados:** `tests/unit/tests-hygiene/css-tokens.test.js`, `jest.config.db.js`.
+- **Etapa em que ocorre:** governança de testes/guards após introdução de `coverage-db/` (`10/12`).
+- **Causa identificada:** criação de novo diretório ignorado no `.gitignore` sem atualização espelho em `DIRETORIOS_IGNORADOS` dos testes de higiene que varrem o repositório.
+- **Impactos:** risco real de falso negativo ou falso positivo — se o relatório HTML do Istanbul passar a incluir `:focus` sem halo duplo, `var(--*)` ou `--color-text-tertiary`, o `css-tokens.test.js` passa a quebrar localmente após rodar testes de banco real; além disso, `expect(arquivosCss.length).toBeGreaterThanOrEqual(45)` fica artificialmente inflado para `47` mesmo se `2` CSS do projeto fossem apagados.
+- **Situação atual:** **aberto** (Prioridade Alta).
+
+#### PR-09 — Lacunas de cobertura no E2E (`/checkout/[id]` e altura `≥ 44px` em `/minha-conta`) e no guard estático (`skip-link`, `Button size="sm"` público, hexes não-marca)
+- **Classificação:** **Confirmado**.
+- **Descrição:** Embora `design_responsive_a11y.cy.js` e `css-tokens.test.js` tenham evoluído muito nos Ciclos 2 e 3, os defeitos confirmados em `DS-08` passaram sem qualquer alerta porque:
+  1. `cypress/e2e/design_responsive_a11y.cy.js` valida `/`, `/blog/mulher-virtuosa`, `/entrar`, `/login`, `/404`, `/admin` e `/minha-conta`, mas **não visita `/checkout/[id]`** nos `4` viewports (o `checkout.cy.js` testa fluxo funcional em viewport padrão) e, no teste de `/minha-conta`, valida apenas os campos de pedido sem checar altura `≥ 44px` dos botões/links nem visibilidade diferenciada de links.
+  2. `tests/unit/tests-hygiene/css-tokens.test.js` não verifica presença de `skip-link` nas páginas com `<main>`, não alerta sobre `Button size="sm"` em páginas públicas nem vigia hexes literais fora de `variables.css` (exceto marcas autorizadas).
+- **Evidências encontradas:** leitura integral de `cypress/e2e/design_responsive_a11y.cy.js` (`532` linhas) e `tests/unit/tests-hygiene/css-tokens.test.js` (`562` linhas), confrontadas com os achados reais em `DS-08` e `DS-10`.
+- **Arquivos/componentes relacionados:** `cypress/e2e/design_responsive_a11y.cy.js`, `tests/unit/tests-hygiene/css-tokens.test.js`.
+- **Etapa em que ocorre:** definição e manutenção da suíte de validação automatizada.
+- **Causa identificada:** expansão reativa dos testes conforme os incidentes anteriores, sem cobertura preventiva para affordance de links, toque `≥ 44px` em telas públicas, `skip-link` e rota `/checkout/[id]`.
+- **Impactos:** regressões de acessibilidade e responsividade na rota de checkout e em páginas de conta/login podem entrar em produção sem falhar nos gates locais nem na CI.
+- **Situação atual:** **aberto** (Prioridade Média).
+
+#### PR-10 — Trechos obsoletos/contraditórios em overrides de `design-system/pages/` (`posts.md` §3.2 e `home.md` §1.6/§8)
+- **Classificação:** **Confirmado**.
+- **Descrição:** Embora `customer.md` tenha sido mantido exemplarmente atualizado em `08/12`, dois overrides anteriores mantêm seções que contradizem o estado atual já saneado:
+  1. `design-system/pages/posts.md:120-140` (§3.2) ainda apresenta snippet com `style={{ ... }}` inline para o toggle `"Posts | Categorias"` e observa que `"inline segue o padrão atual de AdminPosts.js"`, quando na realidade `AdminPosts.js:328-346` já foi migrado para CSS Module (`adminPosts.module.css` classes `.toggle`, `.toggleButton`, `.toggleButtonActive`) e `style={{` nesse contexto é proibido pelo `css-tokens.test.js`.
+  2. `design-system/pages/home.md:59` (§1.6) ainda afirma `"o seletor de Vídeos hoje viola a norma (apenas anel cru 0 0 0 3px rgba(52,152,219,0.1) + outline: none)"` — defeito já corrigido antes mesmo do Ciclo 2 — e a seção §8 (`L212-218`) segue escrita no futuro (`"O que o doc (ARQUITETURA_SITE_PUBLICO.md) deverá passar a dizer"`), já integralmente conciliado.
+- **Evidências encontradas:** leitura de `design-system/pages/posts.md:120-140`, `components/Admin/AdminPosts.js:321-346` e `design-system/pages/home.md:59,212-218`.
+- **Arquivos/componentes relacionados:** `design-system/pages/posts.md`, `design-system/pages/home.md`.
+- **Etapa em que ocorre:** governança e manutenção dos contratos de design (`design-system/pages/`).
+- **Causa identificada:** atualizações de `28/11` adicionaram notas no topo e em §7 sem revisar o corpo histórico das seções anteriores dos arquivos.
+- **Impactos:** agentes que consultam `posts.md` §3.2 podem tentar reintroduzir `style={{` inline em `AdminPosts.js` e falhar nos gates; notas antigas em `home.md` geram ruído de interpretação.
+- **Situação atual:** **aberto** (Prioridade Baixa).
+
+## 6.5 Pontos positivos
+
+- **Execução disciplinada e sincronia exemplar em `/minha-conta` (`08/12`, `ff03d38d`, `ccf4fe43`, `b8f9462f`):** `100%` dos estilos novos em `CustomerPages.module.css` usaram tokens canônicos de `variables.css` (`4,74:1` a `16,44:1`), zero `style={{`, `tabular-nums`, `<time dateTime>`, `ADR-0059` bem fundamentado e atualização simultânea de `customer.md`, `ARQUITETURA_SITE_PUBLICO.md` e `design_responsive_a11y.cy.js`. **Processo validado.**
+- **Maturação do E2E responsivo e das listagens públicas (`3ca1303a`, `37c4fb39`, `08/12`):** `design_responsive_a11y.cy.js` passou a validar geometria real da grade de pedidos nos `4` viewports (`375/768/1024/1440`), e a home ganhou specs isolados com fixtures cobrindo loading, erro e cards em `home.cy.js`, `music.cy.js`, `video.cy.js` e `dicas.cy.js` (`29/29` runs verdes na CI). **Processo validado.**
+- **Leitura integral garantida e guarda contratual de documentos (`22d35a1d`, `08/12`):** `ARQUITETURA_SITE_PRIVADO.md` foi compactado de `63.492 B` para `39.249 B` (`0` linhas > `850` chars, leitura única sem truncamento até §9) e protegido por `agent-docs-contract.test.js` (`3/3` testes verdes). **Processo validado.**
+- **Auto-correção rápida do fluxo de commits (`OP-29` / `fd26f74f`, `08/12`):** após `3` micro-commits só de `CHANGELOG.md`, `AGENTS.md` §7.6 formalizou o registro pós-push em `logs/github-actions-snapshot.json`, eliminando micro-commits redundantes no restante da janela. **Processo validado.**
+- **Plena saúde de `ai-memory`, canário e catálogo OpenCode (`PR-07`):** MCP `ai-memory` operacional ao vivo, `_lint/report.md` em **`0` warnings**, separação clara `antigravity-cli` × `open-code`, `bench-ground-truth.test.js` **`16/16`** (`5/5` papéis calibrados) e `@oracle` promovido com evidência para `muse-ember-1.1-free` (`50 s`, `0` erros). **Processo validado.**
+- **Preservação integral das regras de proteção e gates:** `100%` dos `95/95` runs de CI verdes na janela; `lint` (`0`), `lint:chars` (`870` arquivos, `0`), `knip` (`0`), `lint:workflows` (`0`) e `css-tokens.test.js` (`11/11`) todos aprovados; zero duplicação de componentes UI e zero violação das regras §8 (público) e §9 (privado).
+
+## 6.6 Oportunidades de melhoria
+
+| # | Oportunidade | Justificativa concreta (regra / evidência) |
+|---|---|---|
+| 1 | Isolar `coverage-db/` e corrigir contagem no `css-tokens.test.js` | Impede que relatórios gerados do Istanbul contaminem os `11` invariantes de design e restaura a contagem real exata (`45` `.css` do projeto) (`PR-08`). |
+| 2 | Corrigir links nus, `Button size="sm"` e adicionar `skip-link` em `minha-conta.js` e irmãs do visitante | Cumpre `MASTER.md` §2/§6/§7/§9 (`≥ 44px` no público, links distinguíveis além de `globals.css:30-33`) e equipara `skip-link` ao padrão de `index.js`, `blog/` e `404.js` (`DS-08`). |
+| 3 | Exibir `created_at`/`paid_at`/`cancelled_at` em `AdminSales`, formatar CSV e unificar rótulo `pending` | Fecha a assimetria funcional e terminológica entre `/minha-conta` e Gestão de Vendas pós-ADR-0059 reaproveitando `formatOrderDateTime` e `SELECT o.*` já existente (`DS-09`). |
+| 4 | Expandir `design_responsive_a11y.cy.js` (`/checkout/[id]` + toque `≥ 44px`) e incluir guards de `skip-link`/`size="sm"`/hexes não-marca | Fecha a brecha de validação automatizada que permitiu `DS-08` e `DS-10` passarem invisíveis (`PR-09`). |
+| 5 | Limpar trechos obsoletos em `posts.md` §3.2 / `home.md` §1.6,§8 e validar `.orderDatesRow` em `641–680px` | Evita que agentes sigam instrução antiga de `style={{` em `AdminPosts.js` (`PR-10`) e elimina risco de aperto em tablets estreitos (`DS-10`). |
+| 6 | Tokenizar os `4` hexes legados não-marca, alinhar raios `CustomerPages`/`globals.css` e zerar os `11` `style={{` estáticos da baseline | Reduz dívida técnica da `BASELINE_STYLE_INLINE` (`35 → 24` estritamente dinâmicos) e elimina literais de cor legados (`DS-10`). |
+
+Nenhuma recomendação decorre de preferência estética: todas se apoiam em WCAG 2.2 AA, `design-system/MASTER.md`, `AGENTS.md` ou nos dois documentos de arquitetura.
+
+## 6.7 Plano de Ação por prioridade
+
+> **Nenhuma ação abaixo foi executada.** Aguardar autorização específica do dono antes de iniciar qualquer edição.
+> **Ordem recomendada de execução:** **`C3-A02` → `C3-A01` → `C3-M01` → `C3-M02` → `C3-B01` → `C3-B02`** *(executar `C3-A02` primeiro limpa a contaminação de `coverage-db/` antes de ampliar regras em `css-tokens.test.js` em `C3-M02`)*.
+
+### Prioridade alta (2 ações)
+
+#### C3-A02 — Excluir `coverage-db` da varredura de `css-tokens.test.js`
+- **Objetivo:** impedir que arquivos gerados por `jest.config.db.js` contaminem os `11` invariantes estáticos de CSS e restaurem o baseline real de `45` arquivos `.css`.
+- **Problema que pretende resolver:** `PR-08`.
+- **Arquivos e componentes envolvidos:** `tests/unit/tests-hygiene/css-tokens.test.js`.
+- **Alterações recomendadas:** incluir `'coverage-db'` (e, preventivamente, `'.eslintcache'` se aplicável) em `DIRETORIOS_IGNORADOS` (`tests/unit/tests-hygiene/css-tokens.test.js:23`) e validar que `listarArquivosCss()` retorna exatamente os `45` arquivos `.css` do projeto mesmo após rodar `npm run test:db:container`.
+- **Dependências e impactos:** zero alteração de código de produção; sem dependências externas.
+- **Riscos:** mínimo; apenas assegurar que nenhuma pasta legítima do código comece ou se chame `coverage-db`.
+- **Cuidados para evitar duplicidades e regressões:** manter a checagem `>= 45` e todas as `11` suítes existentes intactas; não tocar em `jest.config.db.js` nem em `variables.css`.
+- **Critérios de validação:** com `coverage-db/` presente no disco, `listarArquivosCss()` ignora `coverage-db/lcov-report/*.css`, retorna `45` arquivos e `npx jest tests/unit/tests-hygiene/css-tokens.test.js` passa `11/11`.
+- **Ordem recomendada de execução:** **1º**.
+
+#### C3-A01 — Corrigir links invisíveis, elevar botões públicos `size="sm"` para `≥ 44px` e adicionar `skip-link` na área do visitante
+- **Objetivo:** garantir affordance visível de links, conformidade de alvo de toque (`≥ 44×44px`) e navegação por teclado (`skip-link`) em todas as páginas da conta do visitante, checkout e login.
+- **Problema que pretende resolver:** `DS-08` (e fechar a reincidência parcial de revisão em `PR-05`).
+- **Arquivos e componentes envolvidos:** `pages/minha-conta.js`, `pages/checkout/[id].js`, `pages/entrar.js`, `pages/login.js`, `pages/styles/CustomerPages.module.css`, `pages/styles/Login.module.css`, `design-system/pages/customer.md`, `design-system/pages/login.md`, `tests/unit/pages/{minha-conta,checkout,entrar,login}.test.js`.
+- **Alterações recomendadas:**
+  1. Criar classe `.inlineLink` (ou `.actionLink`) em `CustomerPages.module.css` (`color: var(--color-text-link)`, `text-decoration: underline`, hover `--color-text-link-hover`, foco duplo azul em `:focus-visible`) e aplicá-la aos `3` links sem classe em `pages/minha-conta.js` (L169, L299, L317); aplicar classe análoga em `Login.module.css` para o link dentro de `.summaryList` ou manter regra `.summaryList a` com `color: var(--color-text-link); text-decoration: underline` em `pages/login.js:203`.
+  2. Elevar os botões públicos de `<Button size="sm">` (`32px`) para `size="md"` + `min-height: 44px` (via classe dedicada em `CustomerPages.module.css` ou `size="lg"` = `48px` onde apropriado, **sem editar `components/UI/Button.module.css`** que é vigiado pelo `bench-ground-truth.test.js`): `pages/minha-conta.js:125,153` (`Sair da conta`, `Atualizar status`) e `pages/checkout/[id].js:788,824,1083` (`Copiar código PIX`, `Copiar linha digitável`, `Ajustar quantidade...`).
+  3. Adicionar `<a href="#main-content" className="skip-link">Pular para o conteúdo principal</a>` logo após a abertura do wrapper em `pages/minha-conta.js`, `pages/entrar.js`, `pages/checkout/[id].js` e `pages/login.js` (todos já possuem `<main id="main-content">`).
+  4. Atualizar `design-system/pages/customer.md` e `login.md` sincronizando as classes e o padrão `≥ 44px`.
+- **Dependências e impactos:** melhora acessibilidade e usabilidade móvel sem alterar contratos de API, SSR ou lógica de pagamento.
+- **Riscos:** quebra de snapshot ou seletor em testes unitários/Cypress que chequem classe ou altura exata dos botões/links; em `pages/login.js`, cuidar para não alterar `.summaryList a { min-height: 44px }` além do estilo visual do link.
+- **Cuidados para evitar duplicidades e regressões:** **NÃO** alterar `components/UI/Button.module.css`, `Input.module.css`, `BaseCard.module.css`, `variables.css` nem `MASTER.md` (vigiados pelo `bench-ground-truth.test.js`); não duplicar regra `.skip-link` já definida em `pages/styles/globals.css`.
+- **Critérios de validação:** zero `<Link>`/`<a>` sem estilização visível em `minha-conta.js`/`login.js`; todos os botões interativos em `minha-conta.js` e `checkout/[id].js` com altura computada `≥ 44px`; `skip-link` presente em todas as páginas com `<main>`; `css-tokens.test.js`, `bench-ground-truth.test.js`, suítes de página e `npm run test:e2e:isolated` verdes.
+- **Ordem recomendada de execução:** **2º**.
+
+---
+
+### Prioridade média (2 ações)
+
+#### C3-M01 — Alinhar `AdminSales` ao ADR-0059 (datas no modal, CSV formatado e rótulo de status `pending`)
+- **Objetivo:** garantir simetria informacional e terminológica entre `/minha-conta` (Site Público) e `Gestão de Vendas` (`/admin`) usando os campos já retornados pelo domínio (`created_at`, `paid_at`, `cancelled_at`).
+- **Problema que pretende resolver:** `DS-09`.
+- **Arquivos e componentes envolvidos:** `components/Admin/AdminSales.js`, `design-system/pages/admin.md`, `docs/ARQUITETURA_SITE_PRIVADO.md` (§4.8, se houver mudança estrutural de campos visíveis, mediante aval), `tests/unit/components/Admin/AdminSales.test.js`.
+- **Alterações recomendadas:**
+  1. No modal `"Gerenciar Pedido #..."` (`AdminSales.js:742-806`), exibir **Data do pedido** (`formatOrderDateTime(selectedOrder.created_at)`), e condicionalmente **Data do pagamento** (quando `selectedOrder.paid_at`) e **Data do cancelamento** (quando `selectedOrder.cancelled_at`), reutilizando `utils/format-order-date.js`.
+  2. Em `handleExportOrdersCsv` (`AdminSales.js:497`), formatar `created_at` com `formatOrderDateTime` (mantendo fallback `'-'`) e avaliar inclusão de colunas `Data Pagto`/`Data Cancelamento` sem quebrar consumidores existentes.
+  3. **Decisão do dono:** unificar o rótulo de `payment_status === 'pending'` em `getPaymentBadge` (`L245`) para `"Aguardando pagamento"` (alinhado ao `<select>` L209, a `/minha-conta` e a `ARQUITETURA_SITE_PRIVADO.md` §4.8) ou manter `"Pendente"` ajustando a arquitetura.
+- **Dependências e impactos:** requer aval do dono sobre o rótulo de `pending` e sobre atualização de `ARQUITETURA_SITE_PRIVADO.md` §4.8; não exige nova query SQL nem mudança em `lib/domain/orders.js` (`SELECT o.*` já entrega as colunas).
+- **Riscos:** testes em `AdminSales.test.js` que consultem literalmente o texto `'Pendente'` ou o formato ISO no CSV precisarem de atualização alinhada.
+- **Cuidados para evitar duplicidades e regressões:** reutilizar `formatOrderDateTime` de `utils/format-order-date.js` (nunca criar segunda função de formatação); manter integridade da trava de pedido cancelado (`ORDER_STATUS_OPTIONS` / estorno).
+- **Critérios de validação:** modal de `AdminSales` exibe datas corretas em `dd/mm/aaaa - HH:mm:ss`; CSV exporta data pt-BR; zero divergência entre badge, filtro e documentação; `AdminSales.test.js`, `lint` e `knip` verdes.
+- **Ordem recomendada de execução:** **3º**.
+
+#### C3-M02 — Expandir `design_responsive_a11y.cy.js` (`/checkout/[id]` + toque `≥ 44px`) e reforçar `css-tokens.test.js`
+- **Objetivo:** blindar automaticamente as lacunas descobertas em `DS-08`, `PR-08` e `PR-09` para impedir novas regressões.
+- **Problema que pretende resolver:** `PR-09`.
+- **Arquivos e componentes envolvidos:** `cypress/e2e/design_responsive_a11y.cy.js`, `tests/unit/tests-hygiene/css-tokens.test.js`.
+- **Alterações recomendadas:**
+  1. Em `cypress/e2e/design_responsive_a11y.cy.js`, incluir cenário da rota `/checkout/[id]` (usando `cy.intercept` de `/api/customer/auth` e `/api/checkout` sem dependências externas) validando os `4` viewports (`375×812`, `768×1024`, `1024×768`, `1440×900`) sem overflow horizontal, além de verificar `height >= 44` nos botões/links interativos de `/minha-conta` e `/checkout/[id]` e cor/sublinhado distinto em links inline.
+  2. Em `tests/unit/tests-hygiene/css-tokens.test.js`, após `C3-A01`/`C3-A02`: (a) exigir `<a ... className="skip-link"` em toda página pública/privada que declare `<main` (exceto `design-system.js` se mantida fora ou incluída conforme aval); (b) proibir `size="sm"` em `<Button>` nas páginas públicas (`pages/` exceto `admin.js`/`design-system.js` e `components/Features/`); (c) bloquear introdução de novos hexes literais fora de `variables.css` com allowlist explícita e comentada apenas para cores de marca (`#ffe600`, `#c53316`, `#ff9900`, `#1db954`, `#3b5998`, `#25d366`, `#c13584`) e fallbacks documentados.
+- **Dependências e impactos:** depende de `C3-A02` e `C3-A01` executados antes para que os novos testes nasçam verdes.
+- **Riscos:** aumento marginal no tempo do E2E isolado (+5–10 s); falsos positivos em `regex` JSX se não houver testes de sanidade (válido vs inválido).
+- **Cuidados para evitar duplicidades e regressões:** adicionar teste de sanidade para cada novo detector no `css-tokens.test.js`; manter `cy.intercept` sem chamadas reais ao Mercado Pago/Google no spec responsivo.
+- **Critérios de validação:** cada detector falha em regressão plantada e passa no código limpo; `css-tokens.test.js` e `npm run test:e2e:isolated` 100% verdes.
+- **Ordem recomendada de execução:** **4º**.
+
+---
+
+### Prioridade baixa (2 ações)
+
+#### C3-B01 — Atualizar trechos obsoletos em `posts.md`/`home.md` e validar `.orderDatesRow` na faixa `641–680px`
+- **Objetivo:** eliminar instruções contraditórias em `design-system/pages/` e confirmar empiricamente (ou ajustar) o comportamento da linha de datas em `/minha-conta` na faixa estreita `641–680px`.
+- **Problema que pretende resolver:** `PR-10` e parte de `DS-10`.
+- **Arquivos e componentes envolvidos:** `design-system/pages/posts.md`, `design-system/pages/home.md`, `pages/styles/CustomerPages.module.css`, `design-system/pages/customer.md`, `cypress/e2e/design_responsive_a11y.cy.js`.
+- **Alterações recomendadas:**
+  1. Em `design-system/pages/posts.md` §3.2 (`L120-140`), substituir o snippet com `style={{ ... }}` pela referência às classes reais de `components/Admin/styles/adminPosts.module.css` (`.toggle`, `.toggleButton`, `.toggleButtonActive`) e atualizar `Última atualização:`.
+  2. Em `design-system/pages/home.md`, atualizar §1.6 (`L59`, removendo a afirmação de que o seletor de Vídeos "hoje viola a norma") e §8 (`L212-218`, marcando como já conciliado no `ARQUITETURA_SITE_PUBLICO.md`).
+  3. **Inspeção visual/E2E na faixa `641–680px`:** testar `/minha-conta` em `660×800` (entre o breakpoint `768px` e `640px`). Caso `.orderDatesRow` em `3` colunas aperte ou gere overflow dentro de `.orderCard`, alterar o colapso de `.orderDatesRow` de `≤ 640px` para `≤ 768px` (ou `repeat(auto-fit, minmax(210px, 1fr))`), atualizando `customer.md` caso haja mudança.
+- **Dependências e impactos:** sem impacto em regras de negócio ou APIs; previne desvios futuros de agentes em `AdminPosts.js`.
+- **Riscos:** mínimo; alteração do breakpoint de `.orderDatesRow` só deve ser feita se a verificação em `660px` confirmar aperto real (para não quebrar o layout de `768px` já validado).
+- **Cuidados para evitar duplicidades e regressões:** preservar a linha horizontal única de `.orderDatesRow` em `1440px`, `1024px` e `768px` exigida pelo `ADR-0059` e por `design_responsive_a11y.cy.js:505-515`.
+- **Critérios de validação:** `design-system/pages/posts.md` sem menção a `style={{` como padrão atual; zero overflow nem corte em `660×800` e nos `4` viewports oficiais.
+- **Ordem recomendada de execução:** **5º**.
+
+#### C3-B02 — Tokenizar os 4 hexes legados não-marca, alinhar raios e zerar os 11 `style={{` estáticos da baseline
+- **Objetivo:** concluir a limpeza residual de `BASELINE_STYLE_INLINE` (`35 → 24` estritamente dinâmicos), eliminar os últimos `4` hexes não-marca fora de `variables.css` e harmonizar raios `6px → 8px` em caixas de `CustomerPages`/`globals.css`.
+- **Problema que pretende resolver:** `DS-10` (restante).
+- **Arquivos e componentes envolvidos:** `components/Layout/Stack.module.css`, `components/Performance/styles/ImageOptimized.module.css`, `components/UI/ImageLightbox.module.css`, `components/Admin/{AdminAudit.js,CrudTable.js,styles/crud.module.css}`, `components/UI/{Input,Select,TextArea}.{js,module.css}`, `pages/styles/{CustomerPages.module.css,globals.css}`, `tests/unit/tests-hygiene/css-tokens.test.js`, `design-system/pages/customer.md`.
+- **Alterações recomendadas:**
+  1. Substituir os `4` hexes legados não-marca: `Stack.module.css:121` `#e5e5e5 → var(--color-border-light)`; `ImageLightbox.module.css:60,94` `#ffffff → var(--color-text-inverse)` (ou manter com nota de branco puro se preferido pelo dono); `ImageOptimized.module.css:11` `#f0f0f0 → var(--color-bg-tertiary)` (ou token existente equivalente).
+  2. Migrar os `11` `style={{` estáticos (`AdminAudit.js:164-167`, `CrudTable.js:141,145,151,152`, `Input.js:132`, `Select.js:291`, `TextArea.js:159`) para classes nos CSS Modules correspondentes (mantendo `Input.module.css` **intacto** se tocar nela impactar âncoras de `bench-ground-truth.test.js` — verificar previamente!).
+  3. **Decisão do dono:** alinhar `--border-radius-md` (`6px`) → `--border-radius-lg` (`8px`) em `.alert*`/`.pixBox` de `CustomerPages.module.css` e `.skip-link` de `globals.css`.
+- **Dependências e impactos:** exige verificar antes quais linhas/classes de `components/UI/Input.module.css` são vigiadas por `bench-ground-truth.test.js` / `gabarito-designer.md` (`L39`, `L51`, `L104`, `L208`) para evitar quebra ou necessidade de recalibrar o bench sem necessidade.
+- **Riscos:** alterar `Input.module.css` pode deslocar números de linha citados em `gabarito-designer.md` / `bench-ground-truth.test.js`.
+- **Cuidados para evitar duplicidades e regressões:** caso alterar `Input.module.css` desloque linhas vigiadas pelo `bench-ground-truth`, optar por classe em `globals.css`/wrapper ou recalibrar o bench na mesma rodada conforme `AGENTS.md` §7.1; atualizar `BASELINE_STYLE_INLINE` removendo os `5` arquivos zerados.
+- **Critérios de validação:** `css-tokens.test.js`, `bench-ground-truth.test.js`, `npm test`, `npm run lint` e `npm run knip` 100% verdes.
+- **Ordem recomendada de execução:** **6º**.
+
+## 6.8 Pendências e acompanhamento
+
+Para reavaliar no **Ciclo 4** (a partir de **19/12/2026**):
+
+1. **Ações do Ciclo 3 abertas aguardando autorização do dono:** `C3-A02`, `C3-A01` (Alta), `C3-M01`, `C3-M02` (Média) e `C3-B01`, `C3-B02` (Baixa).
+2. **Decisões pendentes do dono:**
+   - Unificar o rótulo de `payment_status === 'pending'` em `AdminSales.js:245` (`"Pendente"` → `"Aguardando pagamento"`) e decidir quais colunas de data exibir no modal/CSV de `AdminSales` (`C3-M01`);
+   - Confirmar eventual unificação de `--border-radius-md` → `-lg` nos alertas/caixas de `CustomerPages.module.css` e `.skip-link` de `globals.css`, e eventual alteração de breakpoint de `.orderDatesRow` caso `660×800` apresente aperto (`C3-B01`/`C3-B02`);
+   - Manter ou autorizar futuramente a **Opção 2B** (`axe-core` + `cypress-axe` no E2E, especificada desde o Ciclo 1 no §6.8).
+3. **Acompanhamento operacional do fluxo:**
+   - Observar o primeiro ciclo real de tarefa visual executado no **OpenCode** com o novo trio calibrado (`@designer` `opencode/big-pickle` → `@fixer` `opencode/iceman-free` → `@oracle` `opencode/muse-ember-1.1-free` + MCP `frontend-checklist`), validando aderência em campo;
+   - Higiene rotineira no `ai-memory` (fora do escopo desta auditoria): há `2` auto-handoffs residuais de sessões encerradas em `12/12/2026` sem relação com design (`01a26c5c`, `01a26c57`) passíveis de revisão pelo operador (`AGENTS.md` §3).
+
+## 6.9 Conclusão
+
+Na janela de **05/12 a 12/12/2026**, o fluxo de design do Caminhar atingiu seu **melhor nível de previsibilidade e estabilidade operacional** até aqui: `0` regressões nos `14` problemas dos Ciclos 1 e 2, `95/95` runs verdes na CI (`29/29` E2E nos `4` viewports), sincronia documental exemplar nas `3` entregas de `/minha-conta`, compactação bem-sucedida dos documentos de arquitetura com guarda automatizada e plena observabilidade no `ai-memory` (`0` warnings em `_lint/report.md`).
+
+Os desvios restantes são específicos e corrigíveis sem risco estrutural: fechar o vazamento de `coverage-db/` no `css-tokens.test.js` (`C3-A02`), sanear links nus, botões `size="sm"` e `skip-link` nas telas do visitante (`C3-A01`), espelhar as datas do ADR-0059 no painel `AdminSales` (`C3-M01`), fechar as lacunas do E2E/guards (`C3-M02`) e limpar os trechos legados nos overrides e na baseline (`C3-B01`/`C3-B02`). **Nenhuma implementação foi executada nesta etapa; todas as alterações dependem de autorização expressa do dono.**
+
+---
+
 # Histórico de ciclos
 
 | Ciclo | Data | Período | Problemas novos | Atualizados | Observação |
 |---|---|---|---|---|---|
 | 1 | 19/11/2026 23:29 | 12/11 23:29 → 19/11 23:29 | 7 (DS-01 a DS-03, PR-01 a PR-04) | 7 (pós-implementação em 19–20/11) | Auditoria + ações A-01..B-03 + decisões 1A/2A (7 testes no guard CSS) e Opção 2B documentada para validação futura |
 | 2 | 23/11/2026 12:00 | 16/11 12:00 → 23/11 12:00 | 7 (DS-04 a DS-07, PR-05 a PR-07) | 15 (reavaliação em 23/11 + 3 rodadas em 28/11) | Auditoria de 23/11 seguida da entrega de C2-A01..C2-B02 (`775d925d`), fechamento dos "Problemas recorrentes" + sincronização documental em `67a13f4d` (`11` invariantes no guard CSS, `0` estilos inline estáticos residuais e `design_responsive_a11y.cy.js`), aprovação completa na CI (`E2E #197`, `Coverage #203`, `DB #188` em `28/11/2026`) e fechamento de `PR-07` (`_lint/report.md` em `0` warnings e MCP `ai-memory` validado ao vivo no Antigravity); restam apenas a decisão opcional da Opção 2B e o acompanhamento natural dos sidecars agendados em `30/11/2026` |
+| 3 | 12/12/2026 19:24 | 05/12 19:24 → 12/12 19:24 | 6 (DS-08 a DS-10, PR-08 a PR-10) | 3 (PR-03 fortalecido, PR-05 reincidência parcial, PR-07 reconfirmado ao vivo) | Auditoria semanal somente de análise e planejamento: 32 commits, 95/95 runs CI verdes e 3 entregas em `/minha-conta` com E2E nos 4 viewports; identificados defeitos pré-existentes expostos em `/minha-conta` (links invisíveis sob `globals.css`, botões `32px` e ausência de `skip-link`), vazamento de `coverage-db/` em `css-tokens.test.js`, assimetria de datas/rótulo em `AdminSales` pós-ADR-0059 e lacunas de cobertura/overrides; Plano de Ação `C3-A02`..`C3-B02` aguardando autorização do dono |
