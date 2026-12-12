@@ -153,6 +153,24 @@ describe('API Admin - Produtos Internos (/api/admin/internal-products)', () => {
       expect(res._getStatusCode()).toBe(400);
     });
 
+    it('deve retornar 400 para search não-string ou acima de 200 caracteres sem consultar o domínio', async () => {
+      const nonString = createMocks({
+        method: 'GET',
+        query: { search: ['Bíblia', 'Terço'] },
+      });
+      await handler(nonString.req, nonString.res);
+      expect(nonString.res._getStatusCode()).toBe(400);
+
+      const tooLong = createMocks({
+        method: 'GET',
+        query: { search: 'a'.repeat(201) },
+      });
+      await handler(tooLong.req, tooLong.res);
+      expect(tooLong.res._getStatusCode()).toBe(400);
+
+      expect(getAllProducts).not.toHaveBeenCalled();
+    });
+
     it('deve retornar 500 quando getAllProducts falhar inesperadamente', async () => {
       getAllProducts.mockRejectedValueOnce(new Error('DB read failure'));
       const errSpy = filterConsoleError(['Erro no handler InternalProducts']);

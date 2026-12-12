@@ -133,6 +133,35 @@ describe('API Webhook Mercado Pago (/api/webhooks/mercadopago)', () => {
       );
     });
 
+    it('preenche com nulos/vazios os metadados ausentes na resposta da API oficial em produção', async () => {
+      fetchMercadoPagoPaymentDetails.mockResolvedValueOnce({
+        paymentStatus: 'pending',
+        rawStatus: 'pending',
+      });
+      const { req, res } = signedPaymentRequest({
+        id: 'evt_min',
+        type: 'payment',
+        data: { id: '99887766', status: 'approved', external_reference: '999999' },
+      });
+
+      await handler(req, res);
+
+      expect(res._getStatusCode()).toBe(200);
+      expect(processMercadoPagoWebhookEvent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          paymentStatus: 'pending',
+          paymentPayload: expect.objectContaining({
+            last_webhook_status: 'pending',
+          }),
+        }),
+      );
+      const payload = processMercadoPagoWebhookEvent.mock.calls[0][0];
+      expect(payload.externalReference).toBeUndefined();
+      expect(payload.paymentPayload).not.toHaveProperty('status_detail');
+      expect(payload.paymentPayload).not.toHaveProperty('mp_order_status');
+      expect(payload.paymentPayload).not.toHaveProperty('mp_transaction_id');
+    });
+
     it('retorna 502 e não processa o pedido quando a API do Mercado Pago falha', async () => {
       fetchMercadoPagoPaymentDetails.mockRejectedValueOnce(
         new Error('MP_API_ERROR: consulta de pagamento retornou HTTP 500'),
@@ -540,6 +569,54 @@ describe('API Webhook Mercado Pago (/api/webhooks/mercadopago)', () => {
     const primitiveBody = createMocks({ method: 'POST', body: 'texto' });
     await handler(primitiveBody.req, primitiveBody.res);
     expect(primitiveBody.res._getStatusCode()).toBe(400);
+  });
+
+  it('rejeita com 400 data.id inválido no corpo (array/objeto) e na query (ambíguo/tipo inesperado)', async () => {
+    const arrayBodyDataId = createMocks({
+      method: 'POST',
+      body: { type: 'payment', data: { id: ['111'] } },
+    });
+    await handler(arrayBodyDataId.req, arrayBodyDataId.res);
+    expect(arrayBodyDataId.res._getStatusCode()).toBe(400);
+
+    const objectBodyDataId = createMocks({
+      method: 'POST',
+      body: { type: 'payment', data: { id: { foo: 'bar' } } },
+    });
+    await handler(objectBodyDataId.req, objectBodyDataId.res);
+    expect(objectBodyDataId.res._getStatusCode()).toBe(400);
+
+    const ambiguousQuery = createMocks({
+      method: 'POST',
+      query: { 'data.id': '111', id: '222' },
+      body: {},
+    });
+    await handler(ambiguousQuery.req, ambiguousQuery.res);
+    expect(ambiguousQuery.res._getStatusCode()).toBe(400);
+
+    const objectQueryValue = createMocks({
+      method: 'POST',
+      query: { id: { foo: 'bar' } },
+      body: {},
+    });
+    await handler(objectQueryValue.req, objectQueryValue.res);
+    expect(objectQueryValue.res._getStatusCode()).toBe(400);
+
+    expect(verifyMercadoPagoWebhookSignature).not.toHaveBeenCalled();
+    expect(fetchMercadoPagoPaymentDetails).not.toHaveBeenCalled();
+    expect(processMercadoPagoWebhookEvent).not.toHaveBeenCalled();
+  });
+
+  it('deve retornar 500 sem vazar detalhes internos quando o rate limit falha inesperadamente', async () => {
+    checkRateLimit.mockRejectedValueOnce(new Error('redis offline'));
+    const { req, res } = createMocks({ method: 'POST', body: {} });
+
+    await handler(req, res);
+
+    expect(res._getStatusCode()).toBe(500);
+    const data = JSON.parse(res._getData());
+    expect(data.message).toBe('Erro ao processar webhook');
+    expect(data.message).not.toContain('redis offline');
   });
 
   it('ignora body.id não assinado na chave idempotente e envia Cache-Control no-store', async () => {

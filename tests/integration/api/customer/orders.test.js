@@ -137,6 +137,22 @@ describe('API Visitante/Cliente - Meus Pedidos (/api/customer/orders)', () => {
     expect(reconcilePendingOrders).not.toHaveBeenCalled();
   });
 
+  it('deve manter o pedido original quando a reconciliação não devolve pedido sincronizado', async () => {
+    getAuthenticatedCustomer.mockReturnValue({ customerId: 1, email: 'cliente@test.com' });
+    const pendingOrder = { id: 21, payment_status: 'pending', order_status: 'awaiting_payment' };
+    getCustomerOrderById.mockResolvedValueOnce(pendingOrder);
+    reconcilePendingOrders.mockResolvedValueOnce({ orders: [], syncedCount: 0 });
+
+    const { req, res } = createMocks({
+      method: 'GET',
+      query: { orderId: '21' },
+    });
+    await handler(req, res);
+
+    expect(res._getStatusCode()).toBe(200);
+    expect(JSON.parse(res._getData())).toEqual({ order: pendingOrder });
+  });
+
   it('deve retornar 400 para orderId inválido e 404 para pedido inexistente/de outro cliente', async () => {
     getAuthenticatedCustomer.mockReturnValue({ customerId: 1 });
 
