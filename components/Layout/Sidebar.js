@@ -113,7 +113,6 @@ export const Sidebar = ({
   const containerClasses = [
     styles.container,
     styles[position],
-    collapsed && styles.collapsed,
     mobileOpen && styles.mobileOpen,
     className,
   ]
@@ -123,7 +122,6 @@ export const Sidebar = ({
   const sidebarClasses = [
     styles.sidebar,
     styles[width],
-    collapsible && styles.collapsible,
     collapsed && styles.sidebarCollapsed,
   ]
     .filter(Boolean)

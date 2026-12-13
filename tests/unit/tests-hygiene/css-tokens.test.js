@@ -105,16 +105,6 @@ const EXCECOES_LINK_SEM_CLASSE = new Set([
 ]);
 
 /**
- * Referências legadas pré-existentes fora de escopo que apontam para classes
- * ausentes no respectivo `.module.css` (congelado — proibido crescer).
- */
-const EXCECOES_CLASSE_CSS_LEGADA = new Set([
-  'components/Layout/Sidebar.js|collapsed',
-  'components/Layout/Sidebar.js|collapsible',
-  'components/UI/BaseCard.js|mediaImage',
-]);
-
-/**
  * Exceções auditadas de foco duplo:
  * - 'error-focus': campos em estado inválido usam `--color-error-500` em vez de azul primário.
  * - 'variant-override': modificadores ou combinadores que herdam ou decoram a regra base.
@@ -606,7 +596,7 @@ function detectarIconesOuClassesInvalidas(conteudoJs, arquivoRelativo, iconesVal
     const reUso = new RegExp(`\\b${varName}\\.([a-zA-Z_][a-zA-Z0-9_-]*)`, 'g');
     for (const match of limpo.matchAll(reUso)) {
       const classe = match[1];
-      if (!info.classes.has(classe) && !EXCECOES_CLASSE_CSS_LEGADA.has(`${arquivoRelativo}|${classe}`)) {
+      if (!info.classes.has(classe)) {
         const linha = limpo.slice(0, match.index).split(/\r?\n/).length;
         violacoes.push({ tipo: 'css-class', arquivo: arquivoRelativo, linha, nome: `${varName}.${classe}` });
       }

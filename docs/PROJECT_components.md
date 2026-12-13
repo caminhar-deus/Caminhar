@@ -2,7 +2,7 @@
 
 > **Data:** 23/09/2026  
 > **Última atualização completa:** 23/09/2026  
-> **Último acréscimo pontual:** 12/12/2026 (Design System / Ciclo 3 + fechamento estrutural `PR-05`): `AdminSales.js` (`991` linhas) e `AdminSales.module.css` (`338` linhas) passaram a exibir `Data do pedido`, `Data do pagamento` (`paid_at`), `Data do cancelamento` (`cancelled_at`) em `<time>` e `delivery_address.complement` no modal `"Gerenciar Pedido"`, exportar as 3 datas formatadas em pt-BR no CSV (`formatOrderDateTime`), unificar o selo `pending` para `"Aguardando pagamento"`, usar `.modalInput` no campo de rastreio sem recuo de busca, declarar `aria-label="Pedidos Internos"` + `scope="col"` na tabela, ligar `role="tabpanel"` nas subabas e usar `role="status"` no carregamento; `AdminAudit.js` e `CrudTable.js` migraram os skeletons inline para classes `.skeleton*` em `crud.module.css`; `Input`/`Select`/`TextArea` moveram `flex-shrink: 0` para `.errorMessage svg` (`Input.module.css` após linha 209); e `Stack.module.css`, `ImageOptimized.module.css` e `ImageLightbox.module.css` tokenizaram os últimos hexes não-marca. Anteriores: 05/12/2026 — `AdminSales.js` (Ciclo 3 Mercado Pago); 28/11/2026 — inclusão de `AdminSales.js`/`AdminSales.module.css`, `AdminProducts.js` (`modality=external`) e sincronização do Ciclo 2 de Design System.
+> **Último acréscimo pontual:** 12/12/2026 (limpeza das referências CSS órfãs): `Sidebar.js` deixou de referenciar `styles.collapsed`/`styles.collapsible` (inexistentes em `Sidebar.module.css`) e `BaseCard.module.css` recuperou `.mediaImage` para a mídia em string, zerando a allowlist legada da invariante #17 de `css-tokens.test.js`. Anterior no mesmo dia (Design System / Ciclo 3 + fechamento estrutural `PR-05`): `AdminSales.js` (`991` linhas) e `AdminSales.module.css` (`338` linhas) passaram a exibir `Data do pedido`, `Data do pagamento` (`paid_at`), `Data do cancelamento` (`cancelled_at`) em `<time>` e `delivery_address.complement` no modal `"Gerenciar Pedido"`, exportar as 3 datas formatadas em pt-BR no CSV (`formatOrderDateTime`), unificar o selo `pending` para `"Aguardando pagamento"`, usar `.modalInput` no campo de rastreio sem recuo de busca, declarar `aria-label="Pedidos Internos"` + `scope="col"` na tabela, ligar `role="tabpanel"` nas subabas e usar `role="status"` no carregamento; `AdminAudit.js` e `CrudTable.js` migraram os skeletons inline para classes `.skeleton*` em `crud.module.css`; `Input`/`Select`/`TextArea` moveram `flex-shrink: 0` para `.errorMessage svg` (`Input.module.css` após linha 209); e `Stack.module.css`, `ImageOptimized.module.css` e `ImageLightbox.module.css` tokenizaram os últimos hexes não-marca. Anteriores: 05/12/2026 — `AdminSales.js` (Ciclo 3 Mercado Pago); 28/11/2026 — inclusão de `AdminSales.js`/`AdminSales.module.css`, `AdminProducts.js` (`modality=external`) e sincronização do Ciclo 2 de Design System.
 > **Objetivo:** Documentar todos os arquivos da pasta `components/`, descrevendo localização, propósito, funcionalidades e responsabilidades de cada módulo, com base na análise atual do código.
 
 ---
@@ -217,7 +217,7 @@ Componentes de funcionalidades públicas do site, agrupados por domínio.
 
 **Localização:** `Layout/Sidebar.js`
 
-**Propósito:** Sidebar colapsável (esquerda/direita). Larguras sm/md/lg, persistência em localStorage (com debounce 300ms), modo mobile com overlay que aplica o atributo `inert` no container (valor booleano `true`) para bloqueio de foco do teclado atrás do overlay, breakpoint configurável. Subcomponentes: `Sidebar.Nav`, `Sidebar.NavItem`, `Sidebar.Section`, `Sidebar.Header`, `Sidebar.Footer`. 250 linhas.
+**Propósito:** Sidebar colapsável (esquerda/direita). Larguras sm/md/lg, persistência em localStorage (com debounce 200ms), modo mobile com overlay que aplica o atributo `inert` no container (valor booleano `true`) para bloqueio de foco do teclado atrás do overlay, breakpoint configurável. O estado recolhido é estilizado só por `.sidebarCollapsed` + `--main-margin` (as referências órfãs `styles.collapsed`/`styles.collapsible` foram removidas em 12/12/2026). Subcomponentes: `Sidebar.Nav`, `Sidebar.NavItem`, `Sidebar.Section`, `Sidebar.Header`, `Sidebar.Footer`. 313 linhas.
 
 ### 3.5 index.js
 
@@ -347,7 +347,7 @@ Componentes de funcionalidades públicas do site, agrupados por domínio.
 
 **Localização:** `UI/BaseCard.js`
 
-**Propósito:** Card reutilizável. Slots (media, header, content, footer), variantes, tamanhos, hoverable, clickable, Schema.org, ariaLabel. Subcomponentes: `BaseCard.Header`, `BaseCard.Footer`. 157 linhas.
+**Propósito:** Card reutilizável. Slots (media, header, content, footer), variantes, tamanhos, hoverable, clickable, Schema.org, ariaLabel. Quando `media` é uma URL (string), renderiza `<img className={styles.mediaImage}>` (`display: block`, `width: 100%`, `aspect-ratio: 2 / 1`, `object-fit: cover`, regra restaurada em 12/12/2026 no fim de `BaseCard.module.css` para preservar as âncoras do canário do bench); os cards de `Features/` passam `media` como elemento JSX. Subcomponentes: `BaseCard.Header`, `BaseCard.Footer`. 157 linhas.
 
 ### 6.10 Spinner.js
 
@@ -379,7 +379,7 @@ Componentes de funcionalidades públicas do site, agrupados por domínio.
 |------------|---------|
 | Alert | `UI/Alert.module.css` |
 | Badge | `UI/Badge.module.css` |
-| BaseCard | `UI/BaseCard.module.css` |
+| BaseCard | `UI/BaseCard.module.css` (213 linhas; `.mediaImage` no fim do arquivo) |
 | Button | `UI/Button.module.css` |
 | Input | `UI/Input.module.css` |
 | Modal | `UI/Modal.module.css` |

@@ -1,4 +1,6 @@
 import React from 'react';
+import fs from 'node:fs';
+import path from 'node:path';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, jest } from '@jest/globals';
 import Card from '../../../../components/UI/BaseCard.js';
@@ -21,6 +23,20 @@ describe('Componente UI - Card', () => {
     
     rerender(<Card media={<span data-testid="custom-media">M</span>}>C</Card>);
     expect(screen.getByTestId('custom-media')).toBeInTheDocument();
+  });
+
+  it('mantém .mediaImage definida em BaseCard.module.css para a mídia em string (sem referência órfã)', () => {
+    // CSS Modules são mockados no Jest; o contrato é conferido na fonte.
+    const raiz = process.cwd();
+    const js = fs.readFileSync(path.join(raiz, 'components/UI/BaseCard.js'), 'utf8');
+    const css = fs.readFileSync(path.join(raiz, 'components/UI/BaseCard.module.css'), 'utf8');
+
+    expect(js).toContain('className={styles.mediaImage}');
+    const bloco = /\.mediaImage\s*\{([^}]*)\}/.exec(css);
+    expect(bloco).not.toBeNull();
+    expect(bloco[1]).toMatch(/width:\s*100%/);
+    expect(bloco[1]).toMatch(/object-fit:\s*cover/);
+    expect(bloco[1]).toMatch(/display:\s*block/);
   });
 
   it('deve acionar onClick e definir role button se passado', () => {
