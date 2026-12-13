@@ -1441,7 +1441,8 @@ describe('Página de Checkout do Visitante (pages/checkout/[id].js)', () => {
     expect(screen.getByText('Copiar linha digitável')).toBeInTheDocument();
   });
 
-  it('inclui skip-link com destino #main-content e botões de ação >= md com classe touchButton (DS-08)', async () => {
+  it('inclui skip-link com destino #main-content, aplica actionLink nos comprovantes MP, usa role="status" no loading e eleva botões >= md com touchButton (DS-08)', async () => {
+    let checkoutMethod = 'pix';
     setupCheckoutFetch({
       product: { ...defaultProduct, price: 2.0, formatted_price: 'R$ 2,00' },
       onPost: async () => ({
@@ -1449,22 +1450,31 @@ describe('Página de Checkout do Visitante (pages/checkout/[id].js)', () => {
         status: 201,
         json: async () => ({
           order: {
-            id: 91,
+            id: checkoutMethod === 'pix' ? 91 : 92,
             product_name: 'Terço de Madeira',
             quantity: 1,
             formatted_total_amount: 'R$ 2,00',
-            payment_method: 'pix',
+            payment_method: checkoutMethod,
             payment_status: 'pending',
             order_status: 'awaiting_payment',
-            payment_payload: {
-              qr_code: '000201PIX91',
-            },
+            payment_payload:
+              checkoutMethod === 'pix'
+                ? {
+                    qr_code: '000201PIX91',
+                    ticket_url: 'https://www.mercadopago.com.br/sandbox/payments/91/qr',
+                  }
+                : {
+                    digitable_line: '23793380296060108770738006333306316330000000200',
+                    ticket_url: 'https://www.mercadopago.com.br/sandbox/payments/92/ticket',
+                  },
           },
         }),
       }),
     });
 
-    const { container } = render(<CheckoutPage />);
+    const { container, unmount } = render(<CheckoutPage />);
+    const loadingText = screen.getByText('Preparando seu checkout seguro...');
+    expect(loadingText).toHaveAttribute('role', 'status');
     expect(container.querySelector('a.skip-link[href="#main-content"]')).toBeInTheDocument();
     expect(container.querySelector('main#main-content')).toBeInTheDocument();
 
@@ -1481,11 +1491,41 @@ describe('Página de Checkout do Visitante (pages/checkout/[id].js)', () => {
 
     const copyPixBtn = await screen.findByRole('button', { name: /Copiar código PIX/i });
     const verifyBtn = screen.getByRole('button', { name: /Verificar pagamento agora/i });
+    const pixProofLink = screen.getByRole('link', { name: /Abrir comprovante\/QR no Mercado Pago/i });
     expect(copyPixBtn).toBeInTheDocument();
     expect(verifyBtn).toBeInTheDocument();
+    expect(pixProofLink).toHaveAttribute('href', 'https://www.mercadopago.com.br/sandbox/payments/91/qr');
+    expect(pixProofLink.querySelector('svg')).not.toBeNull();
+    unmount();
+
+    checkoutMethod = 'ticket';
+    render(<CheckoutPage />);
+    expect(await screen.findByText('Terço de Madeira')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: /Boleto/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Ajustar quantidade/i }));
+    fireEvent.change(screen.getByLabelText(/CPF ou CNPJ/i), {
+      target: { value: '19119119100' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+
+    const boletoLink = await screen.findByRole('link', { name: /Abrir boleto para pagamento/i });
+    expect(boletoLink).toHaveAttribute('href', 'https://www.mercadopago.com.br/sandbox/payments/92/ticket');
+    expect(boletoLink.querySelector('svg')).not.toBeNull();
 
     const checkoutSource = fs.readFileSync(path.join(process.cwd(), 'pages/checkout/[id].js'), 'utf8');
+    const customerCss = fs.readFileSync(
+      path.join(process.cwd(), 'pages/styles/CustomerPages.module.css'),
+      'utf8'
+    );
     expect(checkoutSource).not.toMatch(/<Button[\s\S]*?size=["']sm["']/);
     expect(checkoutSource).toContain('className={styles.touchButton}');
+    expect(checkoutSource).toContain('className={styles.actionLink}');
+    const mpTicketLinks = checkoutSource.match(/<a\b[^>]*normalizeMercadoPagoTicketUrl[^>]*>/g) || [];
+    expect(mpTicketLinks).toHaveLength(2);
+    for (const anchorTag of mpTicketLinks) {
+      expect(anchorTag).toContain('className={styles.actionLink}');
+      expect(anchorTag).not.toContain('styles.backLink');
+    }
+    expect(customerCss).toMatch(/\.actionRow\s+\.actionLink\s*\{[^}]*margin-top:\s*0/);
   });
 });

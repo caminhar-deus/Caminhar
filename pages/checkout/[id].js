@@ -722,7 +722,9 @@ export default function CheckoutPage() {
 
         {loading && (
           <div className={styles.sectionCard}>
-            <p>Preparando seu checkout seguro...</p>
+            <p className={styles.pageSubtitle} role="status">
+              Preparando seu checkout seguro...
+            </p>
           </div>
         )}
 
@@ -801,7 +803,7 @@ export default function CheckoutPage() {
                           href={normalizeMercadoPagoTicketUrl(completedOrder.payment_payload.ticket_url)}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className={styles.backLink}
+                          className={styles.actionLink}
                         >
                           <AppIcon name="externalLink" size={16} />
                           Abrir comprovante/QR no Mercado Pago
@@ -841,7 +843,7 @@ export default function CheckoutPage() {
                           href={normalizeMercadoPagoTicketUrl(completedOrder.payment_payload.ticket_url)}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className={styles.backLink}
+                          className={styles.actionLink}
                         >
                           <AppIcon name="externalLink" size={16} />
                           Abrir boleto para pagamento

@@ -985,6 +985,7 @@ describe('Página Minha Conta do Visitante (pages/minha-conta.js)', () => {
 
     const { container, unmount } = render(<MinhaContaPage />);
 
+    expect(screen.getByText('Carregando seus pedidos...')).toHaveAttribute('role', 'status');
     expect(container.querySelector('a.skip-link[href="#main-content"]')).toBeInTheDocument();
     expect(container.querySelector('main#main-content')).toBeInTheDocument();
 

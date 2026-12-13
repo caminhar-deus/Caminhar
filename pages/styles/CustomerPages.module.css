@@ -563,6 +563,10 @@
   margin-top: var(--spacing-4);
 }
 
+.actionRow .actionLink {
+  margin-top: 0;
+}
+
 .sectionHeaderRow {
   display: flex;
   flex-wrap: wrap;

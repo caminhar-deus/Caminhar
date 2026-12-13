@@ -171,7 +171,11 @@ export default function MinhaContaPage() {
             </Button>
           </div>
 
-          {loading && <p>Carregando seus pedidos...</p>}
+          {loading && (
+            <p className={styles.pageSubtitle} role="status">
+              Carregando seus pedidos...
+            </p>
+          )}
           {error && (
             <div className={styles.alertError} role="alert">
               {error}

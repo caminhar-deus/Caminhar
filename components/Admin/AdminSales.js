@@ -530,9 +530,11 @@ export default function AdminSales({ readOnly = false, initialSubTab = 'orders' 
     <div className={salesStyles.salesContainer}>
       <div className={salesStyles.subTabsBar} role="tablist" aria-label="Subabas de Gestão de Vendas">
         <button
+          id="sales-tab-orders"
           type="button"
           role="tab"
           aria-selected={activeSubTab === 'orders'}
+          aria-controls="sales-panel-orders"
           className={activeSubTab === 'orders' ? salesStyles.subTabButtonActive : salesStyles.subTabButton}
           onClick={() => setActiveSubTab('orders')}
         >
@@ -540,9 +542,11 @@ export default function AdminSales({ readOnly = false, initialSubTab = 'orders' 
           {totalOrders === null ? 'Pedidos' : `Pedidos (${totalOrders})`}
         </button>
         <button
+          id="sales-tab-internal-products"
           type="button"
           role="tab"
           aria-selected={activeSubTab === 'internal-products'}
+          aria-controls="sales-panel-internal-products"
           className={activeSubTab === 'internal-products' ? salesStyles.subTabButtonActive : salesStyles.subTabButton}
           onClick={() => setActiveSubTab('internal-products')}
         >
@@ -552,7 +556,7 @@ export default function AdminSales({ readOnly = false, initialSubTab = 'orders' 
       </div>
 
       {activeSubTab === 'orders' ? (
-        <div>
+        <div id="sales-panel-orders" role="tabpanel" aria-labelledby="sales-tab-orders">
           <div className={crudStyles.sectionHeader}>
             <div className={`${crudStyles.headerMeta} ${salesStyles.ordersHeaderMeta}`}>
               <h2>Gestão de Vendas — Pedidos Internos</h2>
@@ -681,25 +685,27 @@ export default function AdminSales({ readOnly = false, initialSubTab = 'orders' 
 
           <div className={`${crudStyles.tableContainer} ${salesStyles.ordersTableContainer}`}>
             {loadingOrders ? (
-              <p className={salesStyles.ordersStatusMessage}>Carregando pedidos...</p>
+              <p className={salesStyles.ordersStatusMessage} role="status">
+                Carregando pedidos...
+              </p>
             ) : orders.length === 0 ? (
               <p className={salesStyles.ordersStatusMessage}>
                 Nenhum pedido interno encontrado para os filtros selecionados.
               </p>
             ) : (
-              <table className={crudStyles.table}>
+              <table className={crudStyles.table} aria-label="Pedidos Internos">
                 <thead>
                   <tr>
-                    <th>ID</th>
-                    <th>Cliente</th>
-                    <th>Produto</th>
-                    <th>Qtd</th>
-                    <th>Total</th>
-                    <th>Pagamento</th>
-                    <th>Status Pagto</th>
-                    <th>Andamento</th>
-                    <th>Rastreio</th>
-                    <th>Ações</th>
+                    <th scope="col">ID</th>
+                    <th scope="col">Cliente</th>
+                    <th scope="col">Produto</th>
+                    <th scope="col">Qtd</th>
+                    <th scope="col">Total</th>
+                    <th scope="col">Pagamento</th>
+                    <th scope="col">Status Pagto</th>
+                    <th scope="col">Andamento</th>
+                    <th scope="col">Rastreio</th>
+                    <th scope="col">Ações</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -821,7 +827,10 @@ export default function AdminSales({ readOnly = false, initialSubTab = 'orders' 
                   {selectedOrder.delivery_address?.street && (
                     <div>
                       <strong>Endereço de entrega:</strong> {selectedOrder.delivery_address.street},{' '}
-                      {selectedOrder.delivery_address.number} — {selectedOrder.delivery_address.neighborhood},{' '}
+                      {selectedOrder.delivery_address.number}
+                      {selectedOrder.delivery_address.complement
+                        ? ` (${selectedOrder.delivery_address.complement})`
+                        : ''} — {selectedOrder.delivery_address.neighborhood},{' '}
                       {selectedOrder.delivery_address.city}/{selectedOrder.delivery_address.state} — CEP{' '}
                       {selectedOrder.delivery_address.cep}
                     </div>
@@ -916,7 +925,7 @@ export default function AdminSales({ readOnly = false, initialSubTab = 'orders' 
                     value={modalTrackingCode}
                     onChange={(e) => setModalTrackingCode(e.target.value)}
                     placeholder="Ex.: BR123456789BR"
-                    className={`${salesStyles.searchInput} ${salesStyles.fullWidthControl}`}
+                    className={`${salesStyles.modalInput} ${salesStyles.fullWidthControl}`}
                   />
                 </div>
 
@@ -933,42 +942,44 @@ export default function AdminSales({ readOnly = false, initialSubTab = 'orders' 
           </Modal>
         </div>
       ) : (
-        <AdminCrudBase
-          apiEndpoint="/api/admin/internal-products"
-          title="Produtos Internos (Venda Direta)"
-          fields={internalProductFields}
-          columns={internalProductColumns}
-          initialFormData={initialInternalProductFormData}
-          validationSchema={internalProductSchema}
-          usePagination={true}
-          itemsPerPage={10}
-          mapItemToFormData={(item) => ({
-            ...item,
-            category: item.category ?? '',
-            price:
-              item.price !== null && item.price !== undefined && item.price !== ''
-                ? `R$ ${Number(item.price).toFixed(2).replace('.', ',')}`
-                : '',
-            stock: String(item.stock ?? 0),
-            shipping_type: item.shipping_type || 'free',
-            shipping_cost:
-              item.shipping_cost !== null && item.shipping_cost !== undefined && item.shipping_cost !== ''
-                ? `R$ ${Number(item.shipping_cost).toFixed(2).replace('.', ',')}`
-                : '0,00',
-          })}
-          newButtonText="+ Novo Produto Interno"
-          saveButtonText="Salvar Produto Interno"
-          updateButtonText="Atualizar Produto Interno"
-          emptyMessage="Nenhum produto de venda interna cadastrado ainda."
-          searchable={true}
-          reorderable={true}
-          onReorder={(items, p, perPage) => handleReorder('/api/admin/internal-products', items, p, perPage)}
-          exportable={true}
-          showItemCount={true}
-          itemNameSingular="produto interno"
-          itemNamePlural="produtos internos"
-          readOnly={readOnly}
-        />
+        <div id="sales-panel-internal-products" role="tabpanel" aria-labelledby="sales-tab-internal-products">
+          <AdminCrudBase
+            apiEndpoint="/api/admin/internal-products"
+            title="Produtos Internos (Venda Direta)"
+            fields={internalProductFields}
+            columns={internalProductColumns}
+            initialFormData={initialInternalProductFormData}
+            validationSchema={internalProductSchema}
+            usePagination={true}
+            itemsPerPage={10}
+            mapItemToFormData={(item) => ({
+              ...item,
+              category: item.category ?? '',
+              price:
+                item.price !== null && item.price !== undefined && item.price !== ''
+                  ? `R$ ${Number(item.price).toFixed(2).replace('.', ',')}`
+                  : '',
+              stock: String(item.stock ?? 0),
+              shipping_type: item.shipping_type || 'free',
+              shipping_cost:
+                item.shipping_cost !== null && item.shipping_cost !== undefined && item.shipping_cost !== ''
+                  ? `R$ ${Number(item.shipping_cost).toFixed(2).replace('.', ',')}`
+                  : '0,00',
+            })}
+            newButtonText="+ Novo Produto Interno"
+            saveButtonText="Salvar Produto Interno"
+            updateButtonText="Atualizar Produto Interno"
+            emptyMessage="Nenhum produto de venda interna cadastrado ainda."
+            searchable={true}
+            reorderable={true}
+            onReorder={(items, p, perPage) => handleReorder('/api/admin/internal-products', items, p, perPage)}
+            exportable={true}
+            showItemCount={true}
+            itemNameSingular="produto interno"
+            itemNamePlural="produtos internos"
+            readOnly={readOnly}
+          />
+        </div>
       )}
     </div>
   );

@@ -1299,4 +1299,80 @@ describe('Componente Front-End - AdminSales', () => {
       global.Blob = originalBlob;
     }
   });
+
+  it('mantém acessibilidade de subabas/tabela, exibe complemento no endereço, usa role="status" no loading e aplica modalInput sem recuo de busca', async () => {
+    let resolveOrders;
+    const pendingOrdersPromise = new Promise((resolve) => {
+      resolveOrders = resolve;
+    });
+    global.fetch.mockImplementationOnce(() => pendingOrdersPromise);
+
+    render(<AdminSales />);
+
+    const loadingNotice = screen.getByText('Carregando pedidos...');
+    expect(loadingNotice).toHaveAttribute('role', 'status');
+
+    const ordersTab = screen.getByRole('tab', { name: /^Pedidos$/i });
+    const internalProductsTab = screen.getByRole('tab', { name: /Produtos Internos/i });
+    expect(ordersTab).toHaveAttribute('aria-controls', 'sales-panel-orders');
+    expect(internalProductsTab).toHaveAttribute('aria-controls', 'sales-panel-internal-products');
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', ordersTab.id);
+
+    resolveOrders({
+      ok: true,
+      json: async () => ({
+        data: [
+          {
+            id: 404,
+            customer_name: 'Luciana Prado',
+            customer_email: 'luciana@exemplo.com',
+            product_name: 'Terço de Cristal',
+            quantity: 1,
+            formatted_total_amount: 'R$ 55,00',
+            formatted_shipping_cost: 'Grátis',
+            mp_payment_id: 'ORD_404',
+            payment_method: 'pix',
+            payment_status: 'approved',
+            order_status: 'paid',
+            tracking_code: '',
+            created_at: '2026-12-08T14:00:00.000Z',
+            paid_at: '2026-12-08T14:05:00.000Z',
+            delivery_address: {
+              street: 'Rua da Paz',
+              number: '123',
+              complement: 'Apto 202',
+              neighborhood: 'Centro',
+              city: 'São Paulo',
+              state: 'SP',
+              cep: '01001-000',
+            },
+          },
+        ],
+        pagination: { totalPages: 1, total: 1 },
+      }),
+    });
+
+    const ordersTable = await screen.findByRole('table', { name: 'Pedidos Internos' });
+    const columnHeaders = ordersTable.querySelectorAll('thead th');
+    expect(columnHeaders).toHaveLength(10);
+    columnHeaders.forEach((th) => {
+      expect(th).toHaveAttribute('scope', 'col');
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Gerenciar' }));
+    expect(
+      screen.getByText(/Rua da Paz, 123 \(Apto 202\) — Centro, São Paulo\/SP — CEP 01001-000/i)
+    ).toBeInTheDocument();
+
+    const trackingInput = screen.getByLabelText('Código de Rastreio');
+    expect(trackingInput).toHaveClass('modalInput', 'fullWidthControl');
+    expect(trackingInput).not.toHaveClass('searchInput');
+
+    const salesCss = fs.readFileSync(
+      path.join(process.cwd(), 'components/Admin/styles/AdminSales.module.css'),
+      'utf8'
+    );
+    expect(salesCss).toMatch(/\.searchInput,\s*\.filterSelect,\s*\.modalInput\s*\{/);
+    expect(salesCss).toMatch(/\.modalInput:focus[\s\S]*box-shadow:\s*var\(--color-focus-ring\)/);
+  });
 });

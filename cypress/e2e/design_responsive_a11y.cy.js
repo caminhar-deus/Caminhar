@@ -266,7 +266,36 @@ describe('Design System, Responsividade (4 viewports) e Acessibilidade (PR-03)',
 
     cy.intercept('GET', '/api/admin/orders*', {
       statusCode: 200,
-      body: { data: [], pagination: { page: 1, totalPages: 1, total: 0 } },
+      body: {
+        data: [
+          {
+            id: 501,
+            customer_name: 'Maria Clara',
+            customer_email: 'mariaclara@exemplo.com',
+            product_name: 'Terço Artesanal São Bento',
+            quantity: 1,
+            formatted_total_amount: 'R$ 59,90',
+            formatted_shipping_cost: 'Grátis',
+            mp_payment_id: 'ORD_501',
+            payment_method: 'pix',
+            payment_status: 'approved',
+            order_status: 'paid',
+            tracking_code: '',
+            created_at: '2026-12-08T14:00:00.000Z',
+            paid_at: '2026-12-08T14:05:10.000Z',
+            delivery_address: {
+              street: 'Rua das Flores',
+              number: '10',
+              complement: 'Apto 202',
+              neighborhood: 'Centro',
+              city: 'Curitiba',
+              state: 'PR',
+              cep: '80000-000',
+            },
+          },
+        ],
+        pagination: { page: 1, totalPages: 1, total: 1 },
+      },
     }).as('getAdminOrders');
 
     cy.intercept('GET', '/api/admin/internal-products*', {
@@ -292,10 +321,27 @@ describe('Design System, Responsividade (4 viewports) e Acessibilidade (PR-03)',
 
     assertAcrossViewports('Admin Visão Geral');
 
-    // Navega para Gestão de Vendas e valida busca + limpar busca
+    // Navega para Gestão de Vendas e valida tabela semântica, modal ADR-0059/complemento/modalInput e busca
     cy.viewport(1440, 900);
     cy.get('button[aria-label="Gestão de Vendas"]').first().click();
     cy.wait('@getAdminOrders');
+
+    cy.get('table[aria-label="Pedidos Internos"] thead th[scope="col"]').should('have.length', 10);
+
+    cy.contains('button', 'Gerenciar').click();
+    cy.get('[role="dialog"]').within(() => {
+      cy.get('time').should('have.length', 2);
+      cy.contains('Apto 202').should('be.visible');
+      cy.get('#modal-order-status').then(($select) => {
+        const selectPadLeft = Number.parseFloat(window.getComputedStyle($select[0]).paddingLeft);
+        cy.get('#modal-tracking-code').should(($input) => {
+          const inputPadLeft = Number.parseFloat(window.getComputedStyle($input[0]).paddingLeft);
+          expect(inputPadLeft, 'padding-left sem recuo fantasma de busca').to.be.lessThan(24);
+          expect(Math.abs(inputPadLeft - selectPadLeft)).to.be.at.most(4);
+        });
+      });
+      cy.contains('button', 'Cancelar').click();
+    });
 
     cy.get('input[aria-label="Buscar pedidos"]').type('Maria');
     cy.get('button[aria-label="Limpar busca"]').should('be.visible').click();
@@ -679,8 +725,14 @@ describe('Design System, Responsividade (4 viewports) e Acessibilidade (PR-03)',
     cy.contains('button', 'Verificar pagamento agora').should(($el) => {
       expect($el[0].getBoundingClientRect().height).to.be.at.least(44);
     });
-    cy.contains('a', 'Abrir comprovante/QR no Mercado Pago').should(($el) => {
-      expect($el[0].getBoundingClientRect().height).to.be.at.least(44);
+    cy.window().then((win) => {
+      const bodyColor = win.getComputedStyle(win.document.body).color;
+      cy.contains('a', 'Abrir comprovante/QR no Mercado Pago').should(($el) => {
+        const style = win.getComputedStyle($el[0]);
+        expect($el[0].getBoundingClientRect().height).to.be.at.least(44);
+        expect(style.textDecorationLine).to.include('underline');
+        expect(style.color).to.not.equal(bodyColor);
+      });
     });
     cy.contains('a', 'Acompanhar meu pedido em Minha Conta').should(($el) => {
       expect($el[0].getBoundingClientRect().height).to.be.at.least(44);

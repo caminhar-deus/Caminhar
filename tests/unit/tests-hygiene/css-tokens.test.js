@@ -96,6 +96,25 @@ const PAGINAS_EXCECAO_BUTTON_SM = new Set([
 ]);
 
 /**
+ * Exceção única documentada de `<a>` sem `className` próprio: os links do resumo
+ * de erros em `pages/login.js` recebem estilo e `min-height: 44px` via seletor
+ * descendente `.summaryList a` em `pages/styles/Login.module.css` (validado no teste).
+ */
+const EXCECOES_LINK_SEM_CLASSE = new Set([
+  'pages/login.js|href={item.href}',
+]);
+
+/**
+ * Referências legadas pré-existentes fora de escopo que apontam para classes
+ * ausentes no respectivo `.module.css` (congelado — proibido crescer).
+ */
+const EXCECOES_CLASSE_CSS_LEGADA = new Set([
+  'components/Layout/Sidebar.js|collapsed',
+  'components/Layout/Sidebar.js|collapsible',
+  'components/UI/BaseCard.js|mediaImage',
+]);
+
+/**
  * Exceções auditadas de foco duplo:
  * - 'error-focus': campos em estado inválido usam `--color-error-500` em vez de azul primário.
  * - 'variant-override': modificadores ou combinadores que herdam ou decoram a regra base.
@@ -387,9 +406,15 @@ function detectarSkipLinkAusenteEmPagina(conteudoJs, arquivoRelativo) {
   return [];
 }
 
-function extrairTagsAberturaButton(conteudoJs) {
+function removerComentariosJsPreservandoLinhas(conteudoJs) {
+  return conteudoJs
+    .replace(/\/\*[\s\S]*?\*\//g, (trecho) => trecho.replace(/[^\n]/g, ' '))
+    .replace(/(^|[^:\\])\/\/.*$/gm, '$1');
+}
+
+function extrairTagsAberturaJsx(conteudoJs, nomeTag) {
   const tags = [];
-  const reInicio = /<Button\b/g;
+  const reInicio = new RegExp(`<${nomeTag}(?=[\\s>/])`, 'g');
   let match;
 
   while ((match = reInicio.exec(conteudoJs)) !== null) {
@@ -436,16 +461,179 @@ function extrairTagsAberturaButton(conteudoJs) {
   return tags;
 }
 
-function detectarButtonSmPublico(conteudoJs, arquivoRelativo) {
+function extrairClassesCssModule(conteudoCss) {
+  const semComentarios = conteudoCss.replace(/\/\*[\s\S]*?\*\//g, '');
+  const semKeyframes = semComentarios.replace(
+    /@keyframes\s+[^{]+\{(?:[^{}]*|\{[^{}]*\})*\}/g,
+    ''
+  );
+  const apenasSeletores = semKeyframes.replace(/\{[^{}]*\}/g, ' ');
+  const classes = new Set();
+
+  for (const match of apenasSeletores.matchAll(/\.([a-zA-Z_][a-zA-Z0-9_-]*)/g)) {
+    classes.add(match[1]);
+  }
+  return classes;
+}
+
+function extrairImportsCssModule(conteudoJs, arquivoRelativo) {
+  const mapa = new Map();
+  const dirArquivo = path.dirname(path.join(RAIZ_PROJETO, arquivoRelativo));
+  const reImport = /import\s+([a-zA-Z_$][a-zA-Z0-9_$]*)\s+from\s+["']([^"']+\.module\.css)["']/g;
+
+  for (const match of conteudoJs.matchAll(reImport)) {
+    const identificador = match[1];
+    const caminhoImport = match[2];
+    const absPath = caminhoImport.startsWith('@/')
+      ? path.join(RAIZ_PROJETO, caminhoImport.slice(2))
+      : path.resolve(dirArquivo, caminhoImport);
+    const relCss = caminhoRelativo(absPath);
+    const existe = fs.existsSync(absPath);
+    const conteudo = existe ? fs.readFileSync(absPath, 'utf8') : null;
+    mapa.set(identificador, {
+      caminhoImport,
+      relCss,
+      existe,
+      conteudo,
+      classes: conteudo ? extrairClassesCssModule(conteudo) : new Set(),
+    });
+  }
+  return mapa;
+}
+
+function classeTemAlturaMinima44(conteudoCss, nomeClasse) {
+  if (!conteudoCss) return false;
+  const semComentarios = conteudoCss.replace(/\/\*[\s\S]*?\*\//g, '');
+  const reBloco = new RegExp(`\\.${nomeClasse}\\b[^{]*\\{([^{}]*)\\}`, 'g');
+
+  for (const match of semComentarios.matchAll(reBloco)) {
+    const corpo = match[1];
+    const mMinHeight = /\bmin-height\s*:\s*(\d+(?:\.\d+)?)px\b/i.exec(corpo);
+    if (mMinHeight && Number.parseFloat(mMinHeight[1]) >= 44) return true;
+
+    const mHeight = /(?:^|[;\s])height\s*:\s*(\d+(?:\.\d+)?)px\b/i.exec(corpo);
+    if (mHeight && Number.parseFloat(mHeight[1]) >= 44) return true;
+  }
+  return false;
+}
+
+function detectarButtonPublicoAbaixoDe44px(conteudoJs, arquivoRelativo, cssModulesPorImport = null) {
   if (PAGINAS_EXCECAO_BUTTON_SM.has(arquivoRelativo)) return [];
+  const limpo = removerComentariosJsPreservandoLinhas(conteudoJs);
+  const imports = cssModulesPorImport || extrairImportsCssModule(limpo, arquivoRelativo);
   const violacoes = [];
 
-  for (const { inicio, tag } of extrairTagsAberturaButton(conteudoJs)) {
-    if (/\bsize\s*=\s*(?:["']sm["']|\{\s*["']sm["']\s*\})/.test(tag)) {
-      const linha = conteudoJs.slice(0, inicio).split(/\r?\n/).length;
-      violacoes.push({ arquivo: arquivoRelativo, linha });
+  for (const { inicio, tag } of extrairTagsAberturaJsx(limpo, 'Button')) {
+    const sizeMatch = /\bsize\s*=\s*(?:["']([^"']+)["']|\{\s*["']([^"']+)["']\s*\})/.exec(tag);
+    const size = sizeMatch ? sizeMatch[1] || sizeMatch[2] : 'md';
+    if (size === 'lg' || size === 'xl') continue;
+
+    const linha = limpo.slice(0, inicio).split(/\r?\n/).length;
+    if (size === 'sm') {
+      violacoes.push({ arquivo: arquivoRelativo, linha, size, motivo: 'size="sm" (< 44px)' });
+      continue;
+    }
+
+    const refsClasse = [...tag.matchAll(/\b([a-zA-Z_$][a-zA-Z0-9_$]*)\.([a-zA-Z_][a-zA-Z0-9_-]*)/g)];
+    const temTouch44 = refsClasse.some(([, varName, className]) => {
+      const info = imports.get(varName);
+      return info && classeTemAlturaMinima44(info.conteudo, className);
+    });
+    if (!temTouch44) {
+      violacoes.push({
+        arquivo: arquivoRelativo,
+        linha,
+        size,
+        motivo: 'Button público sem size="lg"/"xl" e sem classe com min-height >= 44px',
+      });
     }
   }
+  return violacoes;
+}
+
+function detectarLinksSemClasse(conteudoJs, arquivoRelativo) {
+  const limpo = removerComentariosJsPreservandoLinhas(conteudoJs);
+  const violacoes = [];
+
+  for (const nomeTag of ['a', 'Link']) {
+    for (const { inicio, tag } of extrairTagsAberturaJsx(limpo, nomeTag)) {
+      if (/\bclassName\s*=/.test(tag)) continue;
+      const excecao = [...EXCECOES_LINK_SEM_CLASSE].some((chave) => {
+        const [arqEx, trechoEx] = chave.split('|');
+        return arqEx === arquivoRelativo && tag.includes(trechoEx);
+      });
+      if (excecao) continue;
+      const linha = limpo.slice(0, inicio).split(/\r?\n/).length;
+      violacoes.push({ arquivo: arquivoRelativo, linha, tagName: nomeTag });
+    }
+  }
+  return violacoes.sort((a, b) => a.linha - b.linha);
+}
+
+function extrairNomesIconesValidados() {
+  const raw = fs.readFileSync(path.join(RAIZ_PROJETO, 'components/UI/icons.js'), 'utf8');
+  const match = /const ICON_PATHS = \{([\s\S]*?)^\};/m.exec(raw);
+  if (!match) {
+    throw new Error('Bloco ICON_PATHS não encontrado em components/UI/icons.js');
+  }
+  const nomes = new Set();
+  for (const keyMatch of match[1].matchAll(/^ {2}([a-zA-Z0-9_]+):/gm)) {
+    nomes.add(keyMatch[1]);
+  }
+  return nomes;
+}
+
+function detectarIconesOuClassesInvalidas(conteudoJs, arquivoRelativo, iconesValidos, cssModulesOverride = null) {
+  const limpo = removerComentariosJsPreservandoLinhas(conteudoJs);
+  const violacoes = [];
+
+  for (const { inicio, tag } of extrairTagsAberturaJsx(limpo, 'AppIcon')) {
+    const mName = /\bname\s*=\s*(?:["']([^"']+)["']|\{\s*["']([^"']+)["']\s*\})/.exec(tag);
+    if (!mName) continue;
+    const iconName = mName[1] || mName[2];
+    if (!iconesValidos.has(iconName)) {
+      const linha = limpo.slice(0, inicio).split(/\r?\n/).length;
+      violacoes.push({ tipo: 'icon', arquivo: arquivoRelativo, linha, nome: iconName });
+    }
+  }
+
+  const imports = cssModulesOverride || extrairImportsCssModule(limpo, arquivoRelativo);
+  for (const [varName, info] of imports.entries()) {
+    if (!info.existe) {
+      violacoes.push({ tipo: 'css-file', arquivo: arquivoRelativo, linha: 1, nome: info.caminhoImport });
+      continue;
+    }
+    const reUso = new RegExp(`\\b${varName}\\.([a-zA-Z_][a-zA-Z0-9_-]*)`, 'g');
+    for (const match of limpo.matchAll(reUso)) {
+      const classe = match[1];
+      if (!info.classes.has(classe) && !EXCECOES_CLASSE_CSS_LEGADA.has(`${arquivoRelativo}|${classe}`)) {
+        const linha = limpo.slice(0, match.index).split(/\r?\n/).length;
+        violacoes.push({ tipo: 'css-class', arquivo: arquivoRelativo, linha, nome: `${varName}.${classe}` });
+      }
+    }
+  }
+
+  return violacoes;
+}
+
+function detectarTabelasSemSemantica(conteudoJs, arquivoRelativo) {
+  const limpo = removerComentariosJsPreservandoLinhas(conteudoJs);
+  const violacoes = [];
+
+  for (const { inicio, tag } of extrairTagsAberturaJsx(limpo, 'table')) {
+    if (!/\baria-label(?:ledby)?\s*=/.test(tag)) {
+      const linha = limpo.slice(0, inicio).split(/\r?\n/).length;
+      violacoes.push({ tipo: 'table-aria', arquivo: arquivoRelativo, linha });
+    }
+  }
+
+  for (const { inicio, tag } of extrairTagsAberturaJsx(limpo, 'th')) {
+    if (!/\bscope\s*=\s*(?:["'](?:col|row)["']|\{\s*["'](?:col|row)["']\s*\})/.test(tag)) {
+      const linha = limpo.slice(0, inicio).split(/\r?\n/).length;
+      violacoes.push({ tipo: 'th-scope', arquivo: arquivoRelativo, linha });
+    }
+  }
+
   return violacoes;
 }
 
@@ -764,7 +952,7 @@ describe('Higiene de CSS e Design System', () => {
     ).toEqual([]);
   });
 
-  it('proíbe <Button size="sm"> em páginas e componentes de features públicas (alvo >= 44px)', () => {
+  it('garante que todo <Button> em páginas e features públicas tenha alvo >= 44px', () => {
     const arquivosPublicos = [
       ...listarArquivosPorExtensao(
         path.join(RAIZ_PROJETO, 'pages'),
@@ -778,27 +966,59 @@ describe('Higiene de CSS e Design System', () => {
     for (const arquivoAbs of arquivosPublicos) {
       const rel = caminhoRelativo(arquivoAbs);
       const conteudo = fs.readFileSync(arquivoAbs, 'utf8');
-      violacoes.push(...detectarButtonSmPublico(conteudo, rel));
+      violacoes.push(...detectarButtonPublicoAbaixoDe44px(conteudo, rel));
     }
     expect(violacoes).toEqual([]);
 
-    // Sanidade do detector (inclui expressão com => antes de size="sm")
+    // Sanidade do detector (inclui expressão com =>, size="sm", size="md" sem touchButton e default sem size)
+    const cssMock = new Map([['styles', { existe: true, conteudo: '.touchButton { min-height: 44px; }\n.plain { color: red; }' }]]);
     expect(
-      detectarButtonSmPublico(
+      detectarButtonPublicoAbaixoDe44px(
         '<Button onClick={() => fn(1 > 0)} size="sm">Ação</Button>',
-        'pages/minha-conta.js'
+        'pages/minha-conta.js',
+        cssMock
       )
-    ).toEqual([{ arquivo: 'pages/minha-conta.js', linha: 1 }]);
+    ).toEqual([{ arquivo: 'pages/minha-conta.js', linha: 1, size: 'sm', motivo: 'size="sm" (< 44px)' }]);
     expect(
-      detectarButtonSmPublico(
-        '<Button variant="secondary"\n  size=\'sm\'>Ação</Button>',
-        'components/Features/Products/ProductCard.js'
+      detectarButtonPublicoAbaixoDe44px(
+        '<Button variant="secondary" size="md" className={styles.plain}>Ação</Button>',
+        'pages/checkout/[id].js',
+        cssMock
       )
-    ).toEqual([{ arquivo: 'components/Features/Products/ProductCard.js', linha: 1 }]);
+    ).toEqual([
+      {
+        arquivo: 'pages/checkout/[id].js',
+        linha: 1,
+        size: 'md',
+        motivo: 'Button público sem size="lg"/"xl" e sem classe com min-height >= 44px',
+      },
+    ]);
     expect(
-      detectarButtonSmPublico(
+      detectarButtonPublicoAbaixoDe44px(
+        '<Button variant="secondary">Sem size</Button>',
+        'components/Features/Products/ProductCard.js',
+        cssMock
+      )
+    ).toEqual([
+      {
+        arquivo: 'components/Features/Products/ProductCard.js',
+        linha: 1,
+        size: 'md',
+        motivo: 'Button público sem size="lg"/"xl" e sem classe com min-height >= 44px',
+      },
+    ]);
+    expect(
+      detectarButtonPublicoAbaixoDe44px(
         '<Button size="md" className={styles.touchButton}>Ação</Button>',
-        'pages/minha-conta.js'
+        'pages/minha-conta.js',
+        cssMock
+      )
+    ).toEqual([]);
+    expect(
+      detectarButtonPublicoAbaixoDe44px(
+        '<Button size="lg">Enviar</Button>',
+        'pages/entrar.js',
+        cssMock
       )
     ).toEqual([]);
   });
@@ -830,6 +1050,115 @@ describe('Higiene de CSS e Design System', () => {
     ).toEqual([]);
     expect(
       detectarHexesNaoAutorizados('.box { background-color: var(--color-border-light); }', 'components/Layout/Stack.module.css')
+    ).toEqual([]);
+  });
+
+  it('proíbe <a> e <Link> sem className sob globals.css e exige actionLink nos comprovantes Mercado Pago', () => {
+    const arquivosJs = [
+      ...listarArquivosPorExtensao(path.join(RAIZ_PROJETO, 'pages'), ['.js', '.jsx'], new Set(['pages/api'])),
+      ...listarArquivosPorExtensao(path.join(RAIZ_PROJETO, 'components'), ['.js', '.jsx'], new Set(['pages/api'])),
+    ];
+
+    const violacoes = [];
+    for (const arquivoAbs of arquivosJs) {
+      const rel = caminhoRelativo(arquivoAbs);
+      const conteudo = fs.readFileSync(arquivoAbs, 'utf8');
+      violacoes.push(...detectarLinksSemClasse(conteudo, rel));
+    }
+    expect(violacoes).toEqual([]);
+
+    // Garante que a exceção única (pages/login.js) segue estilizada em Login.module.css
+    const loginCss = fs.readFileSync(path.join(RAIZ_PROJETO, 'pages/styles/Login.module.css'), 'utf8');
+    expect(loginCss).toMatch(/\.summaryList a\s*\{[^}]*text-decoration:\s*underline/);
+    expect(loginCss).toMatch(/\.summaryList a\s*\{[^}]*color:\s*var\(--color-error-800\)/);
+
+    // Garante paridade de .actionLink nos links externos do Mercado Pago em Minha Conta e Checkout
+    for (const arquivoMp of ['pages/minha-conta.js', 'pages/checkout/[id].js']) {
+      const srcMp = fs.readFileSync(path.join(RAIZ_PROJETO, arquivoMp), 'utf8');
+      const tagsLinkMp = extrairTagsAberturaJsx(srcMp, 'a').filter(({ tag }) =>
+        tag.includes('normalizeMercadoPagoTicketUrl')
+      );
+      expect(tagsLinkMp.length).toBeGreaterThanOrEqual(2);
+      for (const { tag } of tagsLinkMp) {
+        expect(tag).toContain('styles.actionLink');
+      }
+    }
+
+    // Sanidade do detector (ignora comentários JSDoc e reprova <a>/<Link> nus)
+    expect(
+      detectarLinksSemClasse('<Link href="/">Produtos</Link>\n<a href="https://exemplo.com">Abrir</a>', 'pages/minha-conta.js')
+    ).toEqual([
+      { arquivo: 'pages/minha-conta.js', linha: 1, tagName: 'Link' },
+      { arquivo: 'pages/minha-conta.js', linha: 2, tagName: 'a' },
+    ]);
+    expect(
+      detectarLinksSemClasse('/** renderiza <a> */ \n<Link href="/" className={styles.inlineLink}>Produtos</Link>', 'pages/minha-conta.js')
+    ).toEqual([]);
+  });
+
+  it('garante integridade global de nomes AppIcon e classes CSS Modules em pages/ e components/', () => {
+    const iconesValidos = extrairNomesIconesValidados();
+    const arquivosJs = [
+      ...listarArquivosPorExtensao(path.join(RAIZ_PROJETO, 'pages'), ['.js', '.jsx'], new Set(['pages/api'])),
+      ...listarArquivosPorExtensao(path.join(RAIZ_PROJETO, 'components'), ['.js', '.jsx'], new Set(['pages/api'])),
+    ];
+
+    const violacoes = [];
+    for (const arquivoAbs of arquivosJs) {
+      const rel = caminhoRelativo(arquivoAbs);
+      const conteudo = fs.readFileSync(arquivoAbs, 'utf8');
+      violacoes.push(...detectarIconesOuClassesInvalidas(conteudo, rel, iconesValidos));
+    }
+    expect(violacoes).toEqual([]);
+
+    // Sanidade do detector
+    const cssFake = new Map([
+      ['styles', { existe: true, caminhoImport: './x.module.css', classes: new Set(['card']) }],
+    ]);
+    expect(
+      detectarIconesOuClassesInvalidas(
+        '<AppIcon name="iconeFantasma" /><div className={styles.naoExiste} />',
+        'pages/exemplo.js',
+        iconesValidos,
+        cssFake
+      )
+    ).toEqual([
+      { tipo: 'icon', arquivo: 'pages/exemplo.js', linha: 1, nome: 'iconeFantasma' },
+      { tipo: 'css-class', arquivo: 'pages/exemplo.js', linha: 1, nome: 'styles.naoExiste' },
+    ]);
+    expect(
+      detectarIconesOuClassesInvalidas(
+        '<AppIcon name="search" /><div className={styles.card} />',
+        'pages/exemplo.js',
+        iconesValidos,
+        cssFake
+      )
+    ).toEqual([]);
+  });
+
+  it('exige aria-label/aria-labelledby em <table> e scope em <th> em pages/ e components/', () => {
+    const arquivosJs = [
+      ...listarArquivosPorExtensao(path.join(RAIZ_PROJETO, 'pages'), ['.js', '.jsx'], new Set(['pages/api'])),
+      ...listarArquivosPorExtensao(path.join(RAIZ_PROJETO, 'components'), ['.js', '.jsx'], new Set(['pages/api'])),
+    ];
+
+    const violacoes = [];
+    for (const arquivoAbs of arquivosJs) {
+      const rel = caminhoRelativo(arquivoAbs);
+      const conteudo = fs.readFileSync(arquivoAbs, 'utf8');
+      violacoes.push(...detectarTabelasSemSemantica(conteudo, rel));
+    }
+    expect(violacoes).toEqual([]);
+
+    // Sanidade do detector
+    expect(
+      detectarTabelasSemSemantica('<table><thead><tr><th>ID</th></tr></thead></table>', 'components/Admin/Exemplo.js')
+    ).toEqual([
+      { tipo: 'table-aria', arquivo: 'components/Admin/Exemplo.js', linha: 1 },
+      { tipo: 'th-scope', arquivo: 'components/Admin/Exemplo.js', linha: 1 },
+    ]);
+    expect(
+      detectarTabelasSemSemantica('<table aria-label="Pedidos"><thead><tr><th scope="col">ID</th></tr></thead></table>', 'components/Admin/Exemplo.js')
     ).toEqual([]);
   });
 });

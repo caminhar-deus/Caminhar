@@ -84,7 +84,8 @@
 }
 
 .searchInput,
-.filterSelect {
+.filterSelect,
+.modalInput {
   min-height: 44px;
   padding: var(--spacing-2) var(--spacing-3);
   border: var(--border-width-1) solid var(--color-border-light);
@@ -132,8 +133,10 @@
 
 .searchInput:focus,
 .filterSelect:focus,
+.modalInput:focus,
 .searchInput:focus-visible,
-.filterSelect:focus-visible {
+.filterSelect:focus-visible,
+.modalInput:focus-visible {
   border-color: var(--color-primary-500);
   outline: 2px solid var(--color-focus-primary);
   outline-offset: 2px;
