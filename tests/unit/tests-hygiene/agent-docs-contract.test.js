@@ -158,9 +158,16 @@ describe('Higiene e contrato dos documentos de referência dos agentes', () => {
     const agents = readRepoFile('AGENTS.md');
     const ownAgents = agents.slice(0, agents.indexOf('<!-- ai-memory:start -->'));
     expect(ownAgents).toContain('conferir-fixer.js');
+    expect(ownAgents).toContain('arvore.js');
+    expect(ownAgents).toContain('--saida');
     expect(ownAgents).toContain('agent-docs-contract.test.js');
+    expect(ownAgents).toContain('105');
+    expect(ownAgents).toContain('46.080');
+    expect(ownAgents).toContain('850');
     expect(ownAgents).toContain('*.db.test.js');
+    expect(ownAgents).toContain('"0 skipped"');
     expect(ownAgents).toContain('ADR-0060');
+    expect(ownAgents).toContain('jest.config.db.js');
     expect(ownAgents).toContain('return await');
     expect(ownAgents).toContain('open-code');
     // Versão vigente conferida por `ai-memory status`: ai-memory 3.7.5 (client) e ai-memory 3.7.5 (server).
@@ -174,6 +181,7 @@ describe('Higiene e contrato dos documentos de referência dos agentes', () => {
     const publicArch = readRepoFile('docs/ARQUITETURA_SITE_PUBLICO.md');
     expect(publicArch).toContain('.touchButton');
     expect(publicArch).toContain('≥ 44px');
+    expect(publicArch).toContain('`size="sm"` é vedado');
     expect(publicArch).toContain('skip-link');
     expect(publicArch).toContain('#main-content');
     expect(publicArch).not.toContain('altura `md` `40px–44px`');

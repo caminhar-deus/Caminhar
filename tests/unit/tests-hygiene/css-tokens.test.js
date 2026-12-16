@@ -971,6 +971,13 @@ describe('Higiene de CSS e Design System', () => {
     ).toEqual([{ arquivo: 'pages/minha-conta.js', linha: 1, size: 'sm', motivo: 'size="sm" (< 44px)' }]);
     expect(
       detectarButtonPublicoAbaixoDe44px(
+        '<Button size="sm" className={styles.touchButton}>Ação</Button>',
+        'pages/minha-conta.js',
+        cssMock
+      )
+    ).toEqual([{ arquivo: 'pages/minha-conta.js', linha: 1, size: 'sm', motivo: 'size="sm" (< 44px)' }]);
+    expect(
+      detectarButtonPublicoAbaixoDe44px(
         '<Button variant="secondary" size="md" className={styles.plain}>Ação</Button>',
         'pages/checkout/[id].js',
         cssMock

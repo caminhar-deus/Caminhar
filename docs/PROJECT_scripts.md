@@ -4,19 +4,19 @@
 > **Diretório analisado:** `/scripts`  
 > **Objetivo:** Descrever a finalidade, localização e funcionamento de cada script e subpasta.  
 > **Data da análise:** 23/09/2026  
-> **Última atualização:** 12/12/2026 — Persistência do digest k6 em `reports/k6-summaries/summary.md` (cópia do `$GITHUB_STEP_SUMMARY` no `extra-steps` de `load-tests.yml`, publicada no artifact `k6-load-test-reports`), porque o step summary não é exposto pela API. Atualizações anteriores: 10/12/2026 — Endurecimento da observabilidade do cron k6 (`OCOR-2026-12-10-03` / `ADR-0061`): `DEFAULT_K6_SCHEDULE_CRON`, `parseDailyCronUtc()`, detecção de slots diários omitidos (`missedScheduleSlots`) e escalada progressiva em `github-actions-helper.js` + síntese de cadência no CLI de `check-github-actions.js`; prioridade `GITHUB_RUN_CREATED_AT` > `results.startTime` > `fallback_now` (`timestampSource`), `GITHUB_EVENT_SCHEDULE` e emissão sem relatórios em `summarize-k6-reports.js` (registrado na tabela de Testes de Carga); 08/12/2026 — Criação da migration `026-orders-status-timestamps.js` (`ADR-0059`: `paid_at` e `cancelled_at` em `orders` com backfill) e sincronização de `EXPECTED_SCHEMA.orders` em `scripts/validate-schema.js` (e registro da `025-orders-idempotency-key.js` do `ADR-0053`); 05/12/2026 — Ciclo 3 Mercado Pago (`ADR-0051`); 04/12/2026 — Chrome for Testing (`scripts/cypress/*`, `140` versionados à época); 03/12/2026 — `check-jest-console-noise.js` e cadência k6 inicial; 02/12/2026; 28/11/2026; 03/11/2026 (**22 arquivos (000–022)**).
+> **Última atualização:** 15/12/2026 — Ciclo 6 de melhoria dos agentes (`OC-32`/`OC-37`): endurecido `scripts/bench/papeis/conferir-fixer.js` com guarda fail-closed `exigirArvoreLimpa`/`restaurarArvore` (`scripts/bench/arvore.js`) + `try/finally`, incluído `docs/PLANO_ACAO_BENCH_NEXT_16.5.md` em `ARQUIVOS_FORA_COMUNS` de `scripts/bench/copia.js`, reconciliados os totais correntes (`178` versionados / `252` no disco) e documentados `scripts/bench/` e `scripts/bench/papeis/`. Atualizações anteriores: 12/12/2026 — Persistência do digest k6 em `reports/k6-summaries/summary.md` (cópia do `$GITHUB_STEP_SUMMARY` no `extra-steps` de `load-tests.yml`, publicada no artifact `k6-load-test-reports`), porque o step summary não é exposto pela API; 10/12/2026 — Endurecimento da observabilidade do cron k6 (`OCOR-2026-12-10-03` / `ADR-0061`): `DEFAULT_K6_SCHEDULE_CRON`, `parseDailyCronUtc()`, detecção de slots diários omitidos (`missedScheduleSlots`) e escalada progressiva em `github-actions-helper.js` + síntese de cadência no CLI de `check-github-actions.js`; prioridade `GITHUB_RUN_CREATED_AT` > `results.startTime` > `fallback_now` (`timestampSource`), `GITHUB_EVENT_SCHEDULE` e emissão sem relatórios em `summarize-k6-reports.js` (registrado na tabela de Testes de Carga); 08/12/2026 — Criação da migration `026-orders-status-timestamps.js` (`ADR-0059`: `paid_at` e `cancelled_at` em `orders` com backfill) e sincronização de `EXPECTED_SCHEMA.orders` em `scripts/validate-schema.js` (e registro da `025-orders-idempotency-key.js` do `ADR-0053`); 05/12/2026 — Ciclo 3 Mercado Pago (`ADR-0051`); 04/12/2026 — Chrome for Testing (`scripts/cypress/*`, `140` versionados à época); 03/12/2026 — `check-jest-console-noise.js` e cadência k6 inicial; 02/12/2026; 28/11/2026; 03/11/2026 (**22 arquivos (000–022)**).
 
 ---
 
 ## 📂 Visão Geral da Estrutura
 
-A pasta `/scripts` contém **140 arquivos versionados** (214 no disco, contando
-os artefatos de execução do bench que o `.gitignore` exclui):
+A pasta `/scripts` contém **178 arquivos versionados** (**252 no disco**, contando
+os artefatos de execução do bench ignorados pelo `.gitignore`):
 
 ```text
 scripts/
 ├── [raiz]           → 39 scripts executáveis/manutenção
-├── bench/           → 1 subpasta: bench do orchestrator
+├── bench/           → módulos compartilhados + subpastas orchestrator/ e papeis/
 ├── cli/             → entry points CLI
 ├── cypress/         → navegador dos testes E2E (Chrome for Testing)
 ├── db/              → conexão e verificação de banco
@@ -223,6 +223,23 @@ isso como a evidência que faltava para trocar o primário.
 | `bench/orchestrator/gabarito.md` | Resposta conferida em `arquivo:linha`, linha a linha, com os erros típicos anotados. **Proibido ao modelo**: a tarefa e o runner pedem para não ler `scripts/bench/`, e o `conferir.js` marca a execução como contaminada. |
 | `bench/orchestrator/rubrica.md` | Como pontuar: Camada A (automática), Camada B (acerto contra o gabarito) e Camada C (orquestração — quem conduz, não quem acerta). Registra também o que o bench **não** mede. |
 | `bench/orchestrator/LEIA-ME.md` | Porta de entrada: como rodar, o que cada arquivo é, e a fraqueza conhecida (contaminação). |
+| `bench/orchestrator/pontuar.js` | Pontuação da Camada B do bench do orchestrator contra `gabarito.md` (`fatosOrchestrator`). |
+
+### Módulos compartilhados (`scripts/bench/`) e bench de papéis (`scripts/bench/papeis/`)
+
+| Arquivo | Funcionalidade |
+|---------|----------------|
+| `bench/arvore.js` | Higiene da árvore de trabalho do bench (`exigirArvoreLimpa`, `restaurarArvore` via `git status -z`/`git checkout HEAD --`, trava `.execucao-pendente.json`), preservando `scripts/bench/` e falhando fechado se houver alterações fora dele. |
+| `bench/citacoes.js` | Resolvedor compartilhado de citações `arquivo:linha` (usado por `ground-truth.js`, `orchestrator/conferir.js` e `papeis/conferir.js`), sem `import.meta` para compatibilidade Jest/CJS. |
+| `bench/copia.js` | Lista única de arquivos e diretórios excluídos da cópia limpa de medição (`ARQUIVOS_FORA_COMUNS` inclui `docs/PLANO_ACAO_BENCH_NEXT_16.5.md`, gabaritos e `ground-truth.js`) e verificação do certificado `.instrumento-verificado.json`. |
+| `bench/ground-truth.js` | Verdade derivada do disco em runtime (contagens, âncoras e cobertura dos instrumentos `gabarito-*.md`/`rubrica.md`), exercitada pelo canário `tests/unit/scripts/bench-ground-truth.test.js`. |
+| `bench/preparar-copia.js` | Prepara a cópia limpa de medição fora do repo (`/var/tmp`), valida preflight e grava marcador `default/bench`, desligando MCP `ai-memory` na cópia. |
+| `bench/runner-comum.js` | Utilitários de execução compartilhados pelos runners (streaming, timeout, `sessionID`, isolamento `default/bench`). |
+| `bench/papeis/rodar.js` | Runner de medição individual por papel (`designer`, `explorer`, `fixer`, `oracle`) com trava e restauração via `arvore.js`. |
+| `bench/papeis/conferir.js` | Camada A automática das execuções de papel (`designer`, `explorer`, `oracle`): lê `.ndjson`/`.meta.json` e gera `conferencia.md` sem alterar o repositório. |
+| `bench/papeis/conferir-fixer.js` | Verifica execuções do `fixer` (planta regressão S1, reaplica edições e roda Jest); desde `15/12/2026` exige árvore limpa fail-closed (`exigirArvoreLimpa` no início de `main()`, mesmo com `--saida` externo) e restaura ao baseline via `restaurarArvore` em `try/finally`. |
+| `bench/papeis/contaminacao.js` | Detector de contaminação para execuções de papel (leitura direta, `memory_query` ou saída de busca com resposta do gabarito). |
+| `bench/papeis/regressao-s1.js` | Preflight (`verificarRegressao`) e plantio/avaliação estrutural da regressão S1 em `pages/api/status.js` (`aplicarRegressao`) para medir o `fixer`. |
 
 **Comandos:**
 

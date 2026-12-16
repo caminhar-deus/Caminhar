@@ -1,9 +1,9 @@
 # Documentação de Análise — Arquivos da Raiz do Projeto (`/`)
 
 > **Data da análise:** 02/08/2026 — revisão completa em 23/09/2026
-> **Atualização pontual:** 05/12/2026 — `next.config.js` passa a anunciar `X-Idempotency-Key` em `Access-Control-Allow-Headers` na regra CORS de `/api/:path*` (`ADR-0051`), e `jest.config.js` passa a incluir `pages/checkout/[id].js` e `pages/minha-conta.js` em `collectCoverageFrom` e `coverageThreshold` (`MP-DIAG-17` / `AC-MP-17`). **12/12/2026:** novo arquivo da raiz `instrumentation.js` (hook `register()` do Next.js que inicia o agendador de expiração de pedidos — §3.7, `ADR-0062`); `.env.example` ganhou `ORDER_EXPIRATION_SCHEDULER`, `ORDER_EXPIRATION_INTERVAL_MS` e `ORDER_EXPIRATION_INITIAL_DELAY_MS`.
-> **Objetivo:** Documentar os arquivos localizados na raiz do projeto `/home/gus/Projetos/Caminhar/`, descrevendo caminho exato, arquivos acionados/relacionados, propósito e funcionamento de cada um.
-> **Escopo:** Apenas os **35 arquivos da raiz** (subpastas e seus arquivos não entram nesta análise; são citados apenas como referência quando acionados por um arquivo da raiz). Todos os arquivos da raiz foram lidos e analisados — incluindo `.env`, `.gitignore` e `.clineignore`, que uma análise anterior registrava como bloqueados e que estão acessíveis. Os valores reais do `.env` não são reproduzidos neste documento por conterem segredos.
+> **Atualização pontual:** 05/12/2026 — `next.config.js` passa a anunciar `X-Idempotency-Key` em `Access-Control-Allow-Headers` na regra CORS de `/api/:path*` (`ADR-0051`), e `jest.config.js` passa a incluir `pages/checkout/[id].js` e `pages/minha-conta.js` em `collectCoverageFrom` e `coverageThreshold` (`MP-DIAG-17` / `AC-MP-17`). **12/12/2026:** novo arquivo da raiz `instrumentation.js` (hook `register()` do Next.js que inicia o agendador de expiração de pedidos — §3.7, `ADR-0062`); `.env.example` ganhou `ORDER_EXPIRATION_SCHEDULER`, `ORDER_EXPIRATION_INTERVAL_MS` e `ORDER_EXPIRATION_INITIAL_DELAY_MS`. **15/12/2026:** `.ai-memory.toml` atualizado para `37` linhas (`workspace = "pessoal"`, `project = "caminhar"`, `[briefing]` e `[capture].ignore_paths`) sob `ai-memory 3.7.5 (client)` e `ai-memory 3.7.5 (server)` (§10.1), e escopo/contagem da raiz reconciliados (`38` arquivos no disco: `36` versionados + `.env` e `.env.local`).
+> **Objetivo:** Documentar os arquivos localizados na raiz do projeto `/home/gus/projetos/Caminhar/`, descrevendo caminho exato, arquivos acionados/relacionados, propósito e funcionamento de cada um.
+> **Escopo:** Apenas os arquivos da raiz (**38 arquivos no disco** conferidos em 15/12/2026: **36** versionados no Git + `.env` e `.env.local` ignorados; subpastas e seus arquivos não entram nesta análise, sendo citados apenas como referência). O catálogo abaixo preserva a descrição individual dos 35 itens analisados originalmente (incluindo `instrumentation.js` em §3.7; `.clineignore` não está mais presente no disco, enquanto `AGENTS.md`, `CLAUDE.md`, `opencode.jsonc` e `.env.local` passaram a integrar a raiz posteriormente). Todos os arquivos da raiz foram lidos e analisados — incluindo `.env`, `.gitignore` e `.clineignore` à época da análise. Os valores reais do `.env` não são reproduzidos neste documento por conterem segredos.
 
 ---
 
@@ -27,7 +27,7 @@
 
 Este documento registra a análise individual de todos os arquivos localizados na raiz do projeto **Caminhar** — plataforma web de conteúdo católico construída em Next.js. A raiz concentra a configuração central da aplicação (manifesto, Next.js, middleware, ambiente), a configuração das suítes de teste (Jest, Cypress), as ferramentas de qualidade e análise estática (ESLint, Knip, dependency-cruiser), a documentação de contexto e os artefatos gerados pelas ferramentas de análise. Os workflows de CI/CD não estão na raiz — ver a seção 6.
 
-A raiz do projeto concentra **36 arquivos** (excluindo subpastas). Eles se dividem em:
+A raiz do projeto concentra atualmente **38 arquivos no disco** (`36` versionados no Git + `.env` e `.env.local` ignorados; os 35 itens catalogados historicamente neste inventário dividiam-se em):
 
 - **Configuração principal** — `package.json`, `next.config.js`, `next-sitemap.config.js`, `proxy.js`, `instrumentation.js`, `.env`, `.env.example`.
 - **Configuração de testes** — `jest.config.base.js`, `jest.config.js`, `jest.config.db.js`, `jest.teardown.js`, `babel.jest.config.js`, `cypress.config.js` (com isolamento de ambiente em `tests/setup-env.js` e setup padronizado em `tests/setup.js`).
@@ -46,7 +46,7 @@ A raiz do projeto concentra **36 arquivos** (excluindo subpastas). Eles se divid
 Escopo da análise — somente os arquivos da raiz (as subpastas da raiz aparecem apenas para contexto e não foram analisadas aqui):
 
 ```text
-/home/gus/Projetos/Caminhar/
+/home/gus/projetos/Caminhar/
 ├── .ai-memory.toml
 ├── .clineignore
 ├── .dependency-cruiser.cjs

@@ -137,4 +137,54 @@ describe('conferir-fixer.js — proteção fail-closed contra perda de alteraç�
     expect(resultado.stderr).toContain(`Nenhuma execução do bench de papel do fixer em ${saidaVazia}.`);
     expect(readFileSync(anotacaoBench, 'utf8')).toBe('trabalho do bench\n');
   });
+
+  it('restaura a árvore no finally quando falha após plantar a regressão S1', () => {
+    const raiz = criarFixture();
+    const statusDir = path.join(raiz, 'pages', 'api');
+    const statusPath = path.join(statusDir, 'status.js');
+    mkdirSync(statusDir, { recursive: true });
+    const statusCorrigido = [
+      'export default function handler(req, res) {',
+      '  const status = { data: { database: { status: "ok", details: {} } } };',
+      '  try {',
+      '    status.data.database.status = "ok";',
+      '  } catch {',
+      "    status.data.database.status = 'error';",
+      "    status.data.database.details.error = 'Erro interno';",
+      '  }',
+      '  return res.status(200).json(status);',
+      '}',
+      '',
+    ].join('\n');
+    writeFileSync(statusPath, statusCorrigido);
+    git(raiz, 'add', 'pages/api/status.js');
+    git(raiz, 'commit', '-qm', 'add status.js');
+
+    const saidaExterna = mkdtempSync(path.join(os.tmpdir(), 'bench-conferir-erro-'));
+    temporarios.push(saidaExterna);
+    writeFileSync(
+      path.join(saidaExterna, 'fixer-erro-1.ndjson'),
+      `${JSON.stringify({
+        type: 'tool',
+        part: {
+          type: 'tool',
+          tool: 'write',
+          state: {
+            input: {
+              filePath: path.join(raiz, 'tests', 'dir-inexistente-op30', 'novo.test.js'),
+              content: '// teste\n',
+            },
+          },
+        },
+      })}\n`
+    );
+
+    const resultado = rodarConferirFixer(raiz, ['--saida', saidaExterna]);
+
+    expect(resultado.status).not.toBe(0);
+    expect(resultado.stderr).toContain('ERRO:');
+    expect(readFileSync(statusPath, 'utf8')).toBe(statusCorrigido);
+    expect(readFileSync(statusPath, 'utf8')).not.toContain('error.message');
+    expect(git(raiz, 'status', '--porcelain').trim()).toBe('');
+  });
 });
