@@ -4,3 +4,4 @@
 - Liste cada violação como: arquivo, regra, gravidade, correção sugerida.
 - Não envie código ao MCP remoto do checklist sem aprovação explícita do usuário.
 - Valide decisões recuperadas da memória contra o código atual antes de confiar nelas.
+- Nunca execute `scripts/bench/papeis/conferir-fixer.js` sobre árvore com alterações não commitadas fora de `scripts/bench/` (ele aplica regressão e restaura a árvore via `arvore.js`, exigindo árvore limpa fail-closed; `--saida` não isola a árvore).

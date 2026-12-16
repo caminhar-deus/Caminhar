@@ -599,11 +599,11 @@ A baseline serve de referência para o pós-migração do `ubuntu-latest` (§6.1
 
 **Nome do arquivo:** `.ai-memory.toml`
 
-**Caminho:** `/home/gus/Projetos/Caminhar/.ai-memory.toml`
+**Caminho:** `/home/gus/projetos/Caminhar/.ai-memory.toml`
 
-**Arquivos acionados/relacionados:** nenhum arquivo do projeto é referenciado. O arquivo é lido pela ferramenta `ai-memory` (servidor MCP de memória de longo prazo usada pelos assistentes de IA) para associar este repositório ao seu workspace/projeto.
+**Arquivos acionados/relacionados:** nenhum arquivo do projeto é referenciado. O arquivo é lido pela ferramenta `ai-memory` (atualmente em **`ai-memory 3.7.5 (client)`** e **`ai-memory 3.7.5 (server)`**, verificado via `ai-memory status`) para associar este repositório ao seu workspace/projeto de memória de longo prazo.
 
-**Resumo:** Arquivo de configuração mínimo (2 linhas, 43 bytes) da ferramenta `ai-memory`. Define `workspace = "default"` e `project = "Caminhar"`, identificando este repositório como o projeto "Caminhar" dentro do workspace padrão da ferramenta. Não afeta o build, os testes ou o runtime da aplicação — é infraestrutura exclusiva dos assistentes de IA.
+**Resumo:** Arquivo de configuração do marcador `ai-memory` (`37` linhas). Define `workspace = "pessoal"`, `project = "caminhar"`, `drop_subagent_captures = "false"`, `[briefing]` (`inject_on_session_start = "true"`, `max_chars = 4000`) e `[capture].ignore_paths` (`.env*`, chaves privadas, `secrets/**`, `.ssh/**` e `docs/adr/**`). Não afeta o build, os testes ou o runtime da aplicação — é infraestrutura exclusiva dos assistentes de IA.
 
 ---
 

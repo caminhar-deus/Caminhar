@@ -2202,6 +2202,7 @@
 │       │   ├── bench-arvore.test.js
 │       │   ├── bench-citacoes.test.js
 │       │   ├── bench-conferencia.test.js
+│       │   ├── bench-conferir-fixer.test.js
 │       │   ├── bench-contaminacao.test.js
 │       │   ├── bench-copia.test.js
 │       │   ├── bench-ground-truth.test.js
@@ -2281,4 +2282,4 @@
     ├── reorder.js
     └── resolve-next.js
 
-317 directories, 1965 files
+317 directories, 1966 files

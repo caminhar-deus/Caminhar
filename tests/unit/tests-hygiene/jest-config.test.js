@@ -16,6 +16,7 @@ import path from 'node:path';
 import { describe, it, expect } from '@jest/globals';
 import baseConfig from '../../../jest.config.base.js';
 import jestConfig from '../../../jest.config.js';
+import jestDbConfig from '../../../jest.config.db.js';
 
 function parseMemoryLimitMb(limit) {
   if (typeof limit === 'number' && Number.isFinite(limit)) {
@@ -60,5 +61,34 @@ describe('Higiene da configuração Jest e ContentTabs.test.js', () => {
     if (!usaLazy) {
       expect(contentTabsTest).not.toMatch(/\bfindByTestId\b/);
     }
+  });
+
+  it('mantém a separação jsdom × *.db.test.js e os thresholds por arquivo/DB do ADR-0060', () => {
+    expect(jestConfig.testPathIgnorePatterns).toContain('\\.db\\.test\\.js$');
+
+    const expectedFileGates = [
+      'global',
+      'proxy.js',
+      'pages/checkout/[id].js',
+      'pages/minha-conta.js',
+      'lib/api/adminCrudHandler.js',
+      'lib/api/permissions.js',
+      'lib/domain/orders.js',
+      'lib/domain/posts.js',
+      'pages/api/checkout.js',
+      'pages/api/products.js',
+      'pages/api/admin/orders.js',
+      'pages/api/admin/internal-products.js',
+      'pages/api/customer/orders.js',
+      'pages/api/webhooks/mercadopago.js',
+    ];
+    for (const key of expectedFileGates) {
+      expect(jestConfig.coverageThreshold).toHaveProperty([key]);
+    }
+
+    expect(jestDbConfig.testMatch).toEqual(['**/*.db.test.js']);
+    expect(jestDbConfig.coverageThreshold).toHaveProperty(['lib/domain/']);
+    expect(jestDbConfig.coverageThreshold).toHaveProperty(['pages/api/admin/stats.js']);
+    expect(jestDbConfig.coverageThreshold).not.toHaveProperty(['global']);
   });
 });

@@ -153,4 +153,29 @@ describe('Higiene e contrato dos documentos de referência dos agentes', () => {
     expect(orchestratorAppend).toContain('arquivo completo tocado');
     expect(orchestratorAppend).toContain('Público ↔ Privado');
   });
+
+  it('consolida as proteções do Ciclo 6 em AGENTS.md, oracle_append.md e ARQUITETURA_SITE_PUBLICO.md', () => {
+    const agents = readRepoFile('AGENTS.md');
+    const ownAgents = agents.slice(0, agents.indexOf('<!-- ai-memory:start -->'));
+    expect(ownAgents).toContain('conferir-fixer.js');
+    expect(ownAgents).toContain('agent-docs-contract.test.js');
+    expect(ownAgents).toContain('*.db.test.js');
+    expect(ownAgents).toContain('ADR-0060');
+    expect(ownAgents).toContain('return await');
+    expect(ownAgents).toContain('open-code');
+    // Versão vigente conferida por `ai-memory status`: ai-memory 3.7.5 (client) e ai-memory 3.7.5 (server).
+    // AGENTS.md §3 evita pin numérico hardcoded de versão para não defasar em upgrades futuros.
+    expect(ownAgents).not.toMatch(/ai-memory\s+\d+\.\d+(?:\.\d+)?/i);
+    expect(ownAgents).toContain('reconcilie');
+
+    const oracleAppend = readRepoFile('.opencode/oh-my-opencode-slim/oracle_append.md');
+    expect(oracleAppend).toContain('conferir-fixer.js');
+
+    const publicArch = readRepoFile('docs/ARQUITETURA_SITE_PUBLICO.md');
+    expect(publicArch).toContain('.touchButton');
+    expect(publicArch).toContain('≥ 44px');
+    expect(publicArch).toContain('skip-link');
+    expect(publicArch).toContain('#main-content');
+    expect(publicArch).not.toContain('altura `md` `40px–44px`');
+  });
 });

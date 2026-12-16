@@ -89,3 +89,9 @@ O item 4 da decisão fixava o modelo `gemini-3.5-flash`; ele passa a ser **`gemi
 - **Aplicação:** container `ai-memory` recriado em 2026-12-08 com o mesmo volume `ai-memory-data:/data`, a mesma porta `127.0.0.1:49374`, `--restart unless-stopped` e as demais variáveis inalteradas (`AI_MEMORY_DATA_DIR`, `AI_MEMORY_ALLOWED_HOSTS`, `AI_MEMORY_IN_CONTAINER`, `AI_MEMORY_CAPTURE_ASSISTANT`); só `AI_MEMORY_LLM_MODEL` mudou. A chave foi lida do ambiente do container anterior via `export` e repassada com `-e LLM_API_KEY`, nunca pela linha de comando.
 - **Verificação:** o catálogo do Gemini lista `models/gemini-3.1-flash-lite`; `ai-memory status` reporta `llm: openai-compat/gemini-3.1-flash-lite`; `ai-memory llm-test --server` respondeu `ok: true` em 3570 ms.
 - **Consequência:** as referências ao modelo em `decisions/2026-10-04-llm-provider-desativado.md` descrevem o estado anterior a este adendo. O restante da decisão (LLM opcional, consolidação sob demanda, chave fora do repositório) permanece válido.
+
+## Adendo — 2026-12-15: alinhamento de versão em `ai-memory 3.7.5` (client e server)
+
+- **Contexto:** o *drift* histórico registrado na criação deste ADR (`3.4.2` servidor × `3.4.3` cliente) foi superado com as atualizações subsequentes do serviço local.
+- **Verificação (`ai-memory status` em `2026-12-15`):** confirmou **`ai-memory 3.7.5 (server)`** e **`ai-memory 3.7.5 (client)`** alinhados na mesma versão (`llm: openai-compat/gemini-3.1-flash-lite`, `embedding: local/all-MiniLM-L6-v2 (384d)`).
+- **Consequência:** o item de monitoramento do *drift* `3.4.2 × 3.4.3` está encerrado, mantendo-se integralmente as regras de escopo, privacidade e backup deste ADR.

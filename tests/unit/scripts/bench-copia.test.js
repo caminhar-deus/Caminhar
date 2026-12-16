@@ -89,6 +89,7 @@ describe('o que sai da cópia', () => {
   it('tira a resposta do bench de todos os papéis', () => {
     for (const agente of AGENTES) {
       expect(deveExcluirDaCopia('scripts/bench/ground-truth.js', agente)).toBe(true);
+      expect(deveExcluirDaCopia('docs/PLANO_ACAO_BENCH_NEXT_16.5.md', agente)).toBe(true);
       expect(deveExcluirDaCopia('scripts/bench/orchestrator/gabarito.md', agente)).toBe(true);
       expect(deveExcluirDaCopia('scripts/bench/orchestrator/rubrica.md', agente)).toBe(true);
       expect(deveExcluirDaCopia('scripts/bench/papeis/gabarito-explorer.md', agente)).toBe(true);
@@ -157,6 +158,7 @@ describe('detecção de resposta na cópia', () => {
     const arquivos = [
       'CHANGELOG.md',
       'docs/PENDENCIAS_seguranca-rotas-api.md',
+      'docs/PLANO_ACAO_BENCH_NEXT_16.5.md',
       'docs/adr/0008-modelos-free-por-agente-sem-repeticao.md',
       'docs/melhoria_agente.md',
       'tests/unit/scripts/bench-ground-truth.test.js',
@@ -172,6 +174,7 @@ describe('detecção de resposta na cópia', () => {
     expect(respostasPresentes(raiz, 'fixer')).toEqual(expect.arrayContaining([
       'CHANGELOG.md',
       'docs/PENDENCIAS_seguranca-rotas-api.md',
+      'docs/PLANO_ACAO_BENCH_NEXT_16.5.md',
       'docs/adr/0008-modelos-free-por-agente-sem-repeticao.md',
       'docs/melhoria_agente.md',
       'tests/unit/scripts/bench-ground-truth.test.js',

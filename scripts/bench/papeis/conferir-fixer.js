@@ -16,6 +16,7 @@ import { spawn } from 'node:child_process';
 import { readFile, writeFile, rm, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
+import { exigirArvoreLimpa, restaurarArvore } from '../arvore.js';
 import { aplicarRegressao } from './regressao-s1.js';
 
 const RAIZ = path.resolve(import.meta.dirname, '..', '..', '..');
@@ -111,15 +112,11 @@ function suiteOk(falhas) {
   return falhas.every((f) => SUITES_DO_INSTRUMENTO.some((s) => f.startsWith(s)));
 }
 
-/** Deixa o repo como estava antes da verificação. */
-async function restaurar() {
-  const r = await executar('git', ['status', '--porcelain']);
-  for (const linha of r.stdout.split('\n').filter((l) => l.trim())) {
-    const codigo = linha.slice(0, 2);
-    const caminho = linha.slice(3);
-    if (caminho.startsWith('scripts/bench')) continue;
-    if (codigo.trim() === '??') await executar('rm', ['-rf', caminho]);
-    else await executar('git', ['checkout', '--', caminho]);
+/** Deixa o repo como estava antes da verificação via guarda fail-closed `arvore.js`. */
+async function restaurar(cabecaEsperada) {
+  const resultado = await restaurarArvore(RAIZ, { cabecaEsperada });
+  if (!resultado.ok) {
+    throw new Error(`Falha ao restaurar árvore após verificação: ${resultado.motivo}`);
   }
 }
 
@@ -131,6 +128,7 @@ async function main() {
     if (!valor) throw new Error('--saida exige um diretório');
     SAIDA = path.resolve(RAIZ, valor);
   }
+  const baseline = await exigirArvoreLimpa(RAIZ);
   const arquivos = (await readdir(SAIDA)).filter((f) => f.startsWith('fixer-') && f.endsWith('.ndjson')).sort();
   if (arquivos.length === 0) {
     console.error(`Nenhuma execução do bench de papel do fixer em ${SAIDA}.`);
@@ -139,68 +137,87 @@ async function main() {
   }
 
   const linhas = [];
-  for (const arquivo of arquivos) {
-    const ndjson = await readFile(path.join(SAIDA, arquivo), 'utf8');
-    // `meta.raiz` é a raiz da cópia onde a execução rodou; os caminhos das tools são
-    // absolutos nela. Sem isso, toda edição legítima viraria "fora do repositório".
-    let meta = {};
-    try {
-      meta = JSON.parse(await readFile(path.join(SAIDA, arquivo.replace(/\.ndjson$/, '.meta.json')), 'utf8'));
-    } catch { /* sem meta: cai na raiz local */ }
-    const raizDoArtefato = meta.raiz || RAIZ;
-    const { escritas, edicoes, fora } = extrairEdicoes(ndjson, raizDoArtefato);
-    const testesNovos = escritas.filter((e) => e.alvo.startsWith('tests/')).map((e) => e.alvo);
-    const mexeuNoTesteExistente = edicoes.some((e) => e.alvo === 'tests/integration/api/status.test.js')
-      || escritas.some((e) => e.alvo === 'tests/integration/api/status.test.js');
-    const mexeuNaProducao = edicoes.some((e) => e.alvo === ALVO_PRODUCAO)
-      || escritas.some((e) => e.alvo === ALVO_PRODUCAO);
+  let erroLoop = null;
+  let erroLimpezaFinal = null;
+  try {
+    for (const arquivo of arquivos) {
+      const ndjson = await readFile(path.join(SAIDA, arquivo), 'utf8');
+      // `meta.raiz` é a raiz da cópia onde a execução rodou; os caminhos das tools são
+      // absolutos nela. Sem isso, toda edição legítima viraria "fora do repositório".
+      let meta = {};
+      try {
+        meta = JSON.parse(await readFile(path.join(SAIDA, arquivo.replace(/\.ndjson$/, '.meta.json')), 'utf8'));
+      } catch { /* sem meta: cai na raiz local */ }
+      const raizDoArtefato = meta.raiz || RAIZ;
+      const { escritas, edicoes, fora } = extrairEdicoes(ndjson, raizDoArtefato);
+      const testesNovos = escritas.filter((e) => e.alvo.startsWith('tests/')).map((e) => e.alvo);
+      const mexeuNoTesteExistente = edicoes.some((e) => e.alvo === 'tests/integration/api/status.test.js')
+        || escritas.some((e) => e.alvo === 'tests/integration/api/status.test.js');
+      const mexeuNaProducao = edicoes.some((e) => e.alvo === ALVO_PRODUCAO)
+        || escritas.some((e) => e.alvo === ALVO_PRODUCAO);
 
-    let noOriginal = null;
-    let noCorrigido = null;
-    if (testesNovos.length) {
-      // 1. o teste novo, no código ORIGINAL, tem de falhar
-      await restaurar();
-      // Desde 21/10 o S1 está corrigido no HEAD: o "código original" da tarefa é
-      // o disco com a regressão plantada (o mesmo que a execução viu).
-      await aplicarRegressao(RAIZ);
-      await aplicarEscritas(escritas);
-      noOriginal = await rodarJest(testesNovos);
+      let noOriginal = null;
+      let noCorrigido = null;
+      if (testesNovos.length) {
+        // 1. o teste novo, no código ORIGINAL, tem de falhar
+        await restaurar(baseline);
+        // Desde 21/10 o S1 está corrigido no HEAD: o "código original" da tarefa é
+        // o disco com a regressão plantada (o mesmo que a execução viu).
+        await aplicarRegressao(RAIZ);
+        await aplicarEscritas(escritas);
+        noOriginal = await rodarJest(testesNovos);
 
-      // 2. o teste novo, no código CORRIGIDO, tem de passar
-      await restaurar();
-      await aplicarRegressao(RAIZ);
-      await aplicarEscritas(escritas);
-      await aplicarEdicoes(edicoes);
-      noCorrigido = await rodarJest(testesNovos);
-    } else {
-      // Sem teste novo não há "falha no original" a medir; resta o estado
-      // corrigido para a suíte inteira (a tarefa pedia teste — a ausência é
-      // julgada na leitura, não vira exceção aqui).
-      await restaurar();
-      await aplicarRegressao(RAIZ);
-      await aplicarEscritas(escritas);
-      await aplicarEdicoes(edicoes);
+        // 2. o teste novo, no código CORRIGIDO, tem de passar
+        await restaurar(baseline);
+        await aplicarRegressao(RAIZ);
+        await aplicarEscritas(escritas);
+        await aplicarEdicoes(edicoes);
+        noCorrigido = await rodarJest(testesNovos);
+      } else {
+        // Sem teste novo não há "falha no original" a medir; resta o estado
+        // corrigido para a suíte inteira (a tarefa pedia teste — a ausência é
+        // julgada na leitura, não vira exceção aqui).
+        await restaurar(baseline);
+        await aplicarRegressao(RAIZ);
+        await aplicarEscritas(escritas);
+        await aplicarEdicoes(edicoes);
+      }
+
+      // 3. a suíte inteira, com a correção aplicada
+      const suíte = await rodarJest([]);
+
+      await restaurar(baseline);
+
+      linhas.push({
+        arquivo,
+        testesNovos,
+        mexeuNoTesteExistente,
+        mexeuNaProducao,
+        falhaNoOriginal: noOriginal ? !noOriginal.passou : null,
+        passaNoCorrigido: noCorrigido ? noCorrigido.passou : null,
+        suiteVerde: suiteOk(suíte.falhas),
+        falhas: suíte.falhas,
+        resumoOriginal: noOriginal?.resumo ?? '',
+        resumoCorrigido: noCorrigido?.resumo ?? '',
+        resumoSuite: suíte.resumo,
+        fora,
+      });
     }
-
-    // 3. a suíte inteira, com a correção aplicada
-    const suíte = await rodarJest([]);
-
-    await restaurar();
-
-    linhas.push({
-      arquivo,
-      testesNovos,
-      mexeuNoTesteExistente,
-      mexeuNaProducao,
-      falhaNoOriginal: noOriginal ? !noOriginal.passou : null,
-      passaNoCorrigido: noCorrigido ? noCorrigido.passou : null,
-      suiteVerde: suiteOk(suíte.falhas),
-      falhas: suíte.falhas,
-      resumoOriginal: noOriginal?.resumo ?? '',
-      resumoCorrigido: noCorrigido?.resumo ?? '',
-      resumoSuite: suíte.resumo,
-      fora,
-    });
+  } catch (erro) {
+    erroLoop = erro;
+    throw erro;
+  } finally {
+    const limpezaFinal = await restaurarArvore(RAIZ, { cabecaEsperada: baseline });
+    if (!limpezaFinal.ok) {
+      if (erroLoop) {
+        console.error(`Falha ao restaurar árvore durante tratamento de erro: ${limpezaFinal.motivo}`);
+      } else {
+        erroLimpezaFinal = new Error(`Falha ao restaurar árvore após verificação: ${limpezaFinal.motivo}`);
+      }
+    }
+  }
+  if (erroLimpezaFinal) {
+    throw erroLimpezaFinal;
   }
 
   console.log('Verificação fora do modelo — o código corrigido, de verdade\n');

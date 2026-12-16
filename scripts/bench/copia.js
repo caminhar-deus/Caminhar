@@ -57,6 +57,7 @@ const DIRETORIOS_FORA = [
  * `CHANGELOG.md` e `docs/PENDENCIAS_seguranca-rotas-api.md` enumeram as nove
  * correções de segurança, incluindo a do `fixer` e o veredito do `oracle`.
  * `docs/adr/0008` descreve o bench e os defeitos de instrumento.
+ * `docs/PLANO_ACAO_BENCH_NEXT_16.5.md` expõe as âncoras exatas da Parte B do `explorer` (`route.md` / `headers.md`).
  * `docs/melhoria_agente.md` é o relatório de auditoria dos agentes.
  * `tests/unit/scripts/bench-ground-truth.test.js` importa o instrumento; sem ele,
  * a suíte da cópia ficaria vermelha por um arquivo que não existe ali.
@@ -64,9 +65,10 @@ const DIRETORIOS_FORA = [
 const ARQUIVOS_FORA_COMUNS = [
   '.ai-memory.toml',
   'CHANGELOG.md',
-  'docs/melhoria_agente.md',
-  'docs/adr/0008-modelos-free-por-agente-sem-repeticao.md',
   'docs/PENDENCIAS_seguranca-rotas-api.md',
+  'docs/PLANO_ACAO_BENCH_NEXT_16.5.md',
+  'docs/adr/0008-modelos-free-por-agente-sem-repeticao.md',
+  'docs/melhoria_agente.md',
   'scripts/bench/ground-truth.js',
   'scripts/bench/orchestrator/gabarito.md',
   'scripts/bench/orchestrator/rubrica.md',

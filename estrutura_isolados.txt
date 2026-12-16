@@ -107,6 +107,7 @@ scripts/bench/orchestrator/conferir.js → scripts/bench/orchestrator/conferenci
 scripts/bench/orchestrator/pontuar.js → scripts/bench/ground-truth.js
 scripts/bench/orchestrator/rodar.js → scripts/bench/copia.js
 scripts/bench/orchestrator/rodar.js → scripts/bench/runner-comum.js
+scripts/bench/papeis/conferir-fixer.js → scripts/bench/arvore.js
 scripts/bench/papeis/conferir-fixer.js → scripts/bench/papeis/regressao-s1.js
 scripts/bench/papeis/conferir.js → scripts/bench/citacoes.js
 scripts/bench/papeis/conferir.js → scripts/bench/papeis/contaminacao.js

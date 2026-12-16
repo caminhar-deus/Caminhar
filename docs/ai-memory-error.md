@@ -5,6 +5,8 @@
 
 **Status: 1, 2, 3, 8 e 9 resolvidos; 6 mitigado parcialmente; 10 e 11 contornados.** As correções dos erros 1, 2, 3 e 8 estão no upstream (`akitaonrails/ai-memory`) desde a **v2.3.2**, foram encaminhadas para a **v2.4.0** e estão em uso local pela imagem `akitaonrails/ai-memory:latest` (**2.4.1**). O Erro 6 tem correção de código pendente no upstream (retry no caminho de auto-improve). O **Erro 9 não era bug do upstream**: era o nome da variável da chave no provedor `openai-compat`. Os erros **10** e **11** são de escopo/operação do CLI e têm contorno conhecido. O **Erro 12** está corrigido no upstream: os dados em `2026-09-25` e o fix do extrator de links no **v2.4.1** (PR #915). As duas melhorias que viajavam no mesmo PR (#911 — finding `broken_link` intra-projeto e `status --workspace/--project`) foram **revertidas antes do v2.4.1** e ainda **não** estão na versão em uso.
 
+> **Nota de atualização (`2026-12-15`):** este documento preserva o registro histórico do diagnóstico de setembro/2026 (`v2.3.2`–`v2.4.1`). O ambiente vigente, verificado por `ai-memory status`, opera atualmente em **`ai-memory 3.7.5 (server)`** e **`ai-memory 3.7.5 (client)`** (ver [ADR-0035](adr/0035-full-ai-memory-activation-with-optional-llm.md)).
+
 ---
 
 ## 1. Status consolidado
@@ -185,6 +187,8 @@ As duas melhorias que viajavam no PR original foram separadas no PR **#911**: o 
 ---
 
 ## 4. Estado atual (métricas de 2026-09-24T19:55Z)
+
+> **Registro histórico de `2026-09-24` (`2.4.0`):** superado pelo ambiente vigente verificado por `ai-memory status` em `2026-12-15`: **`ai-memory 3.7.5 (server)`** e **`ai-memory 3.7.5 (client)`** (`llm: openai-compat/gemini-3.1-flash-lite`, `embedding: local/all-MiniLM-L6-v2 (384d)`).
 
 | Métrica | Valor |
 |---------|-------|
