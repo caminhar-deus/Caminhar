@@ -2627,6 +2627,35 @@ verdade; comparações com conferências antigas publicadas mudam.
   execução marcada com memória (antes: `1`), e o `muse` segue com `46` arquivos/`82` linhas citados.
 - `npm run lint`, `npm run lint:chars` (`862` arquivos) e `npm run knip`: exit `0`.
 
+## 16/12/2026: conferência viva do catálogo no host — `zen` inteiro validado, sem troca
+
+O item `OC-38` (`§24` #5) pedia a conferência viva no host OpenCode: fora dele
+`npm run models:check` sai com código `2` (`status: NÃO VERIFICADO`,
+`spawnSync opencode ENOENT`) e a última verificação completa era de 09–10/12. Rodado no
+host (`opencode v2.5.1`, árvore limpa no `HEAD` `9043a2e0`):
+
+- `npm run models:check` (`--standalone`, config do disco): **exit `0`**, catálogo com
+  **`12` ids** (`opencode models`), `5` papéis + `title` no catálogo (`designer`
+  `big-pickle`, `explorer`/`title` `hy4-flash-free`, `fixer` `iceman-free`, `oracle`
+  `muse-ember-1.1-free`, `orchestrator` `deepseek-v4.1-flash-free`) e a cadeia de reserva
+  do preset `zen` no catálogo (`orchestrator` → `nemotron-3.5-super-vl-free`, `ok`).
+- `npm run models:check -- --service` (config compilada pelo serviço em execução):
+  **exit `0`** com a mesma lista — disco e serviço em sincronia, sem restart pendente.
+- Catálogo observado em `opencode models`: `ollama/qwen3-coder:30b`, `opencode/big-pickle`,
+  `deepseek-v4.1-flash-free`, `flint-v1.1-free`, `hy4-flash-free`, `iceman-free`,
+  `mimo-v2.6-flash-free`, `muse-ember-1.1-free`, `nemotron-3.5-lightning-free`,
+  `nemotron-3.5-super-vl-free`, `subq-savant-1.4-free`, `tidepool-alpha-free`.
+  `tinsel-alpha-free` (o `410 ModelDeprecated` de 09/12) **não** está mais listado;
+  `flint-v1.1-free` segue listado (descartado por medição em 10/12, não por morte).
+
+### Limitação do preflight
+
+`models:check` valida a cadeia de reserva **declarada em array** no preset (`model: [a, b]`);
+a reserva documentada do `oracle` (`mimo-v2.6-flash-free`, fora de cadeia por decisão de
+09/12 — `provider.no-route` não é failover) não é conferida por ele. Conferida à parte
+contra `opencode models` nesta data: **presente** no catálogo. Nenhuma troca de modelo ou
+de preset foi feita; o monitoramento segue em `§24` #5 (`OC-38`).
+
 ## Consequências
 
 ### Positivas
