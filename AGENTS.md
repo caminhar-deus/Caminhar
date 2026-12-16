@@ -66,6 +66,7 @@ Detalhes de operação do slim (matriz de pesquisa websearch/webfetch/gh_grep/co
 - Em chamadas MCP de escopo de projeto, enviar o `workspace` e o `project` exatos de `.ai-memory.toml`, sem gravar tarefas/handoffs de outros repositórios sob `pessoal/caminhar`.
 - Se o MCP `ai-memory` estiver negado ou indisponível na sessão, nunca contornar por shell nem ler arquivos internos da memória: trabalhar com o contexto injetado no `SessionStart` + código/Git/ADRs e registrar explicitamente a limitação (sinalizando também avisos em `_lint/report.md`).
 - No Antigravity (sem hook `SessionEnd`, apenas `Stop` por turno) e em sessões `open-code` sem `session-end`, o `ai-memory` mantém sessões `ended: false` e pode gerar auto-handoffs `"Continue from last request: ..."` ao fim de turnos já concluídos: valide sempre contra `git log`/`memory_recent` antes de segui-los e descarte os obsoletos com `memory_handoff_cancel`.
+- `duplicate` no lint em `sessions/*` (prompt semanal estático repetido): rodar `node scripts/diagnostics/ai-memory-session-titles.js` (dry-run) e depois `--apply`; reescreve só o H1 (guardiã limpa, irmãs com ` — sessão <id8>`), preservando corpo/metadados — ver `gotchas/lint-duplicate-em-sessions-e-ruido-estrutural.md`.
 
 ## 4. Design (ui-ux-pro-max)
 - Tela/página/componente novo ou alterado: gerar ou ler o design system **antes** de codar, alinhado ao padrão visual e estrutural do respectivo ambiente (`ARQUITETURA_SITE_PUBLICO.md` §1.1/§2 e `ARQUITETURA_SITE_PRIVADO.md` §1.1/§2).
