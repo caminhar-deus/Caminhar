@@ -1352,6 +1352,7 @@
 │   │   ├── 0060-gates-de-cobertura-por-arquivo-e-suite-de-banco.md
 │   │   ├── 0061-k6-schedule-policy-and-cadence-observability.md
 │   │   ├── 0062-order-expiration-scheduler-in-server-process.md
+│   │   ├── 0063-google-signin-nonce-anti-replay-and-account-link-indicator.md
 │   │   ├── README.md
 │   │   └── template.md
 │   ├── ai-memory-error.md
@@ -1777,6 +1778,7 @@
 │   │   └── connection.js
 │   ├── db-shell.js
 │   ├── diagnostics
+│   │   ├── ai-memory-session-titles.js
 │   │   ├── check-db-suites-ran.js
 │   │   ├── check-github-actions.js
 │   │   ├── check-jest-console-noise.js
@@ -2282,4 +2284,4 @@
     ├── reorder.js
     └── resolve-next.js
 
-317 directories, 1966 files
+317 directories, 1968 files
