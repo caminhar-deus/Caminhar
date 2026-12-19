@@ -119,6 +119,20 @@
   line-height: var(--line-height-relaxed);
 }
 
+.accountMethodRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--spacing-2);
+  margin-bottom: var(--spacing-4);
+}
+
+.accountMethodHint {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  line-height: var(--line-height-normal);
+}
+
 .modeTabs {
   display: flex;
   gap: var(--spacing-2);

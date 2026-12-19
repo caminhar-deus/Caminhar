@@ -78,6 +78,7 @@ export function validateGoogleEnv(env = process.env) {
   const publicClientId = String(env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '').trim();
   const devBypass = String(env.ALLOW_GOOGLE_DEV_BYPASS || '').trim();
   const nodeEnv = String(env.NODE_ENV || '').trim();
+  const siteUrl = String(env.SITE_URL || '').trim();
 
   if (serverClientId && publicClientId && serverClientId !== publicClientId) {
     warnings.push(
@@ -89,7 +90,22 @@ export function validateGoogleEnv(env = process.env) {
     );
   } else if (!serverClientId && publicClientId) {
     warnings.push(
-      'NEXT_PUBLIC_GOOGLE_CLIENT_ID está definida sem GOOGLE_CLIENT_ID; o botão "Continuar com o Google" aparecerá na interface pública, mas o backend rejeitará o login com GOOGLE_NOT_CONFIGURED.'
+      'NEXT_PUBLIC_GOOGLE_CLIENT_ID está definida sem GOOGLE_CLIENT_ID; o backend usará NEXT_PUBLIC_GOOGLE_CLIENT_ID como fallback, mas recomenda-se definir GOOGLE_CLIENT_ID explicitamente com o mesmo valor para evitar deriva entre build e servidor.'
+    );
+  }
+
+  if (
+    (serverClientId && !serverClientId.endsWith('.apps.googleusercontent.com')) ||
+    (publicClientId && !publicClientId.endsWith('.apps.googleusercontent.com'))
+  ) {
+    warnings.push(
+      'O Client ID do Google OAuth não segue o sufixo esperado (.apps.googleusercontent.com); confirme no Google Cloud Console se a credencial é do tipo "Aplicativo da Web".'
+    );
+  }
+
+  if (nodeEnv === 'production' && (serverClientId || publicClientId) && siteUrl && !siteUrl.startsWith('https://')) {
+    warnings.push(
+      'SITE_URL não usa https:// em NODE_ENV=production com Google Sign-In ativo; configure domínio HTTPS e Origens JavaScript autorizadas correspondentes no Google Cloud Console.'
     );
   }
 

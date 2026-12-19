@@ -2,7 +2,7 @@
 
 > Escopo: painel administrativo em `/admin` (acesso só com login). Área pública em `docs/ARQUITETURA_SITE_PUBLICO.md`. Ambos compartilham a mesma identidade visual (`design-system/MASTER.md` e `pages/styles/variables.css`), preservando estruturas de navegação e responsabilidades próprias.
 > Fonte: 23 capturas de tela (`localhost:3000/admin`) + código-fonte atual + diretrizes do dono do projeto.
-> Última atualização: 2026-12-12
+> Última atualização: 2026-12-17
 > Legenda: [PLANEJADO] = alvo não implementado | [OBSERVADO] = visto nas imagens/legado | [HIPÓTESE] = confirmar no código.
 
 ---
@@ -124,7 +124,7 @@ Construídas sobre `AdminCrudBase` (`components/Admin/AdminCrudBase.js`):
 - **Botão e listagem:** `+ Novo Produto` | `position ASC, id ASC` | tabela `☰ | ID | Status | Imagem | Produto | Valor | Link | Ações` (vazio: `"Nenhum produto cadastrado. Comece adicionando um!"`). `/api/products` isola estritamente `modality = 'external'` (recusa `modality != 'external'` com `400`, [ADR-0044](adr/0044-mercadopago-hardening-webhook-idempotency-and-modality-isolation.md)), invalida `products:*` e registra auditoria.
 - **Formulário:** Nome *, Valor * (`> 0`, `NUMERIC(10,2)`, migration 019, [ADR-0027](adr/0027-preco-produto-numeric-e-fluxo-cadastro.md)), Imagens * (upload c/ preview/remoção ou URLs uma/linha), Descrição, Categoria (até 100 chars, `normalizeProductCategory`, default `"geral"`), Produto Publicado (Rascunho default, [ADR-0029](adr/0029-unificacao-published-default-false.md)), `"Salvar Produto"`, Link do Produto * ([ADR-0037](adr/0037-internal-sales-mercadopago-and-customer-accounts.md)) + `"Puxar Dados"` (`POST /api/admin/fetch-ml`, permissão `Gestão de Produtos`, `30 req/min`, `8s`):
   - *Anti-SSRF:* `detectStore` exige HTTP/HTTPS e bloqueia localhost/loopback (`127.0.0.0/8`, `::1`), link-local/metadados (`169.254.0.0/16`, `fe80::/10`) e privadas (`10/8`, `172.16/12`, `192.168/16`, `fc00::/7`); `scrapeFromHtml` restringe domínios (`trustedHost: true`), `redirect: 'manual'`, `MAX_REDIRECTS = 3` (revalidados) e `2 MB` (`MAX_HTML_BYTES`); `MLB` consulta `api.mercadolibre.com`.
-  - *OAuth ML:* sem `ML_ACCESS_TOKEN`, **não importa preço** (tenta `og:image` da 1ª imagem; `/items` `403`, `/products` `401`); com token, traz preço e carrossel ([ADR-0028](adr/0028-importacao-mercado-livre-preview-e-preco-positivo.md)).
+  - *OAuth ML:* sem `ML_ACCESS_TOKEN`, **não importa preço** (tenta `og:image` da 1ª imagem; `/items` `403`, `/products` `401`); com token, traz preço e carrossel ([ADR-0028](adr/0028-importacao-mercado-livre-preview-e-preco-positivo.md)), registrando `warn` sem vazar o token e caindo imediatamente no preview HTML em `401`/`403` (isolado em `.env.example` e `tests/setup-env.js` — [ADR-0063](adr/0063-google-signin-nonce-anti-replay-and-account-link-indicator.md)).
 
 ### 4.6 Gestão de Dicas
 - **Título e API:** `"Gestão de Dicas"` | `"Exportar CSV"` (conteúdo integral no CSV; tabela trunca a 80 chars) | `+ Novo` | `GET`/`POST`/`PUT`/`DELETE /api/admin/dicas` (`createAdminHandler`, permissão `Gestão de Dicas`, `30 req/min` mutações, `DELETE` exige `id` com `400` se ausente). Tabela: `ID | Nome | Conteúdo | Status | Ações` (vazio: `"Nenhum item cadastrado ainda."`).

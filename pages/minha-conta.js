@@ -147,6 +147,16 @@ export default function MinhaContaPage() {
           ) : (
             <p className={styles.pageSubtitle}>Carregando informações da sua conta...</p>
           )}
+          {customer?.google_linked && (
+            <div className={styles.accountMethodRow}>
+              <span className={styles.badgeInfo}>Conta vinculada ao Google</span>
+              {!customer.has_password && (
+                <span className={styles.accountMethodHint}>
+                  O acesso a esta conta é feito pelo botão &ldquo;Continuar com o Google&rdquo;.
+                </span>
+              )}
+            </div>
+          )}
 
           <div className={styles.alertInfo}>
             <strong>Importante:</strong> Esta área exibe exclusivamente as compras internas realizadas diretamente na modalidade{' '}

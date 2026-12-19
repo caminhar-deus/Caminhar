@@ -5,6 +5,8 @@ import { createMocks } from 'node-mocks-http';
 
 jest.mock('../../../../lib/cache/cache.js', () => ({
   checkRateLimit: jest.fn().mockResolvedValue(false),
+  claimOneTimeKey: jest.fn().mockResolvedValue(true),
+  isOneTimeKeyClaimed: jest.fn().mockResolvedValue(false),
 }));
 
 jest.mock('../../../../lib/auth/customer-auth.js', () => ({
@@ -19,6 +21,13 @@ jest.mock('../../../../lib/auth/customer-auth.js', () => ({
   setCustomerRefreshCookie: jest.fn(),
   clearCustomerRefreshCookie: jest.fn(),
   getCustomerRefreshTokenCookie: jest.fn().mockReturnValue(null),
+  generateCustomerGoogleNonce: jest.fn().mockReturnValue('n'.repeat(64)),
+  hashCustomerGoogleNonce: jest.fn((raw) =>
+    typeof raw === 'string' && /^[a-f0-9]{64}$/i.test(raw) ? `nonce_hash_${raw.toLowerCase()}` : null
+  ),
+  setCustomerGoogleNonceCookie: jest.fn(),
+  clearCustomerGoogleNonceCookie: jest.fn(),
+  getCustomerGoogleNonceCookie: jest.fn().mockReturnValue(null),
 }));
 
 jest.mock('../../../../lib/domain/customers.js', () => ({
@@ -34,7 +43,7 @@ jest.mock('../../../../lib/domain/customers.js', () => ({
 }));
 
 import handler from '../../../../pages/api/customer/auth.js';
-import { checkRateLimit } from '../../../../lib/cache/cache.js';
+import { checkRateLimit, claimOneTimeKey, isOneTimeKeyClaimed } from '../../../../lib/cache/cache.js';
 import { logger } from '../../../../lib/infra/logger.js';
 import {
   generateCustomerToken,
@@ -46,6 +55,10 @@ import {
   setCustomerRefreshCookie,
   clearCustomerRefreshCookie,
   getCustomerRefreshTokenCookie,
+  generateCustomerGoogleNonce,
+  setCustomerGoogleNonceCookie,
+  clearCustomerGoogleNonceCookie,
+  getCustomerGoogleNonceCookie,
 } from '../../../../lib/auth/customer-auth.js';
 import {
   registerCustomer,
@@ -201,6 +214,68 @@ describe('API Visitante/Cliente - Autenticação e Perfil (/api/customer/auth)',
       expect(ghostRes._getStatusCode()).toBe(200);
       expect(clearCustomerAuthCookie).toHaveBeenCalledWith(ghostRes);
       expect(clearCustomerRefreshCookie).toHaveBeenCalledWith(ghostRes);
+    });
+
+    it('deve emitir, reutilizar (se não consumido) e rotacionar cookie customerGoogleNonce quando googleNonce=1 (H1)', async () => {
+      // 1. Sem cookie prévio -> gera novo cookie e retorna apenas o hash
+      getAuthenticatedCustomer.mockReturnValueOnce(null);
+      getCustomerGoogleNonceCookie.mockReturnValueOnce(null);
+      const rawGenerated = '1'.repeat(64);
+      generateCustomerGoogleNonce.mockReturnValueOnce(rawGenerated);
+
+      const { req: firstReq, res: firstRes } = createMocks({
+        method: 'GET',
+        query: { googleNonce: '1' },
+      });
+      await handler(firstReq, firstRes);
+      expect(firstRes._getStatusCode()).toBe(200);
+      expect(setCustomerGoogleNonceCookie).toHaveBeenCalledWith(firstRes, rawGenerated);
+      expect(JSON.parse(firstRes._getData())).toEqual({
+        authenticated: false,
+        customer: null,
+        googleNonce: `nonce_hash_${rawGenerated}`,
+      });
+
+      // 2. Cookie existente válido e ainda não consumido -> reutiliza sem sobrescrever cookie
+      setCustomerGoogleNonceCookie.mockClear();
+      const existingRaw = '2'.repeat(64);
+      getAuthenticatedCustomer.mockReturnValueOnce(null);
+      getCustomerGoogleNonceCookie.mockReturnValueOnce(existingRaw);
+      isOneTimeKeyClaimed.mockResolvedValueOnce(false);
+
+      const { req: reuseReq, res: reuseRes } = createMocks({
+        method: 'GET',
+        query: { googleNonce: '1' },
+      });
+      await handler(reuseReq, reuseRes);
+      expect(reuseRes._getStatusCode()).toBe(200);
+      expect(isOneTimeKeyClaimed).toHaveBeenCalledWith(`google_nonce_used:nonce_hash_${existingRaw}`);
+      expect(setCustomerGoogleNonceCookie).not.toHaveBeenCalled();
+      expect(JSON.parse(reuseRes._getData()).googleNonce).toBe(`nonce_hash_${existingRaw}`);
+
+      // 3. Cookie já consumido ou refreshNonce=1 -> rotaciona emitindo novo desafio
+      const rotatedRaw = '3'.repeat(64);
+      getAuthenticatedCustomer.mockReturnValueOnce(null);
+      getCustomerGoogleNonceCookie.mockReturnValueOnce(existingRaw);
+      isOneTimeKeyClaimed.mockResolvedValueOnce(true);
+      generateCustomerGoogleNonce.mockReturnValueOnce(rotatedRaw);
+
+      const { req: rotReq, res: rotRes } = createMocks({
+        method: 'GET',
+        query: { googleNonce: '1' },
+      });
+      await handler(rotReq, rotRes);
+      expect(rotRes._getStatusCode()).toBe(200);
+      expect(setCustomerGoogleNonceCookie).toHaveBeenCalledWith(rotRes, rotatedRaw);
+      expect(JSON.parse(rotRes._getData()).googleNonce).toBe(`nonce_hash_${rotatedRaw}`);
+
+      // 4. Sem googleNonce=1 não emite cookie nem altera contrato padrão
+      setCustomerGoogleNonceCookie.mockClear();
+      getAuthenticatedCustomer.mockReturnValueOnce(null);
+      const { req: plainReq, res: plainRes } = createMocks({ method: 'GET' });
+      await handler(plainReq, plainRes);
+      expect(setCustomerGoogleNonceCookie).not.toHaveBeenCalled();
+      expect(JSON.parse(plainRes._getData())).toEqual({ authenticated: false, customer: null });
     });
   });
 
@@ -576,6 +651,8 @@ describe('API Visitante/Cliente - Autenticação e Perfil (/api/customer/auth)',
 
   describe('POST - action=google com id_token RS256 (JWKS local)', () => {
     const KID = 'auth-int-key-1';
+    const RAW_NONCE = 'a'.repeat(64);
+    const EXPECTED_NONCE = `nonce_hash_${RAW_NONCE}`;
     let rsaKeyPair;
     let rsaPublicJwk;
     let otherKeyPair;
@@ -614,6 +691,7 @@ describe('API Visitante/Cliente - Autenticação e Perfil (/api/customer/auth)',
         email_verified: 'true',
         sub: 'google-sub-default',
         email: 'user@gmail.com',
+        nonce: EXPECTED_NONCE,
         iat: nowSec,
         ...(includeExp ? { exp: nowSec + 3600 } : {}),
         ...payloadOverrides,
@@ -634,6 +712,8 @@ describe('API Visitante/Cliente - Autenticação e Perfil (/api/customer/auth)',
       fakeNowMs += 25 * 60 * 60 * 1000;
       dateNowSpy = jest.spyOn(Date, 'now').mockImplementation(() => fakeNowMs);
       global.fetch = mockJwksFetch();
+      getCustomerGoogleNonceCookie.mockReturnValue(RAW_NONCE);
+      claimOneTimeKey.mockResolvedValue(true);
     });
 
     afterEach(() => {
@@ -1033,6 +1113,70 @@ describe('API Visitante/Cliente - Autenticação e Perfil (/api/customer/auth)',
 
       expect(res._getStatusCode()).toBe(503);
       expect(upsertGoogleCustomer).not.toHaveBeenCalled();
+      expect(claimOneTimeKey).not.toHaveBeenCalled();
+      expect(clearCustomerGoogleNonceCookie).not.toHaveBeenCalled();
+    });
+
+    it('deve rejeitar com 401 quando cookie customerGoogleNonce estiver ausente/malformado, nonce no token divergir ou houver replay (H1)', async () => {
+      process.env.GOOGLE_CLIENT_ID = 'client-prod.apps.googleusercontent.com';
+      const warnSpy = jest.spyOn(logger, 'warn').mockImplementation(() => {});
+
+      try {
+        // 1. Cookie ausente
+        getCustomerGoogleNonceCookie.mockReturnValueOnce(null);
+        const { req: noCookieReq, res: noCookieRes } = createMocks({
+          method: 'POST',
+          body: { action: 'google', credential: signGoogleToken() },
+        });
+        await handler(noCookieReq, noCookieRes);
+        expect(noCookieRes._getStatusCode()).toBe(401);
+        expect(warnSpy).toHaveBeenCalledWith('CustomerAuth', 'Falha na autenticação Google:', 'GOOGLE_NONCE_MISSING');
+        expect(upsertGoogleCustomer).not.toHaveBeenCalled();
+
+        // 2. Cookie malformado -> 401 e limpa cookie
+        getCustomerGoogleNonceCookie.mockReturnValueOnce('malformado');
+        const { req: badCookieReq, res: badCookieRes } = createMocks({
+          method: 'POST',
+          body: { action: 'google', credential: signGoogleToken() },
+        });
+        await handler(badCookieReq, badCookieRes);
+        expect(badCookieRes._getStatusCode()).toBe(401);
+        expect(clearCustomerGoogleNonceCookie).toHaveBeenCalledWith(badCookieRes);
+
+        // 3. Token sem claim nonce ou com nonce divergente -> 401 e limpa cookie sem consumir chave
+        const { req: missingClaimReq, res: missingClaimRes } = createMocks({
+          method: 'POST',
+          body: { action: 'google', credential: signGoogleToken({ nonce: undefined }) },
+        });
+        await handler(missingClaimReq, missingClaimRes);
+        expect(missingClaimRes._getStatusCode()).toBe(401);
+        expect(clearCustomerGoogleNonceCookie).toHaveBeenCalledWith(missingClaimRes);
+        expect(claimOneTimeKey).not.toHaveBeenCalled();
+
+        const { req: mismatchReq, res: mismatchRes } = createMocks({
+          method: 'POST',
+          body: { action: 'google', credential: signGoogleToken({ nonce: 'outro-nonce' }) },
+        });
+        await handler(mismatchReq, mismatchRes);
+        expect(mismatchRes._getStatusCode()).toBe(401);
+        expect(warnSpy).toHaveBeenCalledWith('CustomerAuth', 'Falha na autenticação Google:', 'GOOGLE_NONCE_MISMATCH');
+        expect(clearCustomerGoogleNonceCookie).toHaveBeenCalledWith(mismatchRes);
+
+        // 4. Replay do mesmo ID token/nonce já consumido -> 401 GOOGLE_NONCE_REPLAY
+        claimOneTimeKey.mockResolvedValueOnce(false);
+        const { req: replayReq, res: replayRes } = createMocks({
+          method: 'POST',
+          body: { action: 'google', credential: signGoogleToken() },
+        });
+        await handler(replayReq, replayRes);
+        expect(replayRes._getStatusCode()).toBe(401);
+        expect(claimOneTimeKey).toHaveBeenCalledWith(`google_nonce_used:${EXPECTED_NONCE}`, 3600);
+        expect(warnSpy).toHaveBeenCalledWith('CustomerAuth', 'Falha na autenticação Google:', 'GOOGLE_NONCE_REPLAY');
+        expect(clearCustomerGoogleNonceCookie).toHaveBeenCalledWith(replayRes);
+        expect(upsertGoogleCustomer).not.toHaveBeenCalled();
+      } finally {
+        warnSpy.mockRestore();
+      }
     });
 
     it('deve retornar 503 quando o endpoint JWKS responder com HTTP 500', async () => {
@@ -1051,6 +1195,70 @@ describe('API Visitante/Cliente - Autenticação e Perfil (/api/customer/auth)',
 
       expect(res._getStatusCode()).toBe(503);
       expect(upsertGoogleCustomer).not.toHaveBeenCalled();
+      expect(claimOneTimeKey).not.toHaveBeenCalled();
+      expect(clearCustomerGoogleNonceCookie).not.toHaveBeenCalled();
+    });
+
+    it('deve rejeitar com 401 quando cookie customerGoogleNonce estiver ausente/malformado, nonce no token divergir ou houver replay (H1)', async () => {
+      process.env.GOOGLE_CLIENT_ID = 'client-prod.apps.googleusercontent.com';
+      const warnSpy = jest.spyOn(logger, 'warn').mockImplementation(() => {});
+
+      try {
+        // 1. Cookie ausente
+        getCustomerGoogleNonceCookie.mockReturnValueOnce(null);
+        const { req: noCookieReq, res: noCookieRes } = createMocks({
+          method: 'POST',
+          body: { action: 'google', credential: signGoogleToken() },
+        });
+        await handler(noCookieReq, noCookieRes);
+        expect(noCookieRes._getStatusCode()).toBe(401);
+        expect(warnSpy).toHaveBeenCalledWith('CustomerAuth', 'Falha na autenticação Google:', 'GOOGLE_NONCE_MISSING');
+        expect(upsertGoogleCustomer).not.toHaveBeenCalled();
+
+        // 2. Cookie malformado -> 401 e limpa cookie
+        getCustomerGoogleNonceCookie.mockReturnValueOnce('malformado');
+        const { req: badCookieReq, res: badCookieRes } = createMocks({
+          method: 'POST',
+          body: { action: 'google', credential: signGoogleToken() },
+        });
+        await handler(badCookieReq, badCookieRes);
+        expect(badCookieRes._getStatusCode()).toBe(401);
+        expect(clearCustomerGoogleNonceCookie).toHaveBeenCalledWith(badCookieRes);
+
+        // 3. Token sem claim nonce ou com nonce divergente -> 401 e limpa cookie sem consumir chave
+        const { req: missingClaimReq, res: missingClaimRes } = createMocks({
+          method: 'POST',
+          body: { action: 'google', credential: signGoogleToken({ nonce: undefined }) },
+        });
+        await handler(missingClaimReq, missingClaimRes);
+        expect(missingClaimRes._getStatusCode()).toBe(401);
+        expect(clearCustomerGoogleNonceCookie).toHaveBeenCalledWith(missingClaimRes);
+        expect(claimOneTimeKey).not.toHaveBeenCalled();
+
+        const { req: mismatchReq, res: mismatchRes } = createMocks({
+          method: 'POST',
+          body: { action: 'google', credential: signGoogleToken({ nonce: 'outro-nonce' }) },
+        });
+        await handler(mismatchReq, mismatchRes);
+        expect(mismatchRes._getStatusCode()).toBe(401);
+        expect(warnSpy).toHaveBeenCalledWith('CustomerAuth', 'Falha na autenticação Google:', 'GOOGLE_NONCE_MISMATCH');
+        expect(clearCustomerGoogleNonceCookie).toHaveBeenCalledWith(mismatchRes);
+
+        // 4. Replay do mesmo ID token/nonce já consumido -> 401 GOOGLE_NONCE_REPLAY
+        claimOneTimeKey.mockResolvedValueOnce(false);
+        const { req: replayReq, res: replayRes } = createMocks({
+          method: 'POST',
+          body: { action: 'google', credential: signGoogleToken() },
+        });
+        await handler(replayReq, replayRes);
+        expect(replayRes._getStatusCode()).toBe(401);
+        expect(claimOneTimeKey).toHaveBeenCalledWith(`google_nonce_used:${EXPECTED_NONCE}`, 3600);
+        expect(warnSpy).toHaveBeenCalledWith('CustomerAuth', 'Falha na autenticação Google:', 'GOOGLE_NONCE_REPLAY');
+        expect(clearCustomerGoogleNonceCookie).toHaveBeenCalledWith(replayRes);
+        expect(upsertGoogleCustomer).not.toHaveBeenCalled();
+      } finally {
+        warnSpy.mockRestore();
+      }
     });
 
     it('deve retornar 500 (e não 401) quando upsertGoogleCustomer falhar no banco após token válido', async () => {

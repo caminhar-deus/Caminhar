@@ -217,13 +217,13 @@ Camada de API: factory de handlers administrativos, helpers de IP/paginação/RB
 | Função | Descrição |
 |--------|-----------|
 | `createGoogleIdTokenVerifier(options)` | Factory que instancia verificador isolado (aceita `forcedRefreshCooldownMs`, `fetchFn`, `now` para testes) retornando `{ verify }` |
-| `verifyGoogleIdToken(credential)` | Função principal consumida por `pages/api/customer/auth.js` usando instância singleton de módulo; retorna `{ googleSub, email, name }` |
+| `verifyGoogleIdToken(credential, options)` | Função principal consumida por `pages/api/customer/auth.js` usando instância singleton de módulo (aceita `{ expectedNonce }` opcional via `timingSafeEqual` — ADR-0063); retorna `{ googleSub, email, name }` |
 
-**Mecanismos e invariantes (`ADR-0042`):**
+**Mecanismos e invariantes (`ADR-0042` / `ADR-0063`):**
 - **Criptografia:** usa `node:crypto.createPublicKey({ key: jwk, format: 'jwk' })` + `jsonwebtoken.verify` travado em `algorithms: ['RS256']`, rejeitando `alg=none`, `HS256` e tokens malformados (erro de `jwt.decode` normalizado para `INVALID_GOOGLE_TOKEN`).
 - **Cache JWKS:** em memória por processo, respeita `Cache-Control: max-age` (ignorando `s-maxage`) dentro do intervalo `[5 min, 24 h]` (`clamp` de `max-age=0` para `5 min`; fallback `1 h`), com expiração *lazy* (sem `setInterval` para não prender workers Jest).
 - **Single-flight e rotação de `kid`:** requisições simultâneas compartilham `inflightFetch`; quando surge `kid` ausente no cache válido, dispara no máximo 1 atualização forçada respeitando cooldown de `60 s` (preservado mesmo após falha upstream) e evitando refetch duplo após busca recente.
-- **Validação fail-closed e códigos de erro:** exige `GOOGLE_CLIENT_ID` (ou fallback `NEXT_PUBLIC_GOOGLE_CLIENT_ID` com aviso via `logger.warn` sem expor valores quando divergirem) antes de consultar o JWKS; valida `aud` escalar estrito (ou `azp` correspondente quando array), `iss` (`https://accounts.google.com` ou `accounts.google.com`), `exp` finito e não expirado, `email_verified` (`true`/`'true'`) e tipos estritamente `string` em `kid`, `sub`, `email` e `name`. Falhas de rede/timeout/HTTP/JSON/JWKS lançam `GOOGLE_UPSTREAM_UNAVAILABLE` (HTTP `503` em `pages/api/customer/auth.js`).
+- **Validação fail-closed e códigos de erro:** exige `GOOGLE_CLIENT_ID` (ou fallback `NEXT_PUBLIC_GOOGLE_CLIENT_ID` com aviso via `logger.warn` sem expor valores quando divergirem) antes de consultar o JWKS; valida `aud` escalar estrito (ou `azp` correspondente quando array), `iss` (`https://accounts.google.com` ou `accounts.google.com`), `exp` finito e não expirado, `email_verified` (`true`/`'true'`), tipos estritamente `string` em `kid`, `sub`, `email` e `name` e, quando `{ expectedNonce }` é informado, compara `decoded.nonce` em tempo constante via `timingSafeEqual` (`GOOGLE_NONCE_MISSING` / `GOOGLE_NONCE_MISMATCH`). Falhas de rede/timeout/HTTP/JSON/JWKS lançam `GOOGLE_UPSTREAM_UNAVAILABLE` (HTTP `503` em `pages/api/customer/auth.js`).
 
 ### 2.3 `lib/auth/customer-auth.js`
 
@@ -245,6 +245,11 @@ Camada de API: factory de handlers administrativos, helpers de IP/paginação/RB
 | `setCustomerRefreshCookie(res, token)` | Define cookie `customerRefreshToken` (`HttpOnly; Path=/api/customer/auth; SameSite=Strict; Max-Age=2592000`, com `Secure` em produção) |
 | `clearCustomerRefreshCookie(res)` | Expira o cookie `customerRefreshToken` (`Max-Age=0`) |
 | `getCustomerRefreshTokenCookie(req)` | Extrai o valor bruto do cookie `customerRefreshToken` da requisição, se presente |
+| `generateCustomerGoogleNonce()` | Gera desafio aleatório criptograficamente seguro (`32` bytes / `64` hex) para anti-replay no Google Sign-In ([ADR-0063](adr/0063-google-signin-nonce-anti-replay-and-account-link-indicator.md)) |
+| `hashCustomerGoogleNonce(rawNonce)` | Valida formato (`/^[a-f0-9]{64}$/i`) e retorna digest SHA-256 enviado ao GIS (`nonce`) ou `null` |
+| `setCustomerGoogleNonceCookie(res, rawNonce)` | Define cookie `customerGoogleNonce` (`HttpOnly; Path=/api/customer/auth; SameSite=Strict; Max-Age=900`, `Secure` em prod) |
+| `clearCustomerGoogleNonceCookie(res)` | Expira o cookie `customerGoogleNonce` (`Max-Age=0`) |
+| `getCustomerGoogleNonceCookie(req)` | Extrai o valor bruto do cookie `customerGoogleNonce` da requisição, se presente |
 
 **Observações:** exige `JWT_SECRET` fora de `development`/`test` (fail-closed na carga do módulo).
 
@@ -269,6 +274,8 @@ Camada de API: factory de handlers administrativos, helpers de IP/paginação/RB
 | `getCacheMetrics()` | Métricas: hits/misses/erros Redis e memória, tamanhos dos maps, status Redis, single-flight hits |
 | `cleanupRateLimitTimer()` | Limpa o timer de safety net (uso em testes) |
 | `clearAppMemoryCache()` | Limpa cache L1 da aplicação e o fallback `memoryCache` do Redis (uso em testes) |
+| `claimOneTimeKey(key, ttlSeconds)` | Reserva atomicamente chave de uso único (ex.: `google_nonce_used:<hash>`) via `redisSetIfNotExists` (`ADR-0063`) |
+| `isOneTimeKeyClaimed(key)` | Verifica se chave de uso único já foi consumida (`redisGet`) antes de reaproveitar desafio ativo |
 
 **Mecanismos internos:**
 
@@ -512,7 +519,7 @@ Camada de domínio: funções específicas por entidade de negócio, construída
 | `registerCustomer({ name, email, password, phone })` | Valida unicidade do e-mail, gera hash bcrypt e cria registro em `customers` (`EMAIL_ALREADY_REGISTERED` em conflito) |
 | `authenticateCustomer({ email, password })` | Autentica credenciais locais por e-mail/senha (`bcryptjs.compare`) e atualiza `last_login_at` |
 | `upsertGoogleCustomer({ googleSub, email, name })` | Busca por `google_id`, vincula por `LOWER(email)` anulando `password_hash = NULL` com guarda `google_id IS NULL OR google_id = $1` (`GOOGLE_ACCOUNT_CONFLICT` em troca de titularidade), revoga refresh tokens anteriores no vínculo inicial e trata corrida `23505` no `INSERT` reconsultando por `google_id`/`email` |
-| `getCustomerById(id)` | Busca cliente higienizado (sem `password_hash`) e converte `address_json` para `default_address` |
+| `getCustomerById(id)` | Busca cliente higienizado (`sanitizeCustomer`, expondo booleanos seguros `google_linked`/`has_password` sem vazar `google_id` ou `password_hash`) e converte `address_json` para `default_address` |
 | `updateCustomerProfile(id, { name, phone, defaultAddress })` | Atualiza perfil e endereço mantendo campos omitidos; retorna `null` se o visitante não existir |
 | `storeCustomerRefreshToken(customerId, tokenHash, ttlDays)` | Grava o hash SHA-256 em `customer_refresh_tokens` com expiração padrão de `30` dias |
 | `validateCustomerRefreshToken(tokenHash)` | Busca refresh token ativo (`revoked = false AND expires_at > NOW()`) para renovação idempotente |
@@ -630,6 +637,7 @@ Módulos de infraestrutura: conexão com banco, logging estruturado, cache distr
 | `closeRedis()` | Encerra a instância Redis ativa (chamando `.quit()` quando disponível), zera o estado singleton (`redisInstance`/`initializationAttempted`) e limpa `memoryCache`, sem disparar inicialização lazy no teardown |
 | `redisGet(key)` | Obtém valor — tenta Redis uma única vez; fallback direto em memória |
 | `redisSet(key, value, ttlSeconds)` | Salva valor no Redis com fallback em memória |
+| `redisSetIfNotExists(key, ttlSeconds)` | Reserva chave de uso único com `SET key '1' EX ttl NX` no Redis (fallback atômico em memória — `ADR-0063`) |
 | `redisDel(...keys)` | Deleta chave(s) do Redis e delega a limpeza em memória para `clearRedisMemoryCache` (suporta wildcard) |
 | `redisScan(cursor, options)` | Escaneia chaves no Redis (fallback: `['0', []]`) |
 | `redisIncr(key)` | Incrementa chave (rate limit) com fallback em memória |
@@ -822,9 +830,9 @@ Camada de manutenção agendada. Criada em 12/12/2026 ([ADR-0062](adr/0062-order
 | **API — Rate Limit** | `api/rate-limit-keys.js` | Mapeamento `ENDPOINT_LIMITS` (45 prefixos), normalização `::ffff:` e extração IPv6-safe |
 | **API — Utilitários** | `api/utils.js` | Parse de imagens e `normalizePrice` |
 | **Autenticação** | `auth/auth.js` | JWT, bcrypt, cookies, refresh tokens, login com rate limit |
-| **Autenticação** | `auth/customer-auth.js` | Sessão JWT (`HS256`, `1h`, `scope: 'customer'`) e refresh token opaco/hash (`customerRefreshToken`, `30d`, `Strict`) do visitante |
-| **Autenticação** | `auth/google-id-token.js` | Verificação local `RS256` de ID tokens do Google via JWKS com cache, single-flight e cooldown (ADR-0042) |
-| **Cache** | `cache/cache.js` | Cache multi-nível (memória + Redis) + rate limit |
+| **Autenticação** | `auth/customer-auth.js` | Sessão JWT (`HS256`, `1h`, `scope: 'customer'`), refresh token opaco/hash (`customerRefreshToken`, `30d`, `Strict`) e desafio `customerGoogleNonce` (`Strict`, `900s`) |
+| **Autenticação** | `auth/google-id-token.js` | Verificação local `RS256` de ID tokens do Google via JWKS com cache, single-flight, cooldown e `expectedNonce` (`ADR-0042` / `ADR-0063`) |
+| **Cache** | `cache/cache.js` | Cache multi-nível (memória + Redis), rate limit e trava atômica de uso único (`claimOneTimeKey`) |
 | **CRUD Genérico** | `crud/crud.js` | Operações SQL genéricas parametrizadas com validação de schema |
 | **Domínio** | `domain/audit.js` | Log de auditoria |
 | **Domínio** | `domain/images.js` | Metadados de imagens |
@@ -836,11 +844,11 @@ Camada de manutenção agendada. Criada em 12/12/2026 ([ADR-0062](adr/0062-order
 | **Domínio** | `domain/settings.js` | Configurações dinâmicas do sistema |
 | **Domínio** | `domain/shared-pagination.js` | Paginação genérica com busca e SELECT otimizado |
 | **Domínio** | `domain/videos.js` | CRUD de vídeos com reordenação |
-| **Domínio** | `domain/customers.js` | Cadastro, login, vínculo OIDC Google resiliente a `23505`, perfil em `customers` e ciclo em `customer_refresh_tokens` |
+| **Domínio** | `domain/customers.js` | Cadastro, login, vínculo OIDC Google resiliente a `23505`, flags seguras `google_linked`/`has_password`, perfil e `customer_refresh_tokens` |
 | **Domínio** | `domain/orders.js` | Pedidos internos, reserva `FOR UPDATE`, webhook idempotente, idempotência durável do checkout, estorno opt-in e expiração com cancelamento ativo (`expireAbandonedOrders`) |
 | **Infra** | `infra/db.js` | Pool PostgreSQL + query + transações + health check |
 | **Infra** | `infra/logger.js` | Logger estruturado (níveis, JSON, requestId, transports) |
-| **Infra** | `infra/redis.js` | Cliente Redis Upstash com fallback em memória |
+| **Infra** | `infra/redis.js` | Cliente Redis Upstash com fallback em memória e trava atômica `redisSetIfNotExists` |
 | **Infra** | `infra/storage.js` | Resolução única dos diretórios de upload (ativo + legado) |
 | **Mídia** | `media/spotify.js` | Extração de IDs do Spotify |
 | **Mídia** | `media/youtube.js` | Extração de IDs do YouTube |

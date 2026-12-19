@@ -224,4 +224,38 @@ describe('Infra - Redis (lib/infra/redis.js)', () => {
       jest.useRealTimers();
     }
   });
+
+  it('redisSetIfNotExists reserva chave de uso único em memória, via Redis NX EX e com fallback em erro', async () => {
+    const { Redis } = await import('@upstash/redis');
+
+    // 1) Fallback em memória com expiração
+    jest.useFakeTimers();
+    try {
+      const memRedis = await loadFreshRedis();
+      await expect(memRedis.redisSetIfNotExists('nonce:1', 5)).resolves.toBe(true);
+      await expect(memRedis.redisSetIfNotExists('nonce:1', 5)).resolves.toBe(false);
+      jest.advanceTimersByTime(6000);
+      await expect(memRedis.redisSetIfNotExists('nonce:1', 5)).resolves.toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
+
+    // 2) Redis Upstash conectado (OK -> true, null -> false) e erro transitório -> fallback em memória
+    process.env.UPSTASH_REDIS_REST_URL = 'https://upstash.example.com';
+    process.env.UPSTASH_REDIS_REST_TOKEN = 'tokenteste123';
+    const setMock = jest
+      .fn()
+      .mockResolvedValueOnce('OK')
+      .mockResolvedValueOnce(null)
+      .mockRejectedValueOnce(new Error('ETIMEDOUT set nx'));
+    Redis.mockImplementationOnce(() => ({ set: setMock }));
+
+    const upstashRedis = await loadFreshRedis();
+    await expect(upstashRedis.redisSetIfNotExists('nonce:2', 3600)).resolves.toBe(true);
+    await expect(upstashRedis.redisSetIfNotExists('nonce:2', 3600)).resolves.toBe(false);
+    expect(setMock).toHaveBeenNthCalledWith(1, 'nonce:2', '1', { ex: 3600, nx: true });
+
+    await expect(upstashRedis.redisSetIfNotExists('nonce:fallback', 60)).resolves.toBe(true);
+    await expect(upstashRedis.redisGet('nonce:fallback')).resolves.toBe('1');
+  });
 });

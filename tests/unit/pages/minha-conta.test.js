@@ -1036,4 +1036,64 @@ describe('Página Minha Conta do Visitante (pages/minha-conta.js)', () => {
     expect(cssSource).toMatch(/\.inlineLink\s*\{[^}]*text-decoration:\s*underline/);
     expect(cssSource).toMatch(/\.actionLink\s*\{[^}]*min-height:\s*44px/);
   });
+
+  it('exibe selo de conta vinculada ao Google e orientação de acesso conforme google_linked/has_password (H6)', async () => {
+    const mockProfile = (customer) => {
+      fetchMock.mockImplementation(async (url) => {
+        const urlStr = String(url);
+        if (urlStr.includes('/api/customer/auth')) {
+          return { ok: true, json: async () => ({ authenticated: true, customer }) };
+        }
+        if (urlStr.includes('/api/customer/orders')) {
+          return { ok: true, json: async () => ({ orders: [] }) };
+        }
+        return { ok: true, json: async () => ({}) };
+      });
+    };
+
+    // 1. Vinculada ao Google e sem senha local (password_hash = NULL)
+    mockProfile({
+      id: 10,
+      name: 'Ana Google',
+      email: 'ana@gmail.com',
+      google_linked: true,
+      has_password: false,
+    });
+    const { unmount } = render(<MinhaContaPage />);
+    expect(await screen.findByText('Conta vinculada ao Google')).toBeInTheDocument();
+    expect(
+      screen.getByText(/O acesso a esta conta é feito pelo botão/i)
+    ).toBeInTheDocument();
+    unmount();
+
+    // 2. Vinculada com senha local ativa (exibe apenas o selo, sem ocultar aviso)
+    mockProfile({
+      id: 11,
+      name: 'Ana Híbrida',
+      email: 'ana.hibrida@gmail.com',
+      google_linked: true,
+      has_password: true,
+    });
+    const view2 = render(<MinhaContaPage />);
+    expect(await screen.findByText('Conta vinculada ao Google')).toBeInTheDocument();
+    expect(
+      screen.queryByText(/O acesso a esta conta é feito pelo botão/i)
+    ).not.toBeInTheDocument();
+    view2.unmount();
+
+    // 3. Conta convencional (google_linked: false) -> não exibe selo nem orientação Google
+    mockProfile({
+      id: 12,
+      name: 'Ana Convencional',
+      email: 'ana@exemplo.com',
+      google_linked: false,
+      has_password: true,
+    });
+    render(<MinhaContaPage />);
+    await screen.findByText(/Ana Convencional/);
+    expect(screen.queryByText('Conta vinculada ao Google')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/O acesso a esta conta é feito pelo botão/i)
+    ).not.toBeInTheDocument();
+  });
 });

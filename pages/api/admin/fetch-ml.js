@@ -11,9 +11,10 @@ const urlSchema = z.object({
 
 /**
  * Lojas suportadas pelo "Puxar Dados" (decisão D4 do dono, 28/10/2026).
- * O Mercado Livre tem API pública; Amazon e Shopee dependem de leitura do
- * HTML da página (meta tags), que pode falhar por anti-bot — nesse caso o
- * operador preenche os campos manualmente.
+ * O Mercado Livre consulta a API oficial apenas quando `ML_ACCESS_TOKEN` está
+ * definido (ADR-0028) e usa preview HTML como fallback; Amazon e Shopee
+ * dependem de leitura do HTML da página (meta tags), que pode falhar por
+ * anti-bot — nesse caso o operador preenche os campos manualmente.
  */
 const STORES = {
   mercadolivre: {
@@ -354,6 +355,13 @@ function extractMercadoLivreCodes(decodedUrl) {
   };
 }
 
+function warnRejectedMlToken(status) {
+  logger.warn(
+    'FetchML',
+    `ML_ACCESS_TOKEN rejeitado pela API do Mercado Livre (HTTP ${status}); utilizando fallback de preview HTML.`
+  );
+}
+
 /**
  * Mercado Livre: API (somente com token OAuth) e preview da página.
  *
@@ -390,9 +398,13 @@ async function fetchMercadoLivre(decodedUrl, { trustedHost = true } = {}) {
           title: itemData.title,
           price: itemData.price ?? null,
           images: itemData.pictures?.map(pic => pic.secure_url || pic.url).join('\n') || '',
-          description: descRes.ok ? (await descRes.json()).plain_text : ''
+          description: descRes.ok ? (await descRes.json())?.plain_text || '' : ''
         };
         break; // Sucesso
+      }
+      if (itemRes?.status === 401 || itemRes?.status === 403) {
+        warnRejectedMlToken(itemRes.status);
+        break;
       }
 
       // 2. Tenta como um Produto de Catálogo (Product)
@@ -410,7 +422,9 @@ async function fetchMercadoLivre(decodedUrl, { trustedHost = true } = {}) {
             `https://api.mercadolibre.com/items/${realItemId}/description`,
             { headers: authHeaders },
           );
-          if (descRes.ok) description = (await descRes.json()).plain_text;
+          if (descRes.ok) {
+            description = (await descRes.json())?.plain_text || '';
+          }
         }
 
         foundData = {
@@ -420,6 +434,10 @@ async function fetchMercadoLivre(decodedUrl, { trustedHost = true } = {}) {
           description
         };
         break; // Sucesso
+      }
+      if (prodRes?.status === 401 || prodRes?.status === 403) {
+        warnRejectedMlToken(prodRes.status);
+        break;
       }
     }
   }

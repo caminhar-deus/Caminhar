@@ -97,6 +97,9 @@ describeIf('Clientes (customers) — Integração com PostgreSQL Real', () => {
       })
     );
     expect(created).not.toHaveProperty('password_hash');
+    expect(created).not.toHaveProperty('google_id');
+    expect(created.google_linked).toBe(false);
+    expect(created.has_password).toBe(true);
     expect(created.created_at).toBeTruthy();
     expect(created.last_login_at).toBeTruthy();
 
@@ -168,6 +171,10 @@ describeIf('Clientes (customers) — Integração com PostgreSQL Real', () => {
       name: 'Ana Clara Google',
     });
     expect(linked.id).toBe(existing.id);
+    expect(linked.google_linked).toBe(true);
+    expect(linked.has_password).toBe(false);
+    expect(linked).not.toHaveProperty('google_id');
+    expect(linked).not.toHaveProperty('password_hash');
 
     const rawLinked = await tx.query('SELECT google_id, password_hash FROM customers WHERE id = $1', [existing.id]);
     expect(rawLinked.rows[0].google_id).toBe(googleSub1);
@@ -209,6 +216,8 @@ describeIf('Clientes (customers) — Integração com PostgreSQL Real', () => {
     expect(createdByGoogle.id).not.toBe(existing.id);
     expect(createdByGoogle.email).toBe(emailNew);
     expect(createdByGoogle.name).toBe('Pedro Google');
+    expect(createdByGoogle.google_linked).toBe(true);
+    expect(createdByGoogle.has_password).toBe(false);
 
     // Conta criada apenas via Google não possui password_hash -> login por senha retorna null
     const passwordAttempt = await authenticateCustomer({

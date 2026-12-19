@@ -1,6 +1,6 @@
 # Área do Visitante (`/entrar`, `/minha-conta`, `/checkout/[id]`) — spec de implementação (override do MASTER)
 
-> Última atualização: 2026-12-12 (Fechamento estrutural `PR-05` / Ciclo 3: paridade de `.actionLink` nos comprovantes PIX/boleto de `/checkout/[id]` com `.actionRow .actionLink { margin-top: 0; }` e estados de carregamento padronizados com `.pageSubtitle` e `role="status"` em `/minha-conta` e `/checkout/[id]`; anteriores: 2026-12-12 Ciclo 3 `DS-08`/`DS-10`/`PR-09`; 2026-12-08 — ADR-0059 e `Código de rastreio`; 2026-11-28; 2026-11-26 — ADR-0045; 2026-11-19 — ADR-0037 e ADR-0042).
+> Última atualização: 2026-12-17 (Inclusão de `.accountMethodRow`/`.accountMethodHint` + selo `.badgeInfo` "Conta vinculada ao Google" em `/minha-conta` — `H6` / ADR-0063; anteriores: 2026-12-12 Ciclo 3 `PR-05`/`DS-08`/`DS-10`/`PR-09`; 2026-12-08 — ADR-0059 e `Código de rastreio`; 2026-11-28; 2026-11-26 — ADR-0045; 2026-11-19 — ADR-0037 e ADR-0042).
 > Override de `design-system/MASTER.md`. Tudo aqui vence o MASTER; o que não for mencionado segue o MASTER. Stack: Next.js Pages Router + React + CSS Modules (`pages/styles/CustomerPages.module.css`) + variáveis CSS (`pages/styles/variables.css`, sem Tailwind). Idioma da interface: pt-BR. Tokens: sempre a variável, nunca hex avulso.
 
 > Escopo: rotas públicas dedicadas à conta do visitante (`pages/entrar.js`, `pages/minha-conta.js`) e ao checkout transparente de venda interna (`pages/checkout/[id].js`), isoladas da rota administrativa `/login`.
@@ -29,6 +29,7 @@
 ## 2. Consulta de Compras (`/minha-conta` — `pages/minha-conta.js`)
 
 - **Cabeçalho de seção (`.sectionHeaderRow`):** `h2` `"Minhas Compras Internas"` alinhado à esquerda e botão secundário `"Atualizar status"` (`size="md"`, `className={styles.touchButton}`, `AppIcon name="refresh"`) à direita; botão `"Sair da conta"` (`size="md"`, `className={styles.touchButton}`, `AppIcon name="logout"`) no `.topBar`; no estado vazio sem pedidos, link `"Produtos Religiosos"` usa `.inlineLink`.
+- **Vínculo de conta Google (`.accountMethodRow`):** quando `customer?.google_linked` é verdadeiro, exibe abaixo do subtítulo o selo `.badgeInfo` `"Conta vinculada ao Google"` e, quando `!customer.has_password`, exibe `.accountMethodHint` (`--font-size-xs`, `--color-text-secondary`, `--line-height-normal`) orientando que o acesso é feito pelo botão `"Continuar com o Google"`.
 - **Cartão de pedido (`.orderCard`):** fundo `--color-bg-secondary`, borda `--color-border-light`, raio `--border-radius-lg`, padding `--spacing-5`.
 - **Selos de status (`.badgeGroup` + `.statusBadge`):** dois selos independentes (status do pagamento e andamento do pedido) mapeados para `.badgeSuccess`, `.badgeWarning`, `.badgeError` e `.badgeInfo` (`--border-radius-full`, `--font-size-xs`, `semibold`, tokens `-50`/`-800`/`-200`).
 - **Grade de detalhes (`.orderDetailsGrid`) e linha de datas (`.orderDatesRow`):**

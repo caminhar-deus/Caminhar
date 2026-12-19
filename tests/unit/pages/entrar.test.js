@@ -52,10 +52,22 @@ describe('Página de Acesso do Visitante (pages/entrar.js)', () => {
       push: mockPush,
       replace: mockReplace,
     });
-    // Default: visitante não autenticado
-    fetchMock.mockResolvedValue({
-      ok: true,
-      json: async () => ({ authenticated: false, customer: null }),
+    // Default: visitante não autenticado (+ desafio nonce quando solicitado pelo GIS)
+    fetchMock.mockImplementation((url) => {
+      if (String(url).includes('googleNonce=1')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            authenticated: false,
+            customer: null,
+            googleNonce: 'mock-google-nonce-64',
+          }),
+        });
+      }
+      return Promise.resolve({
+        ok: true,
+        json: async () => ({ authenticated: false, customer: null }),
+      });
     });
   });
 
@@ -139,6 +151,7 @@ describe('Página de Acesso do Visitante (pages/entrar.js)', () => {
       expect(initializeMock).toHaveBeenCalledWith(
         expect.objectContaining({
           client_id: 'google-client-id-123.apps.googleusercontent.com',
+          nonce: 'mock-google-nonce-64',
           ux_mode: 'popup',
           callback: expect.any(Function),
         })
@@ -345,6 +358,16 @@ describe('Página de Acesso do Visitante (pages/entrar.js)', () => {
       if (options?.method === 'POST') {
         return pendingPost;
       }
+      if (String(url).includes('googleNonce=1')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            authenticated: false,
+            customer: null,
+            googleNonce: 'mock-google-nonce-64',
+          }),
+        });
+      }
       return Promise.resolve({
         ok: true,
         json: async () => ({ authenticated: false, customer: null }),
@@ -389,6 +412,7 @@ describe('Página de Acesso do Visitante (pages/entrar.js)', () => {
 
     await waitFor(() => {
       expect(screen.getByRole('alert')).toHaveTextContent('Token recusado.');
+      expect(initializeMock).toHaveBeenCalledTimes(2);
     });
     expect(host).toHaveAttribute('aria-busy', 'false');
     expect(Boolean(host.inert) || host.hasAttribute('inert')).toBe(false);
@@ -504,5 +528,68 @@ describe('Página de Acesso do Visitante (pages/entrar.js)', () => {
     const { container } = render(<EntrarPage />);
     expect(container.querySelector('a.skip-link[href="#main-content"]')).toBeInTheDocument();
     expect(container.querySelector('main#main-content')).toBeInTheDocument();
+  });
+
+  it('entra em estado error com retry quando fetchGoogleNonce falha e redireciona se já autenticado (H1)', async () => {
+    process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID = 'google-client-id-123.apps.googleusercontent.com';
+    useRouter.mockReturnValue({
+      query: { next: '/checkout/42' },
+      pathname: '/entrar',
+      asPath: '/entrar?next=/checkout/42',
+      push: mockPush,
+      replace: mockReplace,
+    });
+
+    // 1. Falha no fetchGoogleNonce -> exibe botão de retry; ao tentar novamente, inicializa com nonce
+    fetchMock.mockImplementation((url) => {
+      if (String(url).includes('googleNonce=1')) {
+        return Promise.resolve({ ok: false, status: 500, json: async () => ({}) });
+      }
+      return Promise.resolve({ ok: true, json: async () => ({ authenticated: false, customer: null }) });
+    });
+
+    const initializeMock = jest.fn();
+    const renderButtonMock = jest.fn();
+    const { unmount } = render(<EntrarPage />);
+    await mockGsiAndLoad({ initializeMock, renderButtonMock });
+
+    const retryBtn = await screen.findByRole('button', { name: 'Tentar novamente com Google' });
+    expect(initializeMock).not.toHaveBeenCalled();
+
+    fetchMock.mockImplementation((url) => {
+      if (String(url).includes('googleNonce=1')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ authenticated: false, customer: null, googleNonce: 'nonce-pos-retry' }),
+        });
+      }
+      return Promise.resolve({ ok: true, json: async () => ({ authenticated: false, customer: null }) });
+    });
+
+    fireEvent.click(retryBtn);
+    await waitFor(() => {
+      expect(initializeMock).toHaveBeenCalledWith(
+        expect.objectContaining({ nonce: 'nonce-pos-retry' })
+      );
+    });
+    unmount();
+
+    // 2. Se fetchGoogleNonce retornar authenticated: true, redireciona sem inicializar GIS
+    initializeMock.mockClear();
+    fetchMock.mockImplementation((url) => {
+      if (String(url).includes('googleNonce=1')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ authenticated: true, customer: { id: 9 } }),
+        });
+      }
+      return Promise.resolve({ ok: true, json: async () => ({ authenticated: false, customer: null }) });
+    });
+
+    render(<EntrarPage />);
+    await waitFor(() => {
+      expect(mockReplace).toHaveBeenCalledWith('/checkout/42');
+    });
+    expect(initializeMock).not.toHaveBeenCalled();
   });
 });

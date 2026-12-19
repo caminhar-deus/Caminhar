@@ -72,6 +72,7 @@ apoio, não a fonte oficial; a decisão não é duplicada como página de memór
 | [0060](0060-gates-de-cobertura-por-arquivo-e-suite-de-banco.md) | Gates de cobertura por arquivo e threshold da suíte de banco | Aceito | 2026-12-10 |
 | [0061](0061-k6-schedule-policy-and-cadence-observability.md) | Política de agendamento da suíte k6 (`17 4 * * *`) e observabilidade de cadência | Aceito | 2026-12-10 |
 | [0062](0062-order-expiration-scheduler-in-server-process.md) | Varredura automática de expiração de pedidos no processo do servidor | Aceito | 2026-12-12 |
+| [0063](0063-google-signin-nonce-anti-replay-and-account-link-indicator.md) | Nonce anti-replay no Google Sign-In, indicador de conta vinculada e diagnóstico operacional (H1/H4/H6 + ML_ACCESS_TOKEN) | Aceito | 2026-12-17 |
 
 ## Quando criar um ADR
 

@@ -476,4 +476,102 @@ describe('API Admin - Fetch ML (Edge Cases)', () => {
     expect(res._getStatusCode()).toBe(502);
     expect(res._getJSONData().error).toContain('excedeu o limite');
   });
+
+  it('deve registrar warn sem vazar ML_ACCESS_TOKEN e cair direto no fallback HTML quando /items retornar 401 ou 403', async () => {
+    process.env.ML_ACCESS_TOKEN = 'APP_USR-secret-ml-token-6h';
+
+    const { req, res } = createMocks({
+      method: 'POST',
+      body: { url: 'https://www.mercadolivre.com.br/produto/MLB-123456?outro=MLB999999' },
+    });
+
+    global.fetch.mockImplementation(async (url) => {
+      if (String(url).includes('/items/MLB123456')) {
+        return { ok: false, status: 401 };
+      }
+      if (String(url).includes('mercadolivre.com.br')) {
+        return {
+          ok: true,
+          url: 'https://www.mercadolivre.com.br/produto/MLB-123456',
+          text: async () => '<meta property="og:title" content="Produto Preview Pós-401" /><meta property="og:image" content="https://http2.mlstatic.com/img.jpg" />',
+        };
+      }
+      return { ok: false, status: 500 };
+    });
+
+    await handler(req, res);
+
+    expect(res._getStatusCode()).toBe(200);
+    expect(res._getJSONData()).toEqual({
+      title: 'Produto Preview Pós-401',
+      price: null,
+      images: 'https://http2.mlstatic.com/img.jpg',
+      description: '',
+    });
+    // Interrompe imediatamente sem chamar /products nem o 2º itemCode (MLB999999)
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+    expect(global.fetch.mock.calls.some(([u]) => String(u).includes('/products/'))).toBe(false);
+    expect(
+      global.fetch.mock.calls.some(
+        ([u]) => String(u).includes('api.mercadolibre.com') && String(u).includes('MLB999999')
+      )
+    ).toBe(false);
+    expect(logger.warn).toHaveBeenCalledWith(
+      'FetchML',
+      expect.stringContaining('HTTP 401')
+    );
+    expect(logger.warn.mock.calls.flat().join(' ')).not.toContain('APP_USR-secret-ml-token-6h');
+  });
+
+  it('deve registrar warn sem vazar token ao receber 403 em /products e tratar descRes sem plain_text', async () => {
+    process.env.ML_ACCESS_TOKEN = 'APP_USR-secret-ml-403';
+
+    // 1) 403 em /products cai direto no fallback HTML sem tentar outros códigos
+    const { req: req403, res: res403 } = createMocks({
+      method: 'POST',
+      body: { url: 'https://www.mercadolivre.com.br/produto/MLB-777111?extra=MLB888222' },
+    });
+    global.fetch.mockImplementation(async (url) => {
+      if (String(url).includes('/items/MLB777111')) return { ok: false, status: 404 };
+      if (String(url).includes('/products/MLB777111')) return { ok: false, status: 403 };
+      if (String(url).includes('mercadolivre.com.br')) {
+        return {
+          ok: true,
+          url: 'https://www.mercadolivre.com.br/produto/MLB-777111',
+          text: async () => '<meta property="og:title" content="Fallback 403" />',
+        };
+      }
+      return { ok: false };
+    });
+
+    await handler(req403, res403);
+    expect(res403._getStatusCode()).toBe(200);
+    expect(res403._getJSONData().title).toBe('Fallback 403');
+    expect(
+      global.fetch.mock.calls.some(
+        ([u]) => String(u).includes('api.mercadolibre.com') && String(u).includes('MLB888222')
+      )
+    ).toBe(false);
+    expect(logger.warn).toHaveBeenCalledWith('FetchML', expect.stringContaining('HTTP 403'));
+    expect(logger.warn.mock.calls.flat().join(' ')).not.toContain('APP_USR-secret-ml-403');
+
+    // 2) descRes.ok === true sem plain_text retorna description vazia '' (items e products)
+    const { req: reqDesc, res: resDesc } = createMocks({
+      method: 'POST',
+      body: { url: 'https://www.mercadolivre.com.br/produto/MLB-555000' },
+    });
+    global.fetch.mockImplementation(async (url) => {
+      if (String(url).includes('/items/MLB555000/description')) {
+        return { ok: true, json: async () => ({}) };
+      }
+      if (String(url).includes('/items/MLB555000')) {
+        return { ok: true, json: async () => ({ title: 'Sem plain_text', price: 12, pictures: [] }) };
+      }
+      return { ok: false };
+    });
+
+    await handler(reqDesc, resDesc);
+    expect(resDesc._getStatusCode()).toBe(200);
+    expect(resDesc._getJSONData().description).toBe('');
+  });
 });

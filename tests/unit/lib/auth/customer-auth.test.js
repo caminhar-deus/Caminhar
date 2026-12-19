@@ -12,6 +12,11 @@ import {
   setCustomerRefreshCookie,
   clearCustomerRefreshCookie,
   getCustomerRefreshTokenCookie,
+  generateCustomerGoogleNonce,
+  hashCustomerGoogleNonce,
+  setCustomerGoogleNonceCookie,
+  clearCustomerGoogleNonceCookie,
+  getCustomerGoogleNonceCookie,
 } from '../../../../lib/auth/customer-auth.js';
 import { generateToken, verifyToken } from '../../../../lib/auth/auth.js';
 
@@ -205,11 +210,59 @@ describe('Autenticação do Visitante — lib/auth/customer-auth.js', () => {
       expect(headers[1][1]).toContain('; HttpOnly');
       expect(headers[1][1]).toContain('; SameSite=Strict');
       expect(headers[1][1]).toContain('; Path=/api/customer/auth');
+
+      const nonce = prodAuth.generateCustomerGoogleNonce();
+      prodAuth.setCustomerGoogleNonceCookie(res, nonce);
+      expect(headers[2][1]).toContain(`customerGoogleNonce=${nonce}`);
+      expect(headers[2][1]).toContain('; Secure');
+      expect(headers[2][1]).toContain('; HttpOnly');
+      expect(headers[2][1]).toContain('; SameSite=Strict');
+      expect(headers[2][1]).toContain('; Path=/api/customer/auth');
+      expect(headers[2][1]).toContain('Max-Age=900');
     } finally {
       process.env.NODE_ENV = prevEnv;
       if (prevSecret === undefined) delete process.env.JWT_SECRET;
       else process.env.JWT_SECRET = prevSecret;
       jest.resetModules();
     }
+  });
+
+  it('deve gerar, validar, gravar, ler e limpar o cookie anti-replay customerGoogleNonce (H1)', () => {
+    const raw1 = generateCustomerGoogleNonce();
+    const raw2 = generateCustomerGoogleNonce();
+
+    expect(raw1).toMatch(/^[a-f0-9]{64}$/);
+    expect(raw2).toMatch(/^[a-f0-9]{64}$/);
+    expect(raw1).not.toBe(raw2);
+
+    const expectedHash = createHash('sha256').update(raw1).digest('hex');
+    expect(hashCustomerGoogleNonce(raw1)).toBe(expectedHash);
+    expect(hashCustomerGoogleNonce(raw1.toUpperCase())).toBe(expectedHash);
+    expect(hashCustomerGoogleNonce('')).toBeNull();
+    expect(hashCustomerGoogleNonce(null)).toBeNull();
+    expect(hashCustomerGoogleNonce('curto')).toBeNull();
+    expect(hashCustomerGoogleNonce('g'.repeat(64))).toBeNull();
+
+    const headers = [];
+    const res = {
+      appendHeader: jest.fn((name, val) => headers.push([name, val])),
+    };
+
+    setCustomerGoogleNonceCookie(res, raw1);
+    expect(headers[0][1]).toContain(`customerGoogleNonce=${raw1}`);
+    expect(headers[0][1]).toContain('HttpOnly');
+    expect(headers[0][1]).toContain('SameSite=Strict');
+    expect(headers[0][1]).toContain('Max-Age=900');
+    expect(headers[0][1]).toContain('Path=/api/customer/auth');
+
+    const pair = headers[0][1].split(';')[0];
+    expect(getCustomerGoogleNonceCookie({ headers: { cookie: `foo=bar; ${pair}` } })).toBe(raw1);
+    expect(getCustomerGoogleNonceCookie({ headers: { cookie: 'foo=bar' } })).toBeNull();
+    expect(getCustomerGoogleNonceCookie({})).toBeNull();
+
+    clearCustomerGoogleNonceCookie(res);
+    expect(headers[1][1]).toContain('customerGoogleNonce=');
+    expect(headers[1][1]).toContain('Max-Age=0');
+    expect(headers[1][1]).toContain('Path=/api/customer/auth');
   });
 });

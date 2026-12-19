@@ -53,6 +53,10 @@ describe('Domínio de Visitantes/Clientes — lib/domain/customers.js', () => {
       expect(customer.name).toBe('Maria Silva');
       expect(customer.email).toBe('maria@exemplo.com');
       expect(customer.default_address).toEqual({ cep: '01001-000', city: 'São Paulo' });
+      expect(customer.google_linked).toBe(false);
+      expect(customer.has_password).toBe(false);
+      expect(customer).not.toHaveProperty('password_hash');
+      expect(customer).not.toHaveProperty('google_id');
 
       expect(query).toHaveBeenNthCalledWith(
         1,
@@ -207,6 +211,10 @@ describe('Domínio de Visitantes/Clientes — lib/domain/customers.js', () => {
       });
 
       expect(customer.id).toBe(12);
+      expect(customer.google_linked).toBe(true);
+      expect(customer.has_password).toBe(false);
+      expect(customer).not.toHaveProperty('password_hash');
+      expect(customer).not.toHaveProperty('google_id');
       const updateCall = query.mock.calls[2];
       expect(updateCall[0]).toMatch(/UPDATE customers\s+SET google_id = \$1,\s*password_hash = NULL/i);
       expect(updateCall[0]).toMatch(/WHERE id = \$2 AND \(google_id IS NULL OR google_id = \$1\)/i);
@@ -393,13 +401,39 @@ describe('Domínio de Visitantes/Clientes — lib/domain/customers.js', () => {
   });
 
   describe('getCustomerById() e updateCustomerProfile()', () => {
-    it('getCustomerById deve retornar dados higienizados ou null se não encontrado', async () => {
+    it('getCustomerById deve retornar dados higienizados com flags google_linked/has_password sem expor campos sensíveis', async () => {
       query.mockResolvedValueOnce({
-        rows: [{ id: 30, name: 'Ana', email: 'ana@exemplo.com', default_address: { cep: '123' } }],
+        rows: [{
+          id: 30,
+          name: 'Ana',
+          email: 'ana@exemplo.com',
+          google_id: 'sub-30',
+          password_hash: null,
+          default_address: { cep: '123' },
+        }],
       });
       const c = await getCustomerById(30);
       expect(c.id).toBe(30);
       expect(c.default_address).toEqual({ cep: '123' });
+      expect(c.google_linked).toBe(true);
+      expect(c.has_password).toBe(false);
+      expect(c).not.toHaveProperty('google_id');
+      expect(c).not.toHaveProperty('password_hash');
+
+      query.mockResolvedValueOnce({
+        rows: [{
+          id: 31,
+          name: 'Paulo',
+          email: 'paulo@exemplo.com',
+          google_id: null,
+          password_hash: '$2b$10$hash',
+        }],
+      });
+      const c2 = await getCustomerById(31);
+      expect(c2.google_linked).toBe(false);
+      expect(c2.has_password).toBe(true);
+      expect(c2).not.toHaveProperty('google_id');
+      expect(c2).not.toHaveProperty('password_hash');
 
       query.mockResolvedValueOnce({ rows: [] });
       const nullCustomer = await getCustomerById(999);

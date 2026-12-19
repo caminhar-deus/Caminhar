@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { checkRateLimit } from '../../../lib/cache/cache.js';
+import { checkRateLimit, claimOneTimeKey, isOneTimeKeyClaimed } from '../../../lib/cache/cache.js';
 import { getClientIP } from '../../../lib/api/helpers.js';
 import { logger } from '../../../lib/infra/logger.js';
 import {
@@ -12,6 +12,11 @@ import {
   setCustomerRefreshCookie,
   clearCustomerRefreshCookie,
   getCustomerRefreshTokenCookie,
+  generateCustomerGoogleNonce,
+  hashCustomerGoogleNonce,
+  setCustomerGoogleNonceCookie,
+  clearCustomerGoogleNonceCookie,
+  getCustomerGoogleNonceCookie,
 } from '../../../lib/auth/customer-auth.js';
 import { verifyGoogleIdToken } from '../../../lib/auth/google-id-token.js';
 import {
@@ -63,10 +68,35 @@ const profileUpdateSchema = z.object({
 });
 
 const GOOGLE_CONFIG_ERROR_CODES = new Set(['GOOGLE_NOT_CONFIGURED', 'GOOGLE_AUDIENCE_MISMATCH']);
+const GOOGLE_NONCE_REPLAY_TTL_SECONDS = 3600;
 
 function clearCustomerSessionCookies(res) {
   clearCustomerAuthCookie(res);
   clearCustomerRefreshCookie(res);
+}
+
+async function resolveGoogleNonceForSession(req, res) {
+  const forceRefresh = req.query?.refreshNonce === '1';
+  if (!forceRefresh) {
+    const existingRaw = getCustomerGoogleNonceCookie(req);
+    const existingHash = hashCustomerGoogleNonce(existingRaw);
+    if (existingHash && !(await isOneTimeKeyClaimed(`google_nonce_used:${existingHash}`))) {
+      return existingHash;
+    }
+  }
+
+  const newRawNonce = generateCustomerGoogleNonce();
+  const newNonceHash = hashCustomerGoogleNonce(newRawNonce);
+  setCustomerGoogleNonceCookie(res, newRawNonce);
+  return newNonceHash;
+}
+
+async function respondUnauthenticated(req, res) {
+  if (req.query?.googleNonce === '1') {
+    const googleNonce = await resolveGoogleNonceForSession(req, res);
+    return res.status(200).json({ authenticated: false, customer: null, googleNonce });
+  }
+  return res.status(200).json({ authenticated: false, customer: null });
 }
 
 async function issueCustomerSession(res, customer) {
@@ -87,9 +117,37 @@ async function issueCustomerSession(res, customer) {
   }
 }
 
-async function verifyGoogleCredential(payload) {
+async function verifyGoogleCredential(payload, req, res) {
   if (payload.credential) {
-    return verifyGoogleIdToken(payload.credential);
+    const hasClientId = Boolean(
+      String(process.env.GOOGLE_CLIENT_ID || process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '').trim()
+    );
+    if (!hasClientId) {
+      const configErr = new Error('GOOGLE_NOT_CONFIGURED');
+      configErr.code = 'GOOGLE_NOT_CONFIGURED';
+      throw configErr;
+    }
+
+    const rawNonce = getCustomerGoogleNonceCookie(req);
+    const expectedNonce = hashCustomerGoogleNonce(rawNonce);
+    if (!expectedNonce) {
+      const nonceErr = new Error('GOOGLE_NONCE_MISSING');
+      nonceErr.code = 'GOOGLE_NONCE_MISSING';
+      throw nonceErr;
+    }
+
+    const googleProfile = await verifyGoogleIdToken(payload.credential, { expectedNonce });
+    const claimed = await claimOneTimeKey(
+      `google_nonce_used:${expectedNonce}`,
+      GOOGLE_NONCE_REPLAY_TTL_SECONDS
+    );
+    if (!claimed) {
+      const replayErr = new Error('GOOGLE_NONCE_REPLAY');
+      replayErr.code = 'GOOGLE_NONCE_REPLAY';
+      throw replayErr;
+    }
+    clearCustomerGoogleNonceCookie(res);
+    return googleProfile;
   }
 
   if (
@@ -131,32 +189,32 @@ export default async function handler(req, res) {
         const customer = await getCustomerById(session.customerId);
         if (!customer) {
           clearCustomerSessionCookies(res);
-          return res.status(200).json({ authenticated: false, customer: null });
+          return await respondUnauthenticated(req, res);
         }
         return res.status(200).json({ authenticated: true, customer });
       }
 
       const rawRefresh = getCustomerRefreshTokenCookie(req);
       if (!rawRefresh) {
-        return res.status(200).json({ authenticated: false, customer: null });
+        return await respondUnauthenticated(req, res);
       }
 
       const tokenHash = hashCustomerRefreshToken(rawRefresh);
       if (!tokenHash) {
         clearCustomerSessionCookies(res);
-        return res.status(200).json({ authenticated: false, customer: null });
+        return await respondUnauthenticated(req, res);
       }
 
       const stored = await validateCustomerRefreshToken(tokenHash);
       if (!stored) {
         clearCustomerSessionCookies(res);
-        return res.status(200).json({ authenticated: false, customer: null });
+        return await respondUnauthenticated(req, res);
       }
 
       const customer = await getCustomerById(stored.customer_id);
       if (!customer) {
         clearCustomerSessionCookies(res);
-        return res.status(200).json({ authenticated: false, customer: null });
+        return await respondUnauthenticated(req, res);
       }
 
       const renewedToken = generateCustomerToken(customer);
@@ -326,7 +384,7 @@ export default async function handler(req, res) {
       }
       let googleProfile;
       try {
-        googleProfile = await verifyGoogleCredential(validation.data);
+        googleProfile = await verifyGoogleCredential(validation.data, req, res);
       } catch (err) {
         const reason = err?.code || err?.message || err?.name || 'UnknownError';
         if (GOOGLE_CONFIG_ERROR_CODES.has(reason)) {
@@ -339,6 +397,9 @@ export default async function handler(req, res) {
             error: 'Service Unavailable',
             message: 'Serviço de autenticação do Google temporariamente indisponível. Tente novamente ou use seu e-mail e senha.',
           });
+        }
+        if (validation.data.credential) {
+          clearCustomerGoogleNonceCookie(res);
         }
         return res.status(401).json({
           error: 'Unauthorized',

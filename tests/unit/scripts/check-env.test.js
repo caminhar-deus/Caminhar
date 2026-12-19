@@ -114,7 +114,40 @@ describe('validateGoogleEnv() — scripts/check-env.js', () => {
       NEXT_PUBLIC_GOOGLE_CLIENT_ID: '123.apps.googleusercontent.com',
     });
     expect(publicOnly).toHaveLength(1);
-    expect(publicOnly[0]).toMatch(/GOOGLE_NOT_CONFIGURED/);
+    expect(publicOnly[0]).toMatch(/fallback/i);
+    expect(publicOnly[0]).toMatch(/GOOGLE_CLIENT_ID/);
+    expect(publicOnly[0]).not.toMatch(/GOOGLE_NOT_CONFIGURED/);
+  });
+
+  it('alerta quando Client ID tem sufixo inválido ou SITE_URL não usa HTTPS em produção (H4) sem vazar valores', () => {
+    const weirdId = 'client-sem-sufixo-secreto-999';
+    const suffixWarnings = validateGoogleEnv({
+      NODE_ENV: 'development',
+      GOOGLE_CLIENT_ID: weirdId,
+      NEXT_PUBLIC_GOOGLE_CLIENT_ID: weirdId,
+    });
+    expect(suffixWarnings).toHaveLength(1);
+    expect(suffixWarnings[0]).toMatch(/\.apps\.googleusercontent\.com/);
+    expect(suffixWarnings[0]).not.toContain(weirdId);
+
+    const httpProdWarnings = validateGoogleEnv({
+      NODE_ENV: 'production',
+      GOOGLE_CLIENT_ID: '123-prod.apps.googleusercontent.com',
+      NEXT_PUBLIC_GOOGLE_CLIENT_ID: '123-prod.apps.googleusercontent.com',
+      SITE_URL: 'http://localhost:3000',
+    });
+    expect(httpProdWarnings).toHaveLength(1);
+    expect(httpProdWarnings[0]).toMatch(/SITE_URL.*https:\/\//i);
+    expect(httpProdWarnings[0]).not.toContain('123-prod');
+
+    expect(
+      validateGoogleEnv({
+        NODE_ENV: 'production',
+        GOOGLE_CLIENT_ID: '123-prod.apps.googleusercontent.com',
+        NEXT_PUBLIC_GOOGLE_CLIENT_ID: '123-prod.apps.googleusercontent.com',
+        SITE_URL: 'https://caminhar.com.br',
+      })
+    ).toEqual([]);
   });
 
   it('alerta quando ALLOW_GOOGLE_DEV_BYPASS=true está definido em NODE_ENV=production', () => {

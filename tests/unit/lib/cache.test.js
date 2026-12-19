@@ -7,6 +7,7 @@ import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals
 jest.mock('../../../lib/infra/redis.js', () => {
   const mockRedisGet = jest.fn();
   const mockRedisSet = jest.fn();
+  const mockRedisSetIfNotExists = jest.fn();
   const mockRedisDel = jest.fn();
   const mockRedisScan = jest.fn();
   const mockRedisIncr = jest.fn();
@@ -20,6 +21,7 @@ jest.mock('../../../lib/infra/redis.js', () => {
     __esModule: true,
     _mockRedisGet: mockRedisGet,
     _mockRedisSet: mockRedisSet,
+    _mockRedisSetIfNotExists: mockRedisSetIfNotExists,
     _mockRedisDel: mockRedisDel,
     _mockRedisScan: mockRedisScan,
     _mockRedisIncr: mockRedisIncr,
@@ -32,6 +34,7 @@ jest.mock('../../../lib/infra/redis.js', () => {
     getRedisInstance: mockGetRedisInstance,
     redisGet: mockRedisGet,
     redisSet: mockRedisSet,
+    redisSetIfNotExists: mockRedisSetIfNotExists,
     redisDel: mockRedisDel,
     redisScan: mockRedisScan,
     redisIncr: mockRedisIncr,
@@ -53,7 +56,7 @@ jest.mock('../../../lib/infra/logger.js', () => ({
 }));
 
 // Referências para os mocks serão obtidas via require manual
-let mockRedisGet, mockRedisSet, mockRedisDel, mockRedisScan;
+let mockRedisGet, mockRedisSet, mockRedisSetIfNotExists, mockRedisDel, mockRedisScan;
 let mockRedisIncr, mockRedisExpire, mockRedisFlushdb, mockClearRedisMemoryCache, mockGetRedisInstance;
 
 import { jest as jestObj } from '@jest/globals';
@@ -62,6 +65,8 @@ import {
   invalidateCache,
   clearAllCache,
   clearAppMemoryCache,
+  claimOneTimeKey,
+  isOneTimeKeyClaimed,
   checkRateLimit,
   getCacheMetrics,
   cleanupRateLimitTimer,
@@ -72,6 +77,7 @@ describe('Library - Cache & Rate Limit', () => {
     const redisMock = jest.requireMock('../../../lib/infra/redis.js');
     mockRedisGet = redisMock._mockRedisGet;
     mockRedisSet = redisMock._mockRedisSet;
+    mockRedisSetIfNotExists = redisMock._mockRedisSetIfNotExists;
     mockRedisDel = redisMock._mockRedisDel;
     mockRedisScan = redisMock._mockRedisScan;
     mockRedisIncr = redisMock._mockRedisIncr;
@@ -679,6 +685,27 @@ describe('Library - Cache & Rate Limit', () => {
           process.env.NODE_ENV = origNodeEnv;
         }
       }
+    });
+  });
+
+  describe('claimOneTimeKey & isOneTimeKeyClaimed', () => {
+    it('rejeita chave vazia/não-string e delega reserva única e leitura para redis.js', async () => {
+      await expect(claimOneTimeKey('')).resolves.toBe(false);
+      await expect(claimOneTimeKey(null)).resolves.toBe(false);
+      await expect(isOneTimeKeyClaimed('')).resolves.toBe(false);
+      await expect(isOneTimeKeyClaimed(123)).resolves.toBe(false);
+      expect(mockRedisSetIfNotExists).not.toHaveBeenCalled();
+
+      mockRedisSetIfNotExists.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+      await expect(claimOneTimeKey('google_nonce_used:abc', 3600)).resolves.toBe(true);
+      await expect(claimOneTimeKey('google_nonce_used:abc', 3600)).resolves.toBe(false);
+      expect(mockRedisSetIfNotExists).toHaveBeenCalledWith('google_nonce_used:abc', 3600);
+
+      mockRedisGet.mockResolvedValueOnce(null).mockResolvedValueOnce(undefined).mockResolvedValueOnce('1');
+      await expect(isOneTimeKeyClaimed('google_nonce_used:abc')).resolves.toBe(false);
+      await expect(isOneTimeKeyClaimed('google_nonce_used:abc')).resolves.toBe(false);
+      await expect(isOneTimeKeyClaimed('google_nonce_used:abc')).resolves.toBe(true);
+      expect(mockGetRedisInstance).toHaveBeenCalled();
     });
   });
 });

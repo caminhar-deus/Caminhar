@@ -342,6 +342,13 @@ depois do inventário do caminho.
 7. Valide a integridade das `19` tabelas de aplicação: `npm run validate-schema` (exige saída `0`, confirmando colunas como `orders.paid_at` e `orders.cancelled_at`).
 8. Apenas no primeiro bootstrap de banco sem usuário administrador cadastrado: execute `npm run db:init`.
 
+### Google Sign-In em produção (`H4` — quando `NEXT_PUBLIC_GOOGLE_CLIENT_ID` estiver ativo)
+
+9. **Google Cloud Console:** confirme credencial **ID do cliente OAuth 2.0** do tipo **Aplicativo da Web**, **Origens JavaScript autorizadas** contendo o domínio HTTPS definitivo de produção (sem path; URIs de redirecionamento não são exigidas no `ux_mode: 'popup'`) e **Tela de permissão OAuth** publicada em produção (`Em teste` restringe o acesso a contas de teste cadastradas — [ADR-0042](adr/0042-google-id-token-local-jwks-verification.md)).
+10. **Variáveis de ambiente e rebuild:** defina `NEXT_PUBLIC_GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_ID` com o **mesmo** valor, mantenha `ALLOW_GOOGLE_DEV_BYPASS` vazio/ausente e `SITE_URL` em `https://`, e execute `npm run build` antes de iniciar o servidor (pois `NEXT_PUBLIC_*` é embutida no bundle).
+11. **Preflight ambiental:** rode `NODE_ENV=production npm run check-env` e confirme zero avisos de divergência, sufixo inválido, `ALLOW_GOOGLE_DEV_BYPASS` ou `SITE_URL` sem HTTPS.
+12. **Smoke manual obrigatório pós-deploy (`H4`):** em navegador real sem bypass, validar `/entrar` → login com Google (conferindo envio do desafio `nonce` e cookie `customerGoogleNonce` `HttpOnly; SameSite=Strict; Secure`) → `/minha-conta` (selo `"Conta vinculada ao Google"`) → reload da página (sessão mantida) → `"Sair da conta"` (revogação real do refresh token). Documente o resultado conforme [ADR-0042](adr/0042-google-id-token-local-jwks-verification.md) e [ADR-0063](adr/0063-google-signin-nonce-anti-replay-and-account-link-indicator.md).
+
 ## 9. Comportamento do XFF por plataforma
 
 Como cada plataforma reescreve o header é o dado que define o `TRUST_PROXY`. Só a

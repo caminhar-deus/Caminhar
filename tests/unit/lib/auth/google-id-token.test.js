@@ -718,4 +718,41 @@ describe('Verificador local de ID Token Google (JWKS RS256) — lib/auth/google-
     expect(profile.name).toBe('maria.silva');
     expect(fetchFn).toHaveBeenCalledTimes(1);
   });
+
+  it('valida expectedNonce quando informado e rejeita nonce ausente, não-string ou divergente (H1)', async () => {
+    process.env.GOOGLE_CLIENT_ID = 'client-prod.apps.googleusercontent.com';
+    const fetchFn = jest.fn().mockResolvedValueOnce(makeJwksResponse([jwk1]));
+    const verifier = createGoogleIdTokenVerifier({
+      fetchFn,
+      now: () => BASE_NOW_MS,
+    });
+
+    const expectedNonce = 'a'.repeat(64);
+    const valid = await verifier.verify(signToken({ nonce: expectedNonce }), { expectedNonce });
+    expect(valid).toEqual({
+      googleSub: 'sub-google-123',
+      email: 'maria.silva@gmail.com',
+      name: 'Maria Silva',
+    });
+
+    await expect(
+      verifier.verify(signToken(), { expectedNonce })
+    ).rejects.toMatchObject({ code: 'GOOGLE_NONCE_MISSING' });
+
+    await expect(
+      verifier.verify(signToken({ nonce: 12345 }), { expectedNonce })
+    ).rejects.toMatchObject({ code: 'GOOGLE_NONCE_MISSING' });
+
+    await expect(
+      verifier.verify(signToken({ nonce: expectedNonce }), { expectedNonce: '' })
+    ).rejects.toMatchObject({ code: 'GOOGLE_NONCE_MISSING' });
+
+    await expect(
+      verifier.verify(signToken({ nonce: 'b'.repeat(64) }), { expectedNonce })
+    ).rejects.toMatchObject({ code: 'GOOGLE_NONCE_MISMATCH' });
+
+    await expect(
+      verifier.verify(signToken({ nonce: 'curto' }), { expectedNonce })
+    ).rejects.toMatchObject({ code: 'GOOGLE_NONCE_MISMATCH' });
+  });
 });

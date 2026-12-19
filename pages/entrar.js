@@ -115,6 +115,21 @@ function loadGoogleIdentityScript() {
   return googleScriptPromise;
 }
 
+async function fetchGoogleNonce() {
+  const res = await fetch('/api/customer/auth?googleNonce=1', { cache: 'no-store' });
+  if (!res.ok) {
+    throw new Error('Não foi possível preparar a autenticação com Google.');
+  }
+  const data = await res.json().catch(() => ({}));
+  if (data?.authenticated) {
+    return { authenticated: true, googleNonce: null };
+  }
+  if (typeof data?.googleNonce !== 'string' || !data.googleNonce.trim()) {
+    throw new Error('Desafio de segurança do Google ausente.');
+  }
+  return { authenticated: false, googleNonce: data.googleNonce.trim() };
+}
+
 export default function EntrarPage() {
   const router = useRouter();
   const [mode, setMode] = useState('login');
@@ -175,6 +190,9 @@ export default function EntrarPage() {
         submittingRef.current = false;
         setErrorMessage(data.message || 'Falha ao autenticar com Google.');
         setSubmitting(false);
+        if (res.status !== 503 && res.status !== 429) {
+          setGoogleRetryCount((c) => c + 1);
+        }
         return;
       }
       await routerRef.current.push(nextUrlRef.current);
@@ -195,13 +213,19 @@ export default function EntrarPage() {
     let cancelled = false;
     setGoogleStatus('loading');
 
-    loadGoogleIdentityScript()
-      .then((googleId) => {
-        if (cancelled || !googleButtonRef.current) return;
+    Promise.all([loadGoogleIdentityScript(), fetchGoogleNonce()])
+      .then(([googleId, nonceResult]) => {
+        if (cancelled) return;
+        if (nonceResult.authenticated) {
+          routerRef.current.replace(nextUrlRef.current);
+          return;
+        }
+        if (!googleButtonRef.current) return;
 
         googleId.initialize({
           client_id: googleClientId,
           callback: handleGoogleCredentialResponse,
+          nonce: nonceResult.googleNonce,
           ux_mode: 'popup',
           auto_select: false,
           cancel_on_tap_outside: true,
