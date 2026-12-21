@@ -241,7 +241,7 @@ describe('API Webhook Mercado Pago (/api/webhooks/mercadopago)', () => {
         { eventType: 'order' }
       );
       expect(processMercadoPagoWebhookEvent).toHaveBeenCalledWith({
-        eventId: 'order_order.processed_ORDTST01M7CT3ZAZKHHJXSER0A1GCTAR_approved',
+        eventId: 'order_ORDTST01M7CT3ZAZKHHJXSER0A1GCTAR_approved',
         eventType: 'order',
         mpPaymentId: 'ORDTST01M7CT3ZAZKHHJXSER0A1GCTAR',
         externalReference: '20',
@@ -255,6 +255,47 @@ describe('API Webhook Mercado Pago (/api/webhooks/mercadopago)', () => {
           mp_transaction_id: 'PAY01M7CT3ZBCE8718PE0KR3DD7JR',
         }),
       });
+    });
+
+    it('usa o mesmo eventId quando só body.action muda (action não integra HMAC v2) e preserva last_webhook_action', async () => {
+      fetchMercadoPagoPaymentDetails.mockResolvedValue({
+        paymentStatus: 'approved',
+        mpOrderStatus: 'processed',
+        statusDetail: 'accredited',
+        externalReference: '20',
+        transactionId: 'PAY_SAME',
+      });
+      processMercadoPagoWebhookEvent.mockResolvedValue({
+        duplicate: false,
+        order: { id: 20 },
+        stockChanged: false,
+      });
+
+      const { req: reqProcessed, res: resProcessed } = signedPaymentRequest({
+        type: 'order',
+        action: 'order.processed',
+        data: { id: 'ORDTST01M7CT3ZAZKHHJXSER0A1GCTAR' },
+      });
+      await handler(reqProcessed, resProcessed);
+
+      const { req: reqUpdated, res: resUpdated } = signedPaymentRequest({
+        type: 'order',
+        action: 'order.updated',
+        data: { id: 'ORDTST01M7CT3ZAZKHHJXSER0A1GCTAR' },
+      });
+      await handler(reqUpdated, resUpdated);
+
+      expect(resProcessed._getStatusCode()).toBe(200);
+      expect(resUpdated._getStatusCode()).toBe(200);
+      expect(processMercadoPagoWebhookEvent).toHaveBeenCalledTimes(2);
+
+      const [firstCall, secondCall] = processMercadoPagoWebhookEvent.mock.calls.map((c) => c[0]);
+      expect(firstCall.eventId).toBe('order_ORDTST01M7CT3ZAZKHHJXSER0A1GCTAR_approved');
+      expect(secondCall.eventId).toBe(firstCall.eventId);
+      expect(firstCall.eventType).toBe('order');
+      expect(secondCall.eventType).toBe('order');
+      expect(firstCall.paymentPayload.last_webhook_action).toBe('order.processed');
+      expect(secondCall.paymentPayload.last_webhook_action).toBe('order.updated');
     });
 
     it('retorna 503 retryable quando pedido não é encontrado (condição de corrida) sem invalidar cache', async () => {
@@ -640,8 +681,99 @@ describe('API Webhook Mercado Pago (/api/webhooks/mercadopago)', () => {
     expect(res.getHeader('Cache-Control')).toBe('no-store, private');
     expect(processMercadoPagoWebhookEvent).toHaveBeenCalledWith(
       expect.objectContaining({
-        eventId: 'payment_evt_99887766_approved',
+        eventId: 'payment_99887766_approved',
         mpPaymentId: '99887766',
+      })
+    );
+  });
+
+  it('mapeia status in_review da Orders API para in_process fora de produção e liquidação de boleto em produção', async () => {
+    process.env.NODE_ENV = 'test';
+    verifyMercadoPagoWebhookSignature.mockReturnValue(true);
+    processMercadoPagoWebhookEvent.mockResolvedValueOnce({
+      duplicate: false,
+      order: { id: 91 },
+      stockChanged: false,
+    });
+
+    const inReviewReq = signedPaymentRequest({
+      id: 'evt_in_review_1',
+      type: 'order',
+      action: 'order.updated',
+      data: {
+        id: 'ORDTST_REVIEW_91',
+        status: 'in_review',
+        status_detail: 'in_review',
+        external_reference: '91',
+        transactions: {
+          payments: [
+            {
+              id: 'PAY_REVIEW_91',
+              status: 'in_review',
+              status_detail: 'in_review',
+              payment_method: { id: 'master', type: 'credit_card', installments: 2 },
+            },
+          ],
+        },
+      },
+    });
+
+    await handler(inReviewReq.req, inReviewReq.res);
+
+    expect(inReviewReq.res._getStatusCode()).toBe(200);
+    expect(processMercadoPagoWebhookEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventId: 'order_ORDTST_REVIEW_91_in_process',
+        mpPaymentId: 'ORDTST_REVIEW_91',
+        paymentStatus: 'in_process',
+      })
+    );
+
+    // Em produção, boleto liquidado (id: "boleto") consultado na API oficial
+    process.env.NODE_ENV = 'production';
+    process.env.MP_ACCESS_TOKEN = 'APP_USR-prod-token';
+    verifyMercadoPagoWebhookSignature.mockReturnValue(true);
+    fetchMercadoPagoPaymentDetails.mockResolvedValueOnce({
+      mpPaymentId: 'ORD_BOLETO_92',
+      mpOrderStatus: 'processed',
+      paymentStatus: 'approved',
+      statusDetail: 'accredited',
+      externalReference: '92',
+      transactionId: 'PAY_BOL_92',
+      paymentMethodId: 'boleto',
+      paymentTypeId: 'ticket',
+    });
+    processMercadoPagoWebhookEvent.mockResolvedValueOnce({
+      duplicate: false,
+      order: { id: 92 },
+      stockChanged: false,
+    });
+
+    const boletoPaidReq = createMocks({
+      method: 'POST',
+      headers: {
+        'x-signature': `ts=${Math.floor(Date.now() / 1000)},v1=validhash`,
+        'x-request-id': 'req-boleto-92',
+      },
+      query: { 'data.id': 'ORD_BOLETO_92', type: 'order' },
+      body: {
+        type: 'order',
+        action: 'order.processed',
+        data: { id: 'ORD_BOLETO_92' },
+      },
+    });
+
+    await handler(boletoPaidReq.req, boletoPaidReq.res);
+
+    expect(boletoPaidReq.res._getStatusCode()).toBe(200);
+    expect(fetchMercadoPagoPaymentDetails).toHaveBeenCalledWith('ORD_BOLETO_92', {
+      eventType: 'order',
+    });
+    expect(processMercadoPagoWebhookEvent).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        eventId: 'order_ORD_BOLETO_92_approved',
+        mpPaymentId: 'ORD_BOLETO_92',
+        paymentStatus: 'approved',
       })
     );
   });

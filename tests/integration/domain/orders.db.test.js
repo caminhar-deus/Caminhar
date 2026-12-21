@@ -872,4 +872,54 @@ describeIf('Pedidos e Webhooks (orders) — Integração com PostgreSQL Real', (
     expect(latePaid.order.paid_at).toBeTruthy();
     expect(latePaid.order.cancelled_at).toBeNull();
   });
+
+  it('mantém cancelamento administrativo sem re-reservar estoque quando approved repetido chega após refund manual pendente', async () => {
+    const customer = await insertTestCustomer();
+    const product = await insertTestProduct({ stock: 5 });
+
+    const order = await createInternalOrder({
+      customerId: customer.id,
+      productId: product.id,
+      quantity: 2,
+      deliveryAddress: { cep: '01001-000' },
+      paymentMethod: 'pix',
+    });
+
+    const mpPaymentId = `ORD-ADMIN-CANCEL-${Date.now()}`;
+    await attachOrderPaymentInfo(order.id, {
+      mpPaymentId,
+      paymentStatus: 'approved',
+      paymentPayload: { status_detail: 'accredited' },
+    });
+
+    const stockAfterPaid = await tx.query('SELECT stock FROM products WHERE id = $1', [product.id]);
+    expect(Number(stockAfterPaid.rows[0].stock)).toBe(3);
+
+    const cancelled = await updateAdminOrder(order.id, { orderStatus: 'cancelled' });
+    expect(cancelled.order_status).toBe('cancelled');
+    expect(cancelled.payment_status).toBe('approved');
+    expect(cancelled.stock_restored).toBe(true);
+    expect(cancelled.payment_payload.manual_refund_reason).toBe('admin_cancelled_without_api_refund');
+    expect(cancelled.payment_payload.needs_manual_refund).toBe(true);
+    expect(cancelled.cancelled_at).toBeTruthy();
+
+    const stockAfterCancel = await tx.query('SELECT stock FROM products WHERE id = $1', [product.id]);
+    expect(Number(stockAfterCancel.rows[0].stock)).toBe(5);
+
+    const cancelledAtBefore = cancelled.cancelled_at;
+
+    const synced = await syncOrderPaymentStatus(order.id, {
+      mpPaymentId,
+      paymentStatus: 'approved',
+    });
+
+    expect(synced.order_status).toBe('cancelled');
+    expect(new Date(synced.cancelled_at).getTime()).toBe(new Date(cancelledAtBefore).getTime());
+    expect(synced.stock_restored).toBe(true);
+    expect(synced.payment_payload.manual_refund_reason).toBe('admin_cancelled_without_api_refund');
+    expect(synced.payment_payload.late_approval_ignored).toBe(true);
+
+    const stockAfterReplay = await tx.query('SELECT stock FROM products WHERE id = $1', [product.id]);
+    expect(Number(stockAfterReplay.rows[0].stock)).toBe(5);
+  });
 });

@@ -3,6 +3,10 @@
 
 > Este documento acumula as auditorias semanais e o Plano de Ação central da integração com o **Mercado Pago** (Modalidade B — venda interna em Produtos Religiosos, Checkout Transparente via Orders API `/v1/orders`, Webhooks HMAC-SHA256 v2, Reconciliação Ativa, Conta do Visitante associada e Gestão de Vendas no `/admin`).
 > Cada novo ciclo é incorporado no topo sem descartar o histórico relevante dos ciclos anteriores.
+> **Ciclo 6 — Auditoria Completa, Confronto MCP e Alinhamento Orders API (20/12/2026, [ADR-0066](adr/0066-mercadopago-orders-api-mcp-alignment-and-antifraud-enrichment.md)):** confronto ponta a ponta contra o **Mercado Pago MCP Server** (`application_list`, `quality_checklist`, `search_documentation`, `notifications_history`, `list_test_orders` e `search_order_logs`). Confirmada divergência externa no painel MP (app `4930770900643773` registrado como `Checkout Pro`, webhook ausente e `6` Orders PIX em sandbox recusadas por `high_risk`/`402`, causa interna **NÃO DETERMINADO**). Código alinhado no checkout, backend e scripts (`security.js` + `X-meli-session-id` sem `trackingDisabled: true`, `items[]`, `payer.phone`, `complement`, `config.location.state_id`, `additional_info`, `statement_descriptor`, `expiration_time` `PT24H`/`P5D`, boleto padrão `boleto` com paridade UI em `/minha-conta` e `AdminSales.js`, `in_review`, códigos Orders API, HTTP `429`/`403`/`409`/`423` e eliminação de duplicidades em `TRANSIENT_PAYMENT_STATUSES` e `buildMercadoPagoWebhookManifest`), mantendo `274/274` suítes (`2.637/2.637` testes) e build verdes; seguem pendentes ações externas de painel/produção (`Checkout API`, URL HTTPS de webhook, credenciais produtivas e `quality_evaluation`). Evidências em §6.
+> **Ciclo 5 — Incidente Pedido #38 (20/12/2026):** o Pedido #38 (PIX) foi recusado pelo Mercado Pago na criação da Order (`status: failed`, `status_detail: high_risk`, ~1 s após criada, antes de gerar QR Code), levando ao cancelamento correto com devolução de estoque (`stock_restored = true`). O defeito real era de copy: `getPaymentFeedback` (`lib/payment/payment-status-messages.js`) recomendava "outro cartão ou via PIX" sem considerar o meio. Corrigido com mensagens por meio (`pix`, `ticket`, cartão e fallback) e testes nominais ([ADR-0065](adr/0065-method-aware-mercadopago-rejection-messages.md)); motivo interno do `high_risk` é **NÃO DETERMINADO**. Evidências em §5.
+> **Ciclo 4 (Auditoria Semanal — 19/12/2026, 22:26 BRT):** rotina exclusivamente de auditoria, análise, diagnóstico e planejamento sobre a janela estrita de 7 dias (`12/12/2026 22:26 BRT` a `19/12/2026 22:26 BRT`), confrontada linha a linha contra o código vigente em `HEAD = 63764a63`. Na janela não houve commits diretos nos módulos de pagamento/pedidos (apenas `4` commits indiretos/transversais em conta do visitante/cache/env, dependências e guardas CI, dentre `18` commits totais), com **`52/52` execuções verdes no GitHub Actions** (`0` falhas). A inspeção linha a linha do código atual (incluindo evoluções pós-Ciclo 3 entregues antes da janela: `ADR-0052`–`0054`, `ADR-0059`–`0062`) e validações empíricas em Node/Jest (`33/33` suítes focadas, `549/549` testes) identificaram **8 diagnósticos abertos** (`MP-DIAG-19` a `MP-DIAG-26`: `1` P0/Crítica, `3` P1/Alta, `3` P2/Média e `1` P3/Baixa-Média), com **8 ações priorizadas** (`AC-MP-21` a `AC-MP-28`) documentadas para futura autorização. Nenhuma correção foi implementada nesta rotina.
+> **Execução do Ciclo 4 (19–20/12/2026):** após autorização, o Plano de Ação foi revisado e executado integralmente (`AC-MP-21` a `AC-MP-28`) e revisado pelo `@oracle` (Front-End-Checklist) com correção dos achados. Os `8` diagnósticos (`MP-DIAG-19` a `MP-DIAG-26`) estão **resolvidos** em código, testes e documentação ([ADR-0064](adr/0064-mercadopago-cycle-4-order-integrity-expiration-lock-and-hardening.md)); permanecem apenas a pendência operacional histórica de go-live HTTPS (`live_mode: true`), o E2E PIX real sem `cy.intercept` (deferido com justificativa) e o `lint:workflows` não verificável no sandbox sem rede. Evidências em §4.12.
 > **Ciclo 3 (Auditoria Semanal — 04/12/2026, 23:54 BRT):** rotina exclusivamente de auditoria, análise, diagnóstico e planejamento sobre a janela de 7 dias (`27/11/2026 23:54 BRT` a `04/12/2026 23:54 BRT`), confrontada linha a linha contra o código atual em `HEAD = 455d818b`. A auditoria nasceu somente leitura e identificou **7 diagnósticos** (`MP-DIAG-12` a `MP-DIAG-18`, incluindo **2 P0/Crítica** confirmados em código/runtime: dessincronização de `data.id` assinado × processado no webhook e sobrescrita silenciosa de `shipping_type` para `'free'` em `PUT` parcial de Produtos Internos), com **7 ações priorizadas** (`AC-MP-12` a `AC-MP-18`).
 > **Execução do Ciclo 3 (05/12/2026):** o Plano de Ação foi revisado e executado: `AC-MP-12` a `AC-MP-16` concluídas, e `AC-MP-17`/`AC-MP-18` entregues em duas rodadas no mesmo dia — k6, preflight, processo e ampliação de [`checkout.test.js`](file:///home/gus/projetos/Caminhar/tests/unit/pages/checkout.test.js) + [`minha-conta.test.js`](file:///home/gus/projetos/Caminhar/tests/unit/pages/minha-conta.test.js) com ativação de `pages/checkout/[id].js` e `pages/minha-conta.js` em `collectCoverageFrom` e `coverageThreshold` no `jest.config.js`; permanece deferido com justificativa apenas o E2E PIX real sem `cy.intercept` em `e2e-isolated.js`. Evidências e pendências em §3.11 e §3.12. A pendência histórica de go-live em produção HTTPS (`live_mode: true`) permanece operacional.
 > **Restrição histórica de 23/11/2026:** o Ciclo 2 nasceu como auditoria somente leitura. **Atualização em 26–27/11/2026 ([ADR-0044](adr/0044-mercadopago-hardening-webhook-idempotency-and-modality-isolation.md) e [ADR-0045](adr/0045-mercadopago-refund-expiration-debit-flag-and-go-live.md)):** após confronto contra o código em `HEAD = 1d1d9adc`, revisão e execução completa do Plano de Ação (`AC-MP-01` a `AC-MP-11`), implementação das definições de produto e go-live, homologação ao vivo dos Pedidos `#32` e `#33` (incluindo estorno real e webhook `order.refunded`) e aprovação 100% verde de todos os workflows do CI em `4751bd49` (incluindo PostgreSQL real via Docker e `k6`), o Ciclo 2 foi encerrado restando o checklist de virada em produção HTTPS (`live_mode: true`) registrado na Seção 12.
@@ -26,6 +30,10 @@
 
 | Ciclo | Data de Execução | Período Analisado | Síntese dos Resultados |
 |---|---|---|---|
+| **Ciclo 6 (Auditoria & Alinhamento MCP)** | 20/12/2026 | Confronto ponta a ponta com Mercado Pago MCP + ajustes locais | Auditoria dos 4 meios (`PIX`, `Boleto`, `Crédito`, `Débito`), webhooks HMAC, idempotência e duplicidades (`DUP-01`–`DUP-08`) contra `search_documentation`/`quality_checklist`/`application_list`/`notifications_history`/`list_test_orders`/`search_order_logs`. Aplicado enriquecimento antifraude completo (`security.js`, `X-meli-session-id`, `items[]`, `payer.phone`, `complement`, `config.location.state_id`, `additional_info`, `statement_descriptor`, `expiration_time`), boleto `id: 'boleto'` + paridade UI, `in_review`, HTTP `429`/`403`/`409`/`423`, manifesto HMAC único e [ADR-0066](adr/0066-mercadopago-orders-api-mcp-alignment-and-antifraud-enrichment.md). Suítes jsdom `274/274` (`2.637/2.637`), `lint`/`knip`/`build` verdes; bloqueadores externos (app `Checkout Pro` → `Checkout API`, webhook HTTPS, `APP_USR-` real, `quality_evaluation`) documentados em §6. |
+| **Ciclo 5 (Incidente Pedido #38)** | 20/12/2026 | 20/12/2026 (diagnóstico do Pedido #38) | PIX recusado com `status: failed` + `status_detail: high_risk` ~1 s após criar a Order (antes do QR Code), cancelado com estoque devolvido. Defeito de copy sensível ao meio corrigido em `lib/payment/payment-status-messages.js` (`AC-MP-29`–`31`), com testes nominais e [ADR-0065](adr/0065-method-aware-mercadopago-rejection-messages.md); motivo interno do `high_risk` **NÃO DETERMINADO**. |
+| **Ciclo 4 (Auditoria)** | 19/12/2026, 22:26 BRT | 12/12/2026 22:26 BRT a 19/12/2026 22:26 BRT (últimos 7 dias / 168 h) | `18` commits no repositório (`0` diretos em gateway/pedidos + `4` indiretos/transversais em conta do visitante/cache/`check-env`, dependências e guardas CI) + `9` sessões no `ai-memory` (`5` `antigravity-cli`, `4` `open-code`) + `52/52` runs `success` no CI + revisão linha a linha em `HEAD = 63764a63` + `33/33` suítes Jest focadas (`549/549` testes), `6/7` gates estáticos locais e `3` provas empíricas em Node. Identificados **8 diagnósticos abertos** (`MP-DIAG-19` a `MP-DIAG-26`: `1` P0, `3` P1, `3` P2 e `1` P3) e planejadas **8 ações** (`AC-MP-21` a `AC-MP-28`); go-live HTTPS (`live_mode: true`) mantido como pendência operacional histórica. |
+| **Execução Ciclo 4** | 19–20/12/2026 | Implementação de `AC-MP-21` a `AC-MP-28` | `MP-DIAG-19` a `MP-DIAG-26` resolvidos: cancelamento administrativo preservado em `applyPaymentStatusTransition`, replay `409 CHECKOUT_IN_PROGRESS`/`503 CHECKOUT_PERSISTENCE_ERROR` no checkout, preflight fail-closed em `debit_card`/`APP_USR-` e checklist `ADR-0062`, lock único `724001336` compartilhado entre agendador/CLI/`/admin` com `parseOptionalMs`/`client.release(err)` e logs `info`/`warn`, invalidação/auditoria em `reconciledTerminalCount` e toast fiel em `AdminSales.js`, hardening defensivo uniforme (webhook/gateway/rotas/refresh no checkout), gates de `instrumentation.js` e `lib/maintenance/` e governança adotada ([ADR-0064](adr/0064-mercadopago-cycle-4-order-integrity-expiration-lock-and-hardening.md)). Evidências e contagens em §4.12; E2E PIX real e go-live HTTPS seguem deferidos. |
 | **Ciclo 3 (Auditoria)** | 04/12/2026, 23:54 BRT | 27/11/2026 23:54 BRT a 04/12/2026 23:54 BRT (últimos 7 dias / 168 h) | `36` commits no repositório (`15` diretos + `5` relacionados a CI/E2E/dependências/docs) + `22` sessões no `ai-memory` (`antigravity-cli` e `open-code`) + revisão linha a linha em `HEAD = 455d818b` + `27/27` suítes Jest focadas (`409/409` testes) e `7/7` gates estáticos aprovados ao vivo. Identificados **7 diagnósticos abertos** (`MP-DIAG-12` a `MP-DIAG-18`: `2` P0/Crítica, `1` P1, `1` P1/P2, `2` P2 e `1` P3) e planejadas **7 ações** (`AC-MP-12` a `AC-MP-18`); virada em produção HTTPS (`live_mode: true`) mantida como pendência operacional histórica. |
 | **Execução Ciclo 3** | 05/12/2026 | Implementação de `AC-MP-12` a `AC-MP-18` | `MP-DIAG-12` a `MP-DIAG-16` resolvidos; `MP-DIAG-17`/`MP-DIAG-18` parciais (k6, preflight, processo e inclusão de `pages/checkout/[id].js` — `98,57% L / 83,81% B / 100% F` — e `pages/minha-conta.js` — `100% L / 96,29% B / 100% F` — em `collectCoverageFrom` e `coverageThreshold` do `jest.config.js`). Suíte completa `264` suítes/`2.443` testes (`97,47% L / 89,40% B / 96,91% F`), banco real `14` suítes/`116` testes, E2E isolado `39/39` em Chrome for Testing, `test:ci` com thresholds verdes e `0` ruído de console; gates estáticos e canário do bench verdes. Ver §3.12. |
 | **Ciclo 1** | 16/11/2026 (homologação complementada até 18/11/2026) | 09/11/2026 10:00 BRT a 16/11/2026 10:00 BRT (+ Sandbox 16–18/11) | 4 ocorrências críticas resolvidas (`OC-01` a `OC-04`: migração Orders API `/v1/orders`, reconciliação ativa, URL de boleto `/sandbox/`, blindagem de webhook contra status forjado) e 3 ações concluídas (`Ação 01` a `Ação 03`: homologação Sandbox Pedidos #20–#31, E2E Cypress `checkout.cy.js`, túnel HTTPS `cloudflared` + webhook real). |
@@ -34,6 +42,19 @@
 | **ADR-0045 + Fechamento CI** | 26–27/11/2026 | Commit `4751bd49` + homologação Sandbox/CI | Controle comercial de `debit_card` (`MP_ENABLE_DEBIT_CARD`/`NEXT_PUBLIC_MP_ENABLE_DEBIT_CARD`), estorno opt-in via Orders API no `/admin` (`POST /v1/orders/{id}/refund`), expiração segura de pedidos abandonados (`npm run orders:expire` + botão `"Expirar vencidos"`), preflight HTTPS (`npm run mp:preflight`), exibição de meio/bandeira real (`formatGatewayPaymentDetail`), homologação ao vivo do **Pedido #33** com estorno real (`order.refunded`, devolução `+50` un.) e aprovação 100% verde do CI em `4751bd49` (`Test Coverage Gate banco real` Run `#181`, `Lint & Coverage` `#196`, `E2E` `#190` e `Load Tests k6` Run `#55` ID `46011348563`); pendente apenas a virada em produção HTTPS (`live_mode: true`). |
 
 ### Painel de Status dos Diagnósticos
+
+#### Diagnósticos do Ciclo 4 — auditoria somente leitura (`19/12/2026`) e execução (`19–20/12/2026`, [ADR-0064](adr/0064-mercadopago-cycle-4-order-integrity-expiration-lock-and-hardening.md))
+
+| ID | Resumo do Diagnóstico | Origem / Classificação | Prioridade | Situação Atual |
+|---|---|---|---|---|
+| `MP-DIAG-19` | Reabertura silenciosa de pedido já cancelado pelo admin (`admin_cancelled_without_api_refund`) ou sobrescrita de motivo em `applyPaymentStatusTransition` (`orders.js:596-623`) ao receber webhook/sync `approved` repetido | Novo no Ciclo 4 (origem histórica `ed8de005`/`4751bd49` — ADR-0044/0045) — **Confirmado** | **P0 (Crítica — integridade pedido/estoque)** | **Resolvido (20/12/2026)** — `applyPaymentStatusTransition` preserva cancelamento administrativo (`late_approval_ignored`), sem reabrir nem re-reservar estoque |
+| `MP-DIAG-20` | Replay durável de `X-Idempotency-Key` em `pages/api/checkout.js` pode devolver `HTTP 201` com pedido incompleto (`mp_payment_id = null`, sem QR Code/boleto) e cacheá-lo por `300 s` em corrida/multi-instância; erro em `attachOrderPaymentInfo` pós-MP cai no mesmo rollback | Novo no Ciclo 4 (origem histórica recente `e1eeb08f`, 05/12 — ADR-0053) — **Confirmado** | **P1 (Alta — checkout/concorrência)** | **Resolvido (20/12/2026)** — replay em processamento devolve `409 CHECKOUT_IN_PROGRESS` (`Retry-After: 2`) sem cache; falha pós-MP devolve `503 CHECKOUT_PERSISTENCE_ERROR` sem cancelar pedido local |
+| `MP-DIAG-21` | `npm run mp:preflight` retorna `ready: true` (`exit 0`) mesmo com divergência de `debit_card` marcada `[FAIL]`, aprova credenciais sem prefixo `APP_USR-` e mantém checklist obsoleto de cron externo pós-ADR-0062 | Novo no Ciclo 4 (regressão em `230bb2ad`, 05/12 — AC-MP-17; comprovado empiricamente) — **Confirmado** | **P1 (Alta — prontidão de produção)** | **Resolvido (20/12/2026)** — divergência `debit_card` e prefixos fora de `APP_USR-` bloqueiam `ready`/`exit 1`; checklist 5 cita `instrumentation.js`/`ADR-0062` |
+| `MP-DIAG-22` | `order-expiration-scheduler.js`: `Number("") === 0` faz `.env.example` rodar a cada `1 min` com delay `0 ms` (em vez de `5 min` / `15 s`), falha em `pg_advisory_unlock` devolve conexão travada ao pool (`client.release()` sem `true`), `/admin` e CLI não compartilham advisory lock nem `runExpireAbandonedOrders`, e reconciliações caem em `logger.debug` | Novo no Ciclo 4 (origem histórica recente `5625b88d`, 12/12 06:47 BRT — ADR-0062; comprovado empiricamente) — **Confirmado** | **P1 (Alta — expiração automática/pool PG)** | **Resolvido (20/12/2026)** — `parseOptionalMs` (`300000`/`15000`), `client.release(err)` no unlock, lock único `724001336` em `runExpireAbandonedOrders` (agendador, CLI e `/admin`) e logs `logger.info`/`warn` |
+| `MP-DIAG-23` | `reconciledTerminalCount > 0` na expiração não invalida cache `products:*` (`expire-orders.js:49`, `admin/orders.js:189`) nem audita (`admin/orders.js:193`); botão `"Expirar vencidos"` em `AdminSales.js:469-480` ignora `reconciledTerminalCount`, `keptPendingCount` e `errorCount` (exibindo toast verde de sucesso mesmo com falhas no gateway!) | Novo no Ciclo 4 (origem `230bb2ad`/`5625b88d`) — **Confirmado** | **P2 (Média — consistência estoque/UX admin)** | **Resolvido (20/12/2026)** — invalidação `products:*` e auditoria com `reconciledTerminalCount`/`errorCount`; toast em `AdminSales.js` distingue erro, lock ocupado, parciais e contadores reais |
+| `MP-DIAG-24` | Hardening defensivo: `body.action`/`body.type` não assinados no `eventId` do webhook (`webhooks/mercadopago.js:78,166`), ausência de trava `MP_SANDBOX_ORDER_IN_PRODUCTION` em `cancelMercadoPagoOrder` e validação de ID em `fetchMercadoPagoPaymentDetails`, `Number()` em `customer/orders.js:36` (aceita `'1e2'`/`'0x10'`), `stock: ''`/`shipping_cost: ''` → `0` em `PUT` de `internal-products.js` e falta de renovação transparente em `401` pós-1h no `/checkout/[id]` | Novo no Ciclo 4 (origem histórica `6424780`/`230bb2ad`/`e1eeb08f`) — **Confirmado** | **P2 (Média — segurança/validação/resiliência)** | **Resolvido (20/12/2026)** — `eventId` assinado canônico, `MP_ORDER_ID_PATTERN`/`MP_SANDBOX_ORDER_IN_PRODUCTION`, `parsePositiveInt`, `PUT` rejeita `''` com `400` e `/checkout/[id]` tenta um único refresh transparente em `401` |
+| `MP-DIAG-25` | Lacunas de testes/gates: `instrumentation.js` fora de `collectCoverageFrom`, `lib/maintenance/` sem `coverageThreshold` dedicado (`order-expiration-scheduler.js` `91,82% L / 84,31% B`), ausência de testes unitários/DB para os defeitos `MP-DIAG-19`..`MP-DIAG-23` e manutenção do deferimento de E2E PIX real sem `cy.intercept` | Novo/Evolução no Ciclo 4 (inclui item histórico deferido de `MP-DIAG-17`) — **Confirmado** | **P2 (Média — testes e cobertura)** | **Resolvido (20/12/2026; E2E PIX real segue deferido com justificativa)** — `instrumentation.js` + `lib/maintenance/` gateados e suítes nominais para os cenários dos diagnósticos |
+| `MP-DIAG-26` | Processo/governança: asserções agregadas em testes ocultando regressão pontual (`check-mp-production-readiness.test.js:116`), desatualização cruzada pós-ADR-0062 (`mp:preflight`/`admin/orders.js`), hiato de 14 dias sem ciclo em `melhoria_mercadopago.md`, `3` commits docs finais fora do snapshot local de `21:07 BRT` e pendência histórica de go-live `live_mode: true` | Recorrente/Evolução no Ciclo 4 (evolução de `MP-DIAG-18`) — **Confirmado** | **P3 (Baixa-Média — processo e governança)** | **Resolvido (20/12/2026)** — governança adotada (asserções nominais, testes de `.env.example`, varredura pós-ADR e cadência); go-live HTTPS permanece pendência operacional |
 
 #### Diagnósticos do Ciclo 3 — estado após execução (`04/12/2026`, implementado em `05/12/2026`)
 
@@ -45,7 +66,7 @@
 | `MP-DIAG-15` | Assimetria de validação de entrada pós-`ADR-0047` (`077d71d7` omitiu `pages/api/admin/orders.js`; `parseInt` em `checkout.js`/`admin/orders.js`) e exposição de mensagem técnica de erro `401` do gateway ao cliente público | Novo no Ciclo 3 (assimetria introduzida/mantida em `077d71d7`, 29/11) | **P1/P2 (Alta-Média)** | **Resolvido (05/12/2026)** |
 | `MP-DIAG-16` | Mensagem incorreta de `needs_manual_refund` em `AdminSales.js` (ignora `admin_cancelled_without_api_refund`), ausência de alerta/log em `refunded`/`charged_back` sobre pedido `preparing`, `card_last_digits` fixo `'0000'` no mock local e `X-Idempotency-Key` ausente em `Access-Control-Allow-Headers` | Novo no Ciclo 3 | **P2 (Média)** | **Resolvido (05/12/2026)** |
 | `MP-DIAG-17` | Lacunas de testes/validação: falta E2E real (sem `cy.intercept`) concluindo checkout PIX até `/minha-conta` e `/admin`, `pages/checkout/[id].js` e `pages/minha-conta.js` fora de `collectCoverageFrom`, asserts frouxos em `internal-products.test.js`, k6 sem threshold de 429 e `mp:preflight` sem checar `JWT_SECRET`/`ALLOWED_ORIGINS`/`DATABASE_URL` | Novo/Evolução no Ciclo 3 | **P2 (Média)** | **Parcialmente resolvido (05/12/2026; E2E PIX real deferido)** |
-| `MP-DIAG-18` | Padrões residuais de processo dos agentes na janela (`077d71d7` sem varredura em `admin/orders.js`, mocks ocultando bug de schema em `internal-products.test.js`, 4 quebras temporárias de CI pré-verificação e snapshot local defasado nos 4 commits finais de 04/12) | Recorrente na janela (`28/11–04/12`) | **P3 (Baixa-Média)** | **Parcialmente resolvido (05/12/2026; cron externo pendente)** |
+| `MP-DIAG-18` | Padrões residuais de processo dos agentes na janela (`077d71d7` sem varredura em `admin/orders.js`, mocks ocultando bug de schema em `internal-products.test.js`, 4 quebras temporárias de CI pré-verificação e snapshot local defasado nos 4 commits finais de 04/12) | Recorrente na janela (`28/11–04/12`) | **P3 (Baixa-Média)** | **Parcialmente resolvido (05/12/2026; sobrescrita única do cron externo confirmada em 16–19/12; novas ocorrências de processo acompanhadas em MP-DIAG-26)** |
 
 #### Diagnósticos Encerrados — Ciclo 2 (`23–27/11/2026`, preservados para rastreabilidade)
 
@@ -65,6 +86,630 @@
 
 ---
 
+# Ciclo 6 — 20/12/2026 (Auditoria Completa, Confronto MCP e Alinhamento Orders API)
+
+## 6.1. Confronto com o Mercado Pago MCP Server
+
+- **Aplicação OAuth (`application_list`):** App `4930770900643773` (`Caminhar`) retornado como `Product: Checkout Pro (integrated API: orders)`, `Homologated (payments scope): yes`. O código do projeto implementa **Checkout Transparente via Orders API (`POST /v1/orders` — `Checkout API`)** — divergência operacional registrada para ajuste no Painel Developer do Mercado Pago.
+- **`quality_checklist`, `notifications_history`, `list_test_orders` e `search_order_logs`:** `notifications_history` sem entregas registradas (webhook ainda não cadastrado para esta aplicação no painel); `list_test_orders` mostrou `13` Orders de sandbox nos últimos `30` dias (`6` PIX em `20/12/2026` todos com `HTTP 402` `failed`/`high_risk` confirmados via `search_order_logs` — causa interna **NÃO DETERMINADO** —, `4` boletos, `1` PIX expirado, `1` `prepaid_card` estornado e `1` PIX aprovado); `quality_evaluation` não executado por ausência de `order_id` produtivo.
+- **Aviso das documentações oficiais (`Access notice`):** os guias consultados via MCP indicam que fluxos equivalentes exigem habilitação prévia da conta no Mercado Pago antes da execução/validação em produção.
+
+## 6.2. Achados de Alinhamento, Duplicidades (`DUP-01`–`DUP-08`) e Ações (`T1`–`T7`)
+
+- **Antifraude & Device Fingerprint:** removido `trackingDisabled: true` da inicialização de `window.MercadoPago` em [`pages/checkout/[id].js`](../pages/checkout/[id].js); adicionada injeção de `https://www.mercadopago.com/v2/security.js` (`view="checkout"`) e propagação de `window.MP_DEVICE_SESSION_ID` via cabeçalho `X-Meli-Session-Id` (`next.config.js` `Access-Control-Allow-Headers`) até o header oficial `X-meli-session-id` em `POST /v1/orders` (`pages/api/checkout.js` e [`lib/payment/mercadopago.js`](../lib/payment/mercadopago.js)). Payload enriquecido com `items[]`, `payer.phone`, `payer.address.complement`, `config.location.state_id`, `additional_info`, `statement_descriptor` sanitizado (`MP_STATEMENT_DESCRIPTOR`, padrão `OCAMINHAR`) e `expiration_time` (`PT24H` PIX, `P5D` boleto).
+- **Meios, status e tratamento de erros:** boleto padronizado para `id: 'boleto'` (mantendo compatibilidade com `bolbradesco`/`ticket` em `orders.js` TTL `120h`, `payment-status-messages.js`, `/minha-conta` e `AdminSales.js` sob paridade `PR-05` sem duplicar rótulo `"Boleto bancário (Boleto bancário)"`); débito explicitado para escopo Orders API (`debelo`, débito virtual Caixa ou pré-pago); mapeamento de `in_review` → `in_process`; ampliação de `REJECTION_DETAIL_MESSAGES` e `IN_PROCESS_DETAIL_MESSAGES`; tratamento de HTTP `429` (com `Retry-After` propagado ao cliente), `403`, `409` (`order_already_canceled` idempotente em `cancelMercadoPagoOrder`) e `423`.
+- **Resolução de duplicidades (`DUP-01`–`DUP-08`):** `TRANSIENT_PAYMENT_STATUSES` unificado em [`lib/payment/payment-status-messages.js`](../lib/payment/payment-status-messages.js) (consumido por `orders.js`, `reconcile-orders.js` e `pages/checkout/[id].js`); `buildMercadoPagoWebhookManifest` unificado em `lib/payment/mercadopago.js` (omitindo segmentos vazios e validando `v1` hex `64` chars, reutilizado por `verify-mp-webhook.js` e `check-mp-production-readiness.js`); preservadas com justificativa as variações legítimas de TTL local (`orders.js`) vs `expiration_time` (`mercadopago.js`), labels por contexto (`minha-conta.js` vs `AdminSales.js`) e regras estritas de `cardNumber` no servidor (`checkout.js`).
+- **Pendências externas/ambiente restantes:** ajuste do tipo da aplicação no painel MP (`Checkout Pro` → `Checkout API`), cadastro da URL HTTPS de webhook (`/api/webhooks/mercadopago`) e segredo oficial, credenciais `APP_USR-` produtivas da conta vendedora real, execução de `quality_evaluation` após o primeiro pedido produtivo e execução de `npm run test:db:container` / `npm run lint:workflows` em ambiente com Docker/PostgreSQL e rede (não disponíveis no sandbox local). Ver decisão completa em [`ADR-0066`](adr/0066-mercadopago-orders-api-mcp-alignment-and-antifraud-enrichment.md).
+
+---
+
+# Ciclo 5 — 20/12/2026 (Incidente Pedido #38 — PIX `high_risk`)
+
+## 5.1. Diagnóstico do Incidente
+
+- **Caso reportado:** o **Pedido #38** (`Forma de Pagamento: PIX`) foi recusado sem exibir QR Code e exibiu a mensagem `"Pagamento recusado pela análise antifraude. Recomendamos tentar com outro cartão ou via PIX."`.
+- **Evidências de banco (`orders`):** linha `id = 38` com `payment_method = 'pix'`, `payment_status = 'rejected'`, `order_status = 'cancelled'`, `mp_payment_id = 'ORDTST01MA8RJPRFW1BYT92X3V6MEE4T'`, `stock_restored = true`, `cancelled_at = updated_at = 2026-12-20T03:39:40.458Z` e `mp_payload` contendo `status_detail = 'high_risk'`, `mp_order_status = 'failed'`, `mp_transaction_id = 'PAY01MA8RJPRV8NYQF49KZB5ZKDE0'`, `payment_method_id = 'pix'`, `payment_type_id = 'bank_transfer'`, `qr_code = null`, `ticket_url = null` e `date_of_expiration = '2026-12-21T03:40:28.148+00:00'`.
+- **Evidência da API do Mercado Pago (`GET /v1/orders/ORDTST01MA8RJPRFW1BYT92X3V6MEE4T`, leitura):** Order criada em `2026-12-20T03:40:27.803Z` e atualizada em `2026-12-20T03:40:28.779Z` já com `status = 'failed'` e transação PIX `status_detail = 'high_risk'` (`payment_method.id = 'pix'`, `type = 'bank_transfer'`). A divergência de relógio entre os carimbos locais (`03:39:38`–`03:39:40Z`) e os do gateway (`03:40:27`–`03:40:28Z`) é uma observação de ambiente, não a causa.
+- **Causa do "sem QR Code":** a recusa antifraude ocorreu na criação da Order (~1 s), **antes** de a transação PIX entrar no estado que devolve `qr_code`/`qr_code_base64`. `normalizeOrderResponse` (`lib/payment/mercadopago.js`) mapeia corretamente `failed` → `rejected`; `attachOrderPaymentInfo` (`lib/domain/orders.js`) cancela o pedido e devolve o estoque uma única vez (`stock_restored = true`); `/checkout/[id]` só renderiza `.pixBox` quando `payment_status === 'pending'` e há `qr_code`. O comportamento transacional está correto — não há QR Code porque o gateway nunca o emitiu.
+- **Retentativa:** `high_risk` não é falha transitória (`isTransientGatewayFailure` cobre apenas `failed` + `processing_error`; [ADR-0054](adr/0054-mercadopago-transient-processing-error-retry.md)), então não deve ser repetido automaticamente — correto não repetir.
+- **Defeito de UX confirmado:** `getPaymentFeedback` (`lib/payment/payment-status-messages.js`) aplicava `REJECTION_DETAIL_MESSAGES.high_risk` / `cc_rejected_high_risk` sem considerar `payment_method`. O texto é orientado a cartão ("tentar com outro cartão ou via PIX") e fica incoerente quando a tentativa recusada foi justamente PIX (ou boleto).
+- **Não determinado:** o motivo interno da decisão antifraude do Mercado Pago (`high_risk`) não é exposto pela API — **NÃO DETERMINADO**; nenhuma causa foi inferida.
+
+## 5.2. Plano de Ação
+
+| ID | Ação | Arquivos | Validação |
+|---|---|---|---|
+| `AC-MP-29` | Tornar as mensagens de recusa `high_risk`/`cc_rejected_high_risk` sensíveis ao meio (`pix`, `ticket`, cartão e fallback), sem recomendar PIX para quem já tentou PIX; manter intocado o retry de `processing_error` e o contrato de cancelamento/estoque | `lib/payment/payment-status-messages.js` | Revisão de copy pelo `@designer`; `payment-status-messages.test.js` |
+| `AC-MP-30` | Cobrir os cenários PIX, boleto, cartão e fallback em testes unitários nominais, sem alterar comportamento de status | `tests/unit/lib/payment/payment-status-messages.test.js` | `npx jest tests/unit/lib/payment/payment-status-messages.test.js tests/unit/pages/checkout.test.js tests/unit/pages/minha-conta.test.js` |
+| `AC-MP-31` | Registrar o incidente, a decisão e as evidências na documentação oficial e validar contratos de docs/gates | `docs/melhoria_mercadopago.md`, `CHANGELOG.md`, `docs/PROJECT_lib.md`, `docs/PROJECT_tests.md`, `docs/ARQUITETURA_SITE_PUBLICO.md`, `docs/adr/0065-*.md`, `docs/adr/README.md` | `agent-docs-contract.test.js`, `lint:chars`, `lint` e revisão `@oracle` (`PR-05` Público ↔ Privado) |
+
+## 5.3. Revisão do Plano
+
+- **Escopo mínimo:** apenas copy + testes + documentação; sem migração, sem mudança de schema, sem alteração de retry (`ADR-0054`) e sem mudança visual/layout.
+- **Regra de proteção:** o pedido do dono é uma correção funcional de feedback; não altera abas, navegação, permissões nem rotas — não é mudança estrutural. Ainda assim o contrato de feedback em `/checkout/[id]` e `/minha-conta` é documentado em `ARQUITETURA_SITE_PUBLICO.md` §3.5 para evitar divergência entre doc e código.
+- **Paridade Público ↔ Privado (`PR-05`):** `getPaymentFeedback` alimenta `/checkout/[id]` e `/minha-conta` (Público); o módulo irmão do Privado (`AdminSales.js`) exibe `status_detail` bruto no modal e não consome essas mensagens — verificado sem necessidade de alteração.
+- **Risco de copy:** mensagem precisa deixar claro que a recusa foi do Mercado Pago, que nada foi cobrado e que o estoque foi liberado, sem prometer motivo nem recomendar PIX após tentativa de PIX.
+
+## 5.4. Execução e Validação
+
+- **Implementação (`AC-MP-29`):** [`lib/payment/payment-status-messages.js`](../lib/payment/payment-status-messages.js) — removidas as chaves `high_risk` e `cc_rejected_high_risk` de `REJECTION_DETAIL_MESSAGES`; adicionados `HIGH_RISK_DETAILS` e `getHighRiskDescription(method)` (PIX: antes da geração do QR Code, sem recomendar PIX/cartão para quem tentou PIX; boleto: antes da emissão do boleto; cartão crédito/débito: outro cartão ou PIX; fallback neutro; todos com "Nenhum valor foi cobrado e o estoque reservado foi liberado"). `processing_error` permanece tratado antes e sem alteração (`ADR-0054`).
+- **Testes (`AC-MP-30`):** [`tests/unit/lib/payment/payment-status-messages.test.js`](../tests/unit/lib/payment/payment-status-messages.test.js) — teste nominal cobrindo `high_risk`/`cc_rejected_high_risk` em PIX, boleto, `credit_card`, `debit_card`, método desconhecido e ausente, preservando os casos existentes de `processing_error`.
+- **Copy:** aprovada previamente pelo `@designer` (leitura de `design-system/MASTER.md` e `design-system/pages/customer.md`; sem alteração de layout/componentes).
+- **Documentação (`AC-MP-31`):** [`docs/melhoria_mercadopago.md`](melhoria_mercadopago.md) (§5 e resumos superiores), [`CHANGELOG.md`](../CHANGELOG.md) (`## [Não publicado]` → `### Corrigido`), [`docs/PROJECT_lib.md`](PROJECT_lib.md), [`docs/PROJECT_tests.md`](PROJECT_tests.md), [`docs/ARQUITETURA_SITE_PUBLICO.md`](ARQUITETURA_SITE_PUBLICO.md) (§3.5, data `2026-12-20`), [ADR-0065](adr/0065-method-aware-mercadopago-rejection-messages.md) e [`docs/adr/README.md`](adr/README.md).
+- **Validação:**
+  - `npx jest tests/unit/lib/payment/payment-status-messages.test.js tests/unit/pages/checkout.test.js tests/unit/pages/minha-conta.test.js tests/unit/lib/payment/mercadopago.test.js --runInBand` → `4/4` suítes, `87/87` testes (`exit 0`).
+  - `npm run test:ci` → `274/274` suítes, `2.627/2.627` testes, `6/6` snapshots, thresholds de cobertura verdes (`exit 0`); cobertura global `98,26% Stmts/Lines | 90,71% Branch | 97,85% Funcs`; `lib/payment/payment-status-messages.js` `100% L | 92,52% B | 100% F`.
+  - `npx eslint lib/payment/payment-status-messages.js tests/unit/lib/payment/payment-status-messages.test.js` → `exit 0`; `npm run lint:chars` → `876` arquivos, `exit 0`.
+  - `npx jest tests/unit/tests-hygiene/agent-docs-contract.test.js tests/unit/tests-hygiene/css-tokens.test.js --runInBand` → `2/2` suítes, `23/23` testes (`exit 0`).
+- **Revisão `@oracle` (Front-End-Checklist local, `PR-05` Público ↔ Privado):** **aprovada sem achado bloqueante**. Cobriu `lib/payment/payment-status-messages.js`, `pages/checkout/[id].js`, `pages/minha-conta.js`, `components/Admin/AdminSales.js` (irmão do Privado) e o teste unitário; confirmou contraste AA, `role="alert"`, `.pixBox` só com `pending && qr_code`, ausência de divergência prejudicial no Privado (exibe `status_detail` bruto no modal, não usa `getPaymentFeedback`) e ausência de achado de segurança/SEO. Observações **não bloqueantes** registradas para eventual entrega futura: (1) formulário de `/checkout/[id]` sem foco programático/`aria-describedby`/`aria-invalid` (pré-existente); (2) a expressão "Tente novamente em instantes" em `high_risk` de PIX/boleto/fallback é uma tensão de clareza frente à recusa definitiva (copy decidida no ADR-0065 pelo `@designer`); (3) sem caso de renderização de página específico para `high_risk` em `checkout.test.js`/`minha-conta.test.js` (não bloqueante; função pura coberta com strings exatas).
+
+---
+
+# Ciclo 4 — 19/12/2026 (Auditoria Semanal)
+
+## 4.1. Resumo da Auditoria
+
+- **Data e horário da execução:** `19/12/2026, 22:26:57 (America/Sao_Paulo / BRT)` (`2026-12-19T22:26:57-03:00`).
+- **Período efetivamente analisado:** `12/12/2026, 22:26:57 BRT` até `19/12/2026, 22:26:57 BRT` (últimos 7 dias móveis / 168 horas).
+- **Fronteira histórica estrita:** as entregas entre `05/12` e `12/12 21:29 BRT` (`230bb2ad`, `4cf1db32`, `e1eeb08f`, `ef24753f`, `3649a375`, `ff03d38d`–`e28677c1` [ADR-0059], `afa9cfa5` [ADR-0060], `892a31c8` [ADR-0061], `5625b88d` [ADR-0062, `12/12 06:47 BRT`], `8f4bd29b` [`18:44 BRT`], `9f21cf65` [`19:14 BRT`] e `039d5610`/`cd30681b` [`20:35`–`21:29 BRT`]) são **anteriores à janela de 7 dias** e foram consultadas exclusivamente para compreender a arquitetura e a implementação vigentes em `HEAD = 63764a63`, nunca contabilizadas como atividades recentes desta semana. Defeitos descobertos agora em código anterior à janela estão classificados como *Novos no Ciclo 4* com indicação explícita da origem histórica.
+- **Auditor:** Antigravity (Google DeepMind) — rotina semanal exclusivamente de auditoria, análise, diagnóstico e planejamento sobre `HEAD = 63764a63` (nenhuma implementação realizada).
+- **Fontes consultadas e evidências verificadas:**
+  - Documentos normativos e arquiteturais: [`AGENTS.md`](file:///home/gus/projetos/Caminhar/AGENTS.md), [`docs/ARQUITETURA_SITE_PUBLICO.md`](file:///home/gus/projetos/Caminhar/docs/ARQUITETURA_SITE_PUBLICO.md) (atualizado em `2026-12-17`), [`docs/ARQUITETURA_SITE_PRIVADO.md`](file:///home/gus/projetos/Caminhar/docs/ARQUITETURA_SITE_PRIVADO.md) (atualizado em `2026-12-17`), [`docs/melhoria_mercadopago.md`](file:///home/gus/projetos/Caminhar/docs/melhoria_mercadopago.md), [`docs/melhoria_google.md`](file:///home/gus/projetos/Caminhar/docs/melhoria_google.md), [`docs/retorno_da_semana.md`](file:///home/gus/projetos/Caminhar/docs/retorno_da_semana.md), [`CHANGELOG.md`](file:///home/gus/projetos/Caminhar/CHANGELOG.md), ADRs `0051`–`0063` e [`.env.example`](file:///home/gus/projetos/Caminhar/.env.example) (nenhum `.env*` real lido, conforme `AGENTS.md` §6).
+  - Histórico Git completo na janela: **`18` commits** (`c11b8cb1` em `12/12 23:45 BRT` até `63764a63` em `19/12 22:04 BRT`), com **`0` commits diretos** em gateway/pedidos e **`4` commits indiretos/transversais** relevantes (`eaef63c2`, `1261724c`, `ef884fb4`, `db0f8542`), além de `39ae7f32`, `9043a2e0` e `b2c5c60b` em logs/snapshots.
+  - Memória cross-harness (`ai-memory`, `workspace: "pessoal"`, `project: "caminhar"`): disponível e consultada em modo somente leitura (`memory_briefing`, `memory_recent`, `memory_query`, `memory_read_page`) — **`9` sessões** nos últimos 7 dias (`5` `antigravity-cli`, `4` `open-code`, excluindo a sessão auditora `9b9549de`), `2.691` observações e `29` páginas atualizadas; `_lint/report.md` (`2026-12-19T17:31:32Z`) apresenta `1` warning estrutural (`duplicate` em `sessions/7b89f081` × `sessions/d131809c`, alheio ao Mercado Pago).
+  - Logs locais e snapshot CI: [`logs/github-actions-snapshot.json`](file:///home/gus/projetos/Caminhar/logs/github-actions-snapshot.json) (`capturedAt: 2026-12-20T00:07:46.493Z`, `52/52` execuções `success` na janela `13/12`–`20/12`: E2E Isolated `15/15` `#281`, Lint & Coverage `15/15` `#287`, Test Coverage DB Real `15/15` `#272`, Load Tests k6 `7/7` `#78` com mediana `+11,2h`, máx `+20,2h`, `0` slots omitidos), [`logs/coverage-output.log`](file:///home/gus/projetos/Caminhar/logs/coverage-output.log) (`2026-12-20T00:03:34.963Z`, `sha=1261724c`, `273/273` suítes, `2.591/2.591` testes, cobertura global `98,24% L/S | 90,72% B | 97,82% F`), [`logs/tests-output.log`](file:///home/gus/projetos/Caminhar/logs/tests-output.log), [`logs/eslint.log`](file:///home/gus/projetos/Caminhar/logs/eslint.log) (`exit_code=0`, `0` erros/avisos) e [`logs/diag-actions-cron.log`](file:///home/gus/projetos/Caminhar/logs/diag-actions-cron.log) (`1` única execução confirmando sobrescrita).
+  - **Execuções read-only ao vivo em `19/12/2026` (`HEAD = 63764a63`):**
+    - **`33/33` suítes Jest focadas (MP, Manutenção, Visitante, Produtos, APIs e Guardas):** `549/549` testes aprovados em `21,258 s`.
+    - **`6/7` gates estáticos locais + zero ruído de console:** `npm run lint` (`0` erros/avisos), `npm run knip` (`0` issues), `npm run lint:chars` (`0` em `873` arquivos), `npm run security:check-sql` (`0` em `285` arquivos), `npm run security:check-credentials` (`0` em `120` arquivos) e `npm run test:check-console-noise -- logs/coverage-output.log` (`console.error=0, console.warn=0, act=0, jsdom_nav=0`). O `npm run lint:workflows` não pôde baixar `actionlint 1.7.12` no sandbox sem rede (`curl exit 22`).
+    - **`3` provas empíricas isoladas em Node (`--input-type=module`):** confirmaram (a) `resolveOrderExpirationSchedulerConfig` com `""` de `.env.example` retornando `intervalMs: 60000, initialDelayMs: 0` (`MP-DIAG-22`); (b) `evaluateMercadoPagoProductionReadiness` retornando `ready: true, errors: []` com `debit_card_policy` em `status: "fail"` e com prefixos `INVALID_PREFIX_*` em `status: "ok"` (`MP-DIAG-21`); e (c) `internalProductUpdateSchema` em `PUT` parcial omitindo campos ausentes (`PARTIAL_OMITTED: {"published":true}`), mas convertendo `stock: ''` e `shipping_cost: ''` em `0` (`MP-DIAG-24`).
+
+### Principais Atividades Identificadas na Janela (`12/12 22:26` a `19/12 22:26 BRT`)
+
+Dos `18` commits da semana, nenhum alterou diretamente `lib/payment/`, `lib/domain/orders.js` ou `lib/maintenance/`; **`4` commits** tocaram áreas indiretas/transversais do ecossistema (além de `3` de snapshot/log):
+
+1. **Conta do Visitante, Redis e Preflight (`17/12` — `eaef63c2`, [ADR-0063](adr/0063-google-signin-nonce-anti-replay-and-account-link-indicator.md)):** adicionou desafio `nonce` anti-replay no Google Sign-In (`customerGoogleNonce` em [`lib/auth/customer-auth.js`](file:///home/gus/projetos/Caminhar/lib/auth/customer-auth.js), `redisSetIfNotExists` em [`lib/infra/redis.js`](file:///home/gus/projetos/Caminhar/lib/infra/redis.js), `claimOneTimeKey`/`isOneTimeKeyClaimed` em [`lib/cache/cache.js`](file:///home/gus/projetos/Caminhar/lib/cache/cache.js), `GET ?googleNonce=1` em [`pages/api/customer/auth.js`](file:///home/gus/projetos/Caminhar/pages/api/customer/auth.js)), flags `google_linked`/`has_password` em [`lib/domain/customers.js`](file:///home/gus/projetos/Caminhar/lib/domain/customers.js) e [`pages/minha-conta.js`](file:///home/gus/projetos/Caminhar/pages/minha-conta.js), correções em `validateGoogleEnv` ([`scripts/check-env.js`](file:///home/gus/projetos/Caminhar/scripts/check-env.js)) e endurecimento de `ML_ACCESS_TOKEN` em `pages/api/admin/fetch-ml.js` (Modalidade A, separado do Mercado Pago).
+2. **Atualização de Dependências (`19/12` — `1261724c`):** bump de `next`/`@next/env` `16.5.1 → 16.5.3`, `cypress` `16.5.1 → 16.6.0`, `@testcontainers/postgresql` `12.2.2 → 12.2.3`, `jsdom` `31.2.0 → 31.3.0` e `knip` `6.55.0 → 6.57.0`, validado com `52/52` CI verde (`#272`, `#281`, `#287`).
+3. **Guardas de Contrato e Higiene (`15/12` — `ef884fb4`, `db0f8542`):** criação da guarda [`tests/unit/tests-hygiene/jest-config.test.js`](file:///home/gus/projetos/Caminhar/tests/unit/tests-hygiene/jest-config.test.js) (travando a separação jsdom × `*.db.test.js` e os thresholds por arquivo do `ADR-0060`), scanner anti-`return handle*` sem `await` em `api-handler-return.test.js` e remoção da contagem fixa `118 testes` em `.github/workflows/test-db-coverage.yml`.
+4. **Snapshot CI e Logs (`16/12` e `19/12` — `39ae7f32`, `9043a2e0`, `b2c5c60b`):** validação da sobrescrita automática de [`logs/diag-actions-cron.log`](file:///home/gus/projetos/Caminhar/logs/diag-actions-cron.log) (`1` execução única) e consolidação documental pós-CI em `1261724c`.
+
+### Situação Geral da Integração e Principais Descobertas
+
+- **Maturidade geral:** toda a malha de CI está verde (`52/52` runs na janela, `98,24%` de cobertura global, `0` falhas em `549/549` testes focados e `7/7` k6 `schedule` aprovados). As correções do Ciclo 3 (`AC-MP-12`–`AC-MP-18`) e os ADRs `0052`–`0054` / `0059`–`0062` (entregues antes da janela) estão operacionais em `main`.
+- **Descobertas abertas desta auditoria (`HEAD = 63764a63`):** a inspeção linha a linha revelou **8 diagnósticos abertos (`MP-DIAG-19` a `MP-DIAG-26`)**:
+  1. **Reabertura silenciosa de pedido cancelado pelo admin (`MP-DIAG-19` — P0):** em `applyPaymentStatusTransition` (`lib/domain/orders.js:596-623`), um pedido `approved` cancelado manualmente pelo operador (`admin_cancelled_without_api_refund`) pode voltar silenciosamente a `paid` com re-reserva de estoque (ou ter `manual_refund_reason` sobrescrito para `late_approval_without_stock`) ao chegar um webhook/sync `approved` posterior.
+  2. **Replay durável com pedido incompleto no checkout (`MP-DIAG-20` — P1):** em `pages/api/checkout.js:295-361,422-423`, um replay de `X-Idempotency-Key` durante corrida/multi-instância antes de `attachOrderPaymentInfo` pode devolver `HTTP 201` com `mp_payment_id = null` (sem QR Code/boleto) e cachear esse estado incompleto por `300 s`; erro de banco em `attachOrderPaymentInfo` após `POST /v1/orders` bem-sucedido cai no mesmo `catch` de rollback.
+  3. **Preflight `mp:preflight` falso-verde (`MP-DIAG-21` — P1):** `evaluateMercadoPagoProductionReadiness` aprova `ready: true` (`exit 0`) mesmo quando `debit_card_policy` está `status: "fail"` ou quando credenciais não começam com `APP_USR-`, e o checklist manual ainda cita cron externo de `npm run orders:expire` pós-ADR-0062.
+  4. **Configuração e lock do agendador automático (`MP-DIAG-22` — P1):** `Number("") === 0` em `resolveOrderExpirationSchedulerConfig` faz o template `.env.example` rodar a cada `1 min` com delay `0 ms` (não `5 min`/`15 s`); falha em `pg_advisory_unlock` libera conexão travada de volta ao pool (`client.release()` sem `true`); `/admin` e CLI não compartilham o advisory lock nem `runExpireAbandonedOrders`.
+
+---
+
+## 4.2. Mapeamento do Fluxo Atual (Atualizado em `19/12/2026` — `HEAD 63764a63`)
+
+### Inventário Delta de Arquivos (Novos/Evoluídos desde o Ciclo 3)
+
+| Camada | Arquivo (caminho real verificado) | Papel / Evolução Vigente |
+|---|---|---|
+| **Agendador & Manutenção** | [`instrumentation.js`](file:///home/gus/projetos/Caminhar/instrumentation.js), [`lib/maintenance/order-expiration-scheduler.js`](file:///home/gus/projetos/Caminhar/lib/maintenance/order-expiration-scheduler.js), [`lib/maintenance/expire-orders.js`](file:///home/gus/projetos/Caminhar/lib/maintenance/expire-orders.js) | Hook `register()` (runtime `nodejs`) iniciando varredura automática com `pg_try_advisory_lock(724001336)`, fail-closed sem `MP_ACCESS_TOKEN`, e núcleo compartilhado `runExpireAbandonedOrders` (ADR-0062). |
+| **Migrations & Utilitários** | [`scripts/migrations/025-orders-idempotency-key.js`](file:///home/gus/projetos/Caminhar/scripts/migrations/025-orders-idempotency-key.js), [`scripts/migrations/026-orders-status-timestamps.js`](file:///home/gus/projetos/Caminhar/scripts/migrations/026-orders-status-timestamps.js), `utils/format-order-date.js` | `orders.idempotency_key` + índice único parcial `ux_orders_customer_idempotency_key` (ADR-0053); `paid_at` e `cancelled_at` com backfill e formatação `dd/mm/aaaa - HH:mm:ss` (ADR-0059). |
+| **Conta do Visitante & Anti-Replay** | [`lib/infra/redis.js`](file:///home/gus/projetos/Caminhar/lib/infra/redis.js), [`lib/cache/cache.js`](file:///home/gus/projetos/Caminhar/lib/cache/cache.js), [`lib/auth/customer-auth.js`](file:///home/gus/projetos/Caminhar/lib/auth/customer-auth.js), [`lib/auth/google-id-token.js`](file:///home/gus/projetos/Caminhar/lib/auth/google-id-token.js), [`lib/domain/customers.js`](file:///home/gus/projetos/Caminhar/lib/domain/customers.js), [`pages/api/customer/auth.js`](file:///home/gus/projetos/Caminhar/pages/api/customer/auth.js) | `redisSetIfNotExists` / `claimOneTimeKey`, cookie `customerGoogleNonce` (`SameSite=Strict`, `Max-Age=900`), validação `timingSafeEqual` de `nonce`, `google_linked`/`has_password` em `/minha-conta` (ADR-0063, `eaef63c2`). |
+| **Guardas & Testes Novos** | [`tests/unit/lib/maintenance/order-expiration-scheduler.test.js`](file:///home/gus/projetos/Caminhar/tests/unit/lib/maintenance/order-expiration-scheduler.test.js), [`tests/unit/tests-hygiene/jest-config.test.js`](file:///home/gus/projetos/Caminhar/tests/unit/tests-hygiene/jest-config.test.js), [`jest.config.js`](file:///home/gus/projetos/Caminhar/jest.config.js), [`jest.config.db.js`](file:///home/gus/projetos/Caminhar/jest.config.db.js) | Cobertura do agendador ADR-0062, trava dos gates por arquivo/DB (`ADR-0060`) e exclusão de `*.db.test.js` do run jsdom (`0 skipped`). |
+
+### As 6 Rotinas Ativas e Pontos de Validação
+
+1. **Rotina 1 — Compra Direta / Checkout Transparente:** `ProductCard` (`modality === 'internal'`) → `/checkout/[id]` (refresh transparente único em `401`) → `POST /api/checkout` com `X-Idempotency-Key` (cache `300 s` + índice único parcial `orders.idempotency_key`, ADR-0053) → `createInternalOrder` (`FOR UPDATE`) → `createMercadoPagoPayment` (`POST /v1/orders`, retry único em `failed/processing_error` para PIX/boleto, ADR-0054) → `attachOrderPaymentInfo` ou `cancelFailedCheckoutOrder`. *(Endereçada no Ciclo 4: `409 CHECKOUT_IN_PROGRESS`/`503 CHECKOUT_PERSISTENCE_ERROR`, `ADR-0064`.)*
+2. **Rotina 2 — Recepção Assíncrona de Webhooks:** `POST /api/webhooks/mercadopago` (`120 req/min`, HMAC v2 `±900 s`, binding estrito `query.data.id == body.data.id`, `400` em arrays/primitivos, `Cache-Control: no-store, private`, `503` retryable em `!current`, `eventId` canônico sem `body.action`/`body.type`). *(Endurecida no Ciclo 4, `ADR-0064`.)*
+3. **Rotina 3 — Reconciliação Ativa Pull:** `reconcilePendingOrders` em `GET /api/customer/orders` (`parsePositiveInt` em `orderId`) e `GET /api/admin/orders` (cooldown `15 s` + single-flight por `mp_payment_id`, bypass `force=1`/`sync=1`). *(Endereçada no Ciclo 4, `ADR-0064`.)*
+4. **Rotina 4 — Gestão Operacional, Estorno Opt-in e Produtos Internos:** `AdminSales.js` + `PUT /api/admin/orders` (trava `409` anti-reabertura, estorno `refund_payment: true`, `paid_at`/`cancelled_at` ADR-0059) e `PUT/POST/DELETE /api/admin/internal-products` isolado por `modality = 'internal'` (`PUT` rejeita `stock`/`shipping_cost` vazios). *(Endereçada no Ciclo 4, `ADR-0064`.)*
+5. **Rotina 5 — Expiração Automática de Pedidos Abandonados:** `instrumentation.js` → `order-expiration-scheduler.js` (`parseOptionalMs`, `client.release(err)`, fail-closed sem `MP_ACCESS_TOKEN`) → `runExpireAbandonedOrders` (advisory lock único `724001336` compartilhado com CLI e `/admin`) → `expireAbandonedOrders` (cursor `(created_at, id)`, reconciliação prévia, `POST /v1/orders/{id}/cancel` antes de devolver estoque, invalidação `products:*`/auditoria em terminais, ADR-0052/0062/0064), além do CLI `npm run orders:expire` e do botão `"Expirar vencidos"` no `/admin`. *(Corrigida no Ciclo 4, `ADR-0064`.)*
+6. **Rotina 6 — Preflight de Go-Live e Diagnóstico de Ambiente:** `npm run mp:preflight` (`evaluateMercadoPagoProductionReadiness` fail-closed em `debit_card`/prefixos `APP_USR-` + autoteste HMAC v2), `validateMercadoPagoEnv` (`scripts/check-env.js`) e `verify-mp-webhook.js`. *(Corrigida no Ciclo 4, `ADR-0064`; go-live HTTPS segue pendente.)*
+
+### Cobertura Jest Atual do Ecossistema (`logs/coverage-output.log` — `19/12/2026`, `sha=1261724c`)
+
+> **Baseline de auditoria (antes da execução do Ciclo 4):** os números desta tabela são o retrato de `19/12/2026` usado no diagnóstico `MP-DIAG-25`. A cobertura e as contagens pós-execução (`instrumentation.js` e `lib/maintenance/` gateados) estão no §4.12.
+
+| Arquivo | % Stmts / Lines | % Branch | % Funcs | Gate / Notas |
+|---|---|---|---|---|
+| **Global do projeto (`All files`)** | **98,24%** | **90,72%** | **97,82%** | `273/273` suítes jsdom (`2.591` testes, `0` skipped; `14` `.db.test.js` isoladas em `jest.config.db.js`) |
+| `lib/payment/mercadopago.js` | **99,50%** | **85,35%** | **100%** | Linhas descobertas: `371-372, 531-532` |
+| `lib/payment/payment-status-messages.js` | **100%** | **91,91%** | **100%** | Linhas descobertas: `101, 188, 203, 224, 295-298, 309` |
+| `lib/payment/reconcile-orders.js` | **95,52%** | **84,90%** | **100%** | Linhas descobertas: `13-18` (`pruneCooldownMap`) |
+| `lib/maintenance/expire-orders.js` | **100%** | **84,61%** | **100%** | Sem `coverageThreshold` para `lib/maintenance/` (`MP-DIAG-25`) |
+| `lib/maintenance/order-expiration-scheduler.js` | **91,82%** | **84,31%** | **100%** | Descobertas: `105-115, 123-128, 133` (`MP-DIAG-25`) |
+| `instrumentation.js` | *Não coletado* | *Não coletado* | *Não coletado* | Fora de `collectCoverageFrom` em `jest.config.js` (`MP-DIAG-25`) |
+| `lib/domain/orders.js` | **100%** | **86,73%** | **100%** | Gate arquivo: `94/82/100/94` |
+| `lib/domain/products.js` | **100%** | **90,47%** | **100%** | — |
+| `lib/domain/customers.js` | **100%** | **94,52%** | **100%** | — |
+| `lib/auth/customer-auth.js` | **100%** | **98,30%** | **100%** | `customerGoogleNonce` (ADR-0063) |
+| `lib/auth/google-id-token.js` | **96,83%** | **88,54%** | **100%** | — |
+| `pages/api/checkout.js` | **100%** | **93,47%** | **100%** | Gate arquivo: `98/88/100/98` |
+| `pages/api/webhooks/mercadopago.js` | **100%** | **95,00%** | **100%** | Gate arquivo: `94/85/100/94` |
+| `pages/api/customer/orders.js` | **100%** | **100%** | **100%** | Gate arquivo: `100/95/100/100` |
+| `pages/api/admin/orders.js` | **100%** | **98,07%** | **100%** | Gate arquivo: `96/82/100/96` |
+| `pages/api/admin/internal-products.js` | **100%** | **85,93%** | **100%** | Gate arquivo: `98/82/100/98` |
+| `pages/api/products.js` | **100%** | **96,75%** | **100%** | Gate arquivo: `98/90/100/98` |
+| `pages/api/admin/stats.js` | **100%** | **100%** | **100%** | — |
+| `pages/checkout/[id].js` | **98,58%** | **83,77%** | **100%** | Gate arquivo: `90/80/95/90` |
+| `pages/minha-conta.js` | **100%** | **98,64%** | **100%** | Gate arquivo: `92/88/95/92` |
+| `components/Admin/AdminSales.js` | **98,68%** | **87,71%** | **100%** | — |
+| `components/Features/Products/ProductCard.js` | **100%** | **100%** | **100%** | — |
+| `components/Features/Products/ProductList.js` | **100%** | **96,84%** | **100%** | — |
+| `lib/api/rate-limit-keys.js` | **100%** | **100%** | **100%** | — |
+| `hooks/usePerformanceMetrics.js` | **100%** | **92,85%** | **100%** | Subiu de `63,93% L` (Ciclo 3) para `100% L` |
+
+### Participação dos Agentes na Janela (`ai-memory` × Git)
+
+Todos os `18` commits da janela possuem autor Git único (`caminhar`). Cruzando com as `9` sessões da janela no `ai-memory`:
+- **`antigravity-cli` (`5` sessões — `6ff0986b`, `2bd0c817`, `69c1e9cc`, `7b89f081`, `76190b98`):** commits `c11b8cb1` (CSS legado), `aaa78683`–`db0f8542` (Auditoria Agentes Ciclo 6 / `OC-32`–`41` / `OP-30`–`35`), `eaef63c2` (ADR-0063 Google H1/H4/H6 + `ML_ACCESS_TOKEN`) e `b2c5c60b` (consolidação documental pós-CI).
+- **`open-code` (`4` sessões — `abe30ff0`, `fd5c34b2`, `9d66f59b`, `00e50fc9`):** commits `d6350a37` (verificação Design Ciclo 3), `39ae7f32`/`9043a2e0` (snapshot CI e validação do cron `diag-actions-cron.log`), `659ca130` (catálogo OpenCode `OC-38`) e `9053ea91`–`63764a63` (`ai-memory` upstream/colisão de títulos).
+- **Commit sem sessão explícita no `ai-memory`:** `1261724c` (*ATT - Update and Skills*) — autoria individual de agente classificada como **não confirmada**.
+
+---
+
+## 4.3. Avaliação das Correções e Alterações Realizadas na Janela (`12/12 22:26` a `19/12 22:26 BRT`)
+
+| Data / Commit | Escopo / Motivação | Arquivos Correlatos ao Ecossistema MP | Avaliação e Nível de Validação | Regressões / Lacunas |
+|---|---|---|---|---|
+| `15/12` (`ef884fb4`, `db0f8542`) | Ciclo 6 de agentes (`OC-32`–`41` / `OP-30`–`35`): guardas permanentes e remoção de pin/contagem fixa | `jest-config.test.js`, `api-handler-return.test.js`, `agent-docs-contract.test.js`, `.github/workflows/test-db-coverage.yml` | **Efetivamente validada** (CI `#262`/`#271`/`#277` e `#263`/`#272`/`#278` `success` + execuções Jest ao vivo `19/12`). | Nenhuma regressão. |
+| `16/12` (`39ae7f32`, `9043a2e0`) | Validação do snapshot remoto do GitHub Actions e da sobrescrita do cron log | `docs/melhoria_agente.md` (`logs/diag-actions-cron.log` no host) | **Efetivamente validada** (CI `#264`/`#273`/`#279` e `#265`/`#274`/`#280` `success`; `diag-actions-cron.log` de `19/12` confirma `1` execução única). | Cadência externa do cron segue não determinada. |
+| `17/12` (`eaef63c2`) | Google Sign-In `H1`/`H4`/`H6` e higiene `ML_ACCESS_TOKEN` (ADR-0063) | `redis.js`, `cache.js`, `customer-auth.js`, `google-id-token.js`, `customers.js`, `pages/api/customer/auth.js`, `pages/minha-conta.js`, `check-env.js`, `.env.example` | **Efetivamente validada** (CI `DB #271` ID `50544357430`, `E2E #280` ID `50544357274`, `Lint #286` ID `50544357414` + suítes locais `19/12`). | `ML_ACCESS_TOKEN` isolado em Modalidade A; `claimOneTimeKey` usa fallback local sem Upstash Redis (risco documentado no ADR-0063). |
+| `19/12` (`1261724c`) | Update de dependências (`next 16.5.3`, `cypress 16.6.0`, `testcontainers 12.2.3`, `knip 6.57.0`) e skills | `package.json`, `package-lock.json`, `schema.knip.json` | **Efetivamente validada** (CI `DB #272` ID `50555994416`, `E2E #281` ID `50555994413`, `Lint #287` ID `50555994505` + `logs/coverage-output.log` `98,24%`). | Nenhuma regressão. |
+| `19/12` (`b2c5c60b`) | Consolidação documental pós-CI em `1261724c` | `docs/PROJECT_tests.md`, `docs/melhoria_google.md`, `docs/melhoria_agente.md` | **Apenas documental / sem CI no snapshot** (posterior à captura de `21:07 BRT`; só Markdown). | Fora do snapshot local de `21:07 BRT` (`MP-DIAG-26`). |
+
+> **Contexto histórico (anterior à janela, não contabilizado como atividade da semana):** as entregas de `05/12` a `12/12 21:29 BRT` (`ADR-0051`–`0054` e `ADR-0059`–`0062`, incluindo cancelamento ativo na expiração, idempotência durável, retry de `processing_error`, timestamps `paid_at`/`cancelled_at`, gates por arquivo/DB, agendador in-process e complementos de `orders.db.test.js`) já estão consolidadas em `main`. A revisão linha a linha do código vigente em `HEAD = 63764a63` identificou os defeitos `MP-DIAG-19`..`MP-DIAG-25` nesse conjunto histórico.
+
+---
+
+## 4.4. Validação dos 14 Processos do Mercado Pago (Estado Consolidado após a Execução do Ciclo 4 — `20/12/2026`)
+
+> A coluna "Situação Real" foi reconciliada com a execução do Ciclo 4 ([ADR-0064](adr/0064-mercadopago-cycle-4-order-integrity-expiration-lock-and-hardening.md)); o retrato de auditoria de `19/12/2026` está preservado em §4.6 e as evidências de execução em §4.12.
+
+| # | Processo Avaliado | Situação Real | Evidências e Observações Objetivas | Diagnósticos Relacionados |
+|---|---|---|---|---|
+| **1** | Comunicação entre o site e a API do Mercado Pago | **Implementado e validado** | `lib/payment/mercadopago.js` opera Orders API `/v1/orders` (`create`, `fetch`, `refund`, `cancel`), timeouts (`15 s`/`8 s`), `X-Idempotency-Key`, `selectPrimaryOrderPayment` e retry único em `failed/processing_error` (PIX/boleto). Ciclo 4 adicionou validação `MP_ORDER_ID_PATTERN` em `fetchMercadoPagoPaymentDetails` e guarda `MP_SANDBOX_ORDER_IN_PRODUCTION` em `cancelMercadoPagoOrder`. | `MP-DIAG-24` (resolvido) |
+| **2** | Configuração de credenciais e ambientes | **Implementado e validado** *(go-live `live_mode: true` pendente)* | `check-env.js` coerente e `npm run mp:preflight` agora fail-closed em divergência `debit_card` e prefixos fora de `APP_USR-`/`TEST-`, com checklist 5 citando `instrumentation.js`/`ADR-0062`; `parseOptionalMs` aplica os defaults `300000`/`15000` mesmo com `""` em `.env.example`. Go-live `live_mode: true` pendente. | `MP-DIAG-21`, `MP-DIAG-22` (resolvidos) |
+| **3** | Criação e identificação das transações | **Implementado e validado** | Reserva atômica `FOR UPDATE`, CPF/CNPJ módulo 11 e índice único parcial `ux_orders_customer_idempotency_key` ativos. Replay de pedido ainda em processamento (`mp_payment_id = null`) devolve `409 CHECKOUT_IN_PROGRESS` sem cache; falha de `attachOrderPaymentInfo` pós-MP devolve `503 CHECKOUT_PERSISTENCE_ERROR` sem cancelar o pedido local. | `MP-DIAG-20` (resolvido) |
+| **4** | Processamento de pagamentos via PIX | **Implementado e validado** *(Sandbox/Jest/E2E mockado)* | QR Code, copia-e-cola, retry único `processing_error` (ADR-0054), polling `5 s` + `"Verificar pagamento agora"`. E2E PIX real sem `cy.intercept` segue deferido com justificativa (§4.12). | `MP-DIAG-25` (resolvido; E2E deferido) |
+| **5** | Processamento de pagamentos via cartão de crédito | **Implementado e validado** *(Sandbox/Jest/E2E mockado)* | SDK JS v2, BIN, parcelas, recusa `402`, fallback `/v1/card_tokens` travado a `localhost` fora de produção, limpeza de estado e refresh transparente único em `401` no `/checkout/[id]` (dados do cartão não são reenviados se a sessão caducar e o pedido não é duplicado). | `MP-DIAG-24` (resolvido) |
+| **6** | Processamento de pagamentos via cartão de débito | **Implementado e validado** *(débito direto depende de habilitação comercial externa)* | Pré-pago Elo validado no Sandbox e flag `MP_ENABLE_DEBIT_CARD` / `NEXT_PUBLIC_MP_ENABLE_DEBIT_CARD` ativa; o preflight bloqueia divergência entre as duas flags (`AC-MP-23`). Débito direto segue dependente de habilitação externa no MP. | `MP-DIAG-21` (resolvido) |
+| **7** | Processamento de pagamentos via boleto | **Implementado e validado** *(Sandbox/Jest/E2E mockado)* | Endereço completo, CPF/CNPJ módulo 11, linha digitável, `/staging/` → `/sandbox/`, retry único `processing_error` (ADR-0054), TTL `120 h`; agendador automático corrigido (§4.12). | `MP-DIAG-22` (resolvido) |
+| **8** | Atualização dos estados das transações | **Implementado e validado** | `applyPaymentStatusTransition` protege `rejected`/`cancelled`/`refunded`/`charged_back` e preserva o cancelamento administrativo (`admin_cancelled_without_api_refund` → `late_approval_ignored`) contra reabertura em `approved` repetido; `reconciledTerminalCount > 0` invalida cache `products:*` e gera auditoria; agendador/CLI/`/admin` compartilham o advisory lock `724001336`. | `MP-DIAG-19`, `MP-DIAG-22`, `MP-DIAG-23` (resolvidos) |
+| **9** | Recebimento e processamento de webhooks | **Implementado e validado** | `POST /api/webhooks/mercadopago` (`120/min`, `fetchMercadoPagoPaymentDetails` autoritativo, `503` retryable em `!current`, `no-store`, `400` em payloads inválidos); `eventId` canônico deriva apenas de campos assinados/determinísticos (`canonicalEventType_dataId_paymentStatus`), sem `body.action`/`body.type`. | `MP-DIAG-24` (resolvido) |
+| **10** | Validação da autenticidade das notificações | **Implementado e validado** | HMAC-SHA256 v2 `±900 s`, binding estrito `query.data.id == body.data.id`, `400` em arrays/primitivos e cenário k6 de mismatch aprovado no CI; `eventId` estável mesmo com `body.action`/`body.type` variados. | `MP-DIAG-24` (resolvido) |
+| **11** | Tratamento de pagamentos aprovados, pendentes, recusados e cancelados | **Implementado e validado** | Mensagens pt-BR, `formatGatewayPaymentDetail`, `paid_at`/`cancelled_at` (ADR-0059), estorno opt-in e proteção contra reabertura administrativa funcionam; `AdminSales.js` exibe toast fiel distinguindo erro, lock ocupado, resumo parcial, `keptPendingCount` e `reconciledTerminalCount`. | `MP-DIAG-19`, `MP-DIAG-23` (resolvidos) |
+| **12** | Tratamento de erros e situações inesperadas | **Implementado e validado** | `AdminSales.js` não mascara `errorCount > 0`; `order-expiration-scheduler.js` libera a conexão com `client.release(err)` em falha de `pg_advisory_unlock`; `attachOrderPaymentInfo` pós-MP tem `503` próprio sem cancelar pedido local; `/checkout/[id]` renova sessão uma única vez em `401`. | `MP-DIAG-20`, `MP-DIAG-22`, `MP-DIAG-23`, `MP-DIAG-24` (resolvidos) |
+| **13** | Segurança das operações | **Implementado e validado** | Isolamento `customers` × `users`, `customerGoogleNonce` (ADR-0063), `createAdminHandler` fail-closed, isolamento de `modality`, trava PCI, `no-store`, anti-`401` no estorno admin e hardening defensivo do Ciclo 4 (`parsePositiveInt`, `PUT` sem coerção de `''`, `APP_USR-` fail-closed). | `MP-DIAG-21`, `MP-DIAG-24` (resolvidos) |
+| **14** | Testes automatizados e internos | **Implementado e validado** *(E2E PIX real deferido)* | `instrumentation.js` e `lib/maintenance/` incluídos em `collectCoverageFrom`/`coverageThreshold`; `jest.config.js` com gate dedicado (`branches: 82`, `functions: 95`, `lines: 92`, `statements: 92`); suítes nominais para `MP-DIAG-19`..`MP-DIAG-23`; evidências pós-execução em §4.12. E2E PIX real sem `cy.intercept` segue deferido. | `MP-DIAG-25`, `MP-DIAG-26` (resolvidos) |
+
+---
+
+## 4.5. Auditoria da Atuação dos Agentes (`12/12 22:26` a `19/12 22:26 BRT`)
+
+### Pontos Positivos Verificados na Janela
+
+1. **Disciplina de CI e pré-push:** **`52/52` execuções verdes** no GitHub Actions na janela (zero quebras de push, diferente das `4` falhas evitáveis registradas no Ciclo 3).
+2. **Conformidade com `AGENTS.md` e documentos de arquitetura:** nenhuma mudança violou a separação Modalidade A × Modalidade B, a ordem das abas, o isolamento `customers` × `users` ou os contratos de `agent-docs-contract.test.js`; o commit `eaef63c2` atualizou `AGENTS`/arquiteturas/ADR-0063/`CHANGELOG.md` em conjunto e preservou `0` rotas novas e `0` ruído de console.
+3. **Fortalecimento de guardas permanentes:** adição de `jest-config.test.js` (`ADR-0060`), scanner anti-`return handle*` sem `await` em `api-handler-return.test.js` e confirmação da sobrescrita única em `logs/diag-actions-cron.log`.
+
+### Falhas e Pontos de Atenção no Processo (Alimentando `MP-DIAG-26`)
+
+1. **Asserção agregada mascarando regressão em teste de preflight:** `tests/unit/scripts/check-mp-production-readiness.test.js:116` verifica `expect(reportBlocked.errors.length).toBeGreaterThanOrEqual(4)` sem checar individualmente o bloqueador de divergência `debit_card` nem prefixos inválidos — permitindo que `MP-DIAG-21` passasse verde.
+2. **Contrato de `.env.example` não exercitado em teste unitário:** `order-expiration-scheduler.test.js` não testou valores vazios `""` (exatamente como o template `.env.example:140-142` declara), deixando escapar `Number("") === 0` (`MP-DIAG-22`).
+3. **Sincronização cruzada incompleta pós-ADR-0062:** após criar `lib/maintenance/expire-orders.js` e o agendador in-process, `pages/api/admin/orders.js` manteve cópia inline da chamada a `expireAbandonedOrders` (sem advisory lock) e `check-mp-production-readiness.js:335` manteve o checklist manual citando cron externo de `npm run orders:expire`.
+4. **Hiato de auditoria semanal e snapshot final:** `docs/melhoria_mercadopago.md` ficou 14 dias sem novo ciclo formal (`05/12` → `19/12`), e os `3` commits finais só-docs (`b2c5c60b`, `d3ff8c2e`, `63764a63`) ficaram após a captura de `logs/github-actions-snapshot.json` (`21:07 BRT`). No `ai-memory`, há `1` warning estrutural `duplicate` (`sessions/7b89f081` × `sessions/d131809c`, alheio ao MP).
+
+> **Estado após a execução do Ciclo 4 (`20/12/2026`):** os 4 pontos acima foram endereçados por `AC-MP-28` ([ADR-0064](adr/0064-mercadopago-cycle-4-order-integrity-expiration-lock-and-hardening.md)) — asserções nominais por check, cobertura do parsing do `.env.example`, unificação do advisory lock em `runExpireAbandonedOrders` e cadência semanal de auditoria restabelecida (este ciclo). O `warning duplicate` do `ai-memory` é alheio ao Mercado Pago e permanece como item de manutenção.
+
+---
+
+## 4.6. Diagnóstico Detalhado dos Problemas (`MP-DIAG-19` a `MP-DIAG-26`)
+
+### `MP-DIAG-19` — Reabertura silenciosa de pedido cancelado manualmente pelo admin em evento `approved` posterior
+- **Identificação:** `MP-DIAG-19`
+- **Classificação:** Novo no Ciclo 4 (origem histórica `ed8de005`/`4751bd49`, ADR-0044/0045) — **Confirmado**
+- **Descrição:** Quando o operador cancela um pedido `approved` no `/admin` sem acionar estorno automático via API, `updateAdminOrder` (`lib/domain/orders.js:513-518`) grava `order_status = 'cancelled'`, `payment_status = 'approved'`, `stock_restored = true`, `needs_manual_refund = true` e `manual_refund_reason = 'admin_cancelled_without_api_refund'`. Se posteriormente chegar um webhook ou reconciliação ativa com `paymentStatus = 'approved'`, `applyPaymentStatusTransition` (`lib/domain/orders.js:596-623`) entra no ramo `nextPaymentStatus === 'approved' && current.order_status === 'cancelled'` sem checar `current.payment_status === 'approved'` nem `manual_refund_reason === 'admin_cancelled_without_api_refund'`:
+  - se houver estoque disponível, o pedido é **reaberto silenciosamente para `order_status = 'paid'`**, re-reserva estoque, apaga `cancelled_at` (`L671`) e ainda mantém `needs_manual_refund = true`;
+  - se faltar estoque, **sobrescreve** `manual_refund_reason` para `'late_approval_without_stock'` (`L613`), destruindo a trilha real de cancelamento administrativo.
+- **Evidências:**
+  - [`lib/domain/orders.js:513-518,596-623,668-671`](file:///home/gus/projetos/Caminhar/lib/domain/orders.js#L513-L671).
+  - [`components/Admin/AdminSales.js:838-846`](file:///home/gus/projetos/Caminhar/components/Admin/AdminSales.js#L838-L846) (depende de `manual_refund_reason === 'admin_cancelled_without_api_refund'` para instruir corretamente o operador).
+- **Arquivos ou componentes envolvidos:** `lib/domain/orders.js`, `tests/unit/lib/domain/orders.test.js`, `tests/integration/domain/orders.db.test.js`.
+- **Etapa em que ocorre:** Recepção de webhook/reconciliação ativa sobre pedido já aprovado e cancelado manualmente no painel.
+- **Causa identificada vs. Hipótese:**
+  - *Causa identificada:* a regra de recuperação de aprovação tardia (`ADR-0044`) verificou apenas `nextPaymentStatus === 'approved' && current.order_status === 'cancelled'`, sem distinguir um pedido que *já estava* `approved` quando foi cancelado pelo operador (`ADR-0045`).
+- **Impacto:** **Crítico (Integridade de Pedido / Estoque / Financeiro)** — um pedido cancelado pelo operador pode voltar a `paid`, consumir estoque já liberado, apagar `cancelled_at` e induzir envio físico indevido ou estorno duplicado.
+- **Situação atual:** **Resolvido (20/12/2026)** — `MANUAL_REFUND_LOCKED_REASONS`/`applyPaymentStatusTransition` preserva `admin_cancelled_without_api_refund` (`late_approval_ignored`), sem reabrir o pedido nem re-reservar estoque; coberto em `orders.test.js` e `orders.db.test.js`.
+- **Prioridade recomendada:** **P0 (Crítica)**
+
+---
+
+### `MP-DIAG-20` — Replay durável incompleto no checkout (`HTTP 201` sem cobrança) e rollback indiferenciado pós-MP
+- **Identificação:** `MP-DIAG-20`
+- **Classificação:** Novo no Ciclo 4 (origem histórica recente `e1eeb08f`, 05/12/2026 — ADR-0053) — **Confirmado**
+- **Descrição:** Em `pages/api/checkout.js`, há duas vulnerabilidades de consistência na criação de pedidos:
+  1. **Replay durável devolvendo pedido ainda sem `mp_payment_id`:** `createInternalOrder` grava `orders` com `idempotency_key` (`L308-315`) antes da chamada HTTP ao Mercado Pago (`L380`). Se uma segunda requisição com a mesma `X-Idempotency-Key` atingir outra instância (ou ignorar cache local) durante essa janela em voo (`1`–`15 s`), `findOrderByIdempotencyKey` (`L296`) ou o replay por `23505` (`L355`) devolve o registro com `mp_payment_id = null` (sem QR Code PIX nem linha digitável do boleto). O handler responde `HTTP 201` e `getOrSetCache` (`L423`) **ainda cacheia esse objeto incompleto por `300 s`**.
+  2. **Falha de banco em `attachOrderPaymentInfo` pós-MP cai no rollback genérico:** na `L389-403`, se `createMercadoPagoPayment` tiver sucesso (cobrando/emitindo Order real no MP) mas `attachOrderPaymentInfo` falhar por erro transitório do PostgreSQL, o `catch` trata como erro do gateway e chama `cancelFailedCheckoutOrder`, podendo cancelar localmente e limpar `idempotency_key` sem cancelar a Order já criada no Mercado Pago.
+- **Evidências:**
+  - [`pages/api/checkout.js:295-304,355-361,378-403,421-426`](file:///home/gus/projetos/Caminhar/pages/api/checkout.js#L295-L426).
+  - [`lib/domain/orders.js:153-163,172-184`](file:///home/gus/projetos/Caminhar/lib/domain/orders.js#L153-L184).
+- **Arquivos ou componentes envolvidos:** `pages/api/checkout.js`, `lib/domain/orders.js`, `tests/integration/api/checkout.test.js`, `tests/integration/domain/orders.db.test.js`.
+- **Etapa em que ocorre:** Submissão concorrente/retry com `X-Idempotency-Key` e persistência pós-resposta do gateway em `POST /api/checkout`.
+- **Causa identificada vs. Hipótese:**
+  - *Causa identificada:* a camada durável do `ADR-0053` foi adicionada reusando `findOrderByIdempotencyKey` sem distinguir estado *em processamento* (`mp_payment_id === null && order_status === 'awaiting_payment'`), e `attachOrderPaymentInfo` ficou dentro do mesmo `try/catch` de `createMercadoPagoPayment`.
+- **Impacto:** **Alto** — em rede instável ou múltiplas instâncias sem Redis compartilhado, o visitante recebe `201` sem instruções de pagamento por até `5 min` (ou tem cobrança criada no MP com pedido local cancelado se houver soluço do banco logo após o `POST /v1/orders`).
+- **Situação atual:** **Resolvido (20/12/2026)** — `isCheckoutStillProcessing` devolve `409 CHECKOUT_IN_PROGRESS` com `Retry-After` sem cache; falha em `attachOrderPaymentInfo` após o gateway responde `503 CHECKOUT_PERSISTENCE_ERROR` sem cancelar o pedido local nem limpar a chave; coberto em `checkout.test.js` e `orders.db.test.js`.
+- **Prioridade recomendada:** **P1 (Alta)**
+
+---
+
+### `MP-DIAG-21` — `npm run mp:preflight` falso-verde em divergência de `debit_card`, prefixos inválidos e checklist obsoleto
+- **Identificação:** `MP-DIAG-21`
+- **Classificação:** Novo no Ciclo 4 (regressão em `230bb2ad`, 05/12/2026 — AC-MP-17; comprovado empiricamente) — **Confirmado**
+- **Descrição:** Três falhas em `scripts/maintenance/check-mp-production-readiness.js`:
+  1. **Divergência `MP_ENABLE_DEBIT_CARD` × `NEXT_PUBLIC_MP_ENABLE_DEBIT_CARD` não bloqueia `ready`:** o check `debit_card_policy` (`L324-328`) define `status: 'fail'`, mas não faz `errors.push(...)`. Como `ready` é `errors.length === 0` (`L339`), o CLI retorna `ready: true` (`exit 0`) com `[FAIL]` impresso.
+  2. **Credenciais sem prefixo `APP_USR-` passam silenciosamente:** `L188-207` checa apenas `startsWith('TEST-')` e mistura `TEST-`/`APP_USR-`, aprovando qualquer string arbitrária em produção (ex.: `INVALID_PREFIX_TOKEN`).
+  3. **Checklist manual desatualizado pós-ADR-0062:** `L335` ainda instrui agendar cron externo de `npm run orders:expire`, ignorando o agendador automático in-process (`instrumentation.js`).
+- **Evidências:**
+  - [`scripts/maintenance/check-mp-production-readiness.js:188-207,322-339`](file:///home/gus/projetos/Caminhar/scripts/maintenance/check-mp-production-readiness.js#L188-L339).
+  - **Prova empírica executada ao vivo em `19/12/2026`:**
+    - `PREFLIGHT_DEBIT_MISMATCH`: `{"ready":true,"errors":[],"debitCheck":{"id":"debit_card_policy","label":"Política comercial debit_card: backend=desabilitado, frontend=habilitado","status":"fail"}}`
+    - `PREFLIGHT_INVALID_PREFIX`: `{"ready":true,"errors":[],"credCheck":{"id":"mp_credential_environment","status":"ok"}}`
+- **Arquivos ou componentes envolvidos:** `scripts/maintenance/check-mp-production-readiness.js`, `tests/unit/scripts/check-mp-production-readiness.test.js`.
+- **Etapa em que ocorre:** Gate pré-deploy de produção HTTPS (`npm run mp:preflight -- --strict`).
+- **Causa identificada vs. Hipótese:**
+  - *Causa identificada:* ausência de `errors.push(...)` ao construir o check `debit_card_policy`, checagem negativa (`!TEST-`) em vez de positiva (`APP_USR-`), e não atualização do texto estático ao entregar o `ADR-0062`.
+- **Impacto:** **Alto** — permite ir a produção com `debit_card` visível no frontend mas bloqueado com `400` no backend (ou vice-versa), ou com credencial malformada/trocada sem reprovar o preflight.
+- **Situação atual:** **Resolvido (20/12/2026)** — divergência de `debit_card` e prefixos fora de `APP_USR-`/`TEST-` empurram erro para `ready: false`/`exit 1`; checklist 5 cita `instrumentation.js`/`ADR-0062`; coberto por `check-mp-production-readiness.test.js`.
+- **Prioridade recomendada:** **P1 (Alta)**
+
+---
+
+### `MP-DIAG-22` — Bugs de parsing de env (`"" → 0`), liberação de conexão PG travada e falta de lock compartilhado no agendador
+- **Identificação:** `MP-DIAG-22`
+- **Classificação:** Novo no Ciclo 4 (origem histórica recente `5625b88d`, 12/12/2026 06:47 BRT — ADR-0062; comprovado empiricamente) — **Confirmado**
+- **Descrição:** Quatro fragilidades em `lib/maintenance/order-expiration-scheduler.js` e na integração com `admin/orders.js`:
+  1. **`Number("") === 0` sobrepõe os defaults de `.env.example`:** em `L40-48`, `Number(env.ORDER_EXPIRATION_INTERVAL_MS)` converte `""` para `0` (`Number.isFinite(0) === true`). Como `.env.example:140-142` define `ORDER_EXPIRATION_INTERVAL_MS=""` e `ORDER_EXPIRATION_INITIAL_DELAY_MS=""`, copiar o template ativa varredura imediata no boot (`initialDelayMs: 0`) e **a cada `1 min` (`60000 ms`)** — 5× mais agressiva que o `5 min` / `15 s` do ADR-0062.
+  2. **Conexão com advisory lock preso devolvida ao pool:** em `L119-134`, se `pg_advisory_unlock` lançar erro (ex.: falha transitória de rede), o `catch` apenas loga e o `finally` chama `client.release()` sem passar `true` (erro/descarte). Como o advisory lock é de sessão no PostgreSQL, uma conexão viva com o lock ainda retido volta ao pool e **bloqueia indefinidamente** os ciclos seguintes de expiração em todo o cluster.
+  3. **Duplicação e falta de advisory lock em `PUT /api/admin/orders`:** `pages/api/admin/orders.js:180-187` chama `expireAbandonedOrders` diretamente (sem reusar `runExpireAbandonedOrders` nem o advisory lock `724001336`), podendo correr em paralelo ao agendador/CLI e disparar chamadas duplicadas de `GET`/`POST .../cancel` ao Mercado Pago. (O CLI também não usa o advisory lock.)
+  4. **Invisibilidade operacional em produção:** quando `expiredCount === 0` mas há `reconciledToPaidCount > 0`, `keptPendingCount > 0` ou `reconciledTerminalCount > 0`, `L104-109` cai em `logger.debug`, invisível com `LOG_LEVEL=info` (padrão de produção).
+- **Evidências:**
+  - [`lib/maintenance/order-expiration-scheduler.js:40-48,104-109,119-134`](file:///home/gus/projetos/Caminhar/lib/maintenance/order-expiration-scheduler.js#L40-L134).
+  - [`.env.example:138-142`](file:///home/gus/projetos/Caminhar/.env.example#L138-L142).
+  - [`pages/api/admin/orders.js:180-187`](file:///home/gus/projetos/Caminhar/pages/api/admin/orders.js#L180-L187).
+  - **Prova empírica executada ao vivo em `19/12/2026`:** `SCHED_EMPTY: {"enabled":true,"disabledReason":null,"intervalMs":60000,"initialDelayMs":0,"hasMpToken":true,"isProduction":true}`.
+- **Arquivos ou componentes envolvidos:** `lib/maintenance/order-expiration-scheduler.js`, `lib/maintenance/expire-orders.js`, `pages/api/admin/orders.js`, `scripts/maintenance/expire-abandoned-orders.js`, `tests/unit/lib/maintenance/order-expiration-scheduler.test.js`.
+- **Etapa em que ocorre:** Boot do servidor, execução periódica de expiração de pedidos e acionamento manual via `/admin` ou CLI.
+- **Causa identificada vs. Hipótese:**
+  - *Causa identificada:* uso de `Number(envVar)` sem checar string vazia antes de `Number.isFinite`, descarte omitido em `client.release(unlockError)` e criação do agendador sem migrar `admin/orders.js` para o helper/lock compartilhado.
+- **Impacto:** **Alto** — carga 5× maior no PostgreSQL/Mercado Pago ao usar `.env.example`, risco de deadlock lógico do scheduler após falha transitória no unlock e chamadas duplicadas ao gateway em execuções concorrentes.
+- **Situação atual:** **Resolvido (20/12/2026)** — `parseOptionalMs` trata `""` com defaults `300000`/`15000`, falha de unlock chama `client.release(err)` com `logger.warn`, `runExpireAbandonedOrders` concentra o lock `724001336` para agendador/CLI/`/admin` e a varredura loga em `info`/`warn`.
+- **Prioridade recomendada:** **P1 (Alta)**
+
+---
+
+### `MP-DIAG-23` — Falha de invalidação/auditoria em `reconciledTerminalCount` e toast enganoso em `"Expirar vencidos"`
+- **Identificação:** `MP-DIAG-23`
+- **Classificação:** Novo no Ciclo 4 (origem `230bb2ad`/`5625b88d`) — **Confirmado**
+- **Descrição:** Três lacunas de consistência e UX operacional na expiração de pedidos:
+  1. **`reconciledTerminalCount > 0` não invalida cache `products:*`:** em `lib/maintenance/expire-orders.js:49` e `pages/api/admin/orders.js:189`, `invalidateCache('products:*')` só roda quando `summary.expiredCount > 0`. Se a reconciliação prévia descobrir `rejected`/`cancelled`/`refunded`/`charged_back`, `syncOrderPaymentStatus` devolve o estoque no banco, mas a vitrine pública permanece com cache desatualizado até expirar o TTL.
+  2. **`reconciledTerminalCount > 0` não gera auditoria em `admin/orders.js:193`:** `logActivity` só dispara quando `expiredCount > 0 || reconciledToPaidCount > 0`.
+  3. **Toast verde enganoso em `AdminSales.js:469-480`:** o botão `"Expirar vencidos"` lê apenas `expiredCount` e `reconciledToPaidCount`, ignorando `reconciledTerminalCount`, `keptPendingCount` e `errorCount`. Se o Mercado Pago falhar (`errorCount > 0`) e nenhum pedido expirar, o operador vê o toast **verde** `"Nenhum pedido vencido aguardando pagamento encontrado."` (sem saber da falha nem dos pedidos mantidos pendentes).
+- **Evidências:**
+  - [`lib/maintenance/expire-orders.js:49-51`](file:///home/gus/projetos/Caminhar/lib/maintenance/expire-orders.js#L49-L51).
+  - [`pages/api/admin/orders.js:189-202`](file:///home/gus/projetos/Caminhar/pages/api/admin/orders.js#L189-L202).
+  - [`components/Admin/AdminSales.js:469-480`](file:///home/gus/projetos/Caminhar/components/Admin/AdminSales.js#L469-L480).
+- **Arquivos ou componentes envolvidos:** `lib/maintenance/expire-orders.js`, `pages/api/admin/orders.js`, `components/Admin/AdminSales.js`.
+- **Etapa em que ocorre:** Reconciliação e expiração manual/automática de pedidos `awaiting_payment`.
+- **Causa identificada vs. Hipótese:**
+  - *Causa identificada:* quando `reconciledTerminalCount` e `keptPendingCount` foram adicionados ao resumo no Ciclo 3 (`AC-MP-14`), os consumidores (`expire-orders.js`, `admin/orders.js` e `AdminSales.js`) continuaram verificando apenas os contadores originais do `ADR-0045`.
+- **Impacto:** **Médio** — vitrine exibindo produto como `"Esgotado"` após recusa/estorno reconciliado, lacuna de auditoria administrativa e ocultação de falhas do gateway ao operador.
+- **Situação atual:** **Resolvido (20/12/2026)** — `expire-orders.js` invalida `products:*` e `admin/orders.js` audita quando `reconciledTerminalCount > 0`; `AdminSales.js` distingue erro, lock ocupado, resumo parcial e contadores reais.
+- **Prioridade recomendada:** **P2 (Média)**
+
+---
+
+### `MP-DIAG-24` — Pontos residuais de hardening defensivo em webhook, gateway, APIs e sessão do checkout
+- **Identificação:** `MP-DIAG-24`
+- **Classificação:** Novo no Ciclo 4 (origem histórica `6424780`/`230bb2ad`/`e1eeb08f`) — **Confirmado**
+- **Descrição:** Cinco pontos pontuais de endurecimento defensivo identificados na varredura horizontal:
+  1. **`body.action` / `body.type` não assinados em `eventId` do webhook (`pages/api/webhooks/mercadopago.js:78,166`):** esses campos não integram o manifesto HMAC v2; um replay dentro de `±900 s` variando `body.action` gera novo registro em `payment_webhook_events` e nova chamada outbound `GET /v1/orders/{id}` (embora a transição de estado seja idempotente).
+  2. **Assimetria de validação em `lib/payment/mercadopago.js`:** `cancelMercadoPagoOrder` (`L680-713`) não possui a guarda `MP_SANDBOX_ORDER_IN_PRODUCTION` que `refundMercadoPagoOrder` (`L565-572`) já impõe, e `fetchMercadoPagoPaymentDetails` (`L433-437`) não valida `paymentId` contra `MP_ORDER_ID_PATTERN` antes de montar o endpoint.
+  3. **`Number(req.query.orderId)` em `pages/api/customer/orders.js:36`:** não usa `parsePositiveInt` (aceitando `'1e2'` como `100` ou `'0x10'` como `16` e strings com espaços; além de não rejeitar `typeof !== 'string'`).
+  4. **Strings vazias em `PUT` parcial de `pages/api/admin/internal-products.js:37-48`:** comprovado empiricamente que `PUT { published: true, stock: '', shipping_cost: '' }` converte silenciosamente ambos para `0` (sobrescrevendo estoque/frete configurados caso o cliente envie campo vazio explícito).
+  5. **Ausência de refresh transparente em `401` pós-1h em `pages/checkout/[id].js`:** como o `customerToken` dura `1 h` (`ADR-0046`), se o visitante abrir o checkout, aguardar >1 h preenchendo dados e enviar o pedido, `POST /api/checkout` retorna `401` sem tentativa automática de `POST /api/customer/auth { action: 'refresh' }`.
+- **Evidências:**
+  - [`pages/api/webhooks/mercadopago.js:78,166`](file:///home/gus/projetos/Caminhar/pages/api/webhooks/mercadopago.js#L78-L166).
+  - [`lib/payment/mercadopago.js:433-437,565-572,680-713`](file:///home/gus/projetos/Caminhar/lib/payment/mercadopago.js#L433-L713).
+  - [`pages/api/customer/orders.js:35-39`](file:///home/gus/projetos/Caminhar/pages/api/customer/orders.js#L35-L39).
+  - [`pages/api/admin/internal-products.js:37-48`](file:///home/gus/projetos/Caminhar/pages/api/admin/internal-products.js#L37-L48) — prova empírica: `PARTIAL_EMPTY_STR: {"success":true,"data":{"stock":0,"shipping_cost":0,"published":true}}`.
+  - [`pages/checkout/[id].js:655-686`](file:///home/gus/projetos/Caminhar/pages/checkout/[id].js#L655-L686).
+- **Arquivos ou componentes envolvidos:** `pages/api/webhooks/mercadopago.js`, `lib/payment/mercadopago.js`, `pages/api/customer/orders.js`, `pages/api/admin/internal-products.js`, `pages/checkout/[id].js`.
+- **Etapa em que ocorre:** Webhook, chamadas outbound ao gateway, consulta de pedidos do cliente, `PUT` de produtos internos e submissão de checkout pós-1h.
+- **Causa identificada vs. Hipótese:**
+  - *Causa identificada:* evoluções pontuais em datas distintas sem padronizar todos os helpers (`parsePositiveInt`, `MP_ORDER_ID_PATTERN`, `MP_SANDBOX_ORDER_IN_PRODUCTION` e tratamento de `''` no Zod).
+- **Impacto:** **Médio** — exposição menor a amplificação de lookup no webhook, erro potencial de `stock`/`shipping_cost` zerado em `PUT` com `''`, validação ligeiramente frouxa em `orderId` e atrito de UX em checkout abandonado >1 h antes do envio.
+- **Situação atual:** **Resolvido (20/12/2026)** — `eventId` canônico apenas com campos assinados, guarda `MP_ORDER_ID_PATTERN` em `fetchMercadoPagoPaymentDetails`, `MP_SANDBOX_ORDER_IN_PRODUCTION` em `cancelMercadoPagoOrder`, `parsePositiveInt` em `customer/orders.js`, `PUT` rejeita `stock`/`shipping_cost` vazios com `400` e `/checkout/[id]` tenta um único refresh transparente em `401`.
+- **Prioridade recomendada:** **P2 (Média)**
+
+---
+
+### `MP-DIAG-25` — Lacunas de cobertura/gates em `instrumentation.js`/`lib/maintenance/`, regressões descobertas e E2E PIX real deferido
+- **Identificação:** `MP-DIAG-25`
+- **Classificação:** Novo/Evolução no Ciclo 4 (inclui item histórico deferido de `MP-DIAG-17`) — **Confirmado**
+- **Descrição:** Embora a cobertura global esteja em `98,24%`:
+  1. `instrumentation.js` não está em `collectCoverageFrom` (`jest.config.js:32-46`).
+  2. `lib/maintenance/` não possui chave de `coverageThreshold` dedicada em `jest.config.js:56-166` (`order-expiration-scheduler.js` está em `91,82% L / 84,31% B`, com as linhas `105-115, 123-128, 133` descobertas — justamente o branch de erro no `pg_advisory_unlock` e logs de `errorCount`!).
+  3. Ausência de testes unitários/DB dedicados para os cenários de `MP-DIAG-19` (`admin_cancelled_without_api_refund` + `approved`), `MP-DIAG-20` (corrida de replay com `mp_payment_id = null`), `MP-DIAG-21` (asserções individuais em `check-mp-production-readiness.test.js`), `MP-DIAG-22` (strings `""` de `.env.example` e erro em `pg_advisory_unlock`) e `MP-DIAG-23` (toast de erro/terminal em `AdminSales.test.js`).
+  4. Permanece deferido (com justificativa técnica válida do Ciclo 3) o E2E real de compra PIX sem `cy.intercept` em `cypress/e2e/customer_products_real.cy.js`, pois `e2e-isolated.js` sobe `NODE_ENV=production` sem `MP_ACCESS_TOKEN`.
+- **Evidências:**
+  - [`jest.config.js:32-46,56-166`](file:///home/gus/projetos/Caminhar/jest.config.js#L32-L166).
+  - [`logs/coverage-output.log`](file:///home/gus/projetos/Caminhar/logs/coverage-output.log) (`order-expiration-scheduler.js`: `91,82% L | 84,31% B`).
+  - [`cypress/e2e/customer_products_real.cy.js`](file:///home/gus/projetos/Caminhar/cypress/e2e/customer_products_real.cy.js) (encerra antes do submit do pedido).
+- **Arquivos ou componentes envolvidos:** `jest.config.js`, `tests/unit/lib/maintenance/order-expiration-scheduler.test.js`, `tests/unit/lib/domain/orders.test.js`, `tests/integration/domain/orders.db.test.js`, `tests/integration/api/checkout.test.js`, `tests/unit/scripts/check-mp-production-readiness.test.js`, `tests/unit/components/Admin/AdminSales.test.js`.
+- **Etapa em que ocorre:** Qualidade contínua, cobertura e testes automatizados.
+- **Causa identificada vs. Hipótese:**
+  - *Causa identificada:* `lib/maintenance/` e `instrumentation.js` foram criados em `12/12` (`ADR-0062`) depois dos gates do `ADR-0060` (`10/12`), sem atualização correspondente em `jest.config.js`.
+- **Impacto:** **Médio** — deixa branches críticos do novo agendador sem trava contra regressão e permite reintrodução silenciosa dos bugs `MP-DIAG-19`..`MP-DIAG-23`.
+- **Situação atual:** **Resolvido (20/12/2026; E2E PIX real segue deferido)** — `instrumentation.js` e `lib/maintenance/` entraram em `collectCoverageFrom`/`coverageThreshold` (`ADR-0064`), com suítes novas/ampliadas para `MP-DIAG-19`..`MP-DIAG-23`; o E2E PIX real sem `cy.intercept` permanece deferido por `e2e-isolated.js` subir `NODE_ENV=production` sem `MP_ACCESS_TOKEN` (§4.12).
+- **Prioridade recomendada:** **P2 (Média)**
+
+---
+
+### `MP-DIAG-26` — Governança/processo dos agentes, asserções agregadas, hiato de ciclo e snapshot final
+- **Identificação:** `MP-DIAG-26`
+- **Classificação:** Recorrente/Evolução no Ciclo 4 (evolução de `MP-DIAG-18`) — **Confirmado**
+- **Descrição:** Quatro pontos de processo/governança:
+  1. Asserções agregadas (`errors.length >= 4` em `check-mp-production-readiness.test.js:116`) mascararam `MP-DIAG-21`.
+  2. Falta de checklist pós-ADR verificando consumidores irmãos (`admin/orders.js` e `mp:preflight` não refletiram `ADR-0062`).
+  3. Hiato de 14 dias entre o Ciclo 3 (`04/12`) e o Ciclo 4 (`19/12`) em `docs/melhoria_mercadopago.md` (deixando `ADR-0052`–`0054`/`0059`–`0062` sem auditoria semanal intermediária).
+  4. `logs/github-actions-snapshot.json` (`21:07 BRT`) antecede os `3` commits só-docs finais (`b2c5c60b`, `d3ff8c2e`, `63764a63`), e o `ai-memory` mantém `1` warning estrutural `duplicate` (`sessions/7b89f081` × `sessions/d131809c`, alheio ao MP).
+- **Evidências:**
+  - [`tests/unit/scripts/check-mp-production-readiness.test.js:116`](file:///home/gus/projetos/Caminhar/tests/unit/scripts/check-mp-production-readiness.test.js#L116).
+  - [`scripts/maintenance/check-mp-production-readiness.js:335`](file:///home/gus/projetos/Caminhar/scripts/maintenance/check-mp-production-readiness.js#L335).
+  - [`logs/github-actions-snapshot.json`](file:///home/gus/projetos/Caminhar/logs/github-actions-snapshot.json) (`capturedAt: 2026-12-20T00:07:46.493Z`, `HEAD` do snapshot = `1261724c`).
+- **Arquivos ou componentes envolvidos:** rotina semanal de auditoria, testes de preflight/scheduler, `docs/melhoria_mercadopago.md`, `logs/github-actions-snapshot.json`.
+- **Etapa em que ocorre:** Revisão pós-ADR, escrita de testes e governança semanal.
+- **Causa identificada vs. Hipótese:**
+  - *Causa identificada:* ausência de asserções nominais para cada check do preflight e falta de varredura de consumidores após a entrega do `ADR-0062`.
+- **Impacto:** **Baixo-Médio** — aumenta risco de deriva documental/operacional e atrasa a detecção de bugs introduzidos em entregas intermediárias.
+- **Situação atual:** **Resolvido (20/12/2026)** — asserções nominais no preflight, testes de parsing de `.env.example`, varredura pós-ADR dos consumidores e cadência semanal de auditoria adotadas (`ADR-0064`); go-live HTTPS (`live_mode: true`) permanece pendência operacional.
+- **Prioridade recomendada:** **P3 (Baixa-Média)**
+
+---
+
+## 4.7. Plano de Ação Executado no Ciclo 4 (`AC-MP-21` a `AC-MP-28`)
+
+> **Estado:** todos os itens abaixo foram implementados em `19–20/12/2026` sobre `HEAD 63764a63` e validados conforme §4.12 ([ADR-0064](adr/0064-mercadopago-cycle-4-order-integrity-expiration-lock-and-hardening.md)). O texto preserva o plano aprovado (objetivo, arquivos e critérios) como registro de rastreabilidade; os desvios pontuais de execução estão em §4.12.
+
+### `AC-MP-21` — Bloquear reabertura de pedido cancelado pelo admin em evento `approved` posterior
+- **Objetivo:** Impedir que `applyPaymentStatusTransition` reabra para `paid` ou altere `manual_refund_reason` de pedidos que já estavam `approved` quando cancelados manualmente pelo operador.
+- **Problema que pretende resolver:** `MP-DIAG-19`.
+- **Arquivos ou componentes envolvidos:** [`lib/domain/orders.js`](file:///home/gus/projetos/Caminhar/lib/domain/orders.js), [`tests/unit/lib/domain/orders.test.js`](file:///home/gus/projetos/Caminhar/tests/unit/lib/domain/orders.test.js), [`tests/integration/domain/orders.db.test.js`](file:///home/gus/projetos/Caminhar/tests/integration/domain/orders.db.test.js).
+- **Alterações propostas:**
+  1. Em `applyPaymentStatusTransition` (`lib/domain/orders.js:596-623`), antes de tentar re-reserva de estoque ou promover `order_status` para `'paid'`, verificar se `existingPayload?.manual_refund_reason === 'admin_cancelled_without_api_refund'` (ou se `current.payment_status === 'approved' && current.order_status === 'cancelled'`).
+  2. Nesse caso, manter `order_status = 'cancelled'`, `stock_restored = true`, `cancelled_at` intacto, `needs_manual_refund = true` e `manual_refund_reason = 'admin_cancelled_without_api_refund'`, registrando apenas atualização de metadados informativos (`last_sync_at`/webhook) sem re-reservar estoque nem sobrescrever motivo.
+  3. Adicionar testes unitários e em PostgreSQL real (`orders.db.test.js`) provando os dois cenários: (a) com estoque disponível e (b) sem estoque disponível.
+- **Justificativa técnica:** Cancela a ambiguidade entre aprovação *tardia* (pedido expirou/foi cancelado enquanto ainda estava `pending`) e cancelamento *voluntário* de pedido já pago pelo operador.
+- **Dependências:** Nenhuma mudança de schema ou API necessária.
+- **Impactos esperados:** Integridade garantida de estoque, `cancelled_at` e instrução operacional no `/admin`.
+- **Riscos:** Nenhum; aprovação tardia genuína (quando `current.payment_status !== 'approved'`) mantém 100% do comportamento de recuperação/alerta do `ADR-0044`.
+- **Critérios de validação:** Novos testes em `orders.test.js` e `orders.db.test.js` comprovando preservação de `cancelled`, `cancelled_at`, estoque e `admin_cancelled_without_api_refund`.
+
+---
+
+### `AC-MP-22` — Endurecer replay durável incompleto e erro pós-MP em `POST /api/checkout`
+- **Objetivo:** Impedir resposta `HTTP 201` cacheada com `mp_payment_id = null` em concorrência de `X-Idempotency-Key` e separar falhas de persistência pós-gateway do rollback de falha do Mercado Pago.
+- **Problema que pretende resolver:** `MP-DIAG-20`.
+- **Arquivos ou componentes envolvidos:** [`pages/api/checkout.js`](file:///home/gus/projetos/Caminhar/pages/api/checkout.js), [`tests/integration/api/checkout.test.js`](file:///home/gus/projetos/Caminhar/tests/integration/api/checkout.test.js), [`tests/integration/domain/orders.db.test.js`](file:///home/gus/projetos/Caminhar/tests/integration/domain/orders.db.test.js).
+- **Alterações propostas:**
+  1. Ao detectar `replayed: true` em `pages/api/checkout.js` (`L297` ou `L355`), se `!existingOrder.mp_payment_id && existingOrder.order_status === 'awaiting_payment'`, responder **`HTTP 409`** com `Retry-After: 2` (`"Pedido em processamento; aguarde alguns segundos e consulte Minha Conta."`) e **não** gravar esse resultado no `getOrSetCache` de `300 s`.
+  2. Separar o `try/catch` de `createMercadoPagoPayment` (`L379-387`) do `try/catch` de `attachOrderPaymentInfo` (`L389-392`): se o MP já devolveu `mpResult` e a gravação local falhar, **não** chamar `cancelFailedCheckoutOrder` (nem limpar `idempotency_key`); registrar `logger.error` crítico com `order.id` e `mpResult.mpPaymentId` para reconciliação operacional e responder `500`/`503` sem ocultar o risco de cobrança ativa.
+- **Justificativa técnica:** Garante que uma corrida transitória multi-instância nunca envenene o cache nem entregue `201` sem QR Code/boleto, e impede cancelamento local silencioso sobre cobrança real já criada no gateway.
+- **Dependências:** Atualizar testes em `checkout.test.js` (e verificar `bench-ground-truth.test.js` por tocar `pages/api/`).
+- **Impactos esperados:** Checkout seguro sob retry rápido e deploys multi-instância.
+- **Riscos:** Baixo; avaliar em `pages/checkout/[id].js` tratamento amigável para `409` em processamento.
+- **Critérios de validação:** Testes em `checkout.test.js` provando `409` (não cacheado) para replay com `mp_payment_id = null` e não-execução de `cancelFailedCheckoutOrder` quando `attachOrderPaymentInfo` falha após `createMercadoPagoPayment` ter retornado sucesso.
+
+---
+
+### `AC-MP-23` — Tornar `npm run mp:preflight` fail-closed em `debit_card`, prefixos `APP_USR-` e atualizar checklist ADR-0062
+- **Objetivo:** Eliminar falso-verde no preflight de produção e alinhar o checklist manual ao agendador automático in-process (`ADR-0062`).
+- **Problema que pretende resolver:** `MP-DIAG-21`.
+- **Arquivos ou componentes envolvidos:** [`scripts/maintenance/check-mp-production-readiness.js`](file:///home/gus/projetos/Caminhar/scripts/maintenance/check-mp-production-readiness.js), [`tests/unit/scripts/check-mp-production-readiness.test.js`](file:///home/gus/projetos/Caminhar/tests/unit/scripts/check-mp-production-readiness.test.js).
+- **Alterações propostas:**
+  1. Quando `serverDebit !== clientDebit` (`L322-328`), chamar `errors.push(...)` explicando o desalinhamento entre `MP_ENABLE_DEBIT_CARD` e `NEXT_PUBLIC_MP_ENABLE_DEBIT_CARD`, para que `report.ready` seja `false` (`exit 1`).
+  2. Em `mp_credential_environment` (`L188-207`), exigir `mpAccessToken.startsWith('APP_USR-') && mpPublicKey.startsWith('APP_USR-')` quando presentes (emitindo erro explícito se não atender).
+  3. Atualizar o item 5 do `manualChecklist` (`L335`) para refletir que a expiração roda automaticamente via `instrumentation.js` / `ORDER_EXPIRATION_SCHEDULER` (`ADR-0062`), mantendo `npm run orders:expire` como execução manual/fallback.
+  4. Substituir `expect(reportBlocked.errors.length).toBeGreaterThanOrEqual(4)` em `check-mp-production-readiness.test.js` por asserções nominais para cada bloqueador esperado.
+- **Justificativa técnica:** Garante que o comando gate de go-live seja confiável e consistente com o status exibido em cada check.
+- **Dependências:** Nenhuma.
+- **Impactos esperados:** Bloqueio real de configurações inconsistentes antes de ativar `live_mode: true`.
+- **Riscos:** Nenhum.
+- **Critérios de validação:** `check-mp-production-readiness.test.js` validando explicitamente `ready: false` para divergência `debit_card` e para prefixos inválidos, além de confirmação do texto atualizado do checklist.
+
+---
+
+### `AC-MP-24` — Corrigir parsing de `""`, liberação de conexão PG com lock preso, lock compartilhado e observabilidade do agendador
+- **Objetivo:** Assegurar que `.env.example` respeite `5 min`/`15 s`, que falhas no `pg_advisory_unlock` descartem a conexão com segurança, que `/admin` e CLI compartilhem o mesmo lock/helper e que reconciliações apareçam em `LOG_LEVEL=info`.
+- **Problema que pretende resolver:** `MP-DIAG-22`.
+- **Arquivos ou componentes envolvidos:** [`lib/maintenance/order-expiration-scheduler.js`](file:///home/gus/projetos/Caminhar/lib/maintenance/order-expiration-scheduler.js), [`lib/maintenance/expire-orders.js`](file:///home/gus/projetos/Caminhar/lib/maintenance/expire-orders.js), [`pages/api/admin/orders.js`](file:///home/gus/projetos/Caminhar/pages/api/admin/orders.js), [`scripts/maintenance/expire-abandoned-orders.js`](file:///home/gus/projetos/Caminhar/scripts/maintenance/expire-abandoned-orders.js), [`tests/unit/lib/maintenance/order-expiration-scheduler.test.js`](file:///home/gus/projetos/Caminhar/tests/unit/lib/maintenance/order-expiration-scheduler.test.js).
+- **Alterações propostas:**
+  1. Em `resolveOrderExpirationSchedulerConfig`: criar helper `parseOptionalMs(raw, fallback)` que trata `undefined`, `null` e `String(raw).trim() === ''` como `fallback` (`DEFAULT_INTERVAL_MS = 300000`, `DEFAULT_INITIAL_DELAY_MS = 15000`), evitando que `Number("") === 0` altere os defaults.
+  2. Em `runScheduledOrderExpiration`: capturar erro de `pg_advisory_unlock` em `unlockErr` e chamar `client.release(unlockErr || undefined)` para destruir a conexão com lock pendente em vez de devolvê-la ao pool.
+  3. Reutilizar um helper único com advisory lock `724001336` em `runExpireAbandonedOrders` (ou encapsular via `runScheduledOrderExpiration` respeitando flag `ignoreSchedulerToggle: true` em acionamento manual) tanto no botão `"Expirar vencidos"` (`pages/api/admin/orders.js`) quanto no CLI (`expire-abandoned-orders.js`), eliminando duplicação e corridas com o agendador.
+  4. Em `runScheduledOrderExpiration`: emitir `logger.info` sempre que `expiredCount > 0 || reconciledToPaidCount > 0 || keptPendingCount > 0 || reconciledTerminalCount > 0`.
+- **Justificativa técnica:** Elimina sobrecarga acidental 5× no banco/MP, previne travamento permanente do scheduler por lock retido em conexão reciclada e unifica o caminho de expiração.
+- **Dependências:** Coordenar com `AC-MP-25` (invalidação de cache em `expire-orders.js`) e `AC-MP-27` (cobertura dos ramos de unlock/logs).
+- **Impactos esperados:** Operação previsível e resiliente da expiração automática em single ou multi-instância.
+- **Riscos:** Baixo; validar no `admin/orders.test.js` e `expire-abandoned-orders.test.js` o comportamento quando o lock já estiver ocupado (`skipped: true, reason: 'lock_not_acquired'`).
+- **Critérios de validação:** Teste com `ORDER_EXPIRATION_INTERVAL_MS: ''` e `ORDER_EXPIRATION_INITIAL_DELAY_MS: ''` retornando `300000` / `15000`; teste com erro em `pg_advisory_unlock` provando `client.release(err)`; testes de `admin/orders.js` reusando o lock.
+
+---
+
+### `AC-MP-25` — Invalidação de cache, auditoria e feedback fiel em `"Expirar vencidos"` (`AdminSales.js`)
+- **Objetivo:** Manter estoque em cache e trilha de auditoria sincronizados quando a expiração reconcilia status terminais, e reportar com transparência falhas e contadores reais ao operador.
+- **Problema que pretende resolver:** `MP-DIAG-23`.
+- **Arquivos ou componentes envolvidos:** [`lib/maintenance/expire-orders.js`](file:///home/gus/projetos/Caminhar/lib/maintenance/expire-orders.js), [`pages/api/admin/orders.js`](file:///home/gus/projetos/Caminhar/pages/api/admin/orders.js), [`components/Admin/AdminSales.js`](file:///home/gus/projetos/Caminhar/components/Admin/AdminSales.js), [`tests/unit/components/Admin/AdminSales.test.js`](file:///home/gus/projetos/Caminhar/tests/unit/components/Admin/AdminSales.test.js), [`tests/integration/api/admin/orders.test.js`](file:///home/gus/projetos/Caminhar/tests/integration/api/admin/orders.test.js).
+- **Alterações propostas:**
+  1. Invalidar `products:*` quando `summary.expiredCount > 0 || summary.reconciledTerminalCount > 0` em `expire-orders.js` (única fonte após `AC-MP-24`).
+  2. Registrar auditoria `EXPIRAR PEDIDOS ABANDONADOS` em `admin/orders.js` também quando `reconciledTerminalCount > 0` ou `errorCount > 0`, incluindo os `5` contadores reais.
+  3. Em `AdminSales.js:469-480`: exibir `toast.error` (ou aviso parcial) quando `errorCount > 0`, incluir `reconciledTerminalCount` e `keptPendingCount` na mensagem de resumo e recarregar a lista / invalidar stats quando `expiredCount > 0 || reconciledToPaidCount > 0 || reconciledTerminalCount > 0`.
+  4. Caso `runExpireAbandonedOrders` retorne `skipped: true, reason: 'lock_not_acquired'`, informar claramente `"Já existe uma verificação de vencidos em andamento. Tente novamente em instantes."`.
+- **Justificativa técnica:** Evita que falhas do Mercado Pago pareçam ausência de pedidos vencidos e mantém o estoque público consistente.
+- **Dependências:** Preferencialmente junto/após `AC-MP-24`.
+- **Impactos esperados:** Diagnóstico imediato para o operador no `/admin` e cache consistente na vitrine.
+- **Riscos:** Baixo.
+- **Critérios de validação:** Novos casos em `AdminSales.test.js` (`errorCount > 0`, `reconciledTerminalCount > 0`, `keptPendingCount > 0`, `lock_not_acquired`) e `admin/orders.test.js`.
+
+---
+
+### `AC-MP-26` — Hardening defensivo em webhook (`eventId`), gateway, `customer/orders.js`, `internal-products.js` e refresh no checkout
+- **Objetivo:** Fechar as 5 assimetrias defensivas identificadas na varredura horizontal.
+- **Problema que pretende resolver:** `MP-DIAG-24`.
+- **Arquivos ou componentes envolvidos:** [`pages/api/webhooks/mercadopago.js`](file:///home/gus/projetos/Caminhar/pages/api/webhooks/mercadopago.js), [`lib/payment/mercadopago.js`](file:///home/gus/projetos/Caminhar/lib/payment/mercadopago.js), [`pages/api/customer/orders.js`](file:///home/gus/projetos/Caminhar/pages/api/customer/orders.js), [`pages/api/admin/internal-products.js`](file:///home/gus/projetos/Caminhar/pages/api/admin/internal-products.js), [`pages/checkout/[id].js`](file:///home/gus/projetos/Caminhar/pages/checkout/[id].js).
+- **Alterações propostas:**
+  1. Em `pages/api/webhooks/mercadopago.js:166`: remover `action` não assinada da composição principal do `eventId` quando `x-signature` estiver presente (usar `${canonicalEventType}_${dataId}_${paymentStatus}`), evitando novas inserções e lookups `GET` apenas variando `body.action`.
+  2. Em `lib/payment/mercadopago.js`: validar `MP_ORDER_ID_PATTERN` em `fetchMercadoPagoPaymentDetails` e adicionar a guarda `MP_SANDBOX_ORDER_IN_PRODUCTION` em `cancelMercadoPagoOrder` (espelhando `refundMercadoPagoOrder`).
+  3. Em `pages/api/customer/orders.js:35-39`: substituir `Number(req.query.orderId)` por `parsePositiveInt` (rejeitando arrays, `'1e2'`, `'0x10'` com `400`).
+  4. Em `pages/api/admin/internal-products.js:37-48`: no schema de `PUT`, rejeitar `stock: ''` / `shipping_cost: ''` com `400` ou ignorá-los como `undefined` (em vez de coagir silenciosamente para `0`).
+  5. Em `pages/checkout/[id].js:655-686`: ao receber `401` no `POST /api/checkout`, tentar uma única vez `POST /api/customer/auth { action: 'refresh' }` (com a mesma `X-Idempotency-Key`) antes de exibir erro / redirecionar para `/entrar`.
+- **Justificativa técnica:** Harmoniza validação, anti-replay e experiência pós-1h em todas as rotas irmãs do subsistema (`AGENTS.md` §7.9).
+- **Dependências:** Respeitar os thresholds por arquivo em `jest.config.js` (especialmente `pages/api/customer/orders.js` `100/95/100/100` e `pages/api/webhooks/mercadopago.js` `94/85/100/94`).
+- **Impactos esperados:** Superfície defensiva uniforme entre rotas públicas, admin, webhook e gateway.
+- **Riscos:** Baixo; revisar testes existentes de webhook se algum cenário depender de dois eventos com mesmo `dataId` e `paymentStatus` mas `action` diferente (nenhuma transição de estado deve depender disso).
+- **Critérios de validação:** Testes unitários/integração das 5 rotas + `rate-limit-keys.test.js` + `bench-ground-truth.test.js` verdes.
+
+---
+
+### `AC-MP-27` — Cobertura e gates para `instrumentation.js` / `lib/maintenance/` e suítes dos casos `MP-DIAG-19`..`23`
+- **Objetivo:** Fechar a lacuna de thresholds pós-`ADR-0062` e travar com testes dedicados todas as correções das Fases 1 e 2.
+- **Problema que pretende resolver:** `MP-DIAG-25`.
+- **Arquivos ou componentes envolvidos:** [`jest.config.js`](file:///home/gus/projetos/Caminhar/jest.config.js), [`tests/unit/tests-hygiene/jest-config.test.js`](file:///home/gus/projetos/Caminhar/tests/unit/tests-hygiene/jest-config.test.js), suítes de `order-expiration-scheduler`, `orders`, `orders.db`, `checkout`, `check-mp-production-readiness` e `AdminSales`.
+- **Alterações propostas:**
+  1. Adicionar `instrumentation.js` em `collectCoverageFrom` (com teste unitário curto validando guarda `NEXT_RUNTIME === 'nodejs'`).
+  2. Adicionar chave `'lib/maintenance/'` em `coverageThreshold` (valores medidos arredondados para baixo após cobrir as linhas `105-115, 123-128, 133` de `order-expiration-scheduler.js`) e registrá-la em `jest-config.test.js`.
+  3. Manter documentada a justificativa para o deferimento do E2E PIX real sem `cy.intercept` (ambiente `e2e-isolated.js` sem `MP_ACCESS_TOKEN`), ou criar modo opcional separado exclusivamente para homologação sandbox sob demanda.
+- **Justificativa técnica:** Garante que o novo agendador crítico (`ADR-0062`) tenha a mesma proteção de ratchet que o resto do subsistema MP (`ADR-0060`).
+- **Dependências:** Executar após `AC-MP-21`–`AC-MP-26`; rodar `npm test` + `npm run knip` (`AGENTS.md` §7.1, pois altera `jest.config.js`).
+- **Impactos esperados:** Cobertura rastreada de ponta a ponta sobre todo o código de expiração automática.
+- **Riscos:** Baixo.
+- **Critérios de validação:** `npm run test:ci`, `npm run test:db:container`, `npm run knip` e `jest-config.test.js` verdes.
+
+---
+
+### `AC-MP-28` — Governança semanal, varredura pós-ADR e atualização do snapshot final
+- **Objetivo:** Evitar novos hiatos de auditoria, asserções agregadas permissivas e deriva documental após ADRs.
+- **Problema que pretende resolver:** `MP-DIAG-26`.
+- **Arquivos ou componentes envolvidos:** rotina semanal de auditoria, `docs/melhoria_mercadopago.md` e execução de `npm run diag:actions:snapshot` no host.
+- **Alterações propostas:**
+  1. Manter cadência semanal regular em `docs/melhoria_mercadopago.md` (evitando hiato > 7–10 dias após entregas estruturais como `ADR-0052`–`0062`).
+  2. Adotar como prática em revisões de preflight/config: exigir asserção nominal para cada erro/flag esperada (nunca `errors.length >= N` isolado) e testar sempre os valores literais de `.env.example` (incluindo `""`).
+  3. Ao entregar novo ADR em `lib/maintenance/` ou `lib/payment/`, varrer no mesmo passo `scripts/maintenance/check-mp-production-readiness.js` e `pages/api/admin/orders.js` para evitar checklist ou duplicação desatualizados.
+  4. Executar `npm run diag:actions:snapshot` após commits relevantes (nota: `b2c5c60b`/`d3ff8c2e`/`63764a63` são só-docs e dispensam micro-commit só para atualizar snapshot).
+- **Justificativa técnica:** Reduz regressões silenciosas em testes de configuração e mantém a auditoria contínua alinhada ao código em produção.
+- **Dependências:** Nenhuma técnica; depende apenas de adoção na próxima rodada autorizada.
+- **Impactos esperados:** Auditorias mais precisas e menor risco de deriva pós-ADR.
+- **Riscos:** Nenhum.
+- **Critérios de validação:** Próximo ciclo semanal sem asserções agregadas em testes de preflight e com checklist `mp:preflight` 100% aderente aos ADRs aceitos.
+
+---
+
+## 4.8. Priorização (Alinhada às 7 Faixas do §8.5)
+
+1. **Segurança e riscos críticos:**
+   - `AC-MP-23` (`MP-DIAG-21` — **P1**: preflight `mp:preflight` falso-verde em `debit_card` divergente e prefixos não-`APP_USR-`)
+   - `AC-MP-26` (`MP-DIAG-24` — **P2**: `action` não assinada no `eventId`, guarda `mp_*` em `cancelMercadoPagoOrder`, `parsePositiveInt` em `customer/orders.js`)
+2. **Falhas que comprometem pagamentos e transações:**
+   - `AC-MP-21` (`MP-DIAG-19` — **P0**: reabertura silenciosa de pedido `admin_cancelled_without_api_refund`)
+   - `AC-MP-22` (`MP-DIAG-20` — **P1**: replay `201` incompleto no checkout e rollback pós-MP)
+3. **Problemas de comunicação e processamento:**
+   - `AC-MP-24` (`MP-DIAG-22` — **P1**: `Number("") === 0` no agendador e `client.release(err)` em falha de unlock)
+   - `AC-MP-26` (`MP-DIAG-24` — **P2**: validação de `paymentId` em `fetchMercadoPagoPaymentDetails` e refresh `401` no checkout)
+4. **Webhooks e atualização dos estados:**
+   - `AC-MP-21` (`MP-DIAG-19` — proteção contra reabertura de cancelamento administrativo)
+   - `AC-MP-25` (`MP-DIAG-23` — **P2**: invalidação `products:*`, auditoria e toast fiel em `AdminSales.js`)
+   - `AC-MP-26` (`MP-DIAG-24` — `eventId` estável sem `body.action` não assinado)
+5. **Testes e validações:**
+   - `AC-MP-27` (`MP-DIAG-25` — **P2**: `instrumentation.js` e `lib/maintenance/` em `jest.config.js` + suítes dos casos `MP-DIAG-19`..`23`)
+6. **Melhorias de arquitetura e organização:**
+   - `AC-MP-24` (unificação `runExpireAbandonedOrders` + advisory lock entre scheduler, CLI e `/admin`)
+   - `AC-MP-25` (UX e rastreabilidade operacional de `"Expirar vencidos"`)
+7. **Melhorias nas instruções e procedimentos dos agentes:**
+   - `AC-MP-28` (`MP-DIAG-26` — **P3**: asserções nominais, testes de `.env.example`, varredura pós-ADR e cadência semanal)
+
+---
+
+## 4.9. Sequência Lógica de Execução (Executada em `20/12/2026`)
+
+> **Estado:** as Fases 1 a 3 foram concluídas na ordem abaixo; a Fase 4 teve `AC-MP-28` adotado como governança e o go-live HTTPS mantido como pendência operacional (§4.11/§4.12).
+
+```
+Fase 1 — Correções P0 e P1 de Integridade, Checkout, Preflight e Scheduler (Paralelo)
+├── [Paralelo A] AC-MP-21 (orders.js: proteção admin_cancelled_without_api_refund)
+├── [Paralelo B] AC-MP-22 (checkout.js: replay 409 em andamento + separação catch pós-MP)
+├── [Paralelo C] AC-MP-23 (check-mp-production-readiness.js: fail-closed debit/APP_USR- + checklist ADR-0062)
+└── [Paralelo D] AC-MP-24 (order-expiration-scheduler.js/expire-orders.js/admin/orders.js: "" + release(err) + lock único)
+
+Fase 2 — Cache/UX Operacional e Hardening Defensivo
+├── AC-MP-25 (depende de AC-MP-24: invalidação/auditoria terminal + toast fiel em AdminSales.js)
+└── AC-MP-26 (eventId webhook, cancel/fetch guards, parsePositiveInt, PUT '', refresh 401 checkout)
+
+Fase 3 — Blindagem de Cobertura e Gates (após Fases 1 e 2)
+└── AC-MP-27 (instrumentation.js + lib/maintenance/ em jest.config.js + suítes unitárias/DB/API)
+
+Fase 4 — Governança e Go-Live HTTPS Controlado (live_mode: true)
+├── AC-MP-28 (práticas de revisão pós-ADR e cadência semanal)
+└── Go-live HTTPS: npm run mp:preflight -- --webhook-url=https://<dominio>/api/webhooks/mercadopago --strict + compra controlada PIX/Cartão
+```
+
+---
+
+## 4.10. Critérios de Validação para Futuras Implementações
+
+1. **Testes Unitários, Integração e Cobertura (Jest):** `npm test` e `npm run test:ci` verdes (`0` falhas, `0` skipped, todos os thresholds respeitados incluindo `lib/maintenance/`), `npm run test:check-console-noise` com `0` ruídos.
+2. **Provas dirigidas aos defeitos corrigidos:**
+   - `orders.test.js` + `orders.db.test.js`: `approved` repetido não reabre `admin_cancelled_without_api_refund` nem altera `cancelled_at`/estoque;
+   - `checkout.test.js`: replay com `mp_payment_id = null` devolve `409` sem cache `300 s`, e falha de `attachOrderPaymentInfo` pós-MP não chama `cancelFailedCheckoutOrder`;
+   - `check-mp-production-readiness.test.js`: `ready: false` (`exit 1`) para divergência `debit_card` e prefixos diferentes de `APP_USR-`, com asserções nominais;
+   - `order-expiration-scheduler.test.js`: `""` de `.env.example` resulta em `300000`/`15000` e erro em `pg_advisory_unlock` chama `client.release(err)`.
+3. **PostgreSQL Real e E2E:** `npm run test:db:container` (ou CI `test-db-coverage.yml`) verde com `0` skips (`check-db-suites-ran.js`) e `npm run test:e2e:isolated` verde no Chrome for Testing.
+4. **Gates Estáticos e Canário:** `npm run lint`, `npm run knip`, `npm run lint:workflows`, `npm run lint:chars`, `npm run security:check-sql`, `npm run security:check-credentials`, `rate-limit-keys.test.js`, `api-handler-return.test.js`, `jest-config.test.js` e `bench-ground-truth.test.js` com `0` erros.
+5. **Preflight e Go-Live HTTPS:** `npm run mp:preflight -- --webhook-url=https://<dominio>/api/webhooks/mercadopago --strict` aprovado com `0` bloqueadores antes de ativar `live_mode: true`, seguido de 1 compra controlada PIX e 1 cartão validando webhook `200`, estoque, `/minha-conta`, `/admin` e logs do agendador in-process (`ADR-0062`).
+
+---
+
+## 4.11. Pendências e Limitações (Estado após a Execução do Ciclo 4 — `20/12/2026`)
+
+1. **Diagnósticos:** `MP-DIAG-19` a `MP-DIAG-26` **resolvidos** em `20/12/2026` (`AC-MP-21` a `AC-MP-28`, [ADR-0064](adr/0064-mercadopago-cycle-4-order-integrity-expiration-lock-and-hardening.md)); não há diagnóstico aberto neste ciclo. Permanecem apenas as pendências operacionais e de ambiente listadas abaixo.
+2. **Go-live HTTPS (`live_mode: true`) — pendência operacional, não de código:** exige domínio HTTPS definitivo e credenciais `APP_USR-`; o roteiro é `npm run mp:preflight -- --webhook-url=https://<dominio>/api/webhooks/mercadopago --strict` seguido de `1` compra controlada PIX e `1` cartão (§4.10, item 5). O preflight não foi executado contra `.env` real em respeito ao `AGENTS.md` §6 (avaliado por importação pura com variáveis sintéticas).
+3. **E2E de compra PIX real (sem `cy.intercept`) — deferido desde o Ciclo 3:** `scripts/e2e-isolated.js` sobe `NODE_ENV=production` sem `MP_ACCESS_TOKEN`, então o fluxo real de gateway não é exercitável no harness isolado. Cobertura atual: Jest + integração + E2E mockado; a validação real fica para a janela de go-live (item 2).
+4. **`npm run lint:workflows` — limitação do sandbox:** bloqueado sem rede ao baixar `actionlint 1.7.12` (`curl exit 22`); o gate roda no CI (`test-coverage.yml`) e não foi reexecutado localmente nesta rodada.
+5. **Informações não confirmadas:** valores reais de `.env`/`.env.local` (ex.: `MP_*`, `ORDER_EXPIRATION_*`, `UPSTASH_REDIS_*`, `TRUST_PROXY`), autoria individual de agente no commit `1261724c` e periodicidade/configuração exata do cron externo de `diag:actions:snapshot` no host — **NÃO DETERMINADO**.
+6. **Dependências externas:** domínio HTTPS definitivo, credenciais `APP_USR-` (`live_mode: true`), habilitação comercial de cartão de débito direto no Mercado Pago, publicação OAuth/origens HTTPS no Google Cloud Console (`H4`, `ADR-0063`) e eventual app OAuth do Mercado Livre para renovação automática de `ML_ACCESS_TOKEN` (`6 h`, Modalidade A).
+7. **Pontos para investigação adicional:** suporte oficial a `expiration_time` na Orders API `/v1/orders` (registrado como não confirmado no `ADR-0052`) e comportamento do Mercado Pago quanto a reenvios do mesmo evento com `action` distinto sobre pedidos já cancelados manualmente pelo administrador — a guarda de `MP-DIAG-19` já cobre o efeito local, mas o comportamento do gateway segue **NÃO DETERMINADO**.
+8. **Achados não bloqueantes da revisão Front-End-Checklist (`PR-05`):** itens de associação de campos de formulário, setas de abas do `/admin`, `radiogroup` do checkout, atributos de `autocomplete`, paridade de `401`/logout em `minha-conta.js`, `alt` duplicado e nível do título de erro no alerta — registrados pelo @oracle, **não corrigidos** nesta rodada por estarem fora do escopo dos `AC-MP-21`..`AC-MP-28`; seguem como backlog de UI.
+
+---
+
+## 4.12. Registro de Execução do Plano — Ciclo 4 (`19–20/12/2026`)
+
+> Plano: §4.7–§4.10 (`AC-MP-21` a `AC-MP-28`). Decisão registrada em [ADR-0064](adr/0064-mercadopago-cycle-4-order-integrity-expiration-lock-and-hardening.md). Revisão de entrega: Front-End-Checklist (`PR-05`, arquivo completo tocado `AdminSales.js`/`pages/checkout/[id].js` e irmão cross-ambiente), com os achados A1–A4 corrigidos antes do fechamento; os achados não bloqueantes remanescentes seguem listados em §4.11 item 8.
+
+- **`AC-MP-21` (`MP-DIAG-19`) — cancelamento administrativo imutável:** `lib/domain/orders.js` introduz `MANUAL_REFUND_LOCKED_REASONS` (`admin_cancelled_without_api_refund`, `late_approval_without_stock`); em `applyPaymentStatusTransition`, um `approved` posterior sobre pedido já `approved` e cancelado manualmente mantém `order_status = 'cancelled'`, `stock_restored = true`, `cancelled_at` e `manual_refund_reason`, registrando apenas `late_approval_ignored`/`late_approval_ignored_at` e log de alerta — sem reabrir, sem re-reservar estoque e sem sobrescrever o motivo. Aprovação tardia genuína preserva o `ADR-0044`. Coberto em `orders.test.js` e `orders.db.test.js` (cenários com e sem estoque disponível).
+- **`AC-MP-22` (`MP-DIAG-20`) — replay durável e falha pós-MP:** em `pages/api/checkout.js`, replay encontrado com `mp_payment_id = null` e `order_status = 'awaiting_payment'` (`isCheckoutStillProcessing`) responde `409 CHECKOUT_IN_PROGRESS` com `Retry-After: 2` e sem cache de `300 s`; o `catch` de `createMercadoPagoPayment` foi separado do de `attachOrderPaymentInfo`, que agora responde `503 CHECKOUT_PERSISTENCE_ERROR` (sem `cancelFailedCheckoutOrder` e sem limpar a chave de idempotência). Coberto em `checkout.test.js` e `orders.db.test.js`.
+- **`AC-MP-23` (`MP-DIAG-21`) — preflight fail-closed:** `scripts/maintenance/check-mp-production-readiness.js` transforma divergência `MP_ENABLE_DEBIT_CARD` × `NEXT_PUBLIC_MP_ENABLE_DEBIT_CARD` e credenciais fora de `APP_USR-`/`TEST-` em erro bloqueante (`ready: false`, exit `1`); o checklist manual (item 5) passa a citar o agendador in-process (`instrumentation.js`, `ADR-0062`), mantendo `npm run orders:expire` como fallback. Coberto por asserções nominais em `check-mp-production-readiness.test.js`.
+- **`AC-MP-24` (`MP-DIAG-22`) — expiração unificada e lock único:** `lib/maintenance/expire-orders.js` (`runExpireAbandonedOrders`) concentra `pg_try_advisory_lock(724001336)` em conexão dedicada, devolve `{ skipped: true, reason: 'lock_not_acquired' }` quando ocupado, libera com `client.release(err)` e `logger.warn` se o unlock falhar e invalida `products:*` quando `!dryRun && (expiredCount > 0 || reconciledTerminalCount > 0)`. `lib/maintenance/order-expiration-scheduler.js` usa `parseOptionalMs` (`""` cai em `300000`/`15000`), delega a varredura ao helper, propaga `skipped`, registra `logger.info` para expirações/reconciliações/pendentes e `logger.warn` em erro. `pages/api/admin/orders.js` usa o mesmo helper e audita com os cinco contadores; o CLI `scripts/maintenance/expire-abandoned-orders.js` sai com `1` somente quando `errorCount > 0`.
+- **`AC-MP-25` (`MP-DIAG-23`) — visibilidade operacional no `/admin`:** `components/Admin/AdminSales.js` (`handleExpireAbandonedOrders`) passou a ler `skipped`/`reason`, `reconciledTerminalCount`, `keptPendingCount` e `errorCount`; distingue lock ocupado, erro de conexão/HTTP, resumo parcial (`toast.error` com `duration: 10000`), resumo de sucesso (todos os contadores) e nenhum efeito; recarrega lista/stats apenas quando o estado mudou. (Ajustes A1/A3 da revisão: `keptPendingCount` incluído no resumo e `{ duration: 10000 }` nos toasts de pendência/erro.)
+- **`AC-MP-26` (`MP-DIAG-24`) — hardening defensivo uniforme:** `pages/api/webhooks/mercadopago.js` deriva `eventId` apenas de `${canonicalEventType}_${dataId}_${paymentStatus}` (sem `body.action`/`body.type` não assinados); `lib/payment/mercadopago.js` valida `MP_ORDER_ID_PATTERN` em `fetchMercadoPagoPaymentDetails` (`400 MP_INVALID_PAYMENT_ID`) e `cancelMercadoPagoOrder` rejeita pedido simulado em produção (`400 MP_SANDBOX_ORDER_IN_PRODUCTION`); `pages/api/customer/orders.js` valida `orderId` com `parsePositiveInt`; `pages/api/admin/internal-products.js` rejeita `stock: ''`/`shipping_cost: ''` com `400` no `PUT` (mantendo a normalização para `0` no `POST`); e `pages/checkout/[id].js` renova a sessão uma única vez via `POST /api/customer/auth { action: 'refresh' }` quando `POST /api/checkout` retorna `401`, repetindo o checkout com a mesma `X-Idempotency-Key` (sem segundo refresh em novo `401`). (Ajustes A2/A4 da revisão: refresh `5xx`/erro de rede usa mensagem local genérica, `4xx` preserva a mensagem do servidor; `409`/`503` exibem orientação com link para `/minha-conta` dentro do `role="alert"` e não rotacionam a chave.)
+- **`AC-MP-27` (`MP-DIAG-25`) — cobertura e gates:** `jest.config.js` inclui `instrumentation.js` em `collectCoverageFrom` (threshold por arquivo) e cria o grupo `'lib/maintenance/'` (`branches: 82`, `functions: 95`, `lines: 92`, `statements: 92`); criados `tests/unit/instrumentation.test.js` e ampliadas as suítes dos diagnósticos (`orders`, `checkout`, `webhooks`, `customer/orders`, `internal-products`, `mercadopago`, `order-expiration-scheduler`, `expire-abandoned-orders`, `check-mp-production-readiness`, `AdminSales`, `pages/checkout`). `jest-config.test.js` atualizado.
+- **`AC-MP-28` (`MP-DIAG-26`) — governança:** asserções nominais por check no preflight (sem `objectContaining` agregado), testes de parsing do `.env.example`, varredura pós-ADR de consumidores irmãos ao alterar `lib/maintenance/`/`lib/payment/` e cadência semanal de auditoria adotadas; a regra de processo ficou registrada em `ADR-0064`.
+- **Documentação reconciliada:** `docs/adr/0064-…md` + índice `docs/adr/README.md`, `docs/PROJECT_lib.md`, `docs/PROJECT_tests.md`, `CHANGELOG.md` e este documento (§4.2, §4.3, §4.4, §4.6, §4.7–§4.12).
+- **Validação no estado final (árvore com as correções A1–A4, `HEAD 63764a63` + alterações não commitadas, `20/12/2026`):**
+  - `npm run test:ci` — **exit `0`, `274/274` suítes, `2.626/2.626` testes, `6/6` snapshots**, cobertura global **`98,25% Stmts/Lines | 90,69% Branch | 97,84% Funcs`** (`instrumentation.js` `100/100/100/100`; `lib/maintenance/` `97,16% L | 87,35% B | 100% F` — `expire-orders.js` `96,87% L / 84,84% B`, `order-expiration-scheduler.js` `97,36% L / 88,88% B`).
+  - `npm run test:db:container` — **exit `0`, `14/14` suítes, `120/120` testes** em PostgreSQL real (`jest.config.db.js`).
+  - `npm run test:coverage:log` + `npm run test:check-console-noise -- logs/coverage-output.log` — **exit `0`**, `0` ruídos de console.
+  - `npm run lint` (`exit 0`), `npm run lint:chars` (`exit 0`, `875` arquivos), `npm run security:check-sql` (`exit 0`, `285` arquivos), `npm run security:check-credentials` (`exit 0`, `120` arquivos), `npm run knip` (`exit 0`), `bench-ground-truth.test.js` (`16/16`) e `tests/unit/tests-hygiene/` (`7` suítes / `40` testes) — todos **exit `0`**.
+  - **Limitação de ambiente:** `npm run lint:workflows` segue bloqueado no sandbox sem rede (`curl exit 22` ao baixar `actionlint 1.7.12`); o gate roda no CI.
+- **Pendências remanescentes:** go-live HTTPS (`live_mode: true`) e E2E PIX real sem `cy.intercept` deferido (§4.11 itens 2 e 3); achados não bloqueantes do Front-End-Checklist (§4.11 item 8).
 # Ciclo 3 — 04/12/2026 (Auditoria Semanal)
 
 ## 3.1. Resumo da Auditoria
@@ -609,6 +1254,8 @@ Qualquer execução futura autorizada dos itens `AC-MP-12` a `AC-MP-18` só deve
 - **`AC-MP-16` — UX/operacional:** texto de `needs_manual_refund` diferencia `admin_cancelled_without_api_refund` de `late_approval_without_stock`; `logistics_attention_required` + `logger.warn` em estorno/contestação com pedido em `preparing`/`shipped`/`delivered` e alerta no modal; `card_last_digits` lê `lastFourDigits`; CORS anuncia `X-Idempotency-Key`.
 - **`AC-MP-17` — testes/carga/preflight:** k6 cobre mismatch `query.data.id` × `body.data.id` (`400`) e `GET /api/customer/orders` anônimo (`401`), com threshold opcional de rate limit; preflight verifica `JWT_SECRET`, `DATABASE_URL`, `ALLOWED_ORIGINS` coerente com `SITE_URL` HTTPS e rejeita credenciais sandbox/misturadas; na rodada complementar de `05/12/2026`, `tests/unit/pages/checkout.test.js` (`16` testes) e `tests/unit/pages/minha-conta.test.js` (`9` testes) foram ampliadas e ambas as páginas passaram a integrar `collectCoverageFrom` e `coverageThreshold` em `jest.config.js` (`checkout/[id].js` com `98,57% L / 83,81% B / 100% F` e `minha-conta.js` com `100% L / 96,29% B / 100% F`). Apenas o E2E PIX real sem `cy.intercept` em `e2e-isolated.js` permanece deferido (§3.11).
 - **`AC-MP-18` — processo:** `AGENTS.md` §7.9 fixa a varredura horizontal das rotas irmãs e a proibição de `objectContaining` solto/mock de erro de domínio em `PUT` parcial; testes de produtos internos passaram a asserir igualdade exata.
+
+---
 
 ## 3.13. Fechamento dos Itens Opcionais — `05/12/2026`
 

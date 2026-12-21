@@ -60,6 +60,11 @@ async function main() {
     const summary = await runExpireAbandonedOrders(args);
     if (args.json) {
       console.log(JSON.stringify(summary, null, 2));
+    } else if (summary.skipped) {
+      console.log('Outra execução de expiração já está em andamento; nenhuma ação realizada.');
+      if (summary.reason) {
+        console.log(`Motivo: ${summary.reason}`);
+      }
     } else {
       console.log('=== Expiração de Pedidos Abandonados (awaiting_payment) ===');
       console.log(`Modo:                      ${summary.dryRun ? 'DRY-RUN (sem alterações)' : 'EXECUÇÃO REAL'}`);
@@ -71,10 +76,10 @@ async function main() {
       console.log(`Cancelados no MP:          ${summary.cancelledCount}`);
       console.log(`Ignorados por concorrência:${summary.skippedCount}`);
       console.log(`Falhas de gateway:         ${summary.errorCount}`);
-      if (summary.expiredOrderIds.length > 0) {
+      if (summary.expiredOrderIds?.length > 0) {
         console.log(`IDs expirados:             ${summary.expiredOrderIds.join(', ')}`);
       }
-      if (summary.reconciledOrderIds.length > 0) {
+      if (summary.reconciledOrderIds?.length > 0) {
         console.log(`IDs promovidos para pago:  ${summary.reconciledOrderIds.join(', ')}`);
       }
     }

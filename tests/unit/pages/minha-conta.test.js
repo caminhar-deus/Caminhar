@@ -1096,4 +1096,76 @@ describe('Página Minha Conta do Visitante (pages/minha-conta.js)', () => {
       screen.queryByText(/O acesso a esta conta é feito pelo botão/i)
     ).not.toBeInTheDocument();
   });
+
+  it('exibe rótulo Boleto bancário e dados de pagamento para payment_method="boleto" e "bolbradesco"', async () => {
+    fetchMock.mockImplementation(async (url) => {
+      const urlStr = String(url);
+      if (urlStr.includes('/api/customer/auth')) {
+        return {
+          ok: true,
+          json: async () => ({
+            authenticated: true,
+            customer: { id: 10, name: 'Ana Silva', email: 'ana@exemplo.com' },
+          }),
+        };
+      }
+      if (urlStr.includes('/api/customer/orders')) {
+        return {
+          ok: true,
+          json: async () => ({
+            orders: [
+              {
+                id: 71,
+                product_name: 'Imagem Sacra',
+                quantity: 1,
+                total_amount: 95,
+                formatted_total_amount: 'R$ 95,00',
+                payment_method: 'boleto',
+                payment_status: 'pending',
+                order_status: 'awaiting_payment',
+                created_at: '2026-12-20T14:00:00Z',
+                payment_payload: {
+                  payment_method_id: 'boleto',
+                  payment_type_id: 'ticket',
+                  digitable_line: '23793.38128 60000.000003 00000.000401 1 90000000009500',
+                  ticket_url: 'https://www.mercadopago.com.br/payments/71/ticket',
+                },
+              },
+              {
+                id: 72,
+                product_name: 'Bíblia de Estudo',
+                quantity: 1,
+                total_amount: 140,
+                formatted_total_amount: 'R$ 140,00',
+                payment_method: 'bolbradesco',
+                payment_status: 'approved',
+                order_status: 'paid',
+                created_at: '2026-12-20T14:05:00Z',
+                paid_at: '2026-12-20T15:00:00Z',
+                payment_payload: {
+                  payment_method_id: 'bolbradesco',
+                  payment_type_id: 'ticket',
+                },
+              },
+            ],
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({}) };
+    });
+
+    render(<MinhaContaPage />);
+
+    expect(await screen.findByText('Pedido #71')).toBeInTheDocument();
+    expect(screen.getByText('Pedido #72')).toBeInTheDocument();
+    expect(
+      screen.getByText('23793.38128 60000.000003 00000.000401 1 90000000009500')
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Abrir boleto para pagamento/i })).toHaveAttribute(
+      'href',
+      'https://www.mercadopago.com.br/payments/71/ticket'
+    );
+    expect(screen.queryByText(/Boleto bancário \(Boleto bancário\)/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/Boleto bancário \(Boleto — Bradesco\)/i)).toBeInTheDocument();
+  });
 });

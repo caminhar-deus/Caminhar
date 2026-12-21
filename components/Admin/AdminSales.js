@@ -236,7 +236,7 @@ const PAYMENT_METHOD_OPTIONS = [
 
 function getPaymentMethodLabel(method) {
   if (!method) return '-';
-  if (method === 'bolbradesco') return 'Boleto bancário';
+  if (method === 'bolbradesco' || method === 'boleto') return 'Boleto bancário';
   const found = PAYMENT_METHOD_OPTIONS.find((opt) => opt.value === method);
   return found ? found.label : method;
 }
@@ -463,23 +463,48 @@ export default function AdminSales({ readOnly = false, initialSubTab = 'orders' 
       }
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
-        toast.error(errData.message || 'Não foi possível expirar pedidos pendentes vencidos.');
+        toast.error(errData.message || 'Não foi possível expirar os pedidos vencidos. Tente novamente em instantes.');
         return;
       }
       const data = await res.json().catch(() => ({}));
       const expiredCount = Number(data.expiredCount || 0);
-      const reconciledCount = Number(data.reconciledToPaidCount || 0);
-      if (expiredCount > 0 || reconciledCount > 0) {
+      const reconciledToPaidCount = Number(data.reconciledToPaidCount || 0);
+      const reconciledTerminalCount = Number(data.reconciledTerminalCount || 0);
+      const keptPendingCount = Number(data.keptPendingCount || 0);
+      const errorCount = Number(data.errorCount || 0);
+      const skipped = data.skipped === true;
+      const lockOccupied = skipped && data.reason === 'lock_not_acquired';
+      if (skipped && !lockOccupied) {
+        toast.error('A varredura de pedidos vencidos não foi executada agora. Tente novamente em instantes.', { duration: 10000 });
+        return;
+      }
+      if (lockOccupied) {
+        toast.error('A varredura de pedidos vencidos já está em andamento. Tente novamente em instantes.', { duration: 10000 });
+        return;
+      }
+      const hasStateChange = expiredCount > 0 || reconciledToPaidCount > 0 || reconciledTerminalCount > 0;
+      const parts = [];
+      if (expiredCount > 0) parts.push(`${expiredCount} pedido(s) vencido(s) expirado(s)`);
+      if (reconciledToPaidCount > 0) parts.push(`${reconciledToPaidCount} pedido(s) reconciliado(s) para pago`);
+      if (reconciledTerminalCount > 0) parts.push(`${reconciledTerminalCount} pedido(s) reconciliado(s) com status final no Mercado Pago`);
+      if (keptPendingCount > 0) parts.push(`${keptPendingCount} pedido(s) mantido(s) em análise no Mercado Pago`);
+      const summaryText = parts.join('; ');
+      const hasRelevantOutcome = hasStateChange || keptPendingCount > 0;
+      if (hasStateChange) {
         invalidateDashboardStatsCache();
-        toast.success(
-          `Expirados: ${expiredCount} pedido(s); reconciliados para pago: ${reconciledCount}.`
-        );
         fetchOrders();
+      }
+      if (hasRelevantOutcome && errorCount === 0) {
+        toast.success(`Varredura concluída: ${summaryText}.`);
+      } else if (hasRelevantOutcome && errorCount > 0) {
+        toast.error(`Varredura concluída com pendências: ${summaryText}. Alguns pedidos não puderam ser verificados e seguem aguardando pagamento. Tente novamente em instantes.`, { duration: 10000 });
+      } else if (!hasRelevantOutcome && errorCount > 0) {
+        toast.error('Não foi possível concluir a varredura de pedidos vencidos. Tente novamente em instantes.', { duration: 10000 });
       } else {
-        toast.success('Nenhum pedido vencido aguardando pagamento encontrado.');
+        toast.success('Nenhum pedido vencido aguardando pagamento foi encontrado.');
       }
     } catch {
-      toast.error('Falha de conexão ao expirar pedidos vencidos.');
+      toast.error('Falha de conexão ao expirar os pedidos vencidos. Tente novamente em instantes.');
     } finally {
       setExpiringOrders(false);
     }

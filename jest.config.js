@@ -35,6 +35,7 @@ export default {
     'pages/checkout/[id].js',
     'pages/minha-conta.js',
     'proxy.js',
+    'instrumentation.js',
     'components/**/*.js',
     'hooks/**/*.js',
     'utils/**/*.js',
@@ -137,6 +138,13 @@ export default {
       functions: 80,
       lines: 75,
       statements: 75
+    },
+    // Ratchet pós-ADR-0062 (scheduler de expiração de pedidos no processo do servidor)
+    'lib/maintenance/': {
+      branches: 82,
+      functions: 95,
+      lines: 92,
+      statements: 92
     },
     'hooks/': {
       branches: 72,

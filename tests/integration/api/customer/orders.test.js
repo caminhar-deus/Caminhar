@@ -156,12 +156,16 @@ describe('API Visitante/Cliente - Meus Pedidos (/api/customer/orders)', () => {
   it('deve retornar 400 para orderId inválido e 404 para pedido inexistente/de outro cliente', async () => {
     getAuthenticatedCustomer.mockReturnValue({ customerId: 1 });
 
-    const { req: badReq, res: badRes } = createMocks({
-      method: 'GET',
-      query: { orderId: 'abc' },
-    });
-    await handler(badReq, badRes);
-    expect(badRes._getStatusCode()).toBe(400);
+    for (const invalidOrderId of ['abc', '1e2', '0x10', ['20', '21'], '0', '-3']) {
+      getCustomerOrderById.mockClear();
+      const { req: badReq, res: badRes } = createMocks({
+        method: 'GET',
+        query: { orderId: invalidOrderId },
+      });
+      await handler(badReq, badRes);
+      expect(badRes._getStatusCode()).toBe(400);
+      expect(getCustomerOrderById).not.toHaveBeenCalled();
+    }
 
     getCustomerOrderById.mockResolvedValueOnce(null);
     const { req: nfReq, res: nfRes } = createMocks({

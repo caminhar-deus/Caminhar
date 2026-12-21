@@ -1,5 +1,6 @@
 import { describe, it, expect } from '@jest/globals';
 import {
+  TRANSIENT_PAYMENT_STATUSES,
   formatGatewayPaymentDetail,
   getPaymentFeedback,
   formatCpfCnpj,
@@ -70,6 +71,98 @@ describe('payment-status-messages — feedback e validação de documento', () =
 
     expect(fb.title).toMatch(/pagamento recusado no pedido #36/i);
     expect(fb.description).toMatch(/pagamento foi recusado e nenhum valor foi cobrado/i);
+  });
+
+  it('trata high_risk/cc_rejected_high_risk por método com copy orientativa e sem cobrança', () => {
+    const common = /Nenhum valor foi cobrado.*estoque reservado foi liberado/i;
+
+    const pixHighRisk = getPaymentFeedback({
+      id: 38,
+      payment_status: 'rejected',
+      payment_method: 'pix',
+      payment_payload: { status_detail: 'high_risk' },
+    });
+    expect(pixHighRisk.tone).toBe('error');
+    expect(pixHighRisk.title).toBe('Pagamento recusado no Pedido #38');
+    expect(pixHighRisk.description).toBe(
+      'Esta tentativa de pagamento via PIX foi recusada pela análise de segurança antes da geração do QR Code. Nenhum valor foi cobrado e o estoque reservado foi liberado. Tente novamente em instantes ou escolha outra forma de pagamento (cartão ou boleto).'
+    );
+    expect(pixHighRisk.description).toMatch(/antes da geração do QR Code/i);
+    expect(pixHighRisk.description).toMatch(common);
+    expect(pixHighRisk.description).not.toMatch(/outro cartão/i);
+    expect(pixHighRisk.description).not.toMatch(/ou via PIX|como PIX/i);
+
+    const pixCcHighRisk = getPaymentFeedback({
+      id: 39,
+      payment_status: 'rejected',
+      payment_method: 'pix',
+      payment_payload: { status_detail: 'cc_rejected_high_risk' },
+    });
+    expect(pixCcHighRisk.tone).toBe('error');
+    expect(pixCcHighRisk.title).toBe('Pagamento recusado no Pedido #39');
+    expect(pixCcHighRisk.description).toBe(pixHighRisk.description);
+
+    const ticket = getPaymentFeedback({
+      id: 40,
+      payment_status: 'rejected',
+      payment_method: 'ticket',
+      payment_payload: { status_detail: 'high_risk' },
+    });
+    expect(ticket.tone).toBe('error');
+    expect(ticket.title).toBe('Pagamento recusado no Pedido #40');
+    expect(ticket.description).toBe(
+      'Esta tentativa de pagamento por boleto foi recusada pela análise de segurança antes da emissão do boleto. Nenhum valor foi cobrado e o estoque reservado foi liberado. Tente novamente em instantes ou escolha outra forma de pagamento.'
+    );
+    expect(ticket.description).toMatch(/antes da emissão do boleto/i);
+    expect(ticket.description).toMatch(common);
+
+    const creditCard = getPaymentFeedback({
+      id: 41,
+      payment_status: 'rejected',
+      payment_method: 'credit_card',
+      payment_payload: { status_detail: 'high_risk' },
+    });
+    expect(creditCard.tone).toBe('error');
+    expect(creditCard.title).toBe('Pagamento recusado no Pedido #41');
+    expect(creditCard.description).toBe(
+      'Pagamento recusado pela análise de segurança. Nenhum valor foi cobrado e o estoque reservado foi liberado. Tente novamente com outro cartão ou escolha outra forma de pagamento, como PIX.'
+    );
+    expect(creditCard.description).toMatch(/outro cartão/i);
+    expect(creditCard.description).toMatch(/PIX/i);
+    expect(creditCard.description).toMatch(common);
+
+    const debitCard = getPaymentFeedback({
+      id: 42,
+      payment_status: 'rejected',
+      payment_method: 'debit_card',
+      payment_payload: { status_detail: 'cc_rejected_high_risk' },
+    });
+    expect(debitCard.tone).toBe('error');
+    expect(debitCard.title).toBe('Pagamento recusado no Pedido #42');
+    expect(debitCard.description).toBe(creditCard.description);
+
+    const unknownMethod = getPaymentFeedback({
+      id: 43,
+      payment_status: 'rejected',
+      payment_method: 'boleto_desconhecido',
+      payment_payload: { status_detail: 'high_risk' },
+    });
+    expect(unknownMethod.tone).toBe('error');
+    expect(unknownMethod.title).toBe('Pagamento recusado no Pedido #43');
+    expect(unknownMethod.description).toBe(
+      'Pagamento recusado pela análise de segurança. Nenhum valor foi cobrado e o estoque reservado foi liberado. Tente novamente em instantes ou escolha outra forma de pagamento.'
+    );
+    expect(unknownMethod.description).toMatch(common);
+    expect(unknownMethod.description).not.toMatch(/QR Code|emissão do boleto|outro cartão|como PIX/i);
+
+    const missingMethod = getPaymentFeedback({
+      id: 44,
+      payment_status: 'rejected',
+      payment_payload: { status_detail: 'cc_rejected_high_risk' },
+    });
+    expect(missingMethod.tone).toBe('error');
+    expect(missingMethod.title).toBe('Pagamento recusado no Pedido #44');
+    expect(missingMethod.description).toBe(unknownMethod.description);
   });
 
   it('retorna aviso claro para pagamento em análise e estorno', () => {
@@ -203,6 +296,69 @@ describe('payment-status-messages — feedback e validação de documento', () =
     expect(
       formatGatewayPaymentDetail({ payment_method_id: 'bolbradesco', payment_type_id: 'ticket' })
     ).toBe('Boleto — Bradesco');
+    expect(
+      formatGatewayPaymentDetail({ payment_method_id: 'boleto', payment_type_id: 'ticket' })
+    ).toBe('Boleto bancário');
+    expect(
+      formatGatewayPaymentDetail({ payment_method_id: 'pec', payment_type_id: 'ticket' })
+    ).toBe('Boleto — Pagamento na Lotérica');
     expect(formatGatewayPaymentDetail({ payment_method_id: 'cabali' })).toBe('cabali');
+  });
+
+  it('expõe TRANSIENT_PAYMENT_STATUSES compartilhado e mapeia detalhes novos da Orders API e boleto genérico', () => {
+    expect(TRANSIENT_PAYMENT_STATUSES.has('pending')).toBe(true);
+    expect(TRANSIENT_PAYMENT_STATUSES.has('in_process')).toBe(true);
+    expect(TRANSIENT_PAYMENT_STATUSES.has('authorized')).toBe(true);
+    expect(TRANSIENT_PAYMENT_STATUSES.has('approved')).toBe(false);
+    expect(TRANSIENT_PAYMENT_STATUSES.has('rejected')).toBe(false);
+
+    const newRejections = [
+      ['card_insufficient_amount', /saldo ou limite insuficiente/i],
+      ['amount_limit_exceeded', /excede o limite permitido/i],
+      ['invalid_installments', /quantidade de parcelas/i],
+      ['invalid_card_token', /dados de segurança do cartão expiraram/i],
+      ['duplicate_payment', /pagamento duplicado recente/i],
+      ['3ds_challenge_expired', /3DS/i],
+      ['cc_rejected_blacklist', /análise de segurança do cartão/i],
+      ['rejected_other_reason', /recusado pela operadora/i],
+    ];
+    for (const [statusDetail, pattern] of newRejections) {
+      const fb = getPaymentFeedback({
+        id: 14,
+        payment_status: 'rejected',
+        payment_method: 'credit_card',
+        payment_payload: { status_detail: statusDetail },
+      });
+      expect(fb.tone).toBe('error');
+      expect(fb.description).toMatch(pattern);
+    }
+
+    const inReviewFb = getPaymentFeedback({
+      id: 14,
+      payment_status: 'in_process',
+      payment_method: 'credit_card',
+      payment_payload: { status_detail: 'in_review' },
+    });
+    expect(inReviewFb.tone).toBe('warning');
+    expect(inReviewFb.description).toMatch(/análise automática de segurança/i);
+
+    const challengeFb = getPaymentFeedback({
+      id: 14,
+      payment_status: 'in_process',
+      payment_method: 'credit_card',
+      payment_payload: { status_detail: 'pending_challenge' },
+    });
+    expect(challengeFb.tone).toBe('warning');
+    expect(challengeFb.description).toMatch(/3DS/i);
+
+    for (const boletoMethod of ['boleto', 'bolbradesco']) {
+      const boletoPending = getPaymentFeedback({
+        id: 15,
+        payment_status: 'pending',
+        payment_method: boletoMethod,
+      });
+      expect(boletoPending.tone).toBe('info');
+      expect(boletoPending.title).toBe('Boleto gerado para o Pedido #15');
+    }
   });
 });

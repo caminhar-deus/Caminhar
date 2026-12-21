@@ -65,6 +65,7 @@ describe('Higiene da configuração Jest e ContentTabs.test.js', () => {
 
   it('mantém a separação jsdom × *.db.test.js e os thresholds por arquivo/DB do ADR-0060', () => {
     expect(jestConfig.testPathIgnorePatterns).toContain('\\.db\\.test\\.js$');
+    expect(jestConfig.collectCoverageFrom).toContain('instrumentation.js');
 
     const expectedFileGates = [
       'global',
@@ -99,6 +100,7 @@ describe('Higiene da configuração Jest e ContentTabs.test.js', () => {
       'lib/infra/',
       'hooks/',
       'utils/',
+      'lib/maintenance/',
     ];
     for (const dirKey of expectedDirGates) {
       expect(jestConfig.coverageThreshold).toHaveProperty([dirKey]);

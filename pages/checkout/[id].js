@@ -6,6 +6,7 @@ import { Button } from '@/components/UI';
 import { AppIcon } from '@/components/UI/icons';
 import {
   MIN_PAYMENT_METHOD_AMOUNTS,
+  TRANSIENT_PAYMENT_STATUSES,
   getPaymentFeedback,
   formatCpfCnpj,
   isDebitCardEnabled,
@@ -78,12 +79,35 @@ async function getMercadoPagoInstance(publicKey) {
   ) {
     mpSdkInstance = new MercadoPago(publicKey, {
       locale: 'pt-BR',
-      trackingDisabled: true,
     });
     mpSdkInstanceKey = publicKey;
     mpSdkConstructorRef = MercadoPago;
   }
   return mpSdkInstance;
+}
+
+function loadMercadoPagoSecurityScript() {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return;
+  }
+  if (document.querySelector('script[data-mp-security="v2"]')) {
+    return;
+  }
+  const script = document.createElement('script');
+  script.src = 'https://www.mercadopago.com/v2/security.js';
+  script.async = true;
+  script.setAttribute('view', 'checkout');
+  script.dataset.mpSecurity = 'v2';
+  document.head.appendChild(script);
+}
+
+function getMercadoPagoDeviceSessionId() {
+  if (typeof window === 'undefined') {
+    return '';
+  }
+  const raw =
+    typeof window.MP_DEVICE_SESSION_ID === 'string' ? window.MP_DEVICE_SESSION_ID.trim() : '';
+  return /^[A-Za-z0-9._:-]{4,256}$/.test(raw) ? raw : '';
 }
 
 const MP_CARD_ERROR_CODE_MESSAGES = {
@@ -237,7 +261,12 @@ export default function CheckoutPage() {
   const [customer, setCustomer] = useState(null);
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setErrorRaw] = useState('');
+  const [errorAction, setErrorAction] = useState(null);
+  const setError = useCallback((message, action = null) => {
+    setErrorRaw(message || '');
+    setErrorAction(message ? action : null);
+  }, []);
 
   const [quantity, setQuantity] = useState(1);
   const [cep, setCep] = useState('');
@@ -282,6 +311,12 @@ export default function CheckoutPage() {
     checkoutAttemptKeyRef.current = generateCheckoutIdempotencyKey();
   }, [id, quantity, paymentMethod]);
 
+  useEffect(() => {
+    if (getMpPublicKey()) {
+      loadMercadoPagoSecurityScript();
+    }
+  }, []);
+
   const clearSensitiveCardFields = useCallback(() => {
     setCardNumber('');
     setCardExpiry('');
@@ -318,14 +353,11 @@ export default function CheckoutPage() {
         if (data?.order) {
           setCompletedOrder(data.order);
           const nextStatus = data.order.payment_status || 'pending';
-          if (
-            !silent &&
-            (nextStatus === 'pending' || nextStatus === 'in_process' || nextStatus === 'authorized')
-          ) {
+          if (!silent && TRANSIENT_PAYMENT_STATUSES.has(nextStatus)) {
             setStatusCheckMessage(
               'Pagamento ainda pendente de confirmação no Mercado Pago. Se você acabou de pagar, aguarde alguns segundos e tente novamente.'
             );
-          } else if (nextStatus !== 'pending' && nextStatus !== 'in_process' && nextStatus !== 'authorized') {
+          } else if (!TRANSIENT_PAYMENT_STATUSES.has(nextStatus)) {
             setStatusCheckMessage('');
           }
         }
@@ -345,7 +377,7 @@ export default function CheckoutPage() {
   useEffect(() => {
     if (!completedOrder?.id) return undefined;
     const status = completedOrder.payment_status || 'pending';
-    const isTransient = status === 'pending' || status === 'in_process' || status === 'authorized';
+    const isTransient = TRANSIENT_PAYMENT_STATUSES.has(status);
     const shouldAutoPoll =
       isTransient && (completedOrder.payment_method === 'pix' || status !== 'pending');
     if (!shouldAutoPoll) return undefined;
@@ -652,36 +684,105 @@ export default function CheckoutPage() {
         checkoutAttemptKeyRef.current || generateCheckoutIdempotencyKey();
       checkoutAttemptKeyRef.current = idempotencyKey;
 
-      const response = await fetch('/api/checkout', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Idempotency-Key': idempotencyKey,
+      const checkoutPayload = {
+        productId: product.id,
+        quantity,
+        deliveryAddress: {
+          cep,
+          street,
+          number,
+          complement,
+          neighborhood,
+          city,
+          state: stateUf.toUpperCase(),
         },
-        body: JSON.stringify({
-          productId: product.id,
-          quantity,
-          deliveryAddress: {
-            cep,
-            street,
-            number,
-            complement,
-            neighborhood,
-            city,
-            state: stateUf.toUpperCase(),
-          },
-          paymentMethod,
-          paymentDetails,
-        }),
-      });
+        paymentMethod,
+        paymentDetails,
+      };
 
-      const data = await response.json().catch(() => ({}));
+      const deviceSessionId = getMercadoPagoDeviceSessionId();
+      const postCheckout = () =>
+        fetch('/api/checkout', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Idempotency-Key': idempotencyKey,
+            ...(deviceSessionId ? { 'X-Meli-Session-Id': deviceSessionId } : {}),
+          },
+          body: JSON.stringify(checkoutPayload),
+        });
+
+      let response = await postCheckout();
+      let data = await response.json().catch(() => ({}));
+
+      if (response.status === 401) {
+        const nextPath = `/checkout/${router.query?.id ?? product?.id ?? ''}`;
+        const loginPath = `/entrar?next=${encodeURIComponent(nextPath)}`;
+
+        let refreshRes;
+        try {
+          refreshRes = await fetch('/api/customer/auth', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'refresh' }),
+          });
+        } catch {
+          setError('Não foi possível renovar sua sessão. Tente novamente em instantes.');
+          return;
+        }
+
+        const refreshData = await refreshRes.json().catch(() => ({}));
+
+        if (refreshRes.ok && refreshData?.authenticated === true) {
+          response = await postCheckout();
+          data = await response.json().catch(() => ({}));
+          if (response.status === 401) {
+            await router.replace(loginPath);
+            return;
+          }
+          // Repetição concluída: segue para o tratamento normal abaixo.
+        } else if (refreshRes.status === 401 || (refreshRes.ok && refreshData?.authenticated !== true)) {
+          await router.replace(loginPath);
+          return;
+        } else {
+          const serverMessage =
+            refreshRes.status >= 400 && refreshRes.status < 500
+              ? refreshData?.message
+              : null;
+          setError(
+            serverMessage ||
+              'Não foi possível renovar sua sessão. Tente novamente em instantes.'
+          );
+          return;
+        }
+      }
+
       if (!response.ok) {
-        if (response.status >= 400 && response.status < 500) {
+        const isConflict = response.status === 409;
+        const isServiceUnavailable = response.status === 503;
+        if (response.status >= 400 && response.status < 500 && !isConflict) {
           checkoutAttemptKeyRef.current = generateCheckoutIdempotencyKey();
         }
-        setError(data.message || 'Não foi possível concluir o pedido. Verifique os campos informados.');
-        setSubmitting(false);
+
+        if (isConflict) {
+          setError(
+            data?.message ||
+              'Pedido em processamento. Aguarde alguns segundos e consulte Minha Conta antes de tentar novamente.',
+            { href: '/minha-conta', label: 'Ir para Minha Conta' }
+          );
+          return;
+        }
+
+        if (isServiceUnavailable) {
+          setError(
+            data?.message ||
+              'Não foi possível confirmar o registro do pedido agora. Consulte Minha Conta antes de tentar novamente.',
+            { href: '/minha-conta', label: 'Consultar Minha Conta' }
+          );
+          return;
+        }
+
+        setError(data?.message || 'Não foi possível concluir o pedido. Verifique os campos informados.');
         return;
       }
 
@@ -731,7 +832,15 @@ export default function CheckoutPage() {
         {!loading && error && !product && (
           <div className={styles.sectionCard}>
             <div className={styles.alertError} role="alert">
-              {error}
+              <span>{error}</span>
+              {errorAction?.href && (
+                <>
+                  {' '}
+                  <Link href={errorAction.href} className={styles.inlineLink}>
+                    {errorAction.label || 'Minha Conta'}
+                  </Link>
+                </>
+              )}
             </div>
             <Link href="/" className={styles.backLink}>
               Voltar para a vitrine
@@ -753,10 +862,7 @@ export default function CheckoutPage() {
           const isFailed =
             completedOrder.payment_status === 'rejected' ||
             completedOrder.payment_status === 'cancelled';
-          const isTransient =
-            completedOrder.payment_status === 'pending' ||
-            completedOrder.payment_status === 'in_process' ||
-            completedOrder.payment_status === 'authorized';
+          const isTransient = TRANSIENT_PAYMENT_STATUSES.has(completedOrder.payment_status);
 
           return (
             <div className={styles.sectionCard}>
@@ -1066,8 +1172,9 @@ export default function CheckoutPage() {
 
                 {debitCardEnabled && paymentMethod === 'debit_card' && (
                   <div className={`${styles.alertInfo} ${styles.mt3}`} role="note">
-                    Cartão de débito online depende de habilitação comercial do emissor e da conta recebedora (ou cartão
-                    pré-pago). Caso o banco não autorize, utilize PIX ou cartão de crédito.
+                    Cartão de débito online na Orders API (Elo e débito virtual Caixa, ou cartão pré-pago)
+                    depende de habilitação comercial do emissor e da conta recebedora. Caso o banco não
+                    autorize, utilize PIX ou cartão de crédito.
                   </div>
                 )}
 
@@ -1249,7 +1356,15 @@ export default function CheckoutPage() {
 
               {error && (
                 <div className={`${styles.alertError} ${styles.mt4}`} role="alert">
-                  {error}
+                  <span>{error}</span>
+                  {errorAction?.href && (
+                    <>
+                      {' '}
+                      <Link href={errorAction.href} className={styles.inlineLink}>
+                        {errorAction.label || 'Minha Conta'}
+                      </Link>
+                    </>
+                  )}
                 </div>
               )}
 

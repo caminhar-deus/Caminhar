@@ -85,6 +85,7 @@ const checkoutPostSchema = z
         paymentMethodId: z.string().trim().optional(),
         paymentTypeId: z.string().trim().optional(),
         issuerId: z.union([z.number(), z.string()]).optional(),
+        deviceSessionId: z.string().trim().max(256).optional(),
       })
       .optional(),
   })
@@ -163,6 +164,9 @@ const checkoutPostSchema = z
       }
     }
   });
+
+const isCheckoutStillProcessing = (order) =>
+  Boolean(order) && !order.mp_payment_id && order.order_status === 'awaiting_payment';
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store, private');
@@ -272,6 +276,13 @@ export default async function handler(req, res) {
       });
     }
 
+    const rawDeviceSessionId = String(
+      req.headers?.['x-meli-session-id'] || paymentDetails?.deviceSessionId || ''
+    ).trim();
+    const safeDeviceSessionId = /^[A-Za-z0-9._:-]{4,256}$/.test(rawDeviceSessionId)
+      ? rawDeviceSessionId
+      : undefined;
+
     const requiresTokenizedCard =
       Boolean(process.env.MP_ACCESS_TOKEN) || process.env.NODE_ENV === 'production';
     const normalizeAddressText = (value) => String(value ?? '').trim().toLowerCase();
@@ -295,6 +306,18 @@ export default async function handler(req, res) {
       if (rawIdempotencyKey) {
         const existingOrder = await findOrderByIdempotencyKey(customer.id, rawIdempotencyKey);
         if (existingOrder) {
+          if (isCheckoutStillProcessing(existingOrder)) {
+            const httpErr = new Error('CHECKOUT_IN_PROGRESS');
+            httpErr.httpStatus = 409;
+            httpErr.retryAfterSeconds = 2;
+            httpErr.httpBody = {
+              error: 'Conflict',
+              message:
+                'Pedido em processamento; aguarde alguns segundos e consulte Minha Conta.',
+              code: 'CHECKOUT_IN_PROGRESS',
+            };
+            throw httpErr;
+          }
           return {
             order: existingOrder,
             fingerprint: `${existingOrder.product_id}:${existingOrder.quantity}:${existingOrder.payment_method}`,
@@ -353,6 +376,18 @@ export default async function handler(req, res) {
       // Corrida entre duas requisições com a mesma chave: o índice único parcial
       // resolveu o conflito e `createInternalOrder` devolveu o pedido já criado.
       if (order?.idempotencyReplay) {
+        if (isCheckoutStillProcessing(order)) {
+          const httpErr = new Error('CHECKOUT_IN_PROGRESS');
+          httpErr.httpStatus = 409;
+          httpErr.retryAfterSeconds = 2;
+          httpErr.httpBody = {
+            error: 'Conflict',
+            message:
+              'Pedido em processamento; aguarde alguns segundos e consulte Minha Conta.',
+            code: 'CHECKOUT_IN_PROGRESS',
+          };
+          throw httpErr;
+        }
         return {
           order,
           fingerprint: `${order.product_id}:${order.quantity}:${order.payment_method}`,
@@ -372,11 +407,13 @@ export default async function handler(req, res) {
           requiresTokenizedCard || paymentDetails?.token
             ? undefined
             : paymentDetails?.cardNumber,
+        deviceSessionId: safeDeviceSessionId,
         address: deliveryAddress,
       };
 
+      let mpResult;
       try {
-        const [mpResult] = await Promise.all([
+        [mpResult] = await Promise.all([
           createMercadoPagoPayment({
             order,
             customer,
@@ -385,12 +422,6 @@ export default async function handler(req, res) {
           }),
           addressUpdatePromise,
         ]);
-
-        const [attachedOrder] = await Promise.all([
-          attachOrderPaymentInfo(order.id, mpResult),
-          invalidateCache('products:*').catch(() => {}),
-        ]);
-        return { order: attachedOrder, fingerprint: requestFingerprint };
       } catch (mpError) {
         logger.error('Checkout', `Falha no Mercado Pago para o pedido #${order.id}:`, mpError);
         await Promise.all([
@@ -403,14 +434,44 @@ export default async function handler(req, res) {
         ]);
 
         const status =
-          mpError?.statusCode === 400 || mpError?.statusCode === 422 ? 422 : 502;
+          mpError?.statusCode === 429
+            ? 429
+            : mpError?.statusCode === 400 || mpError?.statusCode === 422
+              ? 422
+              : 502;
         const httpErr = new Error(mpError?.message || 'MP_GATEWAY_ERROR');
         httpErr.httpStatus = status;
+        if (status === 429) {
+          httpErr.retryAfterSeconds = mpError?.retryAfterSeconds || 5;
+        }
         httpErr.httpBody = {
-          error: 'Payment Gateway Error',
+          error: status === 429 ? 'Too Many Requests' : 'Payment Gateway Error',
           message:
             mpError?.userMessage ||
             'Não foi possível processar o pagamento junto ao Mercado Pago. Nenhum valor foi cobrado e o estoque foi preservado.',
+        };
+        throw httpErr;
+      }
+
+      try {
+        const [attachedOrder] = await Promise.all([
+          attachOrderPaymentInfo(order.id, mpResult),
+          invalidateCache('products:*').catch(() => {}),
+        ]);
+        return { order: attachedOrder, fingerprint: requestFingerprint };
+      } catch (persistErr) {
+        logger.error(
+          'Checkout',
+          `Pagamento criado no Mercado Pago, mas falha ao registrar pedido #${order.id} (mp_payment_id=${mpResult?.mpPaymentId || 'n/a'}):`,
+          persistErr
+        );
+        const httpErr = new Error('CHECKOUT_PERSISTENCE_ERROR');
+        httpErr.httpStatus = 503;
+        httpErr.httpBody = {
+          error: 'Service Unavailable',
+          message:
+            'Seu pagamento foi iniciado no Mercado Pago, mas não conseguimos registrar o pedido. Não repita a compra; consulte "Minha Conta" em instantes ou fale com o suporte.',
+          code: 'CHECKOUT_PERSISTENCE_ERROR',
         };
         throw httpErr;
       }
@@ -426,6 +487,9 @@ export default async function handler(req, res) {
       }
     } catch (attemptErr) {
       if (attemptErr?.httpStatus && attemptErr?.httpBody) {
+        if (attemptErr.retryAfterSeconds) {
+          res.setHeader('Retry-After', String(attemptErr.retryAfterSeconds));
+        }
         return res.status(attemptErr.httpStatus).json(attemptErr.httpBody);
       }
       throw attemptErr;

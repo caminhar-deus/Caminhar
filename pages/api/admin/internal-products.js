@@ -49,13 +49,36 @@ const internalProductFieldSchemas = {
   published: z.boolean().optional(),
 };
 
+const updateStockSchema = z
+  .union([z.number(), z.string()])
+  .refine((value) => !(typeof value === 'string' && value.trim() === ''), {
+    message: 'Estoque inválido',
+  })
+  .transform((value) => Math.max(0, parseInt(value, 10) || 0));
+
+const updateShippingCostSchema = z
+  .union([z.string(), z.number()])
+  .refine((value) => !(typeof value === 'string' && value.trim() === ''), {
+    message: 'Valor de frete inválido',
+  })
+  .transform((value) => {
+    const normalized = normalizePrice(value);
+    return normalized ?? 0;
+  });
+
 const internalProductCreateSchema = z.object({
   ...internalProductFieldSchemas,
   // O default de frete é exclusivo da criação: em `PUT` parcial o campo precisa
   // continuar `undefined` para o domínio preservar `fixed`/`calculated`.
   shipping_type: internalProductFieldSchemas.shipping_type.default('free'),
 });
-const internalProductUpdateSchema = z.object(internalProductFieldSchemas).partial();
+const internalProductUpdateSchema = z
+  .object({
+    ...internalProductFieldSchemas,
+    stock: updateStockSchema,
+    shipping_cost: updateShippingCostSchema,
+  })
+  .partial();
 
 const reorderItemSchema = z.object({
   id: z.number().int('ID do item deve ser um número inteiro').positive('ID do item deve ser positivo'),

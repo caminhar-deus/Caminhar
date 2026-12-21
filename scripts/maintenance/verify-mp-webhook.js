@@ -12,7 +12,10 @@ import { createHmac, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { verifyMercadoPagoWebhookSignature } from '../../lib/payment/mercadopago.js';
+import {
+  buildMercadoPagoWebhookManifest,
+  verifyMercadoPagoWebhookSignature,
+} from '../../lib/payment/mercadopago.js';
 
 export const DEFAULT_ORDER_22_EVENT = Object.freeze({
   orderId: '22',
@@ -125,10 +128,13 @@ export function signMercadoPagoWebhook({
     throw new Error('MP_WEBHOOK_SECRET é obrigatório para assinar o webhook.');
   }
 
-  const normalizedDataId = String(dataId || '').trim().toLowerCase();
-  const safeRequestId = String(requestId);
-  const safeTs = String(ts);
-  const manifest = `id:${normalizedDataId};request-id:${safeRequestId};ts:${safeTs};`;
+  const safeRequestId = String(requestId ?? '').trim();
+  const safeTs = String(ts).trim();
+  const manifest = buildMercadoPagoWebhookManifest({
+    dataId,
+    requestIdHeader: safeRequestId,
+    ts: safeTs,
+  });
   const v1 = createHmac('sha256', secret).update(manifest).digest('hex');
 
   return {

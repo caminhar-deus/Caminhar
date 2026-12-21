@@ -161,9 +161,13 @@ export default async function handler(req, res) {
       resolvedTxId = bodyTxId;
     }
 
-    // Chave idempotente composta apenas de dados autenticados/determinísticos:
+    // Chave idempotente composta apenas de dados autenticados/classificados e estáveis:
     // `body.id` não faz parte do manifesto HMAC v2 e não pode conduzir deduplicação.
-    const eventId = `${eventType}_${action || 'evt'}_${dataId}_${paymentStatus}`;
+    // `body.action`/`body.type` também não integram o manifesto HMAC v2 e não podem variar
+    // o eventId, pois isso criaria novas linhas em `payment_webhook_events` e um lookup
+    // outbound extra apenas por alterar `action`.
+    const canonicalEventType = isOrderEvent ? 'order' : 'payment';
+    const eventId = `${canonicalEventType}_${dataId}_${paymentStatus}`;
 
     const result = await processMercadoPagoWebhookEvent({
       eventId: String(eventId),

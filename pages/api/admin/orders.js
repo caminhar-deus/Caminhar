@@ -5,16 +5,12 @@ import { INVALID_PAGINATION_MESSAGE, INVALID_PARAMS_MESSAGE, parsePositiveInt } 
 import { checkRateLimit, invalidateCache } from '../../../lib/cache/cache.js';
 import { logActivity } from '../../../lib/domain/audit.js';
 import {
-  expireAbandonedOrders,
   getAdminOrderById,
   getAdminOrders,
   updateAdminOrder,
 } from '../../../lib/domain/orders.js';
-import {
-  fetchMercadoPagoPaymentDetails,
-  cancelMercadoPagoOrder,
-  refundMercadoPagoOrder,
-} from '../../../lib/payment/mercadopago.js';
+import { runExpireAbandonedOrders } from '../../../lib/maintenance/expire-orders.js';
+import { refundMercadoPagoOrder } from '../../../lib/payment/mercadopago.js';
 import { reconcilePendingOrders } from '../../../lib/payment/reconcile-orders.js';
 import { logger } from '../../../lib/infra/logger.js';
 
@@ -177,26 +173,27 @@ async function handlePut(req, res) {
       limit,
     } = expireValidation.data;
 
-    const summary = await expireAbandonedOrders({
+    const summary = await runExpireAbandonedOrders({
       dryRun,
       ...(pixMaxAgeMinutes !== undefined ? { pixMaxAgeMinutes } : {}),
       ...(ticketMaxAgeMinutes !== undefined ? { ticketMaxAgeMinutes } : {}),
       ...(limit !== undefined ? { limit } : {}),
-      reconcilePayment: process.env.MP_ACCESS_TOKEN ? fetchMercadoPagoPaymentDetails : null,
-      cancelPayment: process.env.MP_ACCESS_TOKEN ? cancelMercadoPagoOrder : null,
     });
 
-    if (!summary.dryRun && summary.expiredCount > 0) {
-      await invalidateCache('products:*').catch(() => {});
-    }
-
-    if (!summary.dryRun && (summary.expiredCount > 0 || summary.reconciledToPaidCount > 0)) {
+    if (
+      !summary.dryRun &&
+      !summary.skipped &&
+      (summary.expiredCount > 0 ||
+        summary.reconciledToPaidCount > 0 ||
+        summary.reconciledTerminalCount > 0 ||
+        summary.errorCount > 0)
+    ) {
       await logActivity(
         user.username,
         'EXPIRAR PEDIDOS ABANDONADOS',
         'ORDER',
         null,
-        `Expirados: ${summary.expiredCount}; Reconciliados para pago: ${summary.reconciledToPaidCount}`,
+        `Expirados: ${summary.expiredCount}; Reconciliados para pago: ${summary.reconciledToPaidCount}; Status terminais do MP: ${summary.reconciledTerminalCount ?? 0}; Mantidos em análise: ${summary.keptPendingCount ?? 0}; Falhas: ${summary.errorCount ?? 0}`,
         ip
       ).catch(() => {});
     }

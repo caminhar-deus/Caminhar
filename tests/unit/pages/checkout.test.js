@@ -1,7 +1,7 @@
 import React from 'react';
 import fs from 'node:fs';
 import path from 'node:path';
-import { render, screen, waitFor, fireEvent, act } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, act, within } from '@testing-library/react';
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 import '../../mocks/next-setup.js';
 import { useRouter } from 'next/router';
@@ -47,10 +47,20 @@ describe('Página de Checkout do Visitante (pages/checkout/[id].js)', () => {
     checkoutGetResponse = null,
     onPost = null,
     onOrderStatus = null,
+    onAuthPost = null,
   } = {}) {
     fetchMock.mockImplementation(async (url, options = {}) => {
       const urlStr = String(url);
       if (urlStr.includes('/api/customer/auth')) {
+        if (options.method === 'POST') {
+          if (onAuthPost) {
+            return onAuthPost(JSON.parse(options.body || '{}'), options);
+          }
+          return {
+            ok: true,
+            json: async () => ({ authenticated: true, customer }),
+          };
+        }
         return {
           ok: true,
           json: async () => ({ authenticated: true, customer }),
@@ -118,7 +128,8 @@ describe('Página de Checkout do Visitante (pages/checkout/[id].js)', () => {
     if (originalDebitFlag === undefined) delete process.env.NEXT_PUBLIC_MP_ENABLE_DEBIT_CARD;
     else process.env.NEXT_PUBLIC_MP_ENABLE_DEBIT_CARD = originalDebitFlag;
     delete window.MercadoPago;
-    document.querySelectorAll('script[data-mp-sdk="v2"]').forEach((el) => el.remove());
+    delete window.MP_DEVICE_SESSION_ID;
+    document.querySelectorAll('script[data-mp-sdk="v2"], script[data-mp-security="v2"]').forEach((el) => el.remove());
     if (originalClipboardDescriptor) {
       Object.defineProperty(navigator, 'clipboard', originalClipboardDescriptor);
     } else {
@@ -311,7 +322,6 @@ describe('Página de Checkout do Visitante (pages/checkout/[id].js)', () => {
     expect(window.MercadoPago).toHaveBeenCalledTimes(1);
     expect(window.MercadoPago).toHaveBeenCalledWith('APP_USR-sandbox-test-key-123', {
       locale: 'pt-BR',
-      trackingDisabled: true,
     });
     expect(checkoutPostPayload.paymentDetails.token).toBe('mp_fallback_token_abc123');
     expect(checkoutPostPayload.paymentDetails.paymentMethodId).toBe('master');
@@ -753,6 +763,7 @@ describe('Página de Checkout do Visitante (pages/checkout/[id].js)', () => {
     });
     fireEvent.click(screen.getByRole('radio', { name: /Cartão de débito/i }));
     expect(screen.getByText(/depende de habilitação comercial do emissor/i)).toBeInTheDocument();
+    expect(screen.getByText(/Elo e débito virtual Caixa/i)).toBeInTheDocument();
   });
 
   it('exibe alerta transitório em HTTP 429 ou 500 de GET /api/customer/auth sem redirecionar para /entrar', async () => {
@@ -1527,5 +1538,481 @@ describe('Página de Checkout do Visitante (pages/checkout/[id].js)', () => {
       expect(anchorTag).not.toContain('styles.backLink');
     }
     expect(customerCss).toMatch(/\.actionRow\s+\.actionLink\s*\{[^}]*margin-top:\s*0/);
+  });
+
+  it('renova sessão em 401 no submit e repete o checkout uma vez com a mesma X-Idempotency-Key e payload', async () => {
+    let checkoutCalls = 0;
+    let refreshCalls = 0;
+    let firstPayload = null;
+    let firstIdempotencyKey = null;
+
+    setupCheckoutFetch({
+      onAuthPost: async (body) => {
+        refreshCalls += 1;
+        expect(body).toEqual({ action: 'refresh' });
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ authenticated: true, customer: defaultCustomer }),
+        };
+      },
+      onPost: async (payload, options) => {
+        checkoutCalls += 1;
+        if (checkoutCalls === 1) {
+          firstPayload = payload;
+          firstIdempotencyKey = options.headers['X-Idempotency-Key'];
+          return {
+            ok: false,
+            status: 401,
+            json: async () => ({ message: 'Sessão expirada.' }),
+          };
+        }
+        expect(payload).toEqual(firstPayload);
+        expect(options.headers['X-Idempotency-Key']).toBe(firstIdempotencyKey);
+        return {
+          ok: true,
+          status: 201,
+          json: async () => ({
+            order: {
+              id: 99,
+              product_name: 'Terço de Madeira',
+              quantity: 1,
+              total_amount: '49.90',
+              payment_method: 'pix',
+              payment_status: 'pending',
+              order_status: 'awaiting_payment',
+              payment_payload: { qr_code: 'PIX-REFRESH-OK' },
+            },
+          }),
+        };
+      },
+    });
+
+    render(<CheckoutPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Terço de Madeira')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('radio', { name: /PIX/i }));
+    fireEvent.change(screen.getByLabelText(/CPF ou CNPJ do titular/i), {
+      target: { value: '19119119100' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Pedido #99 aguardando pagamento/i)).toBeInTheDocument();
+    });
+
+    expect(refreshCalls).toBe(1);
+    expect(checkoutCalls).toBe(2);
+    expect(firstIdempotencyKey).toMatch(/^chk_/);
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it('redireciona para login quando refresh falha com 401 após 401 no checkout', async () => {
+    let checkoutCalls = 0;
+    let refreshCalls = 0;
+
+    setupCheckoutFetch({
+      onAuthPost: async () => {
+        refreshCalls += 1;
+        return {
+          ok: false,
+          status: 401,
+          json: async () => ({ authenticated: false }),
+        };
+      },
+      onPost: async () => {
+        checkoutCalls += 1;
+        return {
+          ok: false,
+          status: 401,
+          json: async () => ({ message: 'Sessão expirada.' }),
+        };
+      },
+    });
+
+    render(<CheckoutPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Terço de Madeira')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('radio', { name: /PIX/i }));
+    fireEvent.change(screen.getByLabelText(/CPF ou CNPJ do titular/i), {
+      target: { value: '19119119100' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+
+    await waitFor(() => {
+      expect(mockReplace).toHaveBeenCalledWith('/entrar?next=%2Fcheckout%2F5');
+    });
+
+    expect(refreshCalls).toBe(1);
+    expect(checkoutCalls).toBe(1);
+  });
+
+  it('exibe erro amigável genérico quando refresh falha com 500 após 401 no checkout (sem usar mensagem crua do servidor) e não repete checkout', async () => {
+    let checkoutCalls = 0;
+    let refreshCalls = 0;
+
+    setupCheckoutFetch({
+      onAuthPost: async () => {
+        refreshCalls += 1;
+        return {
+          ok: false,
+          status: 500,
+          json: async () => ({ message: 'Falha interna do servidor XYZ' }),
+        };
+      },
+      onPost: async () => {
+        checkoutCalls += 1;
+        return {
+          ok: false,
+          status: 401,
+          json: async () => ({ message: 'Sessão expirada.' }),
+        };
+      },
+    });
+
+    render(<CheckoutPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Terço de Madeira')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('radio', { name: /PIX/i }));
+    fireEvent.change(screen.getByLabelText(/CPF ou CNPJ do titular/i), {
+      target: { value: '19119119100' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Não foi possível renovar sua sessão. Tente novamente em instantes.'
+      );
+    });
+    expect(screen.getByRole('alert')).not.toHaveTextContent('Falha interna do servidor XYZ');
+    expect(screen.getByRole('alert')).not.toHaveTextContent('Sessão expirada.');
+
+    expect(refreshCalls).toBe(1);
+    expect(checkoutCalls).toBe(1);
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it('exibe mensagem amigável do servidor quando refresh falha com 429 após 401 no checkout e não repete checkout', async () => {
+    let checkoutCalls = 0;
+    let refreshCalls = 0;
+
+    setupCheckoutFetch({
+      onAuthPost: async () => {
+        refreshCalls += 1;
+        return {
+          ok: false,
+          status: 429,
+          json: async () => ({ message: 'Muitas tentativas. Aguarde um instante.' }),
+        };
+      },
+      onPost: async () => {
+        checkoutCalls += 1;
+        return {
+          ok: false,
+          status: 401,
+          json: async () => ({ message: 'Sessão expirada.' }),
+        };
+      },
+    });
+
+    render(<CheckoutPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Terço de Madeira')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('radio', { name: /PIX/i }));
+    fireEvent.change(screen.getByLabelText(/CPF ou CNPJ do titular/i), {
+      target: { value: '19119119100' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent('Muitas tentativas. Aguarde um instante.');
+    });
+
+    expect(refreshCalls).toBe(1);
+    expect(checkoutCalls).toBe(1);
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it('não tenta refresh em loop: se retry do checkout também retorna 401, redireciona para login', async () => {
+    let checkoutCalls = 0;
+    let refreshCalls = 0;
+
+    setupCheckoutFetch({
+      onAuthPost: async () => {
+        refreshCalls += 1;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ authenticated: true, customer: defaultCustomer }),
+        };
+      },
+      onPost: async () => {
+        checkoutCalls += 1;
+        return {
+          ok: false,
+          status: 401,
+          json: async () => ({ message: 'Sessão expirada.' }),
+        };
+      },
+    });
+
+    render(<CheckoutPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Terço de Madeira')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('radio', { name: /PIX/i }));
+    fireEvent.change(screen.getByLabelText(/CPF ou CNPJ do titular/i), {
+      target: { value: '19119119100' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+
+    await waitFor(() => {
+      expect(mockReplace).toHaveBeenCalledWith('/entrar?next=%2Fcheckout%2F5');
+    });
+
+    expect(refreshCalls).toBe(1);
+    expect(checkoutCalls).toBe(2);
+  });
+
+  it('em 409 CHECKOUT_IN_PROGRESS mostra mensagem clara com link para Minha Conta e preserva a X-Idempotency-Key', async () => {
+    let checkoutCalls = 0;
+    let firstIdempotencyKey = null;
+
+    setupCheckoutFetch({
+      onPost: async (_payload, options) => {
+        checkoutCalls += 1;
+        if (checkoutCalls === 1) {
+          firstIdempotencyKey = options.headers['X-Idempotency-Key'];
+          return {
+            ok: false,
+            status: 409,
+            json: async () => ({
+              code: 'CHECKOUT_IN_PROGRESS',
+              message: 'Pedido em processamento; aguarde alguns segundos e consulte Minha Conta.',
+            }),
+          };
+        }
+        expect(options.headers['X-Idempotency-Key']).toBe(firstIdempotencyKey);
+        return {
+          ok: true,
+          status: 201,
+          json: async () => ({
+            order: {
+              id: 77,
+              product_name: 'Terço de Madeira',
+              quantity: 1,
+              total_amount: '49.90',
+              payment_method: 'pix',
+              payment_status: 'pending',
+              order_status: 'awaiting_payment',
+              payment_payload: { qr_code: 'PIX-409-OK' },
+            },
+          }),
+        };
+      },
+    });
+
+    render(<CheckoutPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Terço de Madeira')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('radio', { name: /PIX/i }));
+    fireEvent.change(screen.getByLabelText(/CPF ou CNPJ do titular/i), {
+      target: { value: '19119119100' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/Pedido em processamento/i);
+    });
+    expect(within(screen.getByRole('alert')).getByRole('link', { name: /Minha Conta/i })).toHaveAttribute('href', '/minha-conta');
+    expect(firstIdempotencyKey).toMatch(/^chk_/);
+
+    // novo submit: não deve rotacionar a chave após 409
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Pedido #77 aguardando pagamento/i)).toBeInTheDocument();
+    });
+    expect(checkoutCalls).toBe(2);
+  });
+
+  it('em 503 pós-gateway mostra orientação para consultar Minha Conta com link e não rotaciona a X-Idempotency-Key', async () => {
+    let checkoutCalls = 0;
+    let firstIdempotencyKey = null;
+
+    setupCheckoutFetch({
+      onPost: async (_payload, options) => {
+        checkoutCalls += 1;
+        if (checkoutCalls === 1) {
+          firstIdempotencyKey = options.headers['X-Idempotency-Key'];
+          return {
+            ok: false,
+            status: 503,
+            json: async () => ({
+              code: 'CHECKOUT_PERSISTENCE_ERROR',
+              message:
+                'Seu pagamento foi iniciado no Mercado Pago, mas não conseguimos registrar o pedido. Não repita a compra; consulte "Minha Conta" em instantes ou fale com o suporte.',
+            }),
+          };
+        }
+        expect(options.headers['X-Idempotency-Key']).toBe(firstIdempotencyKey);
+        return {
+          ok: true,
+          status: 201,
+          json: async () => ({
+            order: {
+              id: 88,
+              product_name: 'Terço de Madeira',
+              quantity: 1,
+              total_amount: '49.90',
+              payment_method: 'pix',
+              payment_status: 'pending',
+              order_status: 'awaiting_payment',
+              payment_payload: { qr_code: 'PIX-503-OK' },
+            },
+          }),
+        };
+      },
+    });
+
+    render(<CheckoutPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Terço de Madeira')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('radio', { name: /PIX/i }));
+    fireEvent.change(screen.getByLabelText(/CPF ou CNPJ do titular/i), {
+      target: { value: '19119119100' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/Seu pagamento foi iniciado no Mercado Pago/i);
+    });
+    expect(within(screen.getByRole('alert')).getByRole('link', { name: /Minha Conta/i })).toHaveAttribute('href', '/minha-conta');
+    expect(firstIdempotencyKey).toMatch(/^chk_/);
+
+    // novo submit: não deve rotacionar a chave após 503
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Pedido #88 aguardando pagamento/i)).toBeInTheDocument();
+    });
+    expect(checkoutCalls).toBe(2);
+  });
+
+  it('injeta security.js v2 do Mercado Pago quando publicKey está definida e propaga MP_DEVICE_SESSION_ID em X-Meli-Session-Id', async () => {
+    process.env.NEXT_PUBLIC_MP_PUBLIC_KEY = 'APP_USR-sandbox-sec-key';
+    window.MP_DEVICE_SESSION_ID = 'mp_dev_session_987654';
+    window.MercadoPago = jest.fn().mockImplementation(() => ({
+      getPaymentMethods: jest.fn().mockResolvedValue({ results: [] }),
+      getInstallments: jest.fn().mockResolvedValue([]),
+      createCardToken: jest.fn(),
+    }));
+
+    let capturedHeaders = null;
+    let capturedBody = null;
+    fetchMock.mockImplementation(async (url, opts = {}) => {
+      const urlStr = String(url);
+      if (urlStr.includes('/api/customer/auth')) {
+        return {
+          ok: true,
+          json: async () => ({
+            authenticated: true,
+            customer: {
+              id: 8,
+              name: 'Maria Souza',
+              email: 'maria@exemplo.com',
+              default_address: {
+                cep: '01310-100',
+                street: 'Av Paulista',
+                number: '100',
+                neighborhood: 'Bela Vista',
+                city: 'São Paulo',
+                state: 'SP',
+              },
+            },
+          }),
+        };
+      }
+      if (urlStr.endsWith('/api/checkout') && opts.method === 'POST') {
+        capturedHeaders = opts.headers;
+        capturedBody = JSON.parse(opts.body);
+        return {
+          ok: true,
+          status: 201,
+          json: async () => ({
+            order: {
+              id: 89,
+              product_name: 'Terço de Madeira',
+              quantity: 1,
+              total_amount: '49.90',
+              payment_method: 'pix',
+              payment_status: 'pending',
+              order_status: 'awaiting_payment',
+              payment_payload: { qr_code: 'PIX-SEC-OK' },
+            },
+          }),
+        };
+      }
+      if (urlStr.includes('/api/checkout')) {
+        return {
+          ok: true,
+          json: async () => ({
+            product: {
+              id: 5,
+              name: 'Terço de Madeira',
+              price: 49.9,
+              stock: 10,
+              shipping_type: 'free',
+              shipping_cost: 0,
+              formatted_price: 'R$ 49,90',
+            },
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({}) };
+    });
+
+    render(<CheckoutPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Terço de Madeira')).toBeInTheDocument();
+    });
+
+    const securityScript = document.querySelector('script[data-mp-security="v2"]');
+    expect(securityScript).not.toBeNull();
+    expect(securityScript.getAttribute('src')).toBe('https://www.mercadopago.com/v2/security.js');
+    expect(securityScript.getAttribute('view')).toBe('checkout');
+
+    fireEvent.click(screen.getByRole('radio', { name: /PIX/i }));
+    fireEvent.change(screen.getByLabelText(/CPF ou CNPJ do titular/i), {
+      target: { value: '19119119100' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+
+    await waitFor(() => {
+      expect(capturedBody).not.toBeNull();
+    });
+    expect(capturedHeaders['X-Meli-Session-Id']).toBe('mp_dev_session_987654');
+    expect(capturedBody.paymentDetails.deviceSessionId).toBeUndefined();
   });
 });

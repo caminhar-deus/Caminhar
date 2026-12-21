@@ -734,6 +734,8 @@ describe('API Checkout (/api/checkout)', () => {
         quantity: 1,
         payment_method: 'pix',
         total_amount: 100,
+        order_status: 'paid',
+        mp_payment_id: 'ORD888',
       });
 
       const { req, res } = createMocks({
@@ -801,6 +803,107 @@ describe('API Checkout (/api/checkout)', () => {
       );
       expect(createMercadoPagoPayment).not.toHaveBeenCalled();
       expect(attachOrderPaymentInfo).not.toHaveBeenCalled();
+    });
+
+    it('deve retornar 409 CHECKOUT_IN_PROGRESS quando replay persistido ainda está sem mp_payment_id', async () => {
+      getAuthenticatedCustomer.mockReturnValue({ customerId: 8 });
+      getCustomerById.mockResolvedValueOnce({ id: 8, name: 'Carlos', email: 'carlos@test.com' });
+      findOrderByIdempotencyKey.mockResolvedValueOnce({
+        id: 890,
+        product_id: 25,
+        quantity: 1,
+        payment_method: 'pix',
+        total_amount: 100,
+        order_status: 'awaiting_payment',
+        mp_payment_id: null,
+      });
+
+      const { req, res } = createMocks({
+        method: 'POST',
+        headers: { 'x-idempotency-key': 'chk_processing_key_123' },
+        body: { productId: 25, quantity: 1, deliveryAddress: validAddress, paymentMethod: 'pix' },
+      });
+
+      await handler(req, res);
+
+      expect(res._getStatusCode()).toBe(409);
+      expect(res._getHeaders()['retry-after']).toBe('2');
+      expect(JSON.parse(res._getData())).toMatchObject({ code: 'CHECKOUT_IN_PROGRESS' });
+      expect(createMercadoPagoPayment).not.toHaveBeenCalled();
+    });
+
+    it('deve retornar 409 CHECKOUT_IN_PROGRESS quando corrida de idempotência devolve pedido ainda em processamento', async () => {
+      getAuthenticatedCustomer.mockReturnValue({ customerId: 8 });
+      getCustomerById.mockResolvedValueOnce({ id: 8, name: 'Carlos', email: 'carlos@test.com' });
+      findOrderByIdempotencyKey.mockResolvedValueOnce(null);
+      createInternalOrder.mockResolvedValueOnce({
+        id: 891,
+        product_id: 25,
+        quantity: 1,
+        payment_method: 'pix',
+        total_amount: 100,
+        order_status: 'awaiting_payment',
+        mp_payment_id: null,
+        idempotencyReplay: true,
+      });
+
+      const { req, res } = createMocks({
+        method: 'POST',
+        headers: { 'x-idempotency-key': 'chk_race_processing_123' },
+        body: { productId: 25, quantity: 1, deliveryAddress: validAddress, paymentMethod: 'pix' },
+      });
+
+      await handler(req, res);
+
+      expect(res._getStatusCode()).toBe(409);
+      expect(JSON.parse(res._getData())).toMatchObject({ code: 'CHECKOUT_IN_PROGRESS' });
+      expect(createMercadoPagoPayment).not.toHaveBeenCalled();
+      expect(attachOrderPaymentInfo).not.toHaveBeenCalled();
+    });
+
+    it('deve retornar 503 CHECKOUT_PERSISTENCE_ERROR sem cancelar pedido quando attachOrderPaymentInfo falhar após sucesso no MP', async () => {
+      const errSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        getAuthenticatedCustomer.mockReturnValue({ customerId: 8 });
+        getCustomerById.mockResolvedValueOnce({
+          id: 8,
+          name: 'Carlos',
+          email: 'carlos@test.com',
+        });
+        createInternalOrder.mockResolvedValueOnce({
+          id: 399,
+          customer_id: 8,
+          product_id: 25,
+          product_name: 'Terço',
+          total_amount: 90,
+        });
+        createMercadoPagoPayment.mockResolvedValueOnce({
+          mpPaymentId: 'ORD_X',
+          mpPreferenceId: null,
+          paymentStatus: 'pending',
+          paymentPayload: { qr_code: 'BR.GOV.BCB.PIX...' },
+        });
+        attachOrderPaymentInfo.mockRejectedValueOnce(new Error('DB down'));
+
+        const { req, res } = createMocks({
+          method: 'POST',
+          body: {
+            productId: 25,
+            quantity: 1,
+            deliveryAddress: validAddress,
+            paymentMethod: 'pix',
+          },
+        });
+
+        await handler(req, res);
+
+        expect(res._getStatusCode()).toBe(503);
+        expect(JSON.parse(res._getData())).toMatchObject({ code: 'CHECKOUT_PERSISTENCE_ERROR' });
+        expect(cancelFailedCheckoutOrder).not.toHaveBeenCalled();
+        expect(createMercadoPagoPayment).toHaveBeenCalledTimes(1);
+      } finally {
+        errSpy.mockRestore();
+      }
     });
 
     it('deve recusar debit_card com 400 quando MP_ENABLE_DEBIT_CARD estiver desabilitado e manter PIX ativo', async () => {
@@ -1017,6 +1120,88 @@ describe('API Checkout (/api/checkout)', () => {
         });
         await handler(minNoProp.req, minNoProp.res);
         expect(minNoProp.res._getStatusCode()).toBe(400);
+
+        // 6) X-Meli-Session-Id via header e body.deviceSessionId + HTTP 429 com Retry-After do Mercado Pago
+        getCustomerById.mockResolvedValue({
+          id: 8,
+          name: 'Carlos Oliveira',
+          email: 'carlos@test.com',
+          default_address: validAddress,
+        });
+        createInternalOrder.mockResolvedValueOnce({
+          id: 894,
+          customer_id: 8,
+          product_id: 25,
+          product_name: 'Terço',
+          total_amount: 50,
+        });
+        createMercadoPagoPayment.mockResolvedValueOnce({
+          mpPaymentId: 'ORD_SESSION_894',
+          mpPreferenceId: null,
+          paymentStatus: 'pending',
+          paymentPayload: { qr_code: 'PIX_SESS' },
+        });
+        attachOrderPaymentInfo.mockResolvedValueOnce({
+          id: 894,
+          total_amount: 50,
+          payment_status: 'pending',
+          order_status: 'awaiting_payment',
+          mp_payment_id: 'ORD_SESSION_894',
+        });
+
+        const withHeaderSess = createMocks({
+          method: 'POST',
+          headers: { 'x-meli-session-id': 'sess_header_1234' },
+          body: {
+            productId: 25,
+            quantity: 1,
+            deliveryAddress: validAddress,
+            paymentMethod: 'pix',
+          },
+        });
+        await handler(withHeaderSess.req, withHeaderSess.res);
+        expect(withHeaderSess.res._getStatusCode()).toBe(201);
+        expect(createMercadoPagoPayment).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            paymentDetails: expect.objectContaining({ deviceSessionId: 'sess_header_1234' }),
+          })
+        );
+
+        createInternalOrder.mockResolvedValueOnce({
+          id: 895,
+          customer_id: 8,
+          product_id: 25,
+          product_name: 'Terço',
+          total_amount: 50,
+        });
+        const mp429 = new Error('MP 429');
+        mp429.statusCode = 429;
+        mp429.retryAfterSeconds = 8;
+        mp429.userMessage = 'Limite de requisições atingido no Mercado Pago.';
+        createMercadoPagoPayment.mockRejectedValueOnce(mp429);
+
+        const rateLimitedReq = createMocks({
+          method: 'POST',
+          body: {
+            productId: 25,
+            quantity: 1,
+            deliveryAddress: validAddress,
+            paymentMethod: 'pix',
+            paymentDetails: { deviceSessionId: 'sess_body_5678' },
+          },
+        });
+        await handler(rateLimitedReq.req, rateLimitedReq.res);
+        expect(rateLimitedReq.res._getStatusCode()).toBe(429);
+        expect(rateLimitedReq.res._getHeaders()['retry-after']).toBe('8');
+        expect(JSON.parse(rateLimitedReq.res._getData())).toEqual({
+          error: 'Too Many Requests',
+          message: 'Limite de requisições atingido no Mercado Pago.',
+        });
+        expect(createMercadoPagoPayment).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            paymentDetails: expect.objectContaining({ deviceSessionId: 'sess_body_5678' }),
+          })
+        );
       } finally {
         errSpy.mockRestore();
         if (prevDebit === undefined) delete process.env.MP_ENABLE_DEBIT_CARD;

@@ -398,6 +398,24 @@ describe('API Admin - Produtos Internos (/api/admin/internal-products)', () => {
       expect(updateProduct).toHaveBeenLastCalledWith(15, { name: 'Novo nome' }, { expectedModality: 'internal' });
     });
 
+    it('rejeita stock ou shipping_cost vazio/só espaços no PUT parcial sem chamar updateProduct', async () => {
+      const stockCase = createMocks({
+        method: 'PUT',
+        body: { id: 15, stock: '' },
+      });
+      await handler(stockCase.req, stockCase.res);
+      expect(stockCase.res._getStatusCode()).toBe(400);
+      expect(updateProduct).not.toHaveBeenCalled();
+
+      const shippingCase = createMocks({
+        method: 'PUT',
+        body: { id: 15, shipping_cost: '   ' },
+      });
+      await handler(shippingCase.req, shippingCase.res);
+      expect(shippingCase.res._getStatusCode()).toBe(400);
+      expect(updateProduct).not.toHaveBeenCalled();
+    });
+
     it('deve reordenar itens com filtro estrito de modality internal quando action for reorder', async () => {
       const { req, res } = createMocks({
         method: 'PUT',

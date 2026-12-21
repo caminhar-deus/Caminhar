@@ -251,6 +251,7 @@
 │   │   │   ├── usePerformanceMetrics.js.html
 │   │   │   └── useUnauthorized.js.html
 │   │   ├── index.html
+│   │   ├── instrumentation.js.html
 │   │   ├── lib
 │   │   │   ├── api
 │   │   │   │   ├── adminCrudHandler.js.html
@@ -633,6 +634,7 @@
 │   │   │   │   ├── usePerformanceMetrics.js.html
 │   │   │   │   └── useUnauthorized.js.html
 │   │   │   ├── index.html
+│   │   │   ├── instrumentation.js.html
 │   │   │   ├── lib
 │   │   │   │   ├── api
 │   │   │   │   │   ├── adminCrudHandler.js.html
@@ -1353,6 +1355,9 @@
 │   │   ├── 0061-k6-schedule-policy-and-cadence-observability.md
 │   │   ├── 0062-order-expiration-scheduler-in-server-process.md
 │   │   ├── 0063-google-signin-nonce-anti-replay-and-account-link-indicator.md
+│   │   ├── 0064-mercadopago-cycle-4-order-integrity-expiration-lock-and-hardening.md
+│   │   ├── 0065-method-aware-mercadopago-rejection-messages.md
+│   │   ├── 0066-mercadopago-orders-api-mcp-alignment-and-antifraud-enrichment.md
 │   │   ├── README.md
 │   │   └── template.md
 │   ├── ai-memory-error.md
@@ -2119,6 +2124,7 @@
 │       │   ├── useApiFetch.test.js
 │       │   └── usePerformanceMetrics.test.js
 │       ├── index.test.js
+│       ├── instrumentation.test.js
 │       ├── lib
 │       │   ├── api
 │       │   │   ├── adminCrudHandler.test.js
@@ -2284,4 +2290,4 @@
     ├── reorder.js
     └── resolve-next.js
 
-317 directories, 1968 files
+317 directories, 1974 files

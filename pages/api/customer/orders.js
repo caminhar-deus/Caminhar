@@ -2,7 +2,7 @@ import { getAuthenticatedCustomer } from '../../../lib/auth/customer-auth.js';
 import { getCustomerOrderById, getCustomerOrders } from '../../../lib/domain/orders.js';
 import { reconcilePendingOrders } from '../../../lib/payment/reconcile-orders.js';
 import { checkRateLimit } from '../../../lib/cache/cache.js';
-import { getClientIP } from '../../../lib/api/helpers.js';
+import { getClientIP, parsePositiveInt } from '../../../lib/api/helpers.js';
 import { logger } from '../../../lib/infra/logger.js';
 
 export default async function handler(req, res) {
@@ -33,8 +33,8 @@ export default async function handler(req, res) {
     const shouldSync = req.query?.sync !== '0';
 
     if (req.query?.orderId !== undefined) {
-      const orderId = Number(req.query.orderId);
-      if (!Number.isInteger(orderId) || orderId <= 0) {
+      const orderId = parsePositiveInt(req.query.orderId);
+      if (!orderId) {
         return res.status(400).json({ error: 'Bad Request', message: 'Identificador de pedido inválido.' });
       }
       const order = await getCustomerOrderById(orderId, session.customerId);

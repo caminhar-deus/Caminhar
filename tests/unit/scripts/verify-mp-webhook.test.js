@@ -76,6 +76,23 @@ describe('scripts/maintenance/verify-mp-webhook.js', () => {
         nowSeconds: 1794860000,
       })
     ).toBe(false);
+
+    const signedWithoutReqId = signMercadoPagoWebhook({
+      dataId: 'ORDTST01M7JZQWF8JS91B32MM9DRDETA',
+      secret,
+      requestId: '',
+      ts: '1794860000',
+    });
+    expect(signedWithoutReqId.manifest).toBe('id:ordtst01m7jzqwf8js91b32mm9drdeta;ts:1794860000;');
+    expect(
+      verifyMercadoPagoWebhookSignature({
+        signatureHeader: signedWithoutReqId.signatureHeader,
+        requestIdHeader: '',
+        dataId: 'ORDTST01M7JZQWF8JS91B32MM9DRDETA',
+        secret,
+        nowSeconds: 1794860000,
+      })
+    ).toBe(true);
   });
 
   it('interpreta flags CLI corretamente em parseCliArgs', () => {

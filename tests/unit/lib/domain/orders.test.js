@@ -1096,6 +1096,149 @@ describe('Domínio de Pedidos Internos — lib/domain/orders.js', () => {
       expect(res.order_status).toBe('cancelled');
     });
 
+    it('syncOrderPaymentStatus mantém cancelado sem re-reservar estoque quando approved repetido chega após cancelamento manual sem estorno API', async () => {
+      const warnSpy = jest.spyOn(logger, 'warn').mockImplementation(() => {});
+      try {
+        query
+          .mockResolvedValueOnce({
+            rows: [
+              {
+                id: 30,
+                product_id: 19,
+                quantity: 2,
+                unit_price: '10.00',
+                shipping_cost: '0.00',
+                total_amount: '20.00',
+                payment_status: 'approved',
+                order_status: 'cancelled',
+                stock_restored: true,
+                mp_payment_id: 'ORD_CANCELLED_30',
+                mp_payload: JSON.stringify({
+                  manual_refund_reason: 'admin_cancelled_without_api_refund',
+                  needs_manual_refund: true,
+                }),
+              },
+            ],
+          })
+          .mockResolvedValueOnce({
+            rows: [
+              {
+                id: 30,
+                product_id: 19,
+                quantity: 2,
+                unit_price: '10.00',
+                shipping_cost: '0.00',
+                total_amount: '20.00',
+                payment_status: 'approved',
+                order_status: 'cancelled',
+                stock_restored: true,
+                mp_payment_id: 'ORD_CANCELLED_30',
+                mp_payload: JSON.stringify({
+                  manual_refund_reason: 'admin_cancelled_without_api_refund',
+                  needs_manual_refund: true,
+                  late_approval_ignored: true,
+                  late_approval_ignored_at: '2026-01-01T00:00:00.000Z',
+                }),
+              },
+            ],
+          });
+
+        const updated = await syncOrderPaymentStatus(30, {
+          mpPaymentId: 'ORD_CANCELLED_30',
+          paymentStatus: 'approved',
+        });
+
+        expect(updated.order_status).toBe('cancelled');
+        expect(updated.payment_status).toBe('approved');
+        expect(updated.payment_payload).toMatchObject({
+          manual_refund_reason: 'admin_cancelled_without_api_refund',
+          needs_manual_refund: true,
+          late_approval_ignored: true,
+        });
+
+        expect(query).toHaveBeenCalledTimes(2);
+        expect(query.mock.calls[0][0]).toMatch(/FOR UPDATE/i);
+        expect(query.mock.calls[1][0]).toMatch(/UPDATE orders/i);
+        expect(query.mock.calls.some(([sql]) => /UPDATE products/i.test(sql))).toBe(false);
+
+        const updateArgs = query.mock.calls[1][1];
+        expect(updateArgs[1]).toBe('cancelled');
+        expect(updateArgs[2]).toBe(true);
+        const persistedPayload = JSON.parse(updateArgs[3]);
+        expect(persistedPayload.manual_refund_reason).toBe('admin_cancelled_without_api_refund');
+        expect(persistedPayload.late_approval_ignored).toBe(true);
+        expect(typeof persistedPayload.late_approval_ignored_at).toBe('string');
+
+        expect(warnSpy).toHaveBeenCalledWith(
+          'Orders',
+          expect.stringContaining('já cancelado após pagamento')
+        );
+      } finally {
+        warnSpy.mockRestore();
+      }
+    });
+
+    it('syncOrderPaymentStatus preserva manual_refund_reason late_approval_without_stock em approved repetido após cancelamento', async () => {
+      const warnSpy = jest.spyOn(logger, 'warn').mockImplementation(() => {});
+      try {
+        query
+          .mockResolvedValueOnce({
+            rows: [
+              {
+                id: 31,
+                product_id: 19,
+                quantity: 1,
+                unit_price: '10.00',
+                shipping_cost: '0.00',
+                total_amount: '10.00',
+                payment_status: 'approved',
+                order_status: 'cancelled',
+                stock_restored: true,
+                mp_payment_id: 'ORD_CANCELLED_31',
+                mp_payload: JSON.stringify({
+                  manual_refund_reason: 'late_approval_without_stock',
+                  needs_manual_refund: true,
+                }),
+              },
+            ],
+          })
+          .mockResolvedValueOnce({
+            rows: [
+              {
+                id: 31,
+                product_id: 19,
+                quantity: 1,
+                unit_price: '10.00',
+                shipping_cost: '0.00',
+                total_amount: '10.00',
+                payment_status: 'approved',
+                order_status: 'cancelled',
+                stock_restored: true,
+                mp_payment_id: 'ORD_CANCELLED_31',
+                mp_payload: JSON.stringify({
+                  manual_refund_reason: 'late_approval_without_stock',
+                  needs_manual_refund: true,
+                  late_approval_ignored: true,
+                }),
+              },
+            ],
+          });
+
+        const updated = await syncOrderPaymentStatus(31, {
+          mpPaymentId: 'ORD_CANCELLED_31',
+          paymentStatus: 'approved',
+        });
+
+        expect(updated.order_status).toBe('cancelled');
+        expect(updated.payment_payload.manual_refund_reason).toBe('late_approval_without_stock');
+        expect(updated.payment_payload.late_approval_ignored).toBe(true);
+        expect(query).toHaveBeenCalledTimes(2);
+        expect(query.mock.calls.some(([sql]) => /UPDATE products/i.test(sql))).toBe(false);
+      } finally {
+        warnSpy.mockRestore();
+      }
+    });
+
     it('processMercadoPagoWebhookEvent usa fallback por externalReference quando mp_payment_id ainda não foi gravado e bloqueia conflito de id', async () => {
       query
         .mockResolvedValueOnce({ rows: [] })
@@ -2112,6 +2255,123 @@ describe('Domínio de Pedidos Internos — lib/domain/orders.js', () => {
         paymentPayload: null,
       });
       expect(attachedNoPayload.payment_payload).toBeNull();
+    });
+
+    it('respeita TTL de 120h para payment_method="boleto" em expireAbandonedOrders e protege transições in_process', async () => {
+      const now = new Date('2026-11-26T20:00:00Z');
+      query.mockResolvedValueOnce({
+        rows: [
+          {
+            id: 601,
+            product_id: 10,
+            quantity: 1,
+            payment_method: 'boleto',
+            payment_status: 'pending',
+            order_status: 'awaiting_payment',
+            stock_restored: false,
+            mp_payment_id: 'ORD_BOL_26H',
+            mp_payload: null,
+            created_at: '2026-11-25T18:00:00Z',
+          },
+          {
+            id: 602,
+            product_id: 10,
+            quantity: 1,
+            payment_method: 'boleto',
+            payment_status: 'pending',
+            order_status: 'awaiting_payment',
+            stock_restored: false,
+            mp_payment_id: 'ORD_BOL_130H',
+            mp_payload: null,
+            created_at: '2026-11-21T10:00:00Z',
+          },
+        ],
+      });
+
+      const dryBoleto = await expireAbandonedOrders({ now, dryRun: true });
+      expect(dryBoleto).toMatchObject({
+        dryRun: true,
+        checkedCount: 2,
+        expiredCount: 1,
+        expiredOrderIds: [602],
+      });
+
+      // Webhook in_review -> in_process avança pedido pending e não rebaixa pedido já approved
+      query.mockReset();
+      query
+        .mockResolvedValueOnce({
+          rows: [
+            {
+              id: 603,
+              product_id: 10,
+              quantity: 1,
+              order_status: 'awaiting_payment',
+              payment_status: 'pending',
+              stock_restored: false,
+            },
+          ],
+        })
+        .mockResolvedValueOnce({ rows: [{ id: 10 }] })
+        .mockResolvedValueOnce({
+          rows: [
+            {
+              id: 603,
+              product_id: 10,
+              unit_price: '40.00',
+              shipping_cost: '0.00',
+              total_amount: '40.00',
+              order_status: 'awaiting_payment',
+              payment_status: 'in_process',
+              stock_restored: false,
+            },
+          ],
+        });
+
+      const reviewPending = await processMercadoPagoWebhookEvent({
+        eventId: 'evt_review_603',
+        mpPaymentId: 'ORD_603',
+        paymentStatus: 'in_process',
+      });
+      expect(reviewPending.order.payment_status).toBe('in_process');
+      expect(reviewPending.order.order_status).toBe('awaiting_payment');
+
+      query.mockReset();
+      query
+        .mockResolvedValueOnce({
+          rows: [
+            {
+              id: 604,
+              product_id: 10,
+              quantity: 1,
+              order_status: 'paid',
+              payment_status: 'approved',
+              stock_restored: false,
+            },
+          ],
+        })
+        .mockResolvedValueOnce({ rows: [{ id: 11 }] })
+        .mockResolvedValueOnce({
+          rows: [
+            {
+              id: 604,
+              product_id: 10,
+              unit_price: '40.00',
+              shipping_cost: '0.00',
+              total_amount: '40.00',
+              order_status: 'paid',
+              payment_status: 'approved',
+              stock_restored: false,
+            },
+          ],
+        });
+
+      const lateInReview = await processMercadoPagoWebhookEvent({
+        eventId: 'evt_late_review_604',
+        mpPaymentId: 'ORD_604',
+        paymentStatus: 'in_process',
+      });
+      expect(lateInReview.order.payment_status).toBe('approved');
+      expect(lateInReview.order.order_status).toBe('paid');
     });
   });
 });

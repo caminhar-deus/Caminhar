@@ -4,24 +4,15 @@ import {
   runScheduledOrderExpiration,
   startOrderExpirationScheduler,
 } from '../../../../lib/maintenance/order-expiration-scheduler.js';
+import { logger } from '../../../../lib/infra/logger.js';
 
 const SCHEDULER_STATE_KEY = Symbol.for('caminhar.orderExpirationScheduler');
 const ENABLED_ENV = { NODE_ENV: 'development', MP_ACCESS_TOKEN: 'TEST-token' };
 
-function buildPool(lockAcquired = true) {
-  const client = {
-    query: jest
-      .fn()
-      .mockResolvedValueOnce({ rows: [{ locked: lockAcquired }] })
-      .mockResolvedValue({ rows: [{ pg_advisory_unlock: true }] }),
-    release: jest.fn(),
-  };
-  return { pool: { connect: jest.fn().mockResolvedValue(client) }, client };
-}
-
 afterEach(() => {
   globalThis[SCHEDULER_STATE_KEY]?.stop?.();
   delete globalThis[SCHEDULER_STATE_KEY];
+  jest.restoreAllMocks();
   jest.useRealTimers();
 });
 
@@ -50,6 +41,24 @@ describe('resolveOrderExpirationSchedulerConfig()', () => {
     ).toBe(24 * 60 * 60 * 1000);
   });
 
+  it('trata string vazia/espaços como ausência e usa defaults (não vira 0)', () => {
+    expect(
+      resolveOrderExpirationSchedulerConfig({
+        ...ENABLED_ENV,
+        ORDER_EXPIRATION_INTERVAL_MS: '',
+        ORDER_EXPIRATION_INITIAL_DELAY_MS: '',
+      })
+    ).toMatchObject({ intervalMs: 300000, initialDelayMs: 15000 });
+
+    expect(
+      resolveOrderExpirationSchedulerConfig({
+        ...ENABLED_ENV,
+        ORDER_EXPIRATION_INTERVAL_MS: '   ',
+        ORDER_EXPIRATION_INITIAL_DELAY_MS: '   ',
+      })
+    ).toMatchObject({ intervalMs: 300000, initialDelayMs: 15000 });
+  });
+
   it('desliga por toggle, ambiente de teste, fase de build e ausência de token MP', () => {
     expect(
       resolveOrderExpirationSchedulerConfig({
@@ -76,79 +85,112 @@ describe('resolveOrderExpirationSchedulerConfig()', () => {
 });
 
 describe('runScheduledOrderExpiration()', () => {
-  it('executa a varredura sob advisory lock e libera a conexão', async () => {
+  it('delega a varredura compartilhada e repassa now/env', async () => {
     const expireFn = jest.fn().mockResolvedValue({
       checkedCount: 1,
       expiredCount: 1,
+      reconciledToPaidCount: 0,
+      keptPendingCount: 0,
+      reconciledTerminalCount: 0,
       cancelledCount: 1,
       errorCount: 0,
     });
-    const { pool, client } = buildPool(true);
     const now = new Date('2026-12-12T00:00:00.000Z');
 
     const summary = await runScheduledOrderExpiration({
       env: ENABLED_ENV,
-      pool,
       expireFn,
       now,
     });
 
     expect(summary).toMatchObject({ expiredCount: 1 });
+    expect(expireFn).toHaveBeenCalledTimes(1);
     expect(expireFn).toHaveBeenCalledWith({ now }, { env: ENABLED_ENV });
-    expect(client.query).toHaveBeenNthCalledWith(
-      1,
-      'SELECT pg_try_advisory_lock($1) AS locked',
-      [724001336]
-    );
-    expect(client.query).toHaveBeenNthCalledWith(2, 'SELECT pg_advisory_unlock($1)', [
-      724001336,
-    ]);
-    expect(client.release).toHaveBeenCalledTimes(1);
   });
 
-  it('não varre quando outra instância detém o lock e não tenta liberá-lo', async () => {
-    const expireFn = jest.fn();
-    const { pool, client } = buildPool(false);
+  it('propaga skipped lock_not_acquired sem tratar como erro e loga em debug', async () => {
+    const debugSpy = jest.spyOn(logger, 'debug').mockImplementation(() => {});
+    const infoSpy = jest.spyOn(logger, 'info').mockImplementation(() => {});
+    const warnSpy = jest.spyOn(logger, 'warn').mockImplementation(() => {});
+    const expireFn = jest.fn().mockResolvedValue({ skipped: true, reason: 'lock_not_acquired' });
 
-    const result = await runScheduledOrderExpiration({
-      env: ENABLED_ENV,
-      pool,
-      expireFn,
-    });
+    const result = await runScheduledOrderExpiration({ env: ENABLED_ENV, expireFn });
 
     expect(result).toEqual({ skipped: true, reason: 'lock_not_acquired' });
-    expect(expireFn).not.toHaveBeenCalled();
-    expect(client.query).toHaveBeenCalledTimes(1);
-    expect(client.release).toHaveBeenCalledTimes(1);
+    expect(expireFn).toHaveBeenCalledTimes(1);
+    expect(debugSpy).toHaveBeenCalledWith(
+      'OrderExpiration',
+      expect.stringContaining('lock_not_acquired')
+    );
+    expect(infoSpy).not.toHaveBeenCalled();
+    expect(warnSpy).not.toHaveBeenCalled();
   });
 
-  it('falha fechado sem MP_ACCESS_TOKEN antes de tocar no banco', async () => {
-    const pool = { connect: jest.fn() };
+  it('falha fechado sem MP_ACCESS_TOKEN antes de chamar expireFn', async () => {
     const expireFn = jest.fn();
 
     const result = await runScheduledOrderExpiration({
       env: { NODE_ENV: 'production' },
-      pool,
       expireFn,
     });
 
     expect(result).toEqual({ skipped: true, reason: 'missing_mp_token' });
-    expect(pool.connect).not.toHaveBeenCalled();
     expect(expireFn).not.toHaveBeenCalled();
   });
 
-  it('libera o lock e a conexão quando a varredura lança erro', async () => {
+  it('propaga erro do expireFn', async () => {
     const expireFn = jest.fn().mockRejectedValue(new Error('gateway indisponível'));
-    const { pool, client } = buildPool(true);
 
-    await expect(
-      runScheduledOrderExpiration({ env: ENABLED_ENV, pool, expireFn })
-    ).rejects.toThrow('gateway indisponível');
+    await expect(runScheduledOrderExpiration({ env: ENABLED_ENV, expireFn })).rejects.toThrow(
+      'gateway indisponível'
+    );
+  });
 
-    expect(client.query).toHaveBeenNthCalledWith(2, 'SELECT pg_advisory_unlock($1)', [
-      724001336,
-    ]);
-    expect(client.release).toHaveBeenCalledTimes(1);
+  it('loga info quando há atividade relevante (reconciliado/pago, mantido em análise, terminal MP) e debug quando só checkedCount', async () => {
+    const infoSpy = jest.spyOn(logger, 'info').mockImplementation(() => {});
+    const debugSpy = jest.spyOn(logger, 'debug').mockImplementation(() => {});
+
+    const base = {
+      checkedCount: 3,
+      expiredCount: 0,
+      reconciledToPaidCount: 0,
+      keptPendingCount: 0,
+      reconciledTerminalCount: 0,
+      cancelledCount: 0,
+      errorCount: 0,
+    };
+
+    await runScheduledOrderExpiration({
+      env: ENABLED_ENV,
+      expireFn: jest.fn().mockResolvedValue({ ...base, reconciledToPaidCount: 1 }),
+    });
+    await runScheduledOrderExpiration({
+      env: ENABLED_ENV,
+      expireFn: jest.fn().mockResolvedValue({ ...base, keptPendingCount: 2 }),
+    });
+    await runScheduledOrderExpiration({
+      env: ENABLED_ENV,
+      expireFn: jest.fn().mockResolvedValue({ ...base, reconciledTerminalCount: 1 }),
+    });
+
+    expect(infoSpy).toHaveBeenCalledTimes(3);
+    expect(infoSpy).toHaveBeenCalledWith('OrderExpiration', expect.stringContaining('reconciliado'));
+    expect(infoSpy).toHaveBeenCalledWith('OrderExpiration', expect.stringContaining('análise'));
+    expect(infoSpy).toHaveBeenCalledWith('OrderExpiration', expect.stringContaining('terminal'));
+
+    infoSpy.mockClear();
+    debugSpy.mockClear();
+
+    await runScheduledOrderExpiration({
+      env: ENABLED_ENV,
+      expireFn: jest.fn().mockResolvedValue({ ...base }),
+    });
+
+    expect(infoSpy).not.toHaveBeenCalled();
+    expect(debugSpy).toHaveBeenCalledWith(
+      'OrderExpiration',
+      expect.stringContaining('sem expirações')
+    );
   });
 });
 

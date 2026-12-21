@@ -37,6 +37,8 @@ const PAYMENT_METHOD_LABELS = {
   debit_card: 'Cartão de débito',
   credit_card: 'Cartão de crédito',
   ticket: 'Boleto bancário',
+  boleto: 'Boleto bancário',
+  bolbradesco: 'Boleto bancário',
 };
 
 const POST_PAYMENT_ORDER_STATUSES = new Set(['paid', 'preparing', 'shipped', 'delivered']);
@@ -214,6 +216,7 @@ export default function MinhaContaPage() {
               };
               const addr = order.delivery_address || {};
               const payload = order.payment_payload || {};
+              const methodLabel = PAYMENT_METHOD_LABELS[order.payment_method] || order.payment_method;
               const gatewayDetail = formatGatewayPaymentDetail(payload);
               const feedback = getPaymentFeedback(order);
               const orderDate = resolveOrderDateTime(order.created_at);
@@ -259,8 +262,9 @@ export default function MinhaContaPage() {
                     </div>
                     <div className={`${styles.orderDetailItem} ${styles.orderPaymentMethodItem}`}>
                       <strong className={styles.orderDetailLabel}>Forma de pagamento:</strong>{' '}
-                      {PAYMENT_METHOD_LABELS[order.payment_method] || order.payment_method}
-                      {gatewayDetail && !(order.payment_method === 'pix' && gatewayDetail === 'PIX')
+                      {methodLabel}
+                      {gatewayDetail &&
+                      gatewayDetail.toLowerCase() !== String(methodLabel || '').toLowerCase()
                         ? ` (${gatewayDetail})`
                         : ''}
                     </div>
@@ -341,7 +345,11 @@ export default function MinhaContaPage() {
                     </div>
                   )}
 
-                  {order.payment_status === 'pending' && (payload.ticket_url || payload.digitable_line) && order.payment_method === 'ticket' && (
+                  {order.payment_status === 'pending' &&
+                    (payload.ticket_url || payload.digitable_line) &&
+                    (order.payment_method === 'ticket' ||
+                      order.payment_method === 'bolbradesco' ||
+                      order.payment_method === 'boleto') && (
                     <div className={styles.pixBox}>
                       <strong>Boleto bancário:</strong>
                       {payload.digitable_line && (

@@ -5,7 +5,7 @@
 > foi liberado e você pode tentar novamente."* em vez de gerar o boleto.
 > **Confronto:** código em `ad707ff9`, banco local, `GET /v1/orders` do Mercado Pago e reprodução
 > controlada do mesmo payload contra a Orders API.
-> **Status:** plano em revisão.
+> **Status:** implementado ([ADR-0054](adr/0054-mercadopago-transient-processing-error-retry.md)) e estendido com enriquecimento antifraude/contrato da Orders API ([ADR-0066](adr/0066-mercadopago-orders-api-mcp-alignment-and-antifraud-enrichment.md)); reteste em sandbox após emissão contínua recomendado.
 
 ## 1. Relato × evidência
 

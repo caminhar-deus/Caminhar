@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 
 import { createHmac, randomUUID } from 'node:crypto';
-import { verifyMercadoPagoWebhookSignature } from '../../lib/payment/mercadopago.js';
+import {
+  buildMercadoPagoWebhookManifest,
+  verifyMercadoPagoWebhookSignature,
+} from '../../lib/payment/mercadopago.js';
 import { isDebitCardEnabled } from '../../lib/payment/payment-status-messages.js';
 
 const TEMP_TUNNEL_HOST_PATTERN = /(ngrok|trycloudflare\.com|loca\.lt|localtunnel)/i;
@@ -95,7 +98,11 @@ export function runWebhookSignatureSelfTest(configuredValue = '') {
   const requestId = 'req-preflight-check-1';
 
   const sign = (tsValue) => {
-    const manifest = `id:${dataId.toLowerCase()};request-id:${requestId};ts:${tsValue};`;
+    const manifest = buildMercadoPagoWebhookManifest({
+      dataId,
+      requestIdHeader: requestId,
+      ts: tsValue,
+    });
     return createHmac('sha256', testKey).update(manifest).digest('hex');
   };
 
@@ -200,10 +207,21 @@ export function evaluateMercadoPagoProductionReadiness({
       'MP_ACCESS_TOKEN e NEXT_PUBLIC_MP_PUBLIC_KEY possuem prefixos incompatíveis (TEST- vs APP_USR-).'
     );
   }
+  const hasInvalidCredentialPrefix =
+    (mpAccessToken && !mpAccessToken.startsWith('APP_USR-') && !mpAccessToken.startsWith('TEST-')) ||
+    (mpPublicKey && !mpPublicKey.startsWith('APP_USR-') && !mpPublicKey.startsWith('TEST-'));
+  if (hasInvalidCredentialPrefix) {
+    errors.push(
+      'Credenciais do Mercado Pago com prefixo inválido: use APP_USR- em produção (ou TEST- apenas em sandbox).'
+    );
+  }
   checks.push({
     id: 'mp_credential_environment',
     label: 'Credenciais do Mercado Pago no ambiente de produção (APP_USR-, sem mistura TEST-/APP_USR-)',
-    status: usesSandboxCredentials || hasMixedCredentialPrefixes ? 'fail' : 'ok',
+    status:
+      usesSandboxCredentials || hasMixedCredentialPrefixes || hasInvalidCredentialPrefix
+        ? 'fail'
+        : 'ok',
   });
 
   const jwtSecret = String(env.JWT_SECRET || '').trim();
@@ -321,6 +339,11 @@ export function evaluateMercadoPagoProductionReadiness({
 
   const serverDebit = isDebitCardEnabled(env.MP_ENABLE_DEBIT_CARD);
   const clientDebit = isDebitCardEnabled(env.NEXT_PUBLIC_MP_ENABLE_DEBIT_CARD);
+  if (serverDebit !== clientDebit) {
+    errors.push(
+      'Divergência entre MP_ENABLE_DEBIT_CARD e NEXT_PUBLIC_MP_ENABLE_DEBIT_CARD: alinhe as duas flags antes do build de produção.'
+    );
+  }
   checks.push({
     id: 'debit_card_policy',
     label: `Política comercial debit_card: backend=${serverDebit ? 'habilitado' : 'desabilitado'}, frontend=${clientDebit ? 'habilitado' : 'desabilitado'}`,
@@ -328,11 +351,11 @@ export function evaluateMercadoPagoProductionReadiness({
   });
 
   const manualChecklist = [
-    'Painel Mercado Pago (Produção / live_mode: true): cadastrar URL HTTPS de Webhook apontando para /api/webhooks/mercadopago e tópico Orders (orders).',
+    'Painel Mercado Pago (Produção / live_mode: true): confirmar tipo da aplicação como Checkout Transparente via Orders API (Checkout API, não Checkout Pro), credenciais APP_USR- da conta vendedora real e cadastrar URL HTTPS de Webhook para /api/webhooks/mercadopago com tópicos orders e chargebacks.',
     'Copiar a assinatura secreta oficial gerada no painel MP para MP_WEBHOOK_SECRET no servidor de produção.',
     'Validar comercialmente se Cartão de Débito direto está habilitado para a conta recebedora; se não estiver, definir MP_ENABLE_DEBIT_CARD=false e NEXT_PUBLIC_MP_ENABLE_DEBIT_CARD=false antes do build.',
     'Subir build HTTPS, validar /entrar (COOP + Google OAuth) e realizar 1 compra controlada via PIX (R$ 0,50-R$ 1,00) e 1 via cartão confirmando webhook HTTP 200, baixa de estoque e visualização em /minha-conta e /admin.',
-    'Agendar execução periódica (cron / job diário ou horário) de `npm run orders:expire` para liberar estoque de pedidos `awaiting_payment` abandonados.',
+    'A expiração de pedidos `awaiting_payment` abandonados roda automaticamente no processo do servidor via `instrumentation.js` + `ORDER_EXPIRATION_SCHEDULER`/`ORDER_EXPIRATION_INTERVAL_MS` (ADR-0062); `npm run orders:expire` permanece como execução manual/fallback.',
   ];
 
   return {

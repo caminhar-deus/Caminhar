@@ -1063,7 +1063,7 @@ describe('Componente Front-End - AdminSales', () => {
       fireEvent.click(expireBtn);
       await waitFor(() => {
         expect(toast.success).toHaveBeenCalledWith(
-          'Expirados: 2 pedido(s); reconciliados para pago: 1.'
+          'Varredura concluída: 2 pedido(s) vencido(s) expirado(s); 1 pedido(s) reconciliado(s) para pago.'
         );
       });
 
@@ -1075,7 +1075,7 @@ describe('Componente Front-End - AdminSales', () => {
       fireEvent.click(expireBtn);
       await waitFor(() => {
         expect(toast.success).toHaveBeenCalledWith(
-          'Nenhum pedido vencido aguardando pagamento encontrado.'
+          'Nenhum pedido vencido aguardando pagamento foi encontrado.'
         );
       });
 
@@ -1087,6 +1087,262 @@ describe('Componente Front-End - AdminSales', () => {
     } finally {
       unsubscribe();
     }
+  });
+
+  it('Expirar vencidos: lock ocupado mostra erro e não recarrega pedidos', async () => {
+    global.fetch.mockImplementation((url, opts = {}) => {
+      if (String(url).startsWith('/api/admin/orders') && (!opts.method || opts.method === 'GET')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ data: [], pagination: { totalPages: 1, total: 0 } }),
+        });
+      }
+      if (String(url) === '/api/admin/orders' && opts.method === 'PUT') {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({ skipped: true, reason: 'lock_not_acquired' }),
+        });
+      }
+      return Promise.resolve({ ok: true, json: async () => ({}) });
+    });
+
+    render(<AdminSales />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Nenhum pedido interno encontrado para os filtros selecionados.')).toBeInTheDocument();
+    });
+
+    const getOrdersCallsBefore = global.fetch.mock.calls.filter(
+      ([url, opts]) => String(url).includes('/api/admin/orders') && (!opts?.method || opts.method === 'GET')
+    ).length;
+
+    fireEvent.click(screen.getByRole('button', { name: /Expirar vencidos/i }));
+
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith(
+        'A varredura de pedidos vencidos já está em andamento. Tente novamente em instantes.',
+        { duration: 10000 }
+      );
+    });
+
+    const getOrdersCallsAfter = global.fetch.mock.calls.filter(
+      ([url, opts]) => String(url).includes('/api/admin/orders') && (!opts?.method || opts.method === 'GET')
+    ).length;
+    expect(getOrdersCallsAfter).toBe(getOrdersCallsBefore);
+  });
+
+  it('Expirar vencidos: skipped por outro motivo mostra erro e não recarrega pedidos', async () => {
+    global.fetch.mockImplementation((url, opts = {}) => {
+      if (String(url).startsWith('/api/admin/orders') && (!opts.method || opts.method === 'GET')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ data: [], pagination: { totalPages: 1, total: 0 } }),
+        });
+      }
+      if (String(url) === '/api/admin/orders' && opts.method === 'PUT') {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({ skipped: true, reason: 'missing_mp_token' }),
+        });
+      }
+      return Promise.resolve({ ok: true, json: async () => ({}) });
+    });
+
+    render(<AdminSales />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Nenhum pedido interno encontrado para os filtros selecionados.')).toBeInTheDocument();
+    });
+
+    const getOrdersCallsBefore = global.fetch.mock.calls.filter(
+      ([url, opts]) => String(url).includes('/api/admin/orders') && (!opts?.method || opts.method === 'GET')
+    ).length;
+
+    fireEvent.click(screen.getByRole('button', { name: /Expirar vencidos/i }));
+
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith(
+        'A varredura de pedidos vencidos não foi executada agora. Tente novamente em instantes.',
+        { duration: 10000 }
+      );
+    });
+
+    const getOrdersCallsAfter = global.fetch.mock.calls.filter(
+      ([url, opts]) => String(url).includes('/api/admin/orders') && (!opts?.method || opts.method === 'GET')
+    ).length;
+    expect(getOrdersCallsAfter).toBe(getOrdersCallsBefore);
+  });
+
+  it('Expirar vencidos: sucesso parcial mostra pendências, exibe resumo e recarrega pedidos', async () => {
+    global.fetch.mockImplementation((url, opts = {}) => {
+      if (String(url).startsWith('/api/admin/orders') && (!opts.method || opts.method === 'GET')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ data: [], pagination: { totalPages: 1, total: 0 } }),
+        });
+      }
+      if (String(url) === '/api/admin/orders' && opts.method === 'PUT') {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({ expiredCount: 0, reconciledTerminalCount: 2, errorCount: 1 }),
+        });
+      }
+      return Promise.resolve({ ok: true, json: async () => ({}) });
+    });
+
+    render(<AdminSales />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Nenhum pedido interno encontrado para os filtros selecionados.')).toBeInTheDocument();
+    });
+
+    const getOrdersCallsBefore = global.fetch.mock.calls.filter(
+      ([url, opts]) => String(url).includes('/api/admin/orders') && (!opts?.method || opts.method === 'GET')
+    ).length;
+
+    fireEvent.click(screen.getByRole('button', { name: /Expirar vencidos/i }));
+
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith(
+        'Varredura concluída com pendências: 2 pedido(s) reconciliado(s) com status final no Mercado Pago. Alguns pedidos não puderam ser verificados e seguem aguardando pagamento. Tente novamente em instantes.',
+        { duration: 10000 }
+      );
+    });
+
+    const getOrdersCallsAfter = global.fetch.mock.calls.filter(
+      ([url, opts]) => String(url).includes('/api/admin/orders') && (!opts?.method || opts.method === 'GET')
+    ).length;
+    expect(getOrdersCallsAfter).toBe(getOrdersCallsBefore + 1);
+  });
+
+  it('Expirar vencidos: falha sem efeito mostra erro e não recarrega pedidos', async () => {
+    global.fetch.mockImplementation((url, opts = {}) => {
+      if (String(url).startsWith('/api/admin/orders') && (!opts.method || opts.method === 'GET')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ data: [], pagination: { totalPages: 1, total: 0 } }),
+        });
+      }
+      if (String(url) === '/api/admin/orders' && opts.method === 'PUT') {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({ expiredCount: 0, reconciledToPaidCount: 0, reconciledTerminalCount: 0, errorCount: 1 }),
+        });
+      }
+      return Promise.resolve({ ok: true, json: async () => ({}) });
+    });
+
+    render(<AdminSales />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Nenhum pedido interno encontrado para os filtros selecionados.')).toBeInTheDocument();
+    });
+
+    const getOrdersCallsBefore = global.fetch.mock.calls.filter(
+      ([url, opts]) => String(url).includes('/api/admin/orders') && (!opts?.method || opts.method === 'GET')
+    ).length;
+
+    fireEvent.click(screen.getByRole('button', { name: /Expirar vencidos/i }));
+
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith(
+        'Não foi possível concluir a varredura de pedidos vencidos. Tente novamente em instantes.',
+        { duration: 10000 }
+      );
+    });
+
+    const getOrdersCallsAfter = global.fetch.mock.calls.filter(
+      ([url, opts]) => String(url).includes('/api/admin/orders') && (!opts?.method || opts.method === 'GET')
+    ).length;
+    expect(getOrdersCallsAfter).toBe(getOrdersCallsBefore);
+  });
+
+  it('Expirar vencidos: reconciledTerminalCount sozinho mostra sucesso e recarrega pedidos', async () => {
+    global.fetch.mockImplementation((url, opts = {}) => {
+      if (String(url).startsWith('/api/admin/orders') && (!opts.method || opts.method === 'GET')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ data: [], pagination: { totalPages: 1, total: 0 } }),
+        });
+      }
+      if (String(url) === '/api/admin/orders' && opts.method === 'PUT') {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({ reconciledTerminalCount: 1, errorCount: 0 }),
+        });
+      }
+      return Promise.resolve({ ok: true, json: async () => ({}) });
+    });
+
+    render(<AdminSales />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Nenhum pedido interno encontrado para os filtros selecionados.')).toBeInTheDocument();
+    });
+
+    const getOrdersCallsBefore = global.fetch.mock.calls.filter(
+      ([url, opts]) => String(url).includes('/api/admin/orders') && (!opts?.method || opts.method === 'GET')
+    ).length;
+
+    fireEvent.click(screen.getByRole('button', { name: /Expirar vencidos/i }));
+
+    await waitFor(() => {
+      expect(toast.success).toHaveBeenCalledWith(
+        'Varredura concluída: 1 pedido(s) reconciliado(s) com status final no Mercado Pago.'
+      );
+    });
+
+    const getOrdersCallsAfter = global.fetch.mock.calls.filter(
+      ([url, opts]) => String(url).includes('/api/admin/orders') && (!opts?.method || opts.method === 'GET')
+    ).length;
+    expect(getOrdersCallsAfter).toBe(getOrdersCallsBefore + 1);
+  });
+
+  it('Expirar vencidos: keptPendingCount sozinho entra no resumo (sem recarregar lista/stats por não haver mudança de estado local)', async () => {
+    global.fetch.mockImplementation((url, opts = {}) => {
+      if (String(url).startsWith('/api/admin/orders') && (!opts.method || opts.method === 'GET')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ data: [], pagination: { totalPages: 1, total: 0 } }),
+        });
+      }
+      if (String(url) === '/api/admin/orders' && opts.method === 'PUT') {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({ keptPendingCount: 2 }),
+        });
+      }
+      return Promise.resolve({ ok: true, json: async () => ({}) });
+    });
+
+    render(<AdminSales />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Nenhum pedido interno encontrado para os filtros selecionados.')).toBeInTheDocument();
+    });
+
+    const getOrdersCallsBefore = global.fetch.mock.calls.filter(
+      ([url, opts]) => String(url).includes('/api/admin/orders') && (!opts?.method || opts.method === 'GET')
+    ).length;
+
+    fireEvent.click(screen.getByRole('button', { name: /Expirar vencidos/i }));
+
+    await waitFor(() => {
+      expect(toast.success).toHaveBeenCalledWith(
+        'Varredura concluída: 2 pedido(s) mantido(s) em análise no Mercado Pago.'
+      );
+    });
+
+    const getOrdersCallsAfter = global.fetch.mock.calls.filter(
+      ([url, opts]) => String(url).includes('/api/admin/orders') && (!opts?.method || opts.method === 'GET')
+    ).length;
+    expect(getOrdersCallsBefore).toBe(getOrdersCallsAfter);
   });
 
   it('exibe botão de limpar busca em Pedidos ao digitar e reseta o filtro ao clicar', async () => {
@@ -1374,5 +1630,88 @@ describe('Componente Front-End - AdminSales', () => {
     );
     expect(salesCss).toMatch(/\.searchInput,\s*\.filterSelect,\s*\.modalInput\s*\{/);
     expect(salesCss).toMatch(/\.modalInput:focus[\s\S]*box-shadow:\s*var\(--color-focus-ring\)/);
+  });
+
+  it('exibe rótulo Boleto bancário na tabela, modal e CSV para payment_method="boleto" e "bolbradesco"', async () => {
+    const originalBlob = global.Blob;
+    const capturedCsvParts = [];
+
+    global.fetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        data: [
+          {
+            id: 405,
+            customer_name: 'Marcos Boleto',
+            customer_email: 'marcos@exemplo.com',
+            product_name: 'Livro Católico',
+            quantity: 1,
+            formatted_total_amount: 'R$ 75,00',
+            formatted_shipping_cost: 'Grátis',
+            mp_payment_id: 'ORD_405',
+            payment_method: 'boleto',
+            payment_status: 'pending',
+            order_status: 'awaiting_payment',
+            tracking_code: '',
+            created_at: '2026-12-20T14:00:00.000Z',
+            payment_payload: {
+              payment_method_id: 'boleto',
+              payment_type_id: 'ticket',
+            },
+          },
+          {
+            id: 406,
+            customer_name: 'Clara Bradesco',
+            customer_email: 'clara@exemplo.com',
+            product_name: 'Escapulário',
+            quantity: 1,
+            formatted_total_amount: 'R$ 45,00',
+            formatted_shipping_cost: 'Grátis',
+            mp_payment_id: 'ORD_406',
+            payment_method: 'bolbradesco',
+            payment_status: 'approved',
+            order_status: 'paid',
+            tracking_code: '',
+            created_at: '2026-12-20T14:05:00.000Z',
+            paid_at: '2026-12-20T14:15:00.000Z',
+            payment_payload: {
+              payment_method_id: 'bolbradesco',
+              payment_type_id: 'ticket',
+            },
+          },
+        ],
+        pagination: { totalPages: 1, total: 2 },
+      }),
+    });
+
+    global.URL.createObjectURL = jest.fn(() => 'blob:orders-boleto-csv');
+    global.Blob = jest.fn((parts, options) => {
+      capturedCsvParts.push(parts);
+      return new originalBlob(parts, options);
+    });
+
+    try {
+      render(<AdminSales />);
+
+      expect(await screen.findByText('Marcos Boleto')).toBeInTheDocument();
+      const rows = screen.getByRole('table', { name: 'Pedidos Internos' }).querySelectorAll('tbody tr');
+      expect(rows[0]).toHaveTextContent('Boleto bancário');
+      expect(rows[1]).toHaveTextContent('Boleto bancário');
+
+      const manageButtons = screen.getAllByRole('button', { name: 'Gerenciar' });
+      fireEvent.click(manageButtons[0]);
+      const modal = screen.getByRole('dialog');
+      expect(modal).toHaveTextContent('Pagamento: Boleto bancário — Aguardando pagamento');
+      expect(modal).toHaveTextContent('Meio processado no Mercado Pago: Boleto bancário');
+      fireEvent.click(within(modal).getByRole('button', { name: 'Cancelar' }));
+
+      fireEvent.click(screen.getByRole('button', { name: /Exportar CSV/i }));
+      const csvText = capturedCsvParts[0].join('');
+      expect(csvText).toContain('Marcos Boleto');
+      expect(csvText).toContain('Clara Bradesco');
+      expect(csvText.match(/Boleto bancário/g)).toHaveLength(2);
+    } finally {
+      global.Blob = originalBlob;
+    }
   });
 });

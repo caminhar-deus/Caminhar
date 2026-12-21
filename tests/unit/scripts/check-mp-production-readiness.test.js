@@ -113,7 +113,14 @@ describe('scripts/maintenance/check-mp-production-readiness.js', () => {
     });
 
     expect(reportBlocked.ready).toBe(false);
-    expect(reportBlocked.errors.length).toBeGreaterThanOrEqual(4);
+    expect(reportBlocked.errors).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/Credenciais sandbox \(TEST-\)/i),
+        expect.stringMatching(/MP_WEBHOOK_SECRET/),
+        expect.stringMatching(/Divergência entre MP_ENABLE_DEBIT_CARD e NEXT_PUBLIC_MP_ENABLE_DEBIT_CARD/),
+        expect.stringMatching(/JWT_SECRET.*DATABASE_URL|DATABASE_URL.*JWT_SECRET|Variáveis obrigatórias de runtime ausentes/),
+      ])
+    );
     expect(reportBlocked.warnings.some((w) => w.includes('TRUST_PROXY'))).toBe(true);
     expect(reportBlocked.warnings.some((w) => w.includes('UPSTASH_REDIS'))).toBe(true);
   });
@@ -152,5 +159,70 @@ describe('scripts/maintenance/check-mp-production-readiness.js', () => {
     });
     expect(withoutOrigins.ready).toBe(true);
     expect(withoutOrigins.warnings.some((w) => w.includes('ALLOWED_ORIGINS'))).toBe(true);
+  });
+
+  it('bloqueia credenciais com prefixo inválido (nem APP_USR- nem TEST-) e aceita APP_USR- com flags debit alinhadas', () => {
+    const baseValidEnv = {
+      NODE_ENV: 'production',
+      MP_ACCESS_TOKEN: 'APP_USR-live-token',
+      NEXT_PUBLIC_MP_PUBLIC_KEY: 'APP_USR-public-live',
+      MP_WEBHOOK_SECRET: 'segredo-webhook',
+      SITE_URL: 'https://caminhar.com.br',
+      TRUST_PROXY: '1',
+      UPSTASH_REDIS_REST_URL: 'https://redis.upstash.io',
+      UPSTASH_REDIS_REST_TOKEN: 'upstash-live-value',
+      JWT_SECRET: 'jwt-secret-de-producao',
+      DATABASE_URL: 'postgres://user:pass@db:5432/caminhar',
+      ALLOWED_ORIGINS: 'https://caminhar.com.br',
+      MP_ENABLE_DEBIT_CARD: 'false',
+      NEXT_PUBLIC_MP_ENABLE_DEBIT_CARD: 'false',
+    };
+
+    const reportInvalidPrefix = evaluateMercadoPagoProductionReadiness({
+      env: {
+        ...baseValidEnv,
+        MP_ACCESS_TOKEN: 'INVALID_PREFIX_TOKEN',
+        NEXT_PUBLIC_MP_PUBLIC_KEY: 'INVALID_PREFIX_PUBLIC',
+      },
+    });
+    expect(reportInvalidPrefix.ready).toBe(false);
+    expect(reportInvalidPrefix.errors).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(
+          /Credenciais do Mercado Pago com prefixo inválido: use APP_USR- em produção \(ou TEST- apenas em sandbox\)\./
+        ),
+      ])
+    );
+
+    const reportReadyAligned = evaluateMercadoPagoProductionReadiness({
+      env: baseValidEnv,
+    });
+    expect(reportReadyAligned.ready).toBe(true);
+  });
+
+  it('o checklist manual menciona expiração automática via instrumentation.js/ADR-0062 e não menciona cron externo', () => {
+    const report = evaluateMercadoPagoProductionReadiness({
+      env: {
+        NODE_ENV: 'production',
+        MP_ACCESS_TOKEN: 'APP_USR-live-token',
+        NEXT_PUBLIC_MP_PUBLIC_KEY: 'APP_USR-public-live',
+        MP_WEBHOOK_SECRET: 'segredo-webhook',
+        SITE_URL: 'https://caminhar.com.br',
+        JWT_SECRET: 'jwt-secret-de-producao',
+        DATABASE_URL: 'postgres://user:pass@db:5432/caminhar',
+        ALLOWED_ORIGINS: 'https://caminhar.com.br',
+        MP_ENABLE_DEBIT_CARD: 'false',
+        NEXT_PUBLIC_MP_ENABLE_DEBIT_CARD: 'false',
+      },
+    });
+
+    const checklistText = report.manualChecklist.join('\n');
+    expect(checklistText).toContain('instrumentation.js');
+    expect(checklistText).toContain('ADR-0062');
+    expect(checklistText).toContain('Checkout Transparente via Orders API');
+    expect(checklistText).toContain('Checkout API');
+    expect(checklistText).toContain('APP_USR-');
+    expect(checklistText).toContain('orders e chargebacks');
+    expect(checklistText).not.toMatch(/cron/i);
   });
 });

@@ -22,6 +22,10 @@ jest.mock('../../../../lib/domain/orders.js', () => ({
   updateAdminOrder: jest.fn(),
 }));
 
+jest.mock('../../../../lib/maintenance/expire-orders.js', () => ({
+  runExpireAbandonedOrders: jest.fn(),
+}));
+
 jest.mock('../../../../lib/payment/mercadopago.js', () => ({
   fetchMercadoPagoPaymentDetails: jest.fn(),
   cancelMercadoPagoOrder: jest.fn(),
@@ -58,11 +62,11 @@ import { query } from '../../../../lib/infra/db.js';
 import { checkRateLimit, invalidateCache } from '../../../../lib/cache/cache.js';
 import { getAuthToken, verifyToken } from '../../../../lib/auth/auth.js';
 import {
-  expireAbandonedOrders,
   getAdminOrderById,
   getAdminOrders,
   updateAdminOrder,
 } from '../../../../lib/domain/orders.js';
+import { runExpireAbandonedOrders } from '../../../../lib/maintenance/expire-orders.js';
 import { refundMercadoPagoOrder } from '../../../../lib/payment/mercadopago.js';
 import { reconcilePendingOrders } from '../../../../lib/payment/reconcile-orders.js';
 import { logActivity } from '../../../../lib/domain/audit.js';
@@ -567,12 +571,14 @@ describe('API Admin - Gestão de Vendas / Pedidos (/api/admin/orders)', () => {
       );
     });
 
-    it('deve executar action=expire_abandoned com invalidação de cache e auditoria e suportar dry_run', async () => {
-      expireAbandonedOrders.mockResolvedValueOnce({
+    it('deve executar action=expire_abandoned com auditoria fiel e suportar dry_run', async () => {
+      runExpireAbandonedOrders.mockResolvedValueOnce({
         dryRun: false,
         checkedCount: 3,
         expiredCount: 2,
         reconciledToPaidCount: 1,
+        reconciledTerminalCount: 0,
+        keptPendingCount: 0,
         skippedCount: 0,
         errorCount: 0,
         expiredOrderIds: [1, 2],
@@ -587,22 +593,25 @@ describe('API Admin - Gestão de Vendas / Pedidos (/api/admin/orders)', () => {
       await handler(req, res);
 
       expect(res._getStatusCode()).toBe(200);
-      expect(invalidateCache).toHaveBeenCalledWith('products:*');
+      expect(runExpireAbandonedOrders).toHaveBeenCalledWith({ dryRun: false });
+      expect(invalidateCache).not.toHaveBeenCalled();
       expect(logActivity).toHaveBeenCalledWith(
         'admin_user',
         'EXPIRAR PEDIDOS ABANDONADOS',
         'ORDER',
         null,
-        expect.stringContaining('Expirados: 2'),
+        'Expirados: 2; Reconciliados para pago: 1; Status terminais do MP: 0; Mantidos em análise: 0; Falhas: 0',
         expect.any(String)
       );
 
       jest.clearAllMocks();
-      expireAbandonedOrders.mockResolvedValueOnce({
+      runExpireAbandonedOrders.mockResolvedValueOnce({
         dryRun: true,
         checkedCount: 1,
         expiredCount: 1,
         reconciledToPaidCount: 0,
+        reconciledTerminalCount: 0,
+        keptPendingCount: 0,
         skippedCount: 0,
         errorCount: 0,
         expiredOrderIds: [5],
@@ -624,6 +633,78 @@ describe('API Admin - Gestão de Vendas / Pedidos (/api/admin/orders)', () => {
       });
       await handler(reqBad, resBad);
       expect(resBad._getStatusCode()).toBe(400);
+    });
+
+    it('registra auditoria quando expire_abandoned tem status terminal do MP ou falhas', async () => {
+      runExpireAbandonedOrders.mockResolvedValueOnce({
+        dryRun: false,
+        checkedCount: 2,
+        expiredCount: 0,
+        reconciledToPaidCount: 0,
+        reconciledTerminalCount: 2,
+        keptPendingCount: 0,
+        skippedCount: 0,
+        errorCount: 0,
+      });
+      const { req: reqTerminal, res: resTerminal } = createMocks({
+        method: 'PUT',
+        body: { action: 'expire_abandoned' },
+      });
+      await handler(reqTerminal, resTerminal);
+      expect(resTerminal._getStatusCode()).toBe(200);
+      expect(logActivity).toHaveBeenCalledWith(
+        'admin_user',
+        'EXPIRAR PEDIDOS ABANDONADOS',
+        'ORDER',
+        null,
+        expect.stringContaining('Status terminais do MP: 2'),
+        expect.any(String)
+      );
+
+      jest.clearAllMocks();
+      runExpireAbandonedOrders.mockResolvedValueOnce({
+        dryRun: false,
+        checkedCount: 1,
+        expiredCount: 0,
+        reconciledToPaidCount: 0,
+        reconciledTerminalCount: 0,
+        keptPendingCount: 0,
+        skippedCount: 0,
+        errorCount: 1,
+      });
+      const { req: reqErr, res: resErr } = createMocks({
+        method: 'PUT',
+        body: { action: 'expire_abandoned' },
+      });
+      await handler(reqErr, resErr);
+      expect(resErr._getStatusCode()).toBe(200);
+      expect(logActivity).toHaveBeenCalledWith(
+        'admin_user',
+        'EXPIRAR PEDIDOS ABANDONADOS',
+        'ORDER',
+        null,
+        expect.stringContaining('Falhas: 1'),
+        expect.any(String)
+      );
+    });
+
+    it('não audita quando expire_abandoned é pulada por lock', async () => {
+      runExpireAbandonedOrders.mockResolvedValueOnce({ skipped: true, reason: 'lock_not_acquired' });
+
+      const { req, res } = createMocks({
+        method: 'PUT',
+        body: { action: 'expire_abandoned' },
+      });
+      await handler(req, res);
+
+      expect(res._getStatusCode()).toBe(200);
+      expect(res._getJSONData()).toMatchObject({
+        action: 'expire_abandoned',
+        skipped: true,
+        reason: 'lock_not_acquired',
+      });
+      expect(logActivity).not.toHaveBeenCalled();
+      expect(invalidateCache).not.toHaveBeenCalled();
     });
 
     it('cobre filtros GET inválidos, falha silenciosa de logActivity no sync=1, erros 400/409/503/404 de estorno, expire_abandoned com MP ativo e 500 inesperado', async () => {
@@ -713,44 +794,37 @@ describe('API Admin - Gestão de Vendas / Pedidos (/api/admin/orders)', () => {
         errSpy.mockRestore();
       }
 
-      // PUT: expire_abandoned com TTLs, limit e MP_ACCESS_TOKEN configurado
-      const prevMpToken = process.env.MP_ACCESS_TOKEN;
-      process.env.MP_ACCESS_TOKEN = 'TEST-token-orders';
-      try {
-        expireAbandonedOrders.mockResolvedValueOnce({
-          dryRun: false,
-          checkedCount: 0,
-          expiredCount: 0,
-          reconciledToPaidCount: 0,
-          skippedCount: 0,
-          errorCount: 0,
-          expiredOrderIds: [],
-          reconciledOrderIds: [],
-          errors: [],
-        });
-        const expCustom = createMocks({
-          method: 'PUT',
-          body: {
-            action: 'expire_abandoned',
-            pix_max_age_minutes: 60,
-            ticket_max_age_minutes: 180,
-            limit: 25,
-          },
-        });
-        await handler(expCustom.req, expCustom.res);
-        expect(expCustom.res._getStatusCode()).toBe(200);
-        expect(expireAbandonedOrders).toHaveBeenCalledWith({
-          dryRun: false,
-          pixMaxAgeMinutes: 60,
-          ticketMaxAgeMinutes: 180,
+      // PUT: expire_abandoned com TTLs e limit repassa opções ao helper compartilhado
+      runExpireAbandonedOrders.mockResolvedValueOnce({
+        dryRun: false,
+        checkedCount: 0,
+        expiredCount: 0,
+        reconciledToPaidCount: 0,
+        reconciledTerminalCount: 0,
+        keptPendingCount: 0,
+        skippedCount: 0,
+        errorCount: 0,
+        expiredOrderIds: [],
+        reconciledOrderIds: [],
+        errors: [],
+      });
+      const expCustom = createMocks({
+        method: 'PUT',
+        body: {
+          action: 'expire_abandoned',
+          pix_max_age_minutes: 60,
+          ticket_max_age_minutes: 180,
           limit: 25,
-          reconcilePayment: expect.any(Function),
-          cancelPayment: expect.any(Function),
-        });
-      } finally {
-        if (prevMpToken === undefined) delete process.env.MP_ACCESS_TOKEN;
-        else process.env.MP_ACCESS_TOKEN = prevMpToken;
-      }
+        },
+      });
+      await handler(expCustom.req, expCustom.res);
+      expect(expCustom.res._getStatusCode()).toBe(200);
+      expect(runExpireAbandonedOrders).toHaveBeenCalledWith({
+        dryRun: false,
+        pixMaxAgeMinutes: 60,
+        ticketMaxAgeMinutes: 180,
+        limit: 25,
+      });
     });
   });
 

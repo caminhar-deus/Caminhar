@@ -73,6 +73,9 @@ apoio, não a fonte oficial; a decisão não é duplicada como página de memór
 | [0061](0061-k6-schedule-policy-and-cadence-observability.md) | Política de agendamento da suíte k6 (`17 4 * * *`) e observabilidade de cadência | Aceito | 2026-12-10 |
 | [0062](0062-order-expiration-scheduler-in-server-process.md) | Varredura automática de expiração de pedidos no processo do servidor | Aceito | 2026-12-12 |
 | [0063](0063-google-signin-nonce-anti-replay-and-account-link-indicator.md) | Nonce anti-replay no Google Sign-In, indicador de conta vinculada e diagnóstico operacional (H1/H4/H6 + ML_ACCESS_TOKEN) | Aceito | 2026-12-17 |
+| [0064](0064-mercadopago-cycle-4-order-integrity-expiration-lock-and-hardening.md) | Correções do Ciclo 4 do Mercado Pago — cancelamento administrativo imutável, expiração unificada sob lock e hardening defensivo | Aceito | 2026-12-19 |
+| [0065](0065-method-aware-mercadopago-rejection-messages.md) | Mensagens de recusa do Mercado Pago sensíveis ao meio de pagamento (`high_risk`) | Aceito | 2026-12-20 |
+| [0066](0066-mercadopago-orders-api-mcp-alignment-and-antifraud-enrichment.md) | Alinhamento oficial da Orders API via MCP do Mercado Pago, antifraude e paridade de boleto | Aceito | 2026-12-20 |
 
 ## Quando criar um ADR
 

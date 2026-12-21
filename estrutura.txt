@@ -293,16 +293,18 @@ lib/domain/videos.js → lib/infra/logger.js
 lib/domain/videos.js → lib/domain/shared-pagination.js
 lib/maintenance/expire-orders.js → lib/cache/cache.js
 lib/maintenance/expire-orders.js → lib/domain/orders.js
+lib/maintenance/expire-orders.js → lib/infra/db.js
+lib/maintenance/expire-orders.js → lib/infra/logger.js
 lib/maintenance/expire-orders.js → lib/payment/mercadopago.js
 lib/payment/mercadopago.js → lib/infra/logger.js
 lib/payment/mercadopago.js → lib/payment/payment-status-messages.js
-lib/maintenance/order-expiration-scheduler.js → lib/infra/db.js
 lib/maintenance/order-expiration-scheduler.js → lib/infra/logger.js
 lib/maintenance/order-expiration-scheduler.js → lib/maintenance/expire-orders.js
 lib/payment/reconcile-orders.js → lib/cache/cache.js
 lib/payment/reconcile-orders.js → lib/domain/orders.js
 lib/payment/reconcile-orders.js → lib/infra/logger.js
 lib/payment/reconcile-orders.js → lib/payment/mercadopago.js
+lib/payment/reconcile-orders.js → lib/payment/payment-status-messages.js
 pages/404.js → lib/seo/config.js
 pages/404.js → pages/styles/NotFound.module.css
 pages/_app.js → hooks/index.js
@@ -387,6 +389,7 @@ pages/api/admin/orders.js → lib/cache/cache.js
 pages/api/admin/orders.js → lib/domain/audit.js
 pages/api/admin/orders.js → lib/domain/orders.js
 pages/api/admin/orders.js → lib/infra/logger.js
+pages/api/admin/orders.js → lib/maintenance/expire-orders.js
 pages/api/admin/orders.js → lib/payment/mercadopago.js
 pages/api/admin/orders.js → lib/payment/reconcile-orders.js
 pages/api/admin/posts.js → lib/api/adminCrudHandler.js
@@ -656,6 +659,7 @@ tests/integration/api/admin/orders.test.js → lib/cache/cache.js
 tests/integration/api/admin/orders.test.js → lib/domain/audit.js
 tests/integration/api/admin/orders.test.js → lib/domain/orders.js
 tests/integration/api/admin/orders.test.js → lib/infra/db.js
+tests/integration/api/admin/orders.test.js → lib/maintenance/expire-orders.js
 tests/integration/api/admin/orders.test.js → lib/payment/mercadopago.js
 tests/integration/api/admin/orders.test.js → lib/payment/reconcile-orders.js
 tests/integration/api/admin/orders.test.js → pages/api/admin/orders.js
@@ -1093,6 +1097,7 @@ tests/unit/lib/domain/products.test.js → lib/infra/db.js
 tests/unit/lib/domain/query-schemas.test.js → lib/domain/query-schemas.js
 tests/unit/lib/infra/logger.test.js → lib/infra/logger.js
 tests/unit/lib/infra/redis.test.js → lib/infra/redis.js
+tests/unit/lib/maintenance/order-expiration-scheduler.test.js → lib/infra/logger.js
 tests/unit/lib/maintenance/order-expiration-scheduler.test.js → lib/maintenance/order-expiration-scheduler.js
 tests/unit/lib/payment/mercadopago.test.js → lib/payment/mercadopago.js
 tests/unit/lib/payment/payment-status-messages.test.js → lib/payment/payment-status-messages.js
@@ -1188,6 +1193,7 @@ tests/unit/proxy.test.js → lib/cache/cache.js
 tests/unit/proxy.test.js → lib/infra/logger.js
 tests/unit/scripts/bench-papeis-runner.test.js → tests/helpers/esperar-arquivo.js
 tests/unit/scripts/bench-runner.test.js → tests/helpers/esperar-arquivo.js
+tests/unit/scripts/expire-abandoned-orders.test.js → lib/infra/logger.js
 tests/unit/scripts/reset-password.test.js → lib/auth/auth.js
 tests/unit/scripts/schema-sources.test.js → lib/crud/crud.js
 tests/unit/scripts/schema-sources.test.js → lib/domain/shared-pagination.js
