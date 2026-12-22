@@ -179,8 +179,10 @@ describe('Componente Front-End - AdminProducts', () => {
     render(<AdminProducts />);
     const imgCol = passedProps.columns.find(c => c.key === 'image_preview');
     
-    const { getByAltText } = render(imgCol.render({ name: 'Prod', image_url: 'img1.jpg\nimg2.jpg' }));
-    expect(getByAltText('Prod')).toHaveAttribute('src', 'img1.jpg');
+    const { container } = render(imgCol.render({ name: 'Prod', image_url: 'img1.jpg\nimg2.jpg' }));
+    const thumb = container.querySelector('img[src="img1.jpg"]');
+    expect(thumb).toBeInTheDocument();
+    expect(thumb).toHaveAttribute('alt', '');
 
     render(imgCol.render({ name: 'Prod', image_url: '' }));
     expect(screen.getByText('Sem foto')).toBeInTheDocument();

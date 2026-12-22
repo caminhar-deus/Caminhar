@@ -834,8 +834,10 @@ describe('Componente Front-End - AdminSales', () => {
       expect(screen.getByText('Livro Devocional')).toBeInTheDocument();
     });
 
-    // Colunas customizadas de Produtos Internos
-    expect(screen.getByAltText('Terço Artesanal')).toHaveAttribute('src', 'https://cdn.exemplo.com/terco1.jpg');
+    // Colunas customizadas de Produtos Internos (miniatura decorativa com alt="")
+    const thumbImg = document.querySelector('img[src="https://cdn.exemplo.com/terco1.jpg"]');
+    expect(thumbImg).toBeInTheDocument();
+    expect(thumbImg).toHaveAttribute('alt', '');
     expect(screen.getByText('Sem foto')).toBeInTheDocument();
     expect(screen.getByText('R$ 49,90')).toBeInTheDocument();
     expect(screen.getByText('8 un.')).toBeInTheDocument();
@@ -848,9 +850,12 @@ describe('Componente Front-End - AdminSales', () => {
     const editButtons = screen.getAllByRole('button', { name: 'Editar' });
     fireEvent.click(editButtons[0]);
 
-    await waitFor(() => {
-      expect(screen.getByLabelText('Modalidade de Frete')).toHaveValue('fixed');
-    });
+    const shippingSelect = await screen.findByLabelText('Modalidade de Frete');
+    expect(shippingSelect).toHaveValue('fixed');
+    expect(shippingSelect).toHaveAttribute('aria-describedby', 'shipping_type-hint');
+    expect(document.getElementById('shipping_type-hint')).toHaveTextContent(
+      'Define como o frete é calculado no checkout do site público.'
+    );
     expect(screen.getByLabelText(/Valor Unitário/i)).toHaveValue('R$ 49,90');
     expect(screen.getByLabelText(/Valor Base de Frete/i)).toHaveValue('R$ 15,50');
     expect(screen.getByText('Define como o frete é calculado no checkout do site público.')).toBeInTheDocument();
@@ -1713,5 +1718,108 @@ describe('Componente Front-End - AdminSales', () => {
     } finally {
       global.Blob = originalBlob;
     }
+  });
+
+  it('B1/B2/B4: subabas suportam setas/Home/End com roving tabindex e campos/hints do modal são associados', async () => {
+    global.fetch.mockImplementation(async (url) => {
+      const urlStr = String(url);
+      if (urlStr.includes('/api/admin/internal-products')) {
+        return { ok: true, json: async () => ({ data: [], pagination: { page: 1, limit: 10, total: 0, totalPages: 1 } }) };
+      }
+      return {
+        ok: true,
+        json: async () => ({
+          data: [
+            {
+              id: 510,
+              customer_name: 'Pedro Estorno',
+              customer_email: 'pedro@exemplo.com',
+              product_name: 'Vela',
+              quantity: 1,
+              formatted_total_amount: 'R$ 30,00',
+              formatted_shipping_cost: 'Grátis',
+              mp_payment_id: '',
+              payment_method: 'pix',
+              payment_status: 'approved',
+              order_status: 'paid',
+              tracking_code: '',
+              created_at: '2026-12-20T12:00:00.000Z',
+            },
+            {
+              id: 511,
+              customer_name: 'Luiza Cancelada',
+              customer_email: 'luiza@exemplo.com',
+              product_name: 'Terço',
+              quantity: 1,
+              formatted_total_amount: 'R$ 50,00',
+              formatted_shipping_cost: 'Grátis',
+              mp_payment_id: 'MP-511',
+              payment_method: 'pix',
+              payment_status: 'approved',
+              order_status: 'cancelled',
+              tracking_code: '',
+              created_at: '2026-12-20T12:05:00.000Z',
+            },
+          ],
+          pagination: { totalPages: 1, total: 2 },
+        }),
+      };
+    });
+
+    render(<AdminSales />);
+    expect(await screen.findByText('Pedro Estorno')).toBeInTheDocument();
+
+    // B2: Roving tabindex e teclado nas subabas
+    const ordersTab = screen.getByRole('tab', { name: /Pedidos/i });
+    const productsTab = screen.getByRole('tab', { name: 'Produtos Internos' });
+    expect(ordersTab).toHaveAttribute('tabindex', '0');
+    expect(productsTab).toHaveAttribute('tabindex', '-1');
+
+    ordersTab.focus();
+    fireEvent.keyDown(ordersTab, { key: 'ArrowRight' });
+    expect(productsTab).toHaveAttribute('aria-selected', 'true');
+    expect(productsTab).toHaveAttribute('tabindex', '0');
+    expect(productsTab).toHaveFocus();
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('id', 'sales-panel-internal-products');
+    await screen.findByText(/Nenhum produto de venda interna cadastrado ainda/i);
+
+    fireEvent.keyDown(productsTab, { key: 'Home' });
+    expect(ordersTab).toHaveAttribute('aria-selected', 'true');
+    expect(ordersTab).toHaveFocus();
+    await screen.findByText('Pedro Estorno');
+
+    fireEvent.keyDown(ordersTab, { key: 'End' });
+    expect(productsTab).toHaveFocus();
+    await screen.findByText(/Nenhum produto de venda interna cadastrado ainda/i);
+
+    fireEvent.keyDown(productsTab, { key: 'ArrowLeft' });
+    expect(ordersTab).toHaveFocus();
+    await screen.findByText('Pedro Estorno');
+
+    // B1: Busca/filtros com id/name e modais com aria-describedby + autoComplete="off"
+    const searchInput = screen.getByLabelText('Buscar pedidos');
+    expect(searchInput).toHaveAttribute('id', 'sales-orders-search');
+    expect(searchInput).toHaveAttribute('name', 'search');
+    expect(screen.getByLabelText('Filtrar por status do pagamento')).toHaveAttribute('id', 'sales-filter-payment-status');
+
+    // Pedido #510 (sem mp_payment_id): ao mudar para cancelled, associa #modal-order-status a modal-order-status-refund-note
+    const manageButtons = screen.getAllByRole('button', { name: 'Gerenciar' });
+    fireEvent.click(manageButtons[0]);
+    const statusSelect1 = screen.getByLabelText('Situação Logística do Pedido');
+    fireEvent.change(statusSelect1, { target: { value: 'cancelled' } });
+    expect(statusSelect1).toHaveAttribute('aria-describedby', 'modal-order-status-refund-note');
+    expect(screen.getByLabelText('Código de Rastreio')).toHaveAttribute('autocomplete', 'off');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+    // Pedido #511 (cancelled com mp_payment_id): associa hint de status + hint de estorno automático
+    fireEvent.click(screen.getAllByRole('button', { name: 'Gerenciar' })[1]);
+    expect(screen.getByLabelText('Situação Logística do Pedido')).toHaveAttribute(
+      'aria-describedby',
+      'modal-order-status-hint'
+    );
+    expect(screen.getByLabelText(/Solicitar estorno automático no Mercado Pago/i)).toHaveAttribute(
+      'aria-describedby',
+      'modal-refund-payment-hint'
+    );
   });
 });

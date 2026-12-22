@@ -91,7 +91,7 @@ const columns = [
       return firstImage ? (
         <img
           src={firstImage}
-          alt={item.name}
+          alt=""
           className={styles.cellThumb}
         />
       ) : (

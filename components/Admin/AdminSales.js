@@ -13,12 +13,16 @@ import { handleReorder } from '@/utils/reorder';
 import { exportToCSV } from '@/utils/csvExport';
 import { formatOrderDateTime, resolveOrderDateTime } from '@/utils/format-order-date';
 import { notifyAdminUnauthorized } from '@/utils/adminSession';
+import { resolveRovingIndex } from '@/utils/keyboardNavigation';
 import { normalizePrice } from '@/lib/api/utils';
 import { formatGatewayPaymentDetail } from '@/lib/payment/payment-status-messages';
 import crudStyles from './styles/crud.module.css';
 import salesStyles from './styles/AdminSales.module.css';
 
+const SALES_SUBTABS = ['orders', 'internal-products'];
+
 function ShippingTypeSelect({ name, label, value, onChange, hint }) {
+  const hintId = hint ? `${name}-hint` : undefined;
   return (
     <div className={salesStyles.fieldWrapper}>
       <label htmlFor={name} className={salesStyles.fieldLabel}>
@@ -29,13 +33,14 @@ function ShippingTypeSelect({ name, label, value, onChange, hint }) {
         name={name}
         value={value || 'free'}
         onChange={onChange}
+        aria-describedby={hintId}
         className={salesStyles.filterSelect}
       >
         <option value="free">Frete grátis</option>
         <option value="fixed">Valor fixo</option>
         <option value="calculated">Calculado no checkout</option>
       </select>
-      {hint && <span className={salesStyles.fieldHint}>{hint}</span>}
+      {hint && <span id={hintId} className={salesStyles.fieldHint}>{hint}</span>}
     </div>
   );
 }
@@ -159,7 +164,7 @@ const internalProductColumns = [
     render: (item) => {
       const firstImage = item.image_url ? item.image_url.split('\n')[0].trim() : null;
       return firstImage ? (
-        <img src={firstImage} alt={item.name} className={crudStyles.cellThumb} />
+        <img src={firstImage} alt="" className={crudStyles.cellThumb} />
       ) : (
         <span className={crudStyles.mutedText}>Sem foto</span>
       );
@@ -284,6 +289,7 @@ export default function AdminSales({ readOnly = false, initialSubTab = 'orders' 
   const [totalPages, setTotalPages] = useState(1);
   const [totalOrders, setTotalOrders] = useState(null);
   const hasOrdersCountRef = useRef(false);
+  const subTabRefs = useRef({});
   const [search, setSearch] = useState('');
   const [paymentStatus, setPaymentStatus] = useState('');
   const [orderStatus, setOrderStatus] = useState('');
@@ -551,29 +557,62 @@ export default function AdminSales({ readOnly = false, initialSubTab = 'orders' 
     });
   };
 
+  const handleSubTabKeyDown = (event, currentIndex) => {
+    const nextIndex = resolveRovingIndex(currentIndex, SALES_SUBTABS.length, event.key);
+    if (nextIndex === -1) return;
+    event.preventDefault();
+    const nextSubTab = SALES_SUBTABS[nextIndex];
+    setActiveSubTab(nextSubTab);
+    subTabRefs.current[nextSubTab]?.focus();
+  };
+
+  const selectedOrderMissingMpId = Boolean(
+    selectedOrder &&
+      selectedOrder.payment_status === 'approved' &&
+      !selectedOrder.mp_payment_id &&
+      modalOrderStatus === 'cancelled'
+  );
+  const modalOrderStatusDescribedBy =
+    [
+      selectedOrder?.order_status === 'cancelled' ? 'modal-order-status-hint' : null,
+      selectedOrderMissingMpId ? 'modal-order-status-refund-note' : null,
+    ]
+      .filter(Boolean)
+      .join(' ') || undefined;
+
   return (
     <div className={salesStyles.salesContainer}>
       <div className={salesStyles.subTabsBar} role="tablist" aria-label="Subabas de Gestão de Vendas">
         <button
           id="sales-tab-orders"
+          ref={(el) => {
+            subTabRefs.current.orders = el;
+          }}
           type="button"
           role="tab"
           aria-selected={activeSubTab === 'orders'}
           aria-controls="sales-panel-orders"
+          tabIndex={activeSubTab === 'orders' ? 0 : -1}
           className={activeSubTab === 'orders' ? salesStyles.subTabButtonActive : salesStyles.subTabButton}
           onClick={() => setActiveSubTab('orders')}
+          onKeyDown={(e) => handleSubTabKeyDown(e, 0)}
         >
           <AppIcon name="shoppingBag" size={16} />
           {totalOrders === null ? 'Pedidos' : `Pedidos (${totalOrders})`}
         </button>
         <button
           id="sales-tab-internal-products"
+          ref={(el) => {
+            subTabRefs.current['internal-products'] = el;
+          }}
           type="button"
           role="tab"
           aria-selected={activeSubTab === 'internal-products'}
           aria-controls="sales-panel-internal-products"
+          tabIndex={activeSubTab === 'internal-products' ? 0 : -1}
           className={activeSubTab === 'internal-products' ? salesStyles.subTabButtonActive : salesStyles.subTabButton}
           onClick={() => setActiveSubTab('internal-products')}
+          onKeyDown={(e) => handleSubTabKeyDown(e, 1)}
         >
           <AppIcon name="package" size={16} />
           Produtos Internos
@@ -636,6 +675,8 @@ export default function AdminSales({ readOnly = false, initialSubTab = 'orders' 
                   <AppIcon name="search" size={16} />
                 </span>
                 <input
+                  id="sales-orders-search"
+                  name="search"
                   type="text"
                   value={search}
                   onChange={(e) => {
@@ -661,6 +702,8 @@ export default function AdminSales({ readOnly = false, initialSubTab = 'orders' 
                 )}
               </div>
               <select
+                id="sales-filter-payment-status"
+                name="payment_status"
                 value={paymentStatus}
                 onChange={(e) => {
                   setPaymentStatus(e.target.value);
@@ -676,6 +719,8 @@ export default function AdminSales({ readOnly = false, initialSubTab = 'orders' 
                 ))}
               </select>
               <select
+                id="sales-filter-order-status"
+                name="order_status"
                 value={orderStatus}
                 onChange={(e) => {
                   setOrderStatus(e.target.value);
@@ -691,6 +736,8 @@ export default function AdminSales({ readOnly = false, initialSubTab = 'orders' 
                 ))}
               </select>
               <select
+                id="sales-filter-payment-method"
+                name="payment_method"
                 value={paymentMethod}
                 onChange={(e) => {
                   setPaymentMethod(e.target.value);
@@ -883,6 +930,7 @@ export default function AdminSales({ readOnly = false, initialSubTab = 'orders' 
                   </label>
                   <select
                     id="modal-order-status"
+                    name="order_status"
                     value={modalOrderStatus}
                     onChange={(e) => {
                       const nextValue = e.target.value;
@@ -892,6 +940,7 @@ export default function AdminSales({ readOnly = false, initialSubTab = 'orders' 
                       }
                     }}
                     disabled={selectedOrder.order_status === 'cancelled'}
+                    aria-describedby={modalOrderStatusDescribedBy}
                     className={`${salesStyles.filterSelect} ${salesStyles.fullWidthControl}`}
                   >
                     {ORDER_STATUS_OPTIONS.filter((o) => o.value !== '').map((opt) => (
@@ -901,7 +950,7 @@ export default function AdminSales({ readOnly = false, initialSubTab = 'orders' 
                     ))}
                   </select>
                   {selectedOrder.order_status === 'cancelled' && (
-                    <span className={salesStyles.fieldHint}>
+                    <span id="modal-order-status-hint" className={salesStyles.fieldHint}>
                       Pedidos cancelados com estoque devolvido não podem ser reabertos; apenas o código de rastreio permanece editável.
                     </span>
                   )}
@@ -914,14 +963,16 @@ export default function AdminSales({ readOnly = false, initialSubTab = 'orders' 
                       <label htmlFor="modal-refund-payment" className={salesStyles.refundCheckboxLabel}>
                         <input
                           id="modal-refund-payment"
+                          name="refund_payment"
                           type="checkbox"
                           checked={modalRefundPayment}
                           onChange={(e) => setModalRefundPayment(e.target.checked)}
+                          aria-describedby="modal-refund-payment-hint"
                           className={salesStyles.refundCheckbox}
                         />
                         <span>Solicitar estorno automático no Mercado Pago (Orders API)</span>
                       </label>
-                      <p className={salesStyles.refundOptionHint}>
+                      <p id="modal-refund-payment-hint" className={salesStyles.refundOptionHint}>
                         Ao marcar esta opção, o sistema enviará o estorno total para a Orders API do Mercado Pago antes
                         de concluir o cancelamento e devolver o estoque. Deixe desmarcado para cancelar apenas no
                         painel (sinalizando estorno manual).
@@ -929,11 +980,9 @@ export default function AdminSales({ readOnly = false, initialSubTab = 'orders' 
                     </div>
                   )}
 
-                {selectedOrder.payment_status === 'approved' &&
-                  !selectedOrder.mp_payment_id &&
-                  modalOrderStatus === 'cancelled' && (
+                {selectedOrderMissingMpId && (
                     <div className={salesStyles.modalFieldGroup}>
-                      <span className={salesStyles.fieldHint}>
+                      <span id="modal-order-status-refund-note" className={salesStyles.fieldHint}>
                         Este pedido aprovado não possui identificador no Mercado Pago; o eventual reembolso deverá ser
                         realizado manualmente no painel do gateway.
                       </span>
@@ -946,7 +995,9 @@ export default function AdminSales({ readOnly = false, initialSubTab = 'orders' 
                   </label>
                   <input
                     id="modal-tracking-code"
+                    name="tracking_code"
                     type="text"
+                    autoComplete="off"
                     value={modalTrackingCode}
                     onChange={(e) => setModalTrackingCode(e.target.value)}
                     placeholder="Ex.: BR123456789BR"

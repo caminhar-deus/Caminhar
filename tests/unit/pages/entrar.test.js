@@ -592,4 +592,40 @@ describe('Página de Acesso do Visitante (pages/entrar.js)', () => {
     });
     expect(initializeMock).not.toHaveBeenCalled();
   });
+
+  it('B2: abas de acesso implementam roving tabindex, aria-controls, tabpanel e setas/Home/End', () => {
+    render(<EntrarPage />);
+
+    const loginTab = screen.getByRole('tab', { name: 'Já tenho conta' });
+    const registerTab = screen.getByRole('tab', { name: 'Criar conta' });
+    const panel = screen.getByRole('tabpanel');
+
+    expect(loginTab).toHaveAttribute('id', 'tab-customer-login');
+    expect(loginTab).toHaveAttribute('aria-controls', 'panel-customer-auth');
+    expect(loginTab).toHaveAttribute('tabindex', '0');
+    expect(registerTab).toHaveAttribute('id', 'tab-customer-register');
+    expect(registerTab).toHaveAttribute('aria-controls', 'panel-customer-auth');
+    expect(registerTab).toHaveAttribute('tabindex', '-1');
+    expect(panel).toHaveAttribute('id', 'panel-customer-auth');
+    expect(panel).toHaveAttribute('aria-labelledby', 'tab-customer-login');
+
+    loginTab.focus();
+    fireEvent.keyDown(loginTab, { key: 'ArrowRight' });
+    expect(registerTab).toHaveAttribute('aria-selected', 'true');
+    expect(registerTab).toHaveAttribute('tabindex', '0');
+    expect(registerTab).toHaveFocus();
+    expect(panel).toHaveAttribute('aria-labelledby', 'tab-customer-register');
+
+    fireEvent.keyDown(registerTab, { key: 'Home' });
+    expect(loginTab).toHaveAttribute('aria-selected', 'true');
+    expect(loginTab).toHaveFocus();
+
+    fireEvent.keyDown(loginTab, { key: 'End' });
+    expect(registerTab).toHaveAttribute('aria-selected', 'true');
+    expect(registerTab).toHaveFocus();
+
+    fireEvent.keyDown(registerTab, { key: 'ArrowLeft' });
+    expect(loginTab).toHaveAttribute('aria-selected', 'true');
+    expect(loginTab).toHaveFocus();
+  });
 });

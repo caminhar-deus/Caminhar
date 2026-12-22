@@ -15,6 +15,7 @@ import {
   clearAdminSessionStorage,
   subscribeAdminUnauthorized,
 } from '../utils/adminSession';
+import { resolveRovingIndex } from '../utils/keyboardNavigation';
 
 /**
  * Ponto único de normalização do estado `currentUser`.
@@ -195,6 +196,7 @@ export default function Admin() {
   routerRef.current = router;
   const sessionEndingRef = useRef(false);
   const fileInputRef = useRef(null);
+  const securityTabRefs = useRef({});
 
   // Estados para o Cropper
   const [crop, setCrop] = useState({ x: 0, y: 0 });
@@ -515,6 +517,15 @@ export default function Admin() {
     setActiveSecurityTab(subTabKey);
   }, [checkAdminInactivity]);
 
+  const handleSecurityTabKeyDown = (event, currentIndex) => {
+    const nextIndex = resolveRovingIndex(currentIndex, SECURITY_SUBTABS.length, event.key);
+    if (nextIndex === -1) return;
+    event.preventDefault();
+    const nextKey = SECURITY_SUBTABS[nextIndex].key;
+    handleSelectSecurityTab(nextKey);
+    securityTabRefs.current[nextKey]?.focus();
+  };
+
   if (!isAuthenticated) {
     return (
       <div className={styles.container}>
@@ -599,7 +610,7 @@ export default function Admin() {
 
           {permissionsLoadFailed && (
             <div className={styles.errorMessage} role="alert">
-              <strong className={styles.alertTitle}>Não foi possível carregar suas permissões</strong>
+              <h2 className={styles.alertTitle}>Não foi possível carregar suas permissões</h2>
               <span className={styles.alertBody}>
                 Houve uma falha ao verificar as permissões do seu cargo. Se o problema continuar depois de tentar novamente, fale com um administrador.
               </span>
@@ -795,13 +806,13 @@ export default function Admin() {
                       {imageFile ? (
                         <img
                           src={URL.createObjectURL(imageFile)}
-                          alt="Preview"
+                          alt="Pré-visualização do cabeçalho selecionado"
                           className={styles.previewImage}
                         />
                       ) : currentImageUrl && (
                         <img
                           src={currentImageUrl}
-                          alt="Current Header"
+                          alt="Pré-visualização do cabeçalho atual"
                           className={styles.previewImage}
                         />
                       )}
@@ -831,16 +842,21 @@ export default function Admin() {
                     role="tablist"
                     aria-label="Ferramentas de segurança"
                   >
-                    {SECURITY_SUBTABS.map((subTab) => (
+                    {SECURITY_SUBTABS.map((subTab, index) => (
                       <button
                         key={subTab.key}
+                        ref={(el) => {
+                          securityTabRefs.current[subTab.key] = el;
+                        }}
                         type="button"
                         role="tab"
                         id={`security-tab-${subTab.key}`}
                         aria-selected={activeSecurityTab === subTab.key}
                         aria-controls={`security-tabpanel-${subTab.key}`}
+                        tabIndex={activeSecurityTab === subTab.key ? 0 : -1}
                         className={`${styles.tabButton}${activeSecurityTab === subTab.key ? ` ${styles.activeTab}` : ''}`}
                         onClick={() => handleSelectSecurityTab(subTab.key)}
+                        onKeyDown={(e) => handleSecurityTabKeyDown(e, index)}
                       >
                         <span className={styles.icon}>
                           <AppIcon name={subTab.icon} size={18} />

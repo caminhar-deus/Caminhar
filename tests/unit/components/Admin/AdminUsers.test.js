@@ -29,4 +29,33 @@ describe('Componente Front-End - AdminUsers', () => {
     expect(screen.getByTestId('roles-tab')).toBeInTheDocument();
     expect(screen.queryByTestId('users-tab')).not.toBeInTheDocument();
   });
+
+  it('deve navegar entre abas via teclado (setas, Home e End) com roving tabindex e foco', async () => {
+    render(<AdminUsers />);
+
+    const usersTab = screen.getByRole('tab', { name: /Gestão de Usuários e Admins/i });
+    const rolesTab = screen.getByRole('tab', { name: /Gestão de Cargos/i });
+
+    expect(usersTab).toHaveAttribute('tabindex', '0');
+    expect(rolesTab).toHaveAttribute('tabindex', '-1');
+
+    usersTab.focus();
+    fireEvent.keyDown(usersTab, { key: 'ArrowRight' });
+    await screen.findByTestId('roles-tab');
+    expect(rolesTab).toHaveAttribute('tabindex', '0');
+    expect(rolesTab).toHaveFocus();
+
+    fireEvent.keyDown(rolesTab, { key: 'Home' });
+    await screen.findByTestId('users-tab');
+    expect(usersTab).toHaveAttribute('tabindex', '0');
+    expect(usersTab).toHaveFocus();
+
+    fireEvent.keyDown(usersTab, { key: 'End' });
+    await screen.findByTestId('roles-tab');
+    expect(rolesTab).toHaveFocus();
+
+    fireEvent.keyDown(rolesTab, { key: 'ArrowLeft' });
+    await screen.findByTestId('users-tab');
+    expect(usersTab).toHaveFocus();
+  });
 });

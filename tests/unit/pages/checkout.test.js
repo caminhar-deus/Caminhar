@@ -2015,4 +2015,325 @@ describe('Página de Checkout do Visitante (pages/checkout/[id].js)', () => {
     expect(capturedHeaders['X-Meli-Session-Id']).toBe('mp_dev_session_987654');
     expect(capturedBody.paymentDetails.deviceSessionId).toBeUndefined();
   });
+
+  it('B4/B1: aplica tokens autoComplete no endereço e associa hints e erros via aria-describedby e aria-invalid', async () => {
+    process.env.NEXT_PUBLIC_MP_PUBLIC_KEY = 'APP_USR-a11y-key';
+    window.MercadoPago = jest.fn().mockImplementation(() => ({
+      getPaymentMethods: jest.fn().mockResolvedValue({
+        results: [{ id: 'visa', name: 'Visa', payment_type_id: 'credit_card', issuer: { id: 1 } }],
+      }),
+      getInstallments: jest.fn().mockResolvedValue([]),
+      createCardToken: jest.fn(),
+    }));
+
+    setupCheckoutFetch({
+      customer: {
+        id: 10,
+        name: 'Ana Silva',
+        email: 'ana@exemplo.com',
+        default_address: null,
+      },
+    });
+
+    render(<CheckoutPage />);
+
+    const cepInput = await screen.findByLabelText('CEP');
+    expect(cepInput).toHaveAttribute('autocomplete', 'postal-code');
+    expect(cepInput).toHaveAttribute('inputmode', 'numeric');
+    expect(screen.getByLabelText('Estado (UF)')).toHaveAttribute('autocomplete', 'address-level1');
+    expect(screen.getByLabelText('Rua / Logradouro')).toHaveAttribute('autocomplete', 'address-line1');
+    expect(screen.getByLabelText('Número')).not.toHaveAttribute('autocomplete');
+    expect(screen.getByLabelText('Complemento (opcional)')).toHaveAttribute('autocomplete', 'address-line2');
+    expect(screen.getByLabelText('Bairro')).toHaveAttribute('autocomplete', 'address-level3');
+    expect(screen.getByLabelText('Cidade')).toHaveAttribute('autocomplete', 'address-level2');
+
+    const payerDocInput = screen.getByLabelText(/CPF ou CNPJ do titular/i);
+    expect(payerDocInput).toHaveAttribute('aria-describedby', 'payer-document-helper');
+    expect(document.getElementById('payer-document-helper')).toHaveTextContent(/Obrigatório pelo Mercado Pago/i);
+
+    // Erro de endereço incompleto marca o primeiro campo inválido com aria-invalid + aria-describedby -> checkout-form-error
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+    const alertBox = await screen.findByRole('alert');
+    expect(alertBox).toHaveAttribute('id', 'checkout-form-error');
+    expect(cepInput).toHaveAttribute('aria-invalid', 'true');
+    expect(cepInput).toHaveAttribute('aria-describedby', 'checkout-form-error');
+
+    // Preenche endereço completo e testa erro de CPF/CNPJ + BIN no cartão
+    fireEvent.change(cepInput, { target: { value: '01001000' } });
+    fireEvent.change(screen.getByLabelText('Estado (UF)'), { target: { value: 'SP' } });
+    fireEvent.change(screen.getByLabelText('Rua / Logradouro'), { target: { value: 'Praça da Sé' } });
+    fireEvent.change(screen.getByLabelText('Número'), { target: { value: '100' } });
+    fireEvent.change(screen.getByLabelText('Bairro'), { target: { value: 'Sé' } });
+    fireEvent.change(screen.getByLabelText('Cidade'), { target: { value: 'São Paulo' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+
+    await screen.findByRole('alert');
+    expect(payerDocInput).toHaveAttribute('aria-invalid', 'true');
+    expect(payerDocInput).toHaveAttribute('aria-describedby', 'payer-document-helper checkout-form-error');
+
+    // Cartão: helper BIN associa via aria-describedby + role="status" e validações marcam campos individuais
+    fireEvent.change(payerDocInput, { target: { value: '19119119100' } });
+    fireEvent.click(screen.getByRole('radio', { name: /Cartão de crédito/i }));
+
+    const cardNumberInput = screen.getByLabelText(/Número do cartão/i);
+    fireEvent.change(cardNumberInput, { target: { value: '41111111' } });
+    const binStatus = await screen.findByRole('status');
+    expect(binStatus).toHaveAttribute('id', 'card-number-helper');
+    expect(cardNumberInput).toHaveAttribute('aria-describedby', 'card-number-helper');
+
+    // Titular vazio -> marca #card-holder
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+    await screen.findByRole('alert');
+    expect(screen.getByLabelText(/Nome impresso no cartão/i)).toHaveAttribute('aria-invalid', 'true');
+
+    // Número inválido -> marca #card-number preservando card-number-helper
+    fireEvent.change(screen.getByLabelText(/Nome impresso no cartão/i), { target: { value: 'Ana' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+    await screen.findByRole('alert');
+    expect(cardNumberInput).toHaveAttribute('aria-invalid', 'true');
+    expect(cardNumberInput).toHaveAttribute('aria-describedby', 'card-number-helper checkout-form-error');
+
+    // Validade inválida -> marca #card-expiry
+    fireEvent.change(cardNumberInput, { target: { value: '4111111111111111' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+    await screen.findByRole('alert');
+    expect(screen.getByLabelText(/Validade \(MM\/AA\)/i)).toHaveAttribute('aria-invalid', 'true');
+
+    // CVV inválido -> marca #card-cvv
+    fireEvent.change(screen.getByLabelText(/Validade \(MM\/AA\)/i), { target: { value: '1230' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+    await screen.findByRole('alert');
+    expect(screen.getByLabelText(/CVV/i)).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('B3: radiogroup de pagamento implementa roving tabindex e setas/Home/End com foco e limpeza de cartão', async () => {
+    process.env.NEXT_PUBLIC_MP_ENABLE_DEBIT_CARD = 'true';
+    setupCheckoutFetch();
+
+    render(<CheckoutPage />);
+    await screen.findByText('Terço de Madeira');
+
+    const radiogroup = screen.getByRole('radiogroup', { name: 'Forma de pagamento' });
+    const radios = within(radiogroup).getAllByRole('radio');
+    expect(radios).toHaveLength(4);
+    expect(radios[0]).toHaveAttribute('tabindex', '0');
+    expect(radios[1]).toHaveAttribute('tabindex', '-1');
+    expect(radios[2]).toHaveAttribute('tabindex', '-1');
+    expect(radios[3]).toHaveAttribute('tabindex', '-1');
+
+    radios[0].focus();
+    fireEvent.keyDown(radios[0], { key: 'ArrowRight' });
+    expect(radios[1]).toHaveAttribute('aria-checked', 'true');
+    expect(radios[1]).toHaveAttribute('tabindex', '0');
+    expect(radios[1]).toHaveFocus();
+
+    fireEvent.change(screen.getByLabelText(/Número do cartão/i), { target: { value: '5031433225206379' } });
+    fireEvent.keyDown(radios[1], { key: 'ArrowDown' });
+    expect(radios[2]).toHaveAttribute('aria-checked', 'true');
+    expect(radios[2]).toHaveFocus();
+    expect(screen.getByLabelText(/Número do cartão/i)).toHaveValue('');
+
+    fireEvent.keyDown(radios[2], { key: 'End' });
+    expect(radios[3]).toHaveAttribute('aria-checked', 'true');
+    expect(radios[3]).toHaveFocus();
+
+    fireEvent.keyDown(radios[3], { key: 'ArrowUp' });
+    expect(radios[2]).toHaveAttribute('aria-checked', 'true');
+    expect(radios[2]).toHaveFocus();
+
+    fireEvent.keyDown(radios[2], { key: 'Home' });
+    expect(radios[0]).toHaveAttribute('aria-checked', 'true');
+    expect(radios[0]).toHaveFocus();
+
+    fireEvent.keyDown(radios[0], { key: 'Tab' });
+    expect(radios[0]).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('B7: garante h1 nos estados de loading, erro bloqueante e resumo antes do alerta (com h2 no título do alerta)', async () => {
+    let resolveAuth;
+    fetchMock.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveAuth = resolve;
+        })
+    );
+
+    const { unmount } = render(<CheckoutPage />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Finalizar Compra' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Preparando seu checkout seguro...');
+
+    await act(async () => {
+      resolveAuth({ ok: true, json: async () => ({ authenticated: false }) });
+    });
+    unmount();
+
+    // Erro bloqueante (sem produto)
+    setupCheckoutFetch({
+      checkoutGetResponse: {
+        ok: false,
+        status: 404,
+        json: async () => ({ message: 'Produto indisponível no momento.' }),
+      },
+    });
+    const errorView = render(<CheckoutPage />);
+    const errorHeading = await screen.findByRole('heading', {
+      level: 1,
+      name: 'Não foi possível carregar o checkout',
+    });
+    const errorAlert = screen.getByRole('alert');
+    expect(errorHeading.compareDocumentPosition(errorAlert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    errorView.unmount();
+
+    // Pedido finalizado (PIX / erro): h1 precede o alerta, cujo título usa h2
+    setupCheckoutFetch({
+      onPost: async () => ({
+        ok: true,
+        status: 201,
+        json: async () => ({
+          order: {
+            id: 321,
+            product_name: 'Terço de Madeira',
+            quantity: 1,
+            formatted_total_amount: 'R$ 49,90',
+            payment_method: 'pix',
+            payment_status: 'rejected',
+            order_status: 'cancelled',
+            payment_payload: {},
+          },
+        }),
+      }),
+    });
+
+    render(<CheckoutPage />);
+    await screen.findByText('Terço de Madeira');
+    fireEvent.change(screen.getByLabelText(/CPF ou CNPJ do titular/i), { target: { value: '19119119100' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+
+    const summaryHeading = await screen.findByRole('heading', {
+      level: 1,
+      name: 'Resumo do Pagamento (Mercado Pago)',
+    });
+    const statusAlert = screen.getByRole('alert');
+    const alertHeading = within(statusAlert).getByRole('heading', { level: 2 });
+    expect(alertHeading).toBeInTheDocument();
+    expect(summaryHeading.compareDocumentPosition(statusAlert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('B5: verifyOrderStatus renova sessão em 401 e cobre refresh 401, retry 401 e erro transitório', async () => {
+    let orderQueryCalls = 0;
+    let refreshCalls = 0;
+
+    setupCheckoutFetch({
+      onPost: async () => ({
+        ok: true,
+        status: 201,
+        json: async () => ({
+          order: {
+            id: 500,
+            product_name: 'Terço de Madeira',
+            quantity: 1,
+            formatted_total_amount: 'R$ 49,90',
+            payment_method: 'ticket',
+            payment_status: 'pending',
+            order_status: 'awaiting_payment',
+            payment_payload: { digitable_line: '12345' },
+          },
+        }),
+      }),
+      onAuthPost: async () => {
+        refreshCalls += 1;
+        if (refreshCalls === 1) {
+          return { ok: true, status: 200, json: async () => ({ authenticated: true, customer: defaultCustomer }) };
+        }
+        if (refreshCalls === 2) {
+          return { ok: false, status: 500, json: async () => ({ message: 'SQL raw detail' }) };
+        }
+        return { ok: false, status: 401, json: async () => ({ authenticated: false }) };
+      },
+      onOrderStatus: async () => {
+        orderQueryCalls += 1;
+        if (orderQueryCalls === 1) {
+          return { ok: false, status: 401, json: async () => ({ message: 'Expirado' }) };
+        }
+        if (orderQueryCalls === 2) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              order: {
+                id: 500,
+                product_name: 'Terço de Madeira',
+                quantity: 1,
+                formatted_total_amount: 'R$ 49,90',
+                payment_method: 'ticket',
+                payment_status: 'pending',
+                order_status: 'awaiting_payment',
+                payment_payload: { digitable_line: '12345' },
+              },
+            }),
+          };
+        }
+        return { ok: false, status: 401, json: async () => ({ message: 'Expirado' }) };
+      },
+    });
+
+    const firstOrderView = render(<CheckoutPage />);
+    await firstOrderView.findByText('Terço de Madeira');
+    fireEvent.change(screen.getByLabelText(/CPF ou CNPJ do titular/i), { target: { value: '19119119100' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+
+    const verifyButton = await screen.findByRole('button', { name: /Verificar pagamento agora/i });
+
+    // 1. 401 -> refresh 200 -> retry 200
+    fireEvent.click(verifyButton);
+    await waitFor(() => expect(orderQueryCalls).toBe(2));
+    expect(refreshCalls).toBe(1);
+    expect(mockReplace).not.toHaveBeenCalled();
+
+    // 2. 401 -> refresh 500 -> mostra erro genérico sem vazar SQL nem redirecionar
+    fireEvent.click(verifyButton);
+    await waitFor(() => {
+      expect(screen.getByText('Não foi possível renovar sua sessão. Tente novamente em instantes.')).toBeInTheDocument();
+    });
+    expect(mockReplace).not.toHaveBeenCalled();
+
+    // 3. 401 -> refresh 401 -> redireciona para login
+    fireEvent.click(verifyButton);
+    await waitFor(() => {
+      expect(mockReplace).toHaveBeenCalledWith('/entrar?next=%2Fcheckout%2F5');
+    });
+    firstOrderView.unmount();
+
+    // 4. Refresh 200 seguido de retry 401 -> redireciona sem loop
+    mockReplace.mockClear();
+    setupCheckoutFetch({
+      onPost: async () => ({
+        ok: true,
+        status: 201,
+        json: async () => ({
+          order: {
+            id: 501,
+            product_name: 'Terço de Madeira',
+            quantity: 1,
+            formatted_total_amount: 'R$ 49,90',
+            payment_method: 'ticket',
+            payment_status: 'pending',
+            order_status: 'awaiting_payment',
+            payment_payload: { digitable_line: '999' },
+          },
+        }),
+      }),
+      onAuthPost: async () => ({ ok: true, status: 200, json: async () => ({ authenticated: true, customer: defaultCustomer }) }),
+      onOrderStatus: async () => ({ ok: false, status: 401, json: async () => ({}) }),
+    });
+    render(<CheckoutPage />);
+    await screen.findByText('Terço de Madeira');
+    fireEvent.change(screen.getByLabelText(/CPF ou CNPJ do titular/i), { target: { value: '19119119100' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+    const verifyBtn = await screen.findByRole('button', { name: /Verificar pagamento agora/i });
+    fireEvent.click(verifyBtn);
+    await waitFor(() => {
+      expect(mockReplace).toHaveBeenCalledWith('/entrar?next=%2Fcheckout%2F5');
+    });
+  });
 });

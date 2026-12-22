@@ -415,4 +415,42 @@ describe('Componentes Admin - Tools - RateLimitViewer', () => {
       jest.useRealTimers();
     }
   });
+
+  it('B2: abas internas implementam roving tabindex, aria-controls, tabpanel e navegação por teclado', async () => {
+    setupRateLimitMock(fetchMock);
+
+    render(<RateLimitViewer />);
+    await screen.findByText('Atualizar');
+
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs).toHaveLength(3);
+    expect(tabs[0]).toHaveAttribute('id', 'tab-ratelimit-blocked');
+    expect(tabs[0]).toHaveAttribute('aria-controls', 'panel-ratelimit-blocked');
+    expect(tabs[0]).toHaveAttribute('tabindex', '0');
+    expect(tabs[1]).toHaveAttribute('tabindex', '-1');
+    expect(tabs[2]).toHaveAttribute('tabindex', '-1');
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('id', 'panel-ratelimit-blocked');
+
+    tabs[0].focus();
+    fireEvent.keyDown(tabs[0], { key: 'ArrowRight' });
+    expect(tabs[1]).toHaveAttribute('aria-selected', 'true');
+    expect(tabs[1]).toHaveAttribute('tabindex', '0');
+    expect(tabs[1]).toHaveFocus();
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('id', 'panel-ratelimit-whitelist');
+
+    fireEvent.keyDown(tabs[1], { key: 'End' });
+    expect(tabs[2]).toHaveAttribute('aria-selected', 'true');
+    expect(tabs[2]).toHaveFocus();
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('id', 'panel-ratelimit-audit');
+    await screen.findByText('Nenhum log de auditoria encontrado.');
+
+    fireEvent.keyDown(tabs[2], { key: 'Home' });
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
+    expect(tabs[0]).toHaveFocus();
+
+    fireEvent.keyDown(tabs[0], { key: 'ArrowLeft' });
+    expect(tabs[2]).toHaveAttribute('aria-selected', 'true');
+    expect(tabs[2]).toHaveFocus();
+    await screen.findByText('Nenhum log de auditoria encontrado.');
+  });
 });

@@ -116,6 +116,7 @@ components/Admin/AdminSales.js → lib/payment/payment-status-messages.js
 components/Admin/AdminSales.js → utils/adminSession.js
 components/Admin/AdminSales.js → utils/csvExport.js
 components/Admin/AdminSales.js → utils/format-order-date.js
+components/Admin/AdminSales.js → utils/keyboardNavigation.js
 components/Admin/AdminSales.js → utils/reorder.js
 components/Admin/AdminUsers.js → components/Admin/AdminRolesTab.js
 components/Admin/AdminUsers.js → components/Admin/AdminUsersTab.js
@@ -123,6 +124,7 @@ components/Admin/AdminUsers.js → components/Admin/styles/misc.module.css
 components/Admin/AdminUsers.js → components/Admin/styles/tabs.module.css
 components/Admin/AdminUsers.js → components/UI/index.js
 components/Admin/AdminUsers.js → components/UI/icons.js
+components/Admin/AdminUsers.js → utils/keyboardNavigation.js
 components/Admin/AdminUsersTab.js → components/Admin/AdminCrudBase.js
 components/Admin/AdminUsersTab.js → components/Admin/fields/TextField.js
 components/Admin/AdminUsersTab.js → components/Admin/styles/crud.module.css
@@ -158,6 +160,7 @@ components/Admin/Tools/RateLimitViewer.js → components/Admin/styles/crud.modul
 components/Admin/Tools/RateLimitViewer.js → components/Admin/styles/misc.module.css
 components/Admin/Tools/RateLimitViewer.js → components/UI/icons.js
 components/Admin/Tools/RateLimitViewer.js → utils/adminSession.js
+components/Admin/Tools/RateLimitViewer.js → utils/keyboardNavigation.js
 components/Admin/index.js → components/Admin/AdminCategories.js
 components/Admin/index.js → components/Admin/AdminCrudBase.js
 components/Admin/index.js → components/Admin/AdminMusicas.js
@@ -185,6 +188,7 @@ components/Features/Blog/BlogSection.js → components/Features/Blog/styles/Blog
 components/Features/Blog/BlogSection.js → hooks/index.js
 components/Features/Blog/PostCard.js → components/Features/Blog/styles/Blog.module.css
 components/Features/Blog/PostCard.js → components/UI/index.js
+components/Features/ContentTabs/index.js → utils/keyboardNavigation.js
 components/Features/ContentTabs/index.js → components/Features/Blog/BlogSection.js
 components/Features/ContentTabs/index.js → components/Features/Music/MusicGallery.js
 components/Features/ContentTabs/index.js → components/Features/Products/ProductList.js
@@ -331,6 +335,7 @@ pages/admin.js → components/Admin/Tools/RateLimitViewer.js
 pages/admin.js → hooks/useAdminInactivityTimeout.js
 pages/admin.js → lib/domain/permissions.js
 pages/admin.js → utils/adminSession.js
+pages/admin.js → utils/keyboardNavigation.js
 pages/admin.js → components/Layout/Sidebar.js
 pages/admin.js → components/UI/index.js
 pages/admin.js → components/UI/icons.js
@@ -538,6 +543,8 @@ pages/blog/index.js → lib/domain/settings.js
 pages/blog/index.js → lib/seo/config.js
 pages/blog/index.js → pages/blog/Blog.module.css
 pages/checkout/[id].js → lib/payment/payment-status-messages.js
+pages/checkout/[id].js → utils/customerSessionRefresh.js
+pages/checkout/[id].js → utils/keyboardNavigation.js
 pages/checkout/[id].js → pages/styles/CustomerPages.module.css
 pages/checkout/[id].js → components/UI/index.js
 pages/checkout/[id].js → components/UI/icons.js
@@ -548,6 +555,7 @@ pages/design-system.js → pages/styles/DesignSystem.module.css
 pages/entrar.js → pages/styles/CustomerPages.module.css
 pages/entrar.js → components/UI/index.js
 pages/entrar.js → components/UI/icons.js
+pages/entrar.js → utils/keyboardNavigation.js
 pages/entrar.js → utils/resolve-next.js
 pages/index.js → components/Features/ContentTabs/index.js
 pages/index.js → components/Features/Testimonials/index.js
@@ -560,6 +568,7 @@ pages/minha-conta.js → lib/payment/payment-status-messages.js
 pages/minha-conta.js → pages/styles/CustomerPages.module.css
 pages/minha-conta.js → components/UI/index.js
 pages/minha-conta.js → components/UI/icons.js
+pages/minha-conta.js → utils/customerSessionRefresh.js
 pages/minha-conta.js → utils/format-order-date.js
 tests/examples/component-example.test.js → tests/factories/post.js
 tests/examples/component-example.test.js → tests/helpers/index.js
@@ -1204,7 +1213,9 @@ tests/unit/tests-hygiene/agent-docs-contract.test.js → lib/domain/permissions.
 tests/unit/tests-hygiene/rate-limit-keys.test.js → lib/api/rate-limit-keys.js
 tests/unit/utils/adminSession.test.js → utils/adminSession.js
 tests/unit/utils/csvExport.test.js → utils/csvExport.js
+tests/unit/utils/customerSessionRefresh.test.js → utils/customerSessionRefresh.js
 tests/unit/utils/format-order-date.test.js → utils/format-order-date.js
+tests/unit/utils/keyboardNavigation.test.js → utils/keyboardNavigation.js
 tests/unit/utils/reorder.test.js → utils/adminSession.js
 tests/unit/utils/reorder.test.js → utils/reorder.js
 tests/unit/utils/reorder.test.js → tests/helpers/index.js

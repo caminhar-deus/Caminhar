@@ -311,4 +311,34 @@ describe('ImageUploadField Component', () => {
       unsubscribe();
     }
   });
+
+  it('B1: associa hint e error via aria-describedby, aria-invalid e role="alert" em modo simples e múltiplo', () => {
+    const { rerender } = render(
+      <ImageUploadField name="cover" label="Capa" value="" onChange={jest.fn()} hint="Formato WebP" />
+    );
+
+    const input = screen.getByLabelText('Capa');
+    expect(input).toHaveAttribute('aria-describedby', 'cover-hint');
+    expect(input).not.toHaveAttribute('aria-invalid');
+    expect(document.getElementById('cover-hint')).toHaveTextContent('Formato WebP');
+
+    rerender(
+      <ImageUploadField
+        name="gallery"
+        label="Galeria"
+        value=""
+        onChange={jest.fn()}
+        multiple
+        error="Imagem obrigatória"
+        hint="Não exibido com erro"
+      />
+    );
+
+    const textarea = screen.getByLabelText('Galeria');
+    expect(textarea).toHaveAttribute('aria-invalid', 'true');
+    expect(textarea).toHaveAttribute('aria-describedby', 'gallery-error');
+    const errEl = screen.getByRole('alert');
+    expect(errEl).toHaveAttribute('id', 'gallery-error');
+    expect(errEl).toHaveTextContent('Imagem obrigatória');
+  });
 });

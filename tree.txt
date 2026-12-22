@@ -371,8 +371,10 @@
 │   │   └── utils
 │   │       ├── adminSession.js.html
 │   │       ├── csvExport.js.html
+│   │       ├── customerSessionRefresh.js.html
 │   │       ├── format-order-date.js.html
 │   │       ├── index.html
+│   │       ├── keyboardNavigation.js.html
 │   │       ├── reorder.js.html
 │   │       └── resolve-next.js.html
 │   ├── UI
@@ -754,8 +756,10 @@
 │   │   │   └── utils
 │   │   │       ├── adminSession.js.html
 │   │   │       ├── csvExport.js.html
+│   │   │       ├── customerSessionRefresh.js.html
 │   │   │       ├── format-order-date.js.html
 │   │   │       ├── index.html
+│   │   │       ├── keyboardNavigation.js.html
 │   │   │       ├── reorder.js.html
 │   │   │       └── resolve-next.js.html
 │   │   ├── UI
@@ -1783,7 +1787,6 @@
 │   │   └── connection.js
 │   ├── db-shell.js
 │   ├── diagnostics
-│   │   ├── ai-memory-session-titles.js
 │   │   ├── check-db-suites-ran.js
 │   │   ├── check-github-actions.js
 │   │   ├── check-jest-console-noise.js
@@ -2267,7 +2270,9 @@
 │       ├── utils
 │       │   ├── adminSession.test.js
 │       │   ├── csvExport.test.js
+│       │   ├── customerSessionRefresh.test.js
 │       │   ├── format-order-date.test.js
+│       │   ├── keyboardNavigation.test.js
 │       │   ├── reorder.test.js
 │       │   └── resolve-next.test.js
 │       └── videos.validation.test.js
@@ -2285,9 +2290,11 @@
 └── utils
     ├── adminSession.js
     ├── csvExport.js
+    ├── customerSessionRefresh.js
     ├── empty-browser-module.js
     ├── format-order-date.js
+    ├── keyboardNavigation.js
     ├── reorder.js
     └── resolve-next.js
 
-317 directories, 1974 files
+317 directories, 1981 files

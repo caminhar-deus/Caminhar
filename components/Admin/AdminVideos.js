@@ -86,7 +86,7 @@ const columns = [
         {item.thumbnail && (
           <img
             src={item.thumbnail}
-            alt="Capa"
+            alt=""
             className={styles.cellThumb}
           />
         )}

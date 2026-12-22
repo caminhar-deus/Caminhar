@@ -13,6 +13,8 @@ import {
   isValidCpfCnpjDigits,
   normalizeMercadoPagoTicketUrl,
 } from '../../lib/payment/payment-status-messages.js';
+import { resolveRovingIndex } from '../../utils/keyboardNavigation';
+import { refreshCustomerSession } from '../../utils/customerSessionRefresh';
 import styles from '../styles/CustomerPages.module.css';
 
 function getMpPublicKey() {
@@ -263,9 +265,16 @@ export default function CheckoutPage() {
   const [loading, setLoading] = useState(true);
   const [error, setErrorRaw] = useState('');
   const [errorAction, setErrorAction] = useState(null);
+  const [invalidField, setInvalidField] = useState('');
   const setError = useCallback((message, action = null) => {
     setErrorRaw(message || '');
     setErrorAction(message ? action : null);
+    setInvalidField('');
+  }, []);
+  const setValidationError = useCallback((message, fieldId = '') => {
+    setErrorRaw(message || '');
+    setErrorAction(null);
+    setInvalidField(message ? fieldId : '');
   }, []);
 
   const [quantity, setQuantity] = useState(1);
@@ -306,6 +315,7 @@ export default function CheckoutPage() {
   const [verifyingPayment, setVerifyingPayment] = useState(false);
   const [statusCheckMessage, setStatusCheckMessage] = useState('');
   const checkoutAttemptKeyRef = useRef('');
+  const paymentRadioRefs = useRef({});
 
   useEffect(() => {
     checkoutAttemptKeyRef.current = generateCheckoutIdempotencyKey();
@@ -340,9 +350,33 @@ export default function CheckoutPage() {
       }
       try {
         const forceSuffix = silent ? '' : '&force=1';
-        const res = await fetch(
-          `/api/customer/orders?orderId=${encodeURIComponent(completedOrder.id)}${forceSuffix}`
-        );
+        const orderQueryUrl = `/api/customer/orders?orderId=${encodeURIComponent(
+          completedOrder.id
+        )}${forceSuffix}`;
+        let res = await fetch(orderQueryUrl);
+
+        if (res.status === 401) {
+          const nextPath = `/checkout/${router.query?.id ?? product?.id ?? id ?? ''}`;
+          const loginPath = `/entrar?next=${encodeURIComponent(nextPath)}`;
+          const refreshResult = await refreshCustomerSession();
+
+          if (refreshResult.status === 'refreshed') {
+            res = await fetch(orderQueryUrl);
+            if (res.status === 401) {
+              await router.replace(loginPath);
+              return;
+            }
+          } else if (refreshResult.status === 'unauthenticated') {
+            await router.replace(loginPath);
+            return;
+          } else {
+            if (!silent) {
+              setStatusCheckMessage(refreshResult.message);
+            }
+            return;
+          }
+        }
+
         if (!res.ok) {
           if (!silent) {
             setStatusCheckMessage('Não foi possível consultar o status agora. Tente em instantes.');
@@ -371,7 +405,7 @@ export default function CheckoutPage() {
         }
       }
     },
-    [completedOrder?.id]
+    [completedOrder?.id, id, product?.id, router]
   );
 
   useEffect(() => {
@@ -554,21 +588,29 @@ export default function CheckoutPage() {
     if (!product) return;
 
     setError('');
-    if (
-      cep.replace(/\D/g, '').length < 8 ||
-      stateUf.trim().length !== 2 ||
-      street.trim().length < 2 ||
-      !number.trim() ||
-      neighborhood.trim().length < 2 ||
-      city.trim().length < 2
-    ) {
-      setError('Preencha todos os campos obrigatórios do endereço de entrega (CEP, UF, rua, número, bairro e cidade).');
+    const requiredAddressChecks = [
+      ['checkout-cep', cep.replace(/\D/g, '').length >= 8],
+      ['checkout-state', stateUf.trim().length === 2],
+      ['checkout-street', street.trim().length >= 2],
+      ['checkout-number', Boolean(number.trim())],
+      ['checkout-neighborhood', neighborhood.trim().length >= 2],
+      ['checkout-city', city.trim().length >= 2],
+    ];
+    const invalidAddressEntry = requiredAddressChecks.find(([, valid]) => !valid);
+    if (invalidAddressEntry) {
+      setValidationError(
+        'Preencha todos os campos obrigatórios do endereço de entrega (CEP, UF, rua, número, bairro e cidade).',
+        invalidAddressEntry[0]
+      );
       return;
     }
 
     const docDigits = payerDocument.replace(/\D/g, '');
     if (!isValidCpfCnpjDigits(docDigits)) {
-      setError('Informe um CPF (11 dígitos) ou CNPJ (14 dígitos) válido para emitir a cobrança.');
+      setValidationError(
+        'Informe um CPF (11 dígitos) ou CNPJ (14 dígitos) válido para emitir a cobrança.',
+        'payer-document'
+      );
       return;
     }
 
@@ -593,19 +635,19 @@ export default function CheckoutPage() {
 
     if (isCard) {
       if (!cardHolderName.trim()) {
-        setError('Informe o nome impresso no cartão.');
+        setValidationError('Informe o nome impresso no cartão.', 'card-holder');
         return;
       }
       if (cardDigits.length < 13 || cardDigits.length > 19) {
-        setError('Número do cartão inválido. Confira os dígitos informados.');
+        setValidationError('Número do cartão inválido. Confira os dígitos informados.', 'card-number');
         return;
       }
       if (!parsedExpiry) {
-        setError('Validade do cartão inválida ou expirada (use MM/AA).');
+        setValidationError('Validade do cartão inválida ou expirada (use MM/AA).', 'card-expiry');
         return;
       }
       if (cvvDigits.length < 3 || cvvDigits.length > 4) {
-        setError('Código de segurança (CVV) inválido.');
+        setValidationError('Código de segurança (CVV) inválido.', 'card-cvv');
         return;
       }
     }
@@ -718,22 +760,9 @@ export default function CheckoutPage() {
       if (response.status === 401) {
         const nextPath = `/checkout/${router.query?.id ?? product?.id ?? ''}`;
         const loginPath = `/entrar?next=${encodeURIComponent(nextPath)}`;
+        const refreshResult = await refreshCustomerSession();
 
-        let refreshRes;
-        try {
-          refreshRes = await fetch('/api/customer/auth', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'refresh' }),
-          });
-        } catch {
-          setError('Não foi possível renovar sua sessão. Tente novamente em instantes.');
-          return;
-        }
-
-        const refreshData = await refreshRes.json().catch(() => ({}));
-
-        if (refreshRes.ok && refreshData?.authenticated === true) {
+        if (refreshResult.status === 'refreshed') {
           response = await postCheckout();
           data = await response.json().catch(() => ({}));
           if (response.status === 401) {
@@ -741,18 +770,11 @@ export default function CheckoutPage() {
             return;
           }
           // Repetição concluída: segue para o tratamento normal abaixo.
-        } else if (refreshRes.status === 401 || (refreshRes.ok && refreshData?.authenticated !== true)) {
+        } else if (refreshResult.status === 'unauthenticated') {
           await router.replace(loginPath);
           return;
         } else {
-          const serverMessage =
-            refreshRes.status >= 400 && refreshRes.status < 500
-              ? refreshData?.message
-              : null;
-          setError(
-            serverMessage ||
-              'Não foi possível renovar sua sessão. Tente novamente em instantes.'
-          );
+          setError(refreshResult.message);
           return;
         }
       }
@@ -797,6 +819,39 @@ export default function CheckoutPage() {
     }
   };
 
+  const selectPaymentMethod = (nextMethodId) => {
+    if (nextMethodId !== paymentMethod) {
+      clearSensitiveCardFields();
+    }
+    setPaymentMethod(nextMethodId);
+    setError('');
+  };
+
+  const handlePaymentMethodKeyDown = (event, currentIndex) => {
+    const nextIndex = resolveRovingIndex(
+      currentIndex,
+      availablePaymentMethods.length,
+      event.key,
+      { includeVertical: true }
+    );
+    if (nextIndex === -1) return;
+    event.preventDefault();
+    const nextMethod = availablePaymentMethods[nextIndex];
+    selectPaymentMethod(nextMethod.id);
+    paymentRadioRefs.current[nextMethod.id]?.focus();
+  };
+
+  const getFieldA11yProps = (fieldId, helperId) => {
+    const isInvalid = Boolean(error && invalidField === fieldId);
+    const describedBy = [helperId, isInvalid ? 'checkout-form-error' : null]
+      .filter(Boolean)
+      .join(' ');
+    return {
+      ...(isInvalid ? { 'aria-invalid': 'true' } : {}),
+      ...(describedBy ? { 'aria-describedby': describedBy } : {}),
+    };
+  };
+
   return (
     <div className={styles.pageWrapper}>
       <Head>
@@ -823,6 +878,7 @@ export default function CheckoutPage() {
 
         {loading && (
           <div className={styles.sectionCard}>
+            <h1 className={styles.pageTitle}>Finalizar Compra</h1>
             <p className={styles.pageSubtitle} role="status">
               Preparando seu checkout seguro...
             </p>
@@ -831,6 +887,7 @@ export default function CheckoutPage() {
 
         {!loading && error && !product && (
           <div className={styles.sectionCard}>
+            <h1 className={styles.pageTitle}>Não foi possível carregar o checkout</h1>
             <div className={styles.alertError} role="alert">
               <span>{error}</span>
               {errorAction?.href && (
@@ -866,16 +923,16 @@ export default function CheckoutPage() {
 
           return (
             <div className={styles.sectionCard}>
-              <div className={alertClass} role={isFailed ? 'alert' : 'status'}>
-                <strong>{feedback.title}</strong>
-                <div className={styles.mt4}>{feedback.description}</div>
-              </div>
-
               <h1 className={styles.pageTitle}>Resumo do Pagamento (Mercado Pago)</h1>
               <p className={styles.pageSubtitle}>
                 Produto: <strong>{completedOrder.product_name}</strong> ({completedOrder.quantity} un.) — Total:{' '}
                 <strong>{completedOrder.formatted_total_amount}</strong>
               </p>
+
+              <div className={alertClass} role={isFailed ? 'alert' : 'status'}>
+                <h2 className={styles.alertTitle}>{feedback.title}</h2>
+                <div className={styles.mt4}>{feedback.description}</div>
+              </div>
 
               {completedOrder.payment_method === 'pix' &&
                 completedOrder.payment_status === 'pending' &&
@@ -1020,12 +1077,16 @@ export default function CheckoutPage() {
                     </label>
                     <input
                       id="checkout-cep"
+                      name="cep"
                       type="text"
                       required
+                      inputMode="numeric"
+                      autoComplete="postal-code"
                       value={cep}
                       onChange={(e) => setCep(e.target.value)}
                       placeholder="00000-000"
                       className={styles.input}
+                      {...getFieldA11yProps('checkout-cep')}
                     />
                   </div>
 
@@ -1035,13 +1096,16 @@ export default function CheckoutPage() {
                     </label>
                     <input
                       id="checkout-state"
+                      name="state"
                       type="text"
                       required
                       maxLength={2}
+                      autoComplete="address-level1"
                       value={stateUf}
                       onChange={(e) => setStateUf(e.target.value)}
                       placeholder="SP"
                       className={styles.input}
+                      {...getFieldA11yProps('checkout-state')}
                     />
                   </div>
 
@@ -1051,12 +1115,15 @@ export default function CheckoutPage() {
                     </label>
                     <input
                       id="checkout-street"
+                      name="street"
                       type="text"
                       required
+                      autoComplete="address-line1"
                       value={street}
                       onChange={(e) => setStreet(e.target.value)}
                       placeholder="Rua Exemplo"
                       className={styles.input}
+                      {...getFieldA11yProps('checkout-street')}
                     />
                   </div>
 
@@ -1066,12 +1133,14 @@ export default function CheckoutPage() {
                     </label>
                     <input
                       id="checkout-number"
+                      name="number"
                       type="text"
                       required
                       value={number}
                       onChange={(e) => setNumber(e.target.value)}
                       placeholder="123"
                       className={styles.input}
+                      {...getFieldA11yProps('checkout-number')}
                     />
                   </div>
 
@@ -1081,7 +1150,9 @@ export default function CheckoutPage() {
                     </label>
                     <input
                       id="checkout-complement"
+                      name="complement"
                       type="text"
+                      autoComplete="address-line2"
                       value={complement}
                       onChange={(e) => setComplement(e.target.value)}
                       placeholder="Apto, Bloco..."
@@ -1095,12 +1166,15 @@ export default function CheckoutPage() {
                     </label>
                     <input
                       id="checkout-neighborhood"
+                      name="neighborhood"
                       type="text"
                       required
+                      autoComplete="address-level3"
                       value={neighborhood}
                       onChange={(e) => setNeighborhood(e.target.value)}
                       placeholder="Centro"
                       className={styles.input}
+                      {...getFieldA11yProps('checkout-neighborhood')}
                     />
                   </div>
 
@@ -1110,12 +1184,15 @@ export default function CheckoutPage() {
                     </label>
                     <input
                       id="checkout-city"
+                      name="city"
                       type="text"
                       required
+                      autoComplete="address-level2"
                       value={city}
                       onChange={(e) => setCity(e.target.value)}
                       placeholder="São Paulo"
                       className={styles.input}
+                      {...getFieldA11yProps('checkout-city')}
                     />
                   </div>
                 </div>
@@ -1132,6 +1209,7 @@ export default function CheckoutPage() {
                   </label>
                   <input
                     id="payer-document"
+                    name="payer_document"
                     type="text"
                     required
                     inputMode="numeric"
@@ -1140,29 +1218,29 @@ export default function CheckoutPage() {
                     className={styles.input}
                     placeholder="000.000.000-00"
                     autoComplete="off"
+                    {...getFieldA11yProps('payer-document', 'payer-document-helper')}
                   />
-                  <span className={styles.helperText}>
+                  <span id="payer-document-helper" className={styles.helperText}>
                     Obrigatório pelo Mercado Pago para emissão de boleto, PIX e validação antifraude do cartão.
                   </span>
                 </div>
 
                 <div className={styles.paymentMethodGrid} role="radiogroup" aria-label="Forma de pagamento">
-                  {availablePaymentMethods.map((pm) => (
+                  {availablePaymentMethods.map((pm, idx) => (
                     <button
                       key={pm.id}
+                      ref={(el) => {
+                        paymentRadioRefs.current[pm.id] = el;
+                      }}
                       type="button"
                       role="radio"
                       aria-checked={paymentMethod === pm.id}
+                      tabIndex={paymentMethod === pm.id ? 0 : -1}
                       className={
                         paymentMethod === pm.id ? styles.paymentMethodOptionActive : styles.paymentMethodOption
                       }
-                      onClick={() => {
-                        if (pm.id !== paymentMethod) {
-                          clearSensitiveCardFields();
-                        }
-                        setPaymentMethod(pm.id);
-                        setError('');
-                      }}
+                      onClick={() => selectPaymentMethod(pm.id)}
+                      onKeyDown={(e) => handlePaymentMethodKeyDown(e, idx)}
                     >
                       <AppIcon name={pm.icon} size={18} />
                       {pm.label}
@@ -1221,6 +1299,7 @@ export default function CheckoutPage() {
                       </label>
                       <input
                         id="card-holder"
+                        name="card_holder"
                         type="text"
                         required
                         autoComplete="cc-name"
@@ -1228,6 +1307,7 @@ export default function CheckoutPage() {
                         onChange={(e) => setCardHolderName(e.target.value)}
                         className={styles.input}
                         placeholder="Como está no cartão"
+                        {...getFieldA11yProps('card-holder')}
                       />
                     </div>
                     <div className={`${styles.formGroup} ${styles.formGroupFull}`}>
@@ -1236,6 +1316,7 @@ export default function CheckoutPage() {
                       </label>
                       <input
                         id="card-number"
+                        name="card_number"
                         type="text"
                         required
                         inputMode="numeric"
@@ -1244,9 +1325,13 @@ export default function CheckoutPage() {
                         onChange={(e) => setCardNumber(formatCardNumberInput(e.target.value))}
                         className={styles.input}
                         placeholder="0000 0000 0000 0000"
+                        {...getFieldA11yProps(
+                          'card-number',
+                          detectedCardMethod ? 'card-number-helper' : null
+                        )}
                       />
                       {detectedCardMethod && (
-                        <span className={styles.helperText}>
+                        <span id="card-number-helper" className={styles.helperText} role="status">
                           Bandeira identificada: <strong>{detectedCardMethod.name}</strong> ({detectedCardMethod.id})
                           {detectedCardMethod.typeMismatch
                             ? ' — Atenção: este BIN foi identificado como outra modalidade no Mercado Pago.'
@@ -1260,6 +1345,7 @@ export default function CheckoutPage() {
                       </label>
                       <input
                         id="card-expiry"
+                        name="card_expiry"
                         type="text"
                         required
                         inputMode="numeric"
@@ -1268,6 +1354,7 @@ export default function CheckoutPage() {
                         onChange={(e) => setCardExpiry(formatExpiryInput(e.target.value))}
                         className={styles.input}
                         placeholder="11/30"
+                        {...getFieldA11yProps('card-expiry')}
                       />
                     </div>
                     <div className={styles.formGroup}>
@@ -1276,6 +1363,7 @@ export default function CheckoutPage() {
                       </label>
                       <input
                         id="card-cvv"
+                        name="card_cvv"
                         type="password"
                         required
                         inputMode="numeric"
@@ -1287,6 +1375,7 @@ export default function CheckoutPage() {
                         }
                         className={styles.input}
                         placeholder="123"
+                        {...getFieldA11yProps('card-cvv')}
                       />
                     </div>
                     {paymentMethod === 'credit_card' && (
@@ -1296,6 +1385,7 @@ export default function CheckoutPage() {
                         </label>
                         <select
                           id="card-installments"
+                          name="installments"
                           value={installments}
                           onChange={(e) => setInstallments(e.target.value)}
                           className={styles.select}
@@ -1325,6 +1415,7 @@ export default function CheckoutPage() {
                 </label>
                 <input
                   id="checkout-quantity"
+                  name="quantity"
                   type="number"
                   min={1}
                   max={Math.max(1, product.stock)}
@@ -1355,7 +1446,7 @@ export default function CheckoutPage() {
               </div>
 
               {error && (
-                <div className={`${styles.alertError} ${styles.mt4}`} role="alert">
+                <div id="checkout-form-error" className={`${styles.alertError} ${styles.mt4}`} role="alert">
                   <span>{error}</span>
                   {errorAction?.href && (
                     <>

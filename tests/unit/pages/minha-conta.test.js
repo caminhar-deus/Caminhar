@@ -1168,4 +1168,235 @@ describe('Página Minha Conta do Visitante (pages/minha-conta.js)', () => {
     expect(screen.queryByText(/Boleto bancário \(Boleto bancário\)/i)).not.toBeInTheDocument();
     expect(screen.getByText(/Boleto bancário \(Boleto — Bradesco\)/i)).toBeInTheDocument();
   });
+
+  it('B5: renova sessão uma vez quando GET /api/customer/orders retorna 401 e cobre refresh 401/500/429, retry 401 e orders 429', async () => {
+    let ordersCalls = 0;
+    let refreshCalls = 0;
+
+    // 1. 401 em orders -> refresh 200 -> retry orders 200
+    fetchMock.mockImplementation(async (url, opts = {}) => {
+      const urlStr = String(url);
+      if (urlStr.includes('/api/customer/auth') && opts.method === 'POST') {
+        refreshCalls += 1;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            authenticated: true,
+            customer: { id: 10, name: 'Ana Renovada', email: 'ana@exemplo.com' },
+          }),
+        };
+      }
+      if (urlStr.includes('/api/customer/auth')) {
+        return {
+          ok: true,
+          json: async () => ({
+            authenticated: true,
+            customer: { id: 10, name: 'Ana Silva', email: 'ana@exemplo.com' },
+          }),
+        };
+      }
+      if (urlStr.includes('/api/customer/orders')) {
+        ordersCalls += 1;
+        if (ordersCalls === 1) {
+          return { ok: false, status: 401, json: async () => ({ message: 'Expirado' }) };
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            orders: [
+              {
+                id: 801,
+                product_name: 'Terço Renovado',
+                quantity: 1,
+                formatted_unit_price: 'R$ 30,00',
+                formatted_shipping_cost: 'Grátis',
+                formatted_total_amount: 'R$ 30,00',
+                payment_method: 'pix',
+                payment_status: 'approved',
+                order_status: 'paid',
+                created_at: '2026-12-22T10:00:00Z',
+              },
+            ],
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({}) };
+    });
+
+    const view1 = render(<MinhaContaPage />);
+    expect(await screen.findByText(/Pedido #801/)).toBeInTheDocument();
+    expect(screen.getByText(/Ana Renovada/)).toBeInTheDocument();
+    expect(refreshCalls).toBe(1);
+    expect(ordersCalls).toBe(2);
+    expect(mockReplace).not.toHaveBeenCalled();
+    view1.unmount();
+
+    // 2. 401 em orders -> refresh 429 e 500 -> alerta sem redirect
+    refreshCalls = 0;
+    fetchMock.mockImplementation(async (url, opts = {}) => {
+      const urlStr = String(url);
+      if (urlStr.includes('/api/customer/auth') && opts.method === 'POST') {
+        refreshCalls += 1;
+        if (refreshCalls === 1) {
+          return { ok: false, status: 429, json: async () => ({ message: 'Aguarde antes de renovar.' }) };
+        }
+        return { ok: false, status: 500, json: async () => ({ message: 'Erro interno SQL' }) };
+      }
+      if (urlStr.includes('/api/customer/auth')) {
+        return {
+          ok: true,
+          json: async () => ({ authenticated: true, customer: { id: 10, name: 'Ana', email: 'ana@exemplo.com' } }),
+        };
+      }
+      if (urlStr.includes('/api/customer/orders')) {
+        return { ok: false, status: 401, json: async () => ({}) };
+      }
+      return { ok: true, json: async () => ({}) };
+    });
+
+    const view2 = render(<MinhaContaPage />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Aguarde antes de renovar.');
+    expect(mockReplace).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: /Atualizar status/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Não foi possível renovar sua sessão. Tente novamente em instantes.'
+      );
+    });
+    expect(screen.getByRole('alert')).not.toHaveTextContent('Erro interno SQL');
+    view2.unmount();
+
+    // 3. 401 em orders -> refresh 401 -> redireciona
+    fetchMock.mockImplementation(async (url, opts = {}) => {
+      const urlStr = String(url);
+      if (urlStr.includes('/api/customer/auth') && opts.method === 'POST') {
+        return { ok: false, status: 401, json: async () => ({ authenticated: false }) };
+      }
+      if (urlStr.includes('/api/customer/auth')) {
+        return {
+          ok: true,
+          json: async () => ({ authenticated: true, customer: { id: 10, name: 'Ana', email: 'ana@exemplo.com' } }),
+        };
+      }
+      if (urlStr.includes('/api/customer/orders')) {
+        return { ok: false, status: 401, json: async () => ({}) };
+      }
+      return { ok: true, json: async () => ({}) };
+    });
+    const view3 = render(<MinhaContaPage />);
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/entrar?next=/minha-conta'));
+    view3.unmount();
+    mockReplace.mockClear();
+
+    // 4. Retry após refresh também 401 -> sem loop, redireciona
+    ordersCalls = 0;
+    refreshCalls = 0;
+    fetchMock.mockImplementation(async (url, opts = {}) => {
+      const urlStr = String(url);
+      if (urlStr.includes('/api/customer/auth') && opts.method === 'POST') {
+        refreshCalls += 1;
+        return { ok: true, status: 200, json: async () => ({ authenticated: true }) };
+      }
+      if (urlStr.includes('/api/customer/auth')) {
+        return {
+          ok: true,
+          json: async () => ({ authenticated: true, customer: { id: 10, name: 'Ana', email: 'ana@exemplo.com' } }),
+        };
+      }
+      if (urlStr.includes('/api/customer/orders')) {
+        ordersCalls += 1;
+        return { ok: false, status: 401, json: async () => ({}) };
+      }
+      return { ok: true, json: async () => ({}) };
+    });
+    const view4 = render(<MinhaContaPage />);
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/entrar?next=/minha-conta'));
+    expect(refreshCalls).toBe(1);
+    expect(ordersCalls).toBe(2);
+    view4.unmount();
+
+    // 5. Orders retornando 429 exibe mensagem do servidor
+    fetchMock.mockImplementation(async (url) => {
+      const urlStr = String(url);
+      if (urlStr.includes('/api/customer/auth')) {
+        return {
+          ok: true,
+          json: async () => ({ authenticated: true, customer: { id: 10, name: 'Ana', email: 'ana@exemplo.com' } }),
+        };
+      }
+      if (urlStr.includes('/api/customer/orders')) {
+        return { ok: false, status: 429, json: async () => ({ message: 'Limite de consultas atingido.' }) };
+      }
+      return { ok: true, json: async () => ({}) };
+    });
+    render(<MinhaContaPage />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Limite de consultas atingido.');
+  });
+
+  it('B5: handleLogout trata falha HTTP/rede sem redirecionar e evita clique duplo enquanto envia', async () => {
+    let resolveLogout;
+    fetchMock.mockImplementation(async (url, opts = {}) => {
+      const urlStr = String(url);
+      if (urlStr.includes('/api/customer/auth') && opts.method === 'POST') {
+        return new Promise((resolve) => {
+          resolveLogout = resolve;
+        });
+      }
+      if (urlStr.includes('/api/customer/auth')) {
+        return {
+          ok: true,
+          json: async () => ({
+            authenticated: true,
+            customer: { id: 10, name: 'Ana Silva', email: 'ana@exemplo.com' },
+          }),
+        };
+      }
+      if (urlStr.includes('/api/customer/orders')) {
+        return { ok: true, json: async () => ({ orders: [] }) };
+      }
+      return { ok: true, json: async () => ({}) };
+    });
+
+    render(<MinhaContaPage />);
+    await screen.findByText(/Você ainda não possui compras internas registradas/i);
+
+    const logoutButton = screen.getByRole('button', { name: /Sair da conta/i });
+    fireEvent.click(logoutButton);
+    fireEvent.click(logoutButton);
+
+    const postCallsDuringFlight = fetchMock.mock.calls.filter(
+      ([u, o]) => String(u).includes('/api/customer/auth') && o?.method === 'POST'
+    );
+    expect(postCallsDuringFlight).toHaveLength(1);
+
+    // 1. Falha HTTP 500 -> alerta amigável e NÃO redireciona
+    resolveLogout({ ok: false, status: 500, json: async () => ({ message: 'Erro interno SQL' }) });
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent('Não foi possível encerrar a sessão. Tente novamente.');
+    });
+    expect(mockPush).not.toHaveBeenCalled();
+
+    // 2. Falha HTTP 429 -> usa mensagem amigável do servidor
+    fetchMock.mockResolvedValueOnce({
+      ok: false,
+      status: 429,
+      json: async () => ({ message: 'Muitas tentativas ao sair.' }),
+    });
+    fireEvent.click(logoutButton);
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent('Muitas tentativas ao sair.');
+    });
+    expect(mockPush).not.toHaveBeenCalled();
+
+    // 3. Falha de rede -> alerta de conexão e NÃO redireciona
+    fetchMock.mockRejectedValueOnce(new Error('network error'));
+    fireEvent.click(logoutButton);
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent('Sem conexão ao encerrar a sessão. Tente novamente.');
+    });
+    expect(mockPush).not.toHaveBeenCalled();
+  });
 });

@@ -535,4 +535,58 @@ describe('pages/admin.js — Navegação lateral esquerda recolhível e RBAC', (
       unmount();
     }
   });
+
+  it('B2/B7: subabas de Segurança suportam setas/Home/End com roving tabindex e erro de permissões usa heading h2', async () => {
+    // 1. Falha ao carregar permissões -> alerta usa <h2> sem saltar de nível abaixo do <h1>
+    setupAuthAndSettings(fetchMock, {
+      id: 9,
+      username: 'editor',
+      role: 'editor',
+      permissions: [],
+      permissionsLoaded: false,
+    });
+
+    const failedView = render(<Admin />);
+    const alertBox = await failedView.findByRole('alert');
+    expect(within(alertBox).getByRole('heading', { level: 2, name: 'Não foi possível carregar suas permissões' })).toBeInTheDocument();
+    failedView.unmount();
+
+    // 2. Navegação por teclado nas subabas horizontais de Segurança
+    setupAuthAndSettings(fetchMock, {
+      id: 1,
+      username: 'admin',
+      role: 'admin',
+      permissions: CANONICAL_TABS,
+      permissionsLoaded: true,
+    });
+
+    render(<Admin />);
+    await screen.findByTestId('admin-dashboard');
+
+    const sidebarNav = screen.getByRole('navigation', { name: 'Seções do painel administrativo' });
+    fireEvent.click(within(sidebarNav).getByRole('button', { name: 'Segurança' }));
+
+    const securityTablist = screen.getByRole('tablist', { name: 'Ferramentas de segurança' });
+    const tabs = within(securityTablist).getAllByRole('tab');
+    expect(tabs[0]).toHaveAttribute('tabindex', '0');
+    expect(tabs[1]).toHaveAttribute('tabindex', '-1');
+
+    tabs[0].focus();
+    fireEvent.keyDown(tabs[0], { key: 'ArrowRight' });
+    expect(screen.getByTestId('security-backup')).toBeInTheDocument();
+    expect(tabs[1]).toHaveAttribute('tabindex', '0');
+    expect(tabs[1]).toHaveFocus();
+
+    fireEvent.keyDown(tabs[1], { key: 'End' });
+    expect(screen.getByTestId('security-cache')).toBeInTheDocument();
+    expect(tabs[3]).toHaveFocus();
+
+    fireEvent.keyDown(tabs[3], { key: 'ArrowLeft' });
+    expect(screen.getByTestId('security-ratelimit')).toBeInTheDocument();
+    expect(tabs[2]).toHaveFocus();
+
+    fireEvent.keyDown(tabs[2], { key: 'Home' });
+    expect(screen.getByTestId('security-integrity')).toBeInTheDocument();
+    expect(tabs[0]).toHaveFocus();
+  });
 });

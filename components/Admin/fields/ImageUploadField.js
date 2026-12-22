@@ -107,6 +107,10 @@ export default function ImageUploadField({
     onChange({ target: { name, value: next } });
   };
 
+  const errorId = error ? `${name}-error` : null;
+  const hintId = hint && !error ? `${name}-hint` : null;
+  const describedBy = [errorId, hintId].filter(Boolean).join(' ') || undefined;
+
   return (
     <div className={`${styles.formGroup} ${className}`}>
       <label htmlFor={name}>
@@ -122,6 +126,8 @@ export default function ImageUploadField({
             onChange={onChange}
             placeholder={placeholder}
             required={required}
+            aria-invalid={error ? 'true' : undefined}
+            aria-describedby={describedBy}
             className={`${styles.input} ${styles.flexInput}`}
             rows={3}
           />
@@ -134,6 +140,8 @@ export default function ImageUploadField({
             onChange={onChange}
             placeholder={placeholder}
             required={required}
+            aria-invalid={error ? 'true' : undefined}
+            aria-describedby={describedBy}
             className={`${styles.input} ${styles.flexInput}`}
           />
         )}
@@ -177,12 +185,12 @@ export default function ImageUploadField({
       )}
       
       {error && (
-        <small className={styles.fieldError}>
+        <small id={errorId} role="alert" className={styles.fieldError}>
           {error}
         </small>
       )}
       {hint && !error && (
-        <small className={styles.formHint}>{hint}</small>
+        <small id={hintId} className={styles.formHint}>{hint}</small>
       )}
     </div>
   );

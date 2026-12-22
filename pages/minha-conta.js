@@ -5,6 +5,7 @@ import { useRouter } from 'next/router';
 import { Button } from '@/components/UI';
 import { AppIcon } from '@/components/UI/icons';
 import { resolveOrderDateTime } from '@/utils/format-order-date';
+import { refreshCustomerSession } from '@/utils/customerSessionRefresh';
 import {
   formatGatewayPaymentDetail,
   getPaymentFeedback,
@@ -63,6 +64,7 @@ export default function MinhaContaPage() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const loadAccountData = useCallback(async () => {
     setLoading(true);
@@ -83,12 +85,37 @@ export default function MinhaContaPage() {
       }
       setCustomer(authData.customer);
 
-      const ordersRes = await fetch('/api/customer/orders');
+      let ordersRes = await fetch('/api/customer/orders');
+      if (ordersRes.status === 401) {
+        const refreshResult = await refreshCustomerSession();
+        if (refreshResult.status === 'refreshed') {
+          if (refreshResult.customer) {
+            setCustomer(refreshResult.customer);
+          }
+          ordersRes = await fetch('/api/customer/orders');
+          if (ordersRes.status === 401) {
+            router.replace('/entrar?next=/minha-conta');
+            return;
+          }
+        } else if (refreshResult.status === 'unauthenticated') {
+          router.replace('/entrar?next=/minha-conta');
+          return;
+        } else {
+          setError(refreshResult.message);
+          return;
+        }
+      }
+
       if (ordersRes.ok) {
         const ordersData = await ordersRes.json();
         setOrders(ordersData.orders || []);
       } else {
-        setError('Não foi possível carregar o histórico de compras.');
+        const ordersData = await ordersRes.json().catch(() => ({}));
+        setError(
+          ordersRes.status === 429 && ordersData?.message
+            ? ordersData.message
+            : 'Não foi possível carregar o histórico de compras.'
+        );
       }
     } catch {
       setError('Sem conexão ao consultar seus pedidos. Tente novamente.');
@@ -102,12 +129,30 @@ export default function MinhaContaPage() {
   }, [loadAccountData]);
 
   const handleLogout = async () => {
-    await fetch('/api/customer/auth', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'logout' }),
-    });
-    router.push('/');
+    if (loggingOut) return;
+    setLoggingOut(true);
+    setError('');
+    try {
+      const res = await fetch('/api/customer/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'logout' }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        const clientMessage =
+          res.status >= 400 && res.status < 500 && data?.message ? data.message : null;
+        setError(clientMessage || 'Não foi possível encerrar a sessão. Tente novamente.');
+        return;
+      }
+      setCustomer(null);
+      setOrders([]);
+      router.push('/');
+    } catch {
+      setError('Sem conexão ao encerrar a sessão. Tente novamente.');
+    } finally {
+      setLoggingOut(false);
+    }
   };
 
   return (
@@ -133,6 +178,8 @@ export default function MinhaContaPage() {
               size="md"
               className={styles.touchButton}
               onClick={handleLogout}
+              loading={loggingOut}
+              disabled={loggingOut}
             >
               <AppIcon name="logout" size={16} />
               Sair da conta

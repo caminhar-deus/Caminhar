@@ -347,6 +347,18 @@ describe('Design System, Responsividade (4 viewports) e Acessibilidade (PR-03)',
     cy.get('button[aria-label="Limpar busca"]').should('be.visible').click();
     cy.get('input[aria-label="Buscar pedidos"]').should('have.value', '');
 
+    // B2: subabas de Gestão de Vendas com roving tabindex e navegação por setas
+    cy.get('#sales-tab-orders').should('have.attr', 'tabindex', '0');
+    cy.get('#sales-tab-internal-products').should('have.attr', 'tabindex', '-1');
+    cy.get('#sales-tab-orders').focus();
+    cy.get('#sales-tab-orders').trigger('keydown', { key: 'ArrowRight' });
+    cy.wait('@getAdminInternalProducts');
+    cy.get('#sales-tab-internal-products')
+      .should('have.attr', 'aria-selected', 'true')
+      .and('have.focus');
+    cy.get('#sales-tab-internal-products').trigger('keydown', { key: 'ArrowLeft' });
+    cy.get('#sales-tab-orders').should('have.attr', 'aria-selected', 'true').and('have.focus');
+
     assertAcrossViewports('Admin Gestão de Vendas');
   });
 
@@ -715,6 +727,20 @@ describe('Design System, Responsividade (4 viewports) e Acessibilidade (PR-03)',
     assertAcrossViewports('Checkout /checkout/101 (formulário)');
 
     cy.viewport(1440, 900);
+    // B1/B3/B4: autoComplete no endereço, aria-describedby no CPF/CNPJ e radiogroup por teclado
+    cy.get('#checkout-cep').should('have.attr', 'autocomplete', 'postal-code');
+    cy.get('#payer-document').should('have.attr', 'aria-describedby', 'payer-document-helper');
+    cy.get('[role="radiogroup"] [role="radio"]').first().should('have.attr', 'tabindex', '0');
+    cy.get('[role="radiogroup"] [role="radio"]').eq(1).should('have.attr', 'tabindex', '-1');
+    cy.get('[role="radiogroup"] [role="radio"]').first().focus();
+    cy.get('[role="radiogroup"] [role="radio"]').first().trigger('keydown', { key: 'ArrowRight' });
+    cy.get('[role="radiogroup"] [role="radio"]')
+      .eq(1)
+      .should('have.attr', 'aria-checked', 'true')
+      .and('have.focus');
+    cy.get('[role="radiogroup"] [role="radio"]').eq(1).trigger('keydown', { key: 'Home' });
+    cy.get('[role="radiogroup"] [role="radio"]').first().should('have.attr', 'aria-checked', 'true').and('have.focus');
+
     cy.get('#payer-document').type('12345678909');
     cy.contains('button', 'Confirmar e Pagar').click();
     cy.wait('@createCheckoutOrder');

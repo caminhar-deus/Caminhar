@@ -5,7 +5,13 @@ import { useRouter } from 'next/router';
 import { Button } from '@/components/UI';
 import { AppIcon } from '@/components/UI/icons';
 import { resolveNext } from '@/utils/resolve-next';
+import { resolveRovingIndex } from '@/utils/keyboardNavigation';
 import styles from './styles/CustomerPages.module.css';
+
+const MODE_TABS = [
+  { id: 'login', label: 'Já tenho conta' },
+  { id: 'register', label: 'Criar conta' },
+];
 
 let googleScriptPromise = null;
 
@@ -146,6 +152,7 @@ export default function EntrarPage() {
 
   const submittingRef = useRef(false);
   const googleButtonRef = useRef(null);
+  const modeTabRefs = useRef({});
   const nextUrl = resolveNext(router?.query, '/minha-conta');
   const nextUrlRef = useRef(nextUrl);
   const routerRef = useRef(router);
@@ -294,6 +301,20 @@ export default function EntrarPage() {
     }
   };
 
+  const selectAuthMode = (nextMode) => {
+    setMode(nextMode);
+    setErrorMessage('');
+  };
+
+  const handleModeTabKeyDown = (event, currentIndex) => {
+    const nextIndex = resolveRovingIndex(currentIndex, MODE_TABS.length, event.key);
+    if (nextIndex === -1) return;
+    event.preventDefault();
+    const nextTabId = MODE_TABS[nextIndex].id;
+    selectAuthMode(nextTabId);
+    modeTabRefs.current[nextTabId]?.focus();
+  };
+
   const isGoogleHostVisible = googleStatus !== 'unconfigured' && googleStatus !== 'error';
   const googleHostClassName = !isGoogleHostVisible
     ? styles.googleButtonHostHidden
@@ -328,32 +349,32 @@ export default function EntrarPage() {
         </p>
 
         <div className={styles.modeTabs} role="tablist" aria-label="Opções de acesso">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'login'}
-            className={mode === 'login' ? styles.modeTabButtonActive : styles.modeTabButton}
-            onClick={() => {
-              setMode('login');
-              setErrorMessage('');
-            }}
-          >
-            Já tenho conta
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'register'}
-            className={mode === 'register' ? styles.modeTabButtonActive : styles.modeTabButton}
-            onClick={() => {
-              setMode('register');
-              setErrorMessage('');
-            }}
-          >
-            Criar conta
-          </button>
+          {MODE_TABS.map((tab, idx) => (
+            <button
+              key={tab.id}
+              id={`tab-customer-${tab.id}`}
+              ref={(el) => {
+                modeTabRefs.current[tab.id] = el;
+              }}
+              type="button"
+              role="tab"
+              aria-selected={mode === tab.id}
+              aria-controls="panel-customer-auth"
+              tabIndex={mode === tab.id ? 0 : -1}
+              className={mode === tab.id ? styles.modeTabButtonActive : styles.modeTabButton}
+              onClick={() => selectAuthMode(tab.id)}
+              onKeyDown={(e) => handleModeTabKeyDown(e, idx)}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
 
+        <div
+          id="panel-customer-auth"
+          role="tabpanel"
+          aria-labelledby={`tab-customer-${mode}`}
+        >
         {errorMessage && (
           <div className={styles.alertError} role="alert">
             {errorMessage}
@@ -438,6 +459,7 @@ export default function EntrarPage() {
             {mode === 'login' ? 'Entrar' : 'Cadastrar e Continuar'}
           </Button>
         </form>
+        </div>
 
         {googleStatus !== 'unconfigured' && <div className={styles.divider}>ou</div>}
 

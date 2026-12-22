@@ -2,7 +2,7 @@
 
 > **Data:** 23/09/2026  
 > **Última atualização completa:** 23/09/2026  
-> **Último acréscimo pontual:** 20/12/2026 (Ciclo 6 Mercado Pago — [`ADR-0066`](adr/0066-mercadopago-orders-api-mcp-alignment-and-antifraud-enrichment.md)): `getPaymentMethodLabel` em `AdminSales.js` passa a aceitar `boleto` (novo padrão Orders API) junto com `bolbradesco` na tabela, modal e CSV em pt-BR (`PR-05`). Anteriores: 12/12/2026 (limpeza das referências CSS órfãs): `Sidebar.js` deixou de referenciar `styles.collapsed`/`styles.collapsible` (inexistentes em `Sidebar.module.css`) e `BaseCard.module.css` recuperou `.mediaImage` para a mídia em string, zerando a allowlist legada da invariante #17 de `css-tokens.test.js`. Anterior no mesmo dia (Design System / Ciclo 3 + fechamento estrutural `PR-05`): `AdminSales.js` e `AdminSales.module.css` (`338` linhas) passaram a exibir `Data do pedido`, `Data do pagamento` (`paid_at`), `Data do cancelamento` (`cancelled_at`) em `<time>` e `delivery_address.complement` no modal `"Gerenciar Pedido"`, exportar as 3 datas formatadas em pt-BR no CSV (`formatOrderDateTime`), unificar o selo `pending` para `"Aguardando pagamento"`, usar `.modalInput` no campo de rastreio sem recuo de busca, declarar `aria-label="Pedidos Internos"` + `scope="col"` na tabela, ligar `role="tabpanel"` nas subabas e usar `role="status"` no carregamento; `AdminAudit.js` e `CrudTable.js` migraram os skeletons inline para classes `.skeleton*` em `crud.module.css`; `Input`/`Select`/`TextArea` moveram `flex-shrink: 0` para `.errorMessage svg` (`Input.module.css` após linha 209); e `Stack.module.css`, `ImageOptimized.module.css` e `ImageLightbox.module.css` tokenizaram os últimos hexes não-marca. Anteriores: 05/12/2026 — `AdminSales.js` (Ciclo 3 Mercado Pago); 28/11/2026 — inclusão de `AdminSales.js`/`AdminSales.module.css`, `AdminProducts.js` (`modality=external`) e sincronização do Ciclo 2 de Design System.
+> **Último acréscimo pontual:** 22/12/2026 (Fechamento do backlog `PR-05` de [`melhoria_mercadopago.md`](melhoria_mercadopago.md) §4.11 item 8): navegação por teclado WAI-ARIA (`roving tabindex` + `ArrowLeft`/`ArrowRight`/`Home`/`End` via `utils/keyboardNavigation.js`) em `AdminSales.js`, `RateLimitViewer.js`, `AdminUsers.js` (`Home`/`End`) e `ContentTabs/index.js` (pulando `projeto1` desabilitado); associação de hints/erros via `aria-describedby`/`aria-invalid` em `AdminSales.js` (`ShippingTypeSelect`, `#modal-order-status`, `#modal-refund-payment` e `id`/`name` na busca/filtros), `fields/ImageUploadField.js` e `fields/ToggleField.js`; `autoComplete="off"` em `#modal-tracking-code`; `alt=""` decorativo em miniaturas de tabela de `AdminSales.js`, `AdminProducts.js` e `AdminVideos.js`; e `.alertTitle` normalizada em `misc.module.css`. Anteriores: 20/12/2026 (Ciclo 6 Mercado Pago — [`ADR-0066`](adr/0066-mercadopago-orders-api-mcp-alignment-and-antifraud-enrichment.md)); 12/12/2026 (referências CSS órfãs e fechamento `PR-05`); 05/12/2026; 28/11/2026.
 > **Objetivo:** Documentar todos os arquivos da pasta `components/`, descrevendo localização, propósito, funcionalidades e responsabilidades de cada módulo, com base na análise atual do código.
 
 ---
@@ -48,17 +48,17 @@ Todos delegam ao `AdminCrudBase`, configurando campos, colunas e validação.
 
 **AdminMusicas.js** (`AdminMusicas.js`) — Gestão de músicas com integração Spotify. Botão "Puxar Dados" via `ExternalDataButton`, preview embed na tabela, validação Zod. 192 linhas.
 
-**AdminVideos.js** (`AdminVideos.js`) — Gestão de vídeos com integração YouTube. Botão "Puxar Dados", preview com `LazyIframe`, paginação (10 itens/página), capa personalizada opcional. 225 linhas.
+**AdminVideos.js** (`AdminVideos.js`) — Gestão de vídeos com integração YouTube. Botão "Puxar Dados", preview com `LazyIframe`, paginação (10 itens/página), capa personalizada opcional (miniatura na coluna título usa `alt=""` por ser adjacente ao título). 215 linhas.
 
-**AdminProducts.js** (`AdminProducts.js`) — Gestão de Produtos (Modalidade A — links externos de marketplace, 217 linhas). Filtra estritamente `modality=external`, exige `link` obrigatório no schema Zod, possui botão `"Puxar Dados"` (Mercado Livre/Amazon/Shopee) e campo `image_url` com múltiplas URLs (uma por linha para carrossel).
+**AdminProducts.js** (`AdminProducts.js`) — Gestão de Produtos (Modalidade A — links externos de marketplace, 218 linhas). Filtra estritamente `modality=external`, exige `link` obrigatório no schema Zod, possui botão `"Puxar Dados"` (Mercado Livre/Amazon/Shopee), miniatura decorativa na coluna de tabela com `alt=""` e campo `image_url` com múltiplas URLs (uma por linha para carrossel).
 
-**AdminSales.js** (`AdminSales.js`) — Aba #6 **Gestão de Vendas** (Modalidade B — venda interna com Checkout Transparente do Mercado Pago, `ADR-0037` / `ADR-0044` / `ADR-0045` / `ADR-0051` / `ADR-0059` / `ADR-0066`). Organizada em 2 subabas horizontais (`Pedidos` e `Produtos Internos` via `AdminCrudBase`, com painéis `role="tabpanel"` ligados por `aria-controls`/`aria-labelledby`), traz busca server-side com wrapper de lupa (`AppIcon name="search"`) e botão `"Limpar busca"` (`AppIcon name="close"`), 3 filtros (`status de pagamento` com os 8 estados, `status do pedido` e `meio de pagamento` em pt-BR, com `getPaymentMethodLabel` mapeando `ticket`/`boleto`/`bolbradesco` → `"Boleto bancário"`), selos semânticos separados (com `pending` unificado em `"Aguardando pagamento"`), carregamento com `role="status"`, tabela semântica com `aria-label="Pedidos Internos"` e `scope="col"` nos `10` cabeçalhos, pré-carregamento da contagem da subaba `Pedidos`, botões `"Sincronizar MP"`, `"Expirar vencidos"` (`action: 'expire_abandoned'`) e `"Exportar CSV"` (formatando `created_at`, `paid_at` e `cancelled_at` em pt-BR via `formatOrderDateTime`), guarda unificada de HTTP `401` (`ADR-0043`) e modal `"Gerenciar Pedido"` exibindo endereço completo (incluindo `complement`), datas em `<time>` (`resolveOrderDateTime`), campo `#modal-tracking-code` com `.modalInput` (sem recuo de busca), meio/bandeira real (`formatGatewayPaymentDetail`), alerta visual de `needs_manual_refund` com texto por causa (`admin_cancelled_without_api_refund` × aprovação tardia), alerta `logistics_attention_required` para estorno/contestação após o pedido entrar em separação e checkbox opt-in explícito para estorno automático via Orders API (`refund_payment: true`).
+**AdminSales.js** (`AdminSales.js`) — Aba #6 **Gestão de Vendas** (Modalidade B — venda interna com Checkout Transparente do Mercado Pago, `ADR-0037` / `ADR-0044` / `ADR-0045` / `ADR-0051` / `ADR-0059` / `ADR-0066`, `1.068` linhas). Organizada em 2 subabas horizontais (`Pedidos` e `Produtos Internos` via `AdminCrudBase`, com painéis `role="tabpanel"` ligados por `aria-controls`/`aria-labelledby`, `roving tabindex` e navegação por setas/`Home`/`End` via `utils/keyboardNavigation.js`), traz busca server-side (`#sales-orders-search`, `name="search"`) com lupa (`AppIcon name="search"`) e botão `"Limpar busca"` (`AppIcon name="close"`), 3 filtros com `id`/`name` próprios, miniatura decorativa em `Produtos Internos` com `alt=""`, `ShippingTypeSelect` ligado ao hint por `aria-describedby`, `getPaymentMethodLabel` mapeando `ticket`/`boleto`/`bolbradesco` → `"Boleto bancário"`, carregamento com `role="status"`, tabela semântica com `aria-label="Pedidos Internos"` e `scope="col"` nos `10` cabeçalhos, pré-carregamento da contagem de `Pedidos`, botões `"Sincronizar MP"`, `"Expirar vencidos"` e `"Exportar CSV"` (`formatOrderDateTime`), guarda `401` (`ADR-0043`) e modal `"Gerenciar Pedido"` com `aria-describedby` nos hints de `#modal-order-status`/`#modal-refund-payment`, `#modal-tracking-code` (`autoComplete="off"`, `.modalInput`), `complement`, datas em `<time>`, `formatGatewayPaymentDetail` e alertas de estorno manual/logístico.
 
 **AdminDicas.js** (`AdminDicas.js`) — Gestão de Dicas no painel administrativo (alimenta o bloco público "Dicas do Dia"). Delega ao `AdminCrudBase`. Documentação JSDoc detalhada. 123 linhas.
 
 ### 1.3 Usuários e Cargos
 
-**AdminUsers.js** (`AdminUsers.js`) — Container de abas para "Gestão de Usuários" e "Gestão de Cargos". Lazy loading das abas inativas, navegação por teclado (setas), ARIA completo. 114 linhas.
+**AdminUsers.js** (`AdminUsers.js`) — Container de abas para "Gestão de Usuários" e "Gestão de Cargos". Lazy loading das abas inativas, navegação por teclado (`ArrowLeft`, `ArrowRight`, `Home`, `End` via `utils/keyboardNavigation.js`) e `tabRefs` com `roving tabindex`. 120 linhas.
 
 **AdminUsersTab.js** (`AdminUsersTab.js`) — CRUD de usuários. Senha com validação (mín. 6 caracteres, obrigatória para novos), select de cargos dinâmico com cache em `sessionStorage` (5 min), formatação de último login relativa (date-fns). 184 linhas.
 
@@ -83,15 +83,15 @@ Adaptadores que delegam para os componentes base da UI, mantendo a API específi
 | TextField | `fields/TextField.js` | Adaptador para `Input` da UI |
 | TextAreaField | `fields/TextAreaField.js` | Adaptador para `TextArea` da UI |
 | UrlField | `fields/UrlField.js` | URL com validação e preview (YouTube/Spotify) |
-| ToggleField | `fields/ToggleField.js` | Toggle "Publicado"/"Rascunho" |
-| ImageUploadField | `fields/ImageUploadField.js` | Upload de imagem com preview |
+| ToggleField | `fields/ToggleField.js` | Toggle "Publicado"/"Rascunho" com `id={name}` e `aria-describedby` para `description` (`73` linhas) |
+| ImageUploadField | `fields/ImageUploadField.js` | Upload de imagem com preview, `aria-invalid`, `aria-describedby` e `role="alert"` (`213` linhas) |
 | ExternalDataButton | `fields/ExternalDataButton.js` | Botão "Puxar Dados" genérico (Spotify/YouTube/ML) |
 
 ### 1.7 Ferramentas (Tools/)
 
 **IntegrityCheck.js** (`Tools/IntegrityCheck.js`) — Verificação de integridade do sistema (banco, cache, storage, backup, sistema). Auto-refresh 30s, cards por status (ok, error, warning, degraded). 280 linhas.
 
-**RateLimitViewer.js** (`Tools/RateLimitViewer.js`) — Visualização de rate limiting. Três abas (IPs Bloqueados, Whitelist, Logs de Auditoria), auto-refresh 15s, desbloqueio de IPs e adição à whitelist, tratamento de sessão expirada (401) em todas as rotas de dados. 548 linhas.
+**RateLimitViewer.js** (`Tools/RateLimitViewer.js`) — Visualização de rate limiting. Três abas (`Bloqueados`, `Whitelist`, `Auditoria`) com `id`, `aria-controls`, `role="tabpanel"`, `roving tabindex` e navegação por setas/`Home`/`End` via `utils/keyboardNavigation.js`, auto-refresh 15s, desbloqueio de IPs e adição à whitelist, tratamento de sessão expirada (401) em todas as rotas de dados. 518 linhas.
 
 ### 1.8 Gerenciadores (Managers/)
 
@@ -135,7 +135,7 @@ Componentes de funcionalidades públicas do site, agrupados por domínio.
 
 ### 2.2 ContentTabs
 
-**index.js** (`ContentTabs/index.js`) — Sistema de abas organizando Blog, Músicas, Vídeos, Produtos. Imports estáticos (substituiu `React.lazy` para evitar erro de chunk CSS no Turbopack), ARIA completo, aba placeholder "Em Desenvolvimento". 92 linhas.
+**index.js** (`ContentTabs/index.js`) — Sistema de abas organizando Blog, Músicas, Vídeos, Produtos. Imports estáticos (substituiu `React.lazy` para evitar erro de chunk CSS no Turbopack), WAI-ARIA completo com `roving tabindex` e navegação por teclado (`ArrowLeft`, `ArrowRight`, `Home`, `End` via `utils/keyboardNavigation.js`) pulando a aba placeholder "Em Desenvolvimento" desabilitada. 118 linhas.
 
 **ContentTabs.module.css** (`ContentTabs/styles/`) — Estilos de abas, container com `min-height: 600px` para evitar layout shift, responsivo.
 

@@ -73,9 +73,11 @@ describe('Componente Front-End - AdminVideos', () => {
     render(<AdminVideos />);
     const tituloCol = passedProps.columns.find(c => c.key === 'titulo');
     
-    render(tituloCol.render({ titulo: 'Título com Thumb', thumbnail: 'thumb.jpg' }));
+    const { container } = render(tituloCol.render({ titulo: 'Título com Thumb', thumbnail: 'thumb.jpg' }));
     
-    expect(screen.getByAltText('Capa')).toHaveAttribute('src', 'thumb.jpg');
+    const thumb = container.querySelector('img[src="thumb.jpg"]');
+    expect(thumb).toBeInTheDocument();
+    expect(thumb).toHaveAttribute('alt', '');
     expect(screen.getByText('Título com Thumb')).toBeInTheDocument();
   });
 

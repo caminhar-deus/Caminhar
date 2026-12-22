@@ -2,7 +2,7 @@
 
 > Escopo: painel administrativo em `/admin` (acesso só com login). Área pública em `docs/ARQUITETURA_SITE_PUBLICO.md`. Ambos compartilham a mesma identidade visual (`design-system/MASTER.md` e `pages/styles/variables.css`), preservando estruturas de navegação e responsabilidades próprias.
 > Fonte: 23 capturas de tela (`localhost:3000/admin`) + código-fonte atual + diretrizes do dono do projeto.
-> Última atualização: 2026-12-17
+> Última atualização: 2026-12-22
 > Legenda: [PLANEJADO] = alvo não implementado | [OBSERVADO] = visto nas imagens/legado | [HIPÓTESE] = confirmar no código.
 
 ---
@@ -74,7 +74,7 @@ Exclusiva do painel (`pages/admin.js` + `components/Layout/Sidebar.js`, [ADR-003
 
 ### 2.3 Subabas internas de seção
 
-Controles horizontais enxutos no topo da aba principal:
+Controles horizontais enxutos no topo da aba principal com navegação WAI-ARIA por teclado (`roving tabindex`, `ArrowLeft`/`ArrowRight`/`Home`/`End` via `utils/keyboardNavigation.js` e `role="tabpanel"`):
 - **Posts/Artigos:** toggle **"Posts | Categorias"** (§4.2).
 - **Gestão de Vendas:** **Pedidos** e **Produtos Internos** (§4.8).
 - **Segurança:** Verificação de Integridade, Backup do Sistema, Rate Limiting e Cache do Sistema (§5.1).

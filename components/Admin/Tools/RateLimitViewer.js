@@ -1,6 +1,7 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { AppIcon } from '@/components/UI/icons';
 import { notifyAdminUnauthorized } from '@/utils/adminSession';
+import { resolveRovingIndex } from '@/utils/keyboardNavigation';
 import styles from '../styles/misc.module.css';
 import crudStyles from '../styles/crud.module.css';
 
@@ -24,6 +25,7 @@ function RateLimitViewer() {
   const [auditPage, setAuditPage] = useState(1);
   const [auditTotalPages, setAuditTotalPages] = useState(1);
   const [searchTerm, setSearchTerm] = useState('');
+  const tabRefs = useRef({});
 
   const fetchData = useCallback(async (showRefreshing = false) => {
     if (showRefreshing) setRefreshing(true);
@@ -243,6 +245,16 @@ function RateLimitViewer() {
     { key: 'audit', label: 'Auditoria', icon: 'clipboard' },
   ];
 
+  const handleTabKeyDown = (event, currentIndex) => {
+    const nextIndex = resolveRovingIndex(currentIndex, tabs.length, event.key);
+    if (nextIndex === -1) return;
+    event.preventDefault();
+    const nextTabKey = tabs[nextIndex].key;
+    setActiveTab(nextTabKey);
+    setActionError(null);
+    tabRefs.current[nextTabKey]?.focus();
+  };
+
   const renderTabContent = () => {
     switch (activeTab) {
       case 'blocked':
@@ -365,6 +377,8 @@ function RateLimitViewer() {
               <div className={styles.inlineFormRow}>
                 <div className={styles.inlineFormField}>
                   <input
+                    id="rate-limit-audit-search"
+                    name="auditSearch"
                     type="text"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
@@ -458,13 +472,20 @@ function RateLimitViewer() {
 
       {/* Abas internas */}
       <div className={styles.rateTabs} role="tablist" aria-label="Seções de rate limiting">
-        {tabs.map(tab => (
+        {tabs.map((tab, index) => (
           <button
             key={tab.key}
+            id={`tab-ratelimit-${tab.key}`}
+            ref={(el) => {
+              tabRefs.current[tab.key] = el;
+            }}
             type="button"
             role="tab"
             aria-selected={activeTab === tab.key}
+            aria-controls={`panel-ratelimit-${tab.key}`}
+            tabIndex={activeTab === tab.key ? 0 : -1}
             onClick={() => { setActiveTab(tab.key); setActionError(null); }}
+            onKeyDown={(e) => handleTabKeyDown(e, index)}
             className={`${styles.rateTabButton}${activeTab === tab.key ? ` ${styles.rateTabActive}` : ''}`}
           >
             <AppIcon name={tab.icon} size={16} />
@@ -474,7 +495,13 @@ function RateLimitViewer() {
       </div>
 
       {/* Conteúdo da aba */}
-      {renderTabContent()}
+      <div
+        id={`panel-ratelimit-${activeTab}`}
+        role="tabpanel"
+        aria-labelledby={`tab-ratelimit-${activeTab}`}
+      >
+        {renderTabContent()}
+      </div>
 
       {/* Nota de auto-refresh */}
       <div className={styles.timestampNote}>

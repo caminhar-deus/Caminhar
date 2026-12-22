@@ -14,13 +14,21 @@ describe('ToggleField Component', () => {
     expect(screen.getByText('Sim')).toBeInTheDocument();
   });
 
-  it('deve lidar com checkbox disable e click', () => {
+  it('deve lidar com checkbox disable e click e associar description via aria-describedby', () => {
     const onChange = jest.fn();
-    const { rerender } = render(<ToggleField name="status" label="Status" checked={false} onChange={onChange} />);
-    fireEvent.click(screen.getByRole('checkbox'));
+    const { rerender } = render(
+      <ToggleField name="status" label="Status" checked={false} onChange={onChange} description="Dica do toggle" />
+    );
+    const checkbox = screen.getByRole('checkbox');
+    expect(checkbox).toHaveAttribute('id', 'status');
+    expect(checkbox).toHaveAttribute('aria-describedby', 'status-description');
+    expect(document.getElementById('status-description')).toHaveTextContent('Dica do toggle');
+
+    fireEvent.click(checkbox);
     expect(onChange).toHaveBeenCalled();
 
     rerender(<ToggleField name="status" label="Status" checked={false} onChange={onChange} disabled />);
     expect(screen.getByRole('checkbox')).toBeDisabled();
+    expect(screen.getByRole('checkbox')).not.toHaveAttribute('aria-describedby');
   });
 });

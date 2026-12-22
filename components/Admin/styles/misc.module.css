@@ -150,7 +150,10 @@
 
 .alertTitle {
   display: block;
-  margin-bottom: var(--spacing-1);
+  margin: 0 0 var(--spacing-1) 0;
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-bold);
+  color: inherit;
 }
 
 .alertBody {

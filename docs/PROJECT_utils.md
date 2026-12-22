@@ -2,15 +2,17 @@
 
 ## Visão Geral
 
-> **Atualização pontual (08/12/2026):** inclusão de [`utils/format-order-date.js`](../utils/format-order-date.js) (`formatOrderDateTime` e `resolveOrderDateTime`), criado para formatar as datas dos pedidos em `/minha-conta` (`ADR-0059`). O diretório `/utils` também conta atualmente com `adminSession.js`, `resolve-next.js` e `empty-browser-module.js` além dos helpers administrativos originais abaixo.
+> **Atualização pontual (22/12/2026):** inclusão de [`utils/keyboardNavigation.js`](../utils/keyboardNavigation.js) (`resolveRovingIndex`) para navegação por teclado WAI-ARIA em `tablist` e `radiogroup` e [`utils/customerSessionRefresh.js`](../utils/customerSessionRefresh.js) (`refreshCustomerSession`) para renovação silenciosa compartilhada em `/checkout/[id]` e `/minha-conta`, somando **8 arquivos** em `/utils`. Anteriores: 08/12/2026 (`utils/format-order-date.js`, `ADR-0059`).
 
-A pasta `/utils` reunia originalmente **2 arquivos** responsáveis por funcionalidades utilitárias compartilhadas entre os componentes administrativos (`components/Admin/`), ampliando-se posteriormente com utilitários de sessão, redirecionamento e formatação de pedidos:
+A pasta `/utils` reunia originalmente **2 arquivos** responsáveis por funcionalidades utilitárias compartilhadas entre os componentes administrativos (`components/Admin/`), ampliando-se posteriormente com utilitários de sessão, redirecionamento, acessibilidade por teclado e formatação de pedidos:
 
 | Arquivo | Localização | Responsabilidade |
 |---|---|---|
 | `csvExport.js` | `/utils/csvExport.js` | Exportação de dados para CSV no navegador |
 | `reorder.js` | `/utils/reorder.js` | Reordenação (Drag & Drop) de itens no Admin |
 | `format-order-date.js` | `/utils/format-order-date.js` | Formatação `dd/mm/aaaa - HH:mm:ss` e resolução `{ formatted, iso }` para pedidos em `/minha-conta` |
+| `keyboardNavigation.js` | `/utils/keyboardNavigation.js` | Resolução de índice habilitado para navegação WAI-ARIA (`roving tabindex`, setas, `Home`, `End`) |
+| `customerSessionRefresh.js` | `/utils/customerSessionRefresh.js` | Tentativa única e segura de renovação da sessão do visitante (`POST /api/customer/auth`) |
 
 ---
 
@@ -20,8 +22,10 @@ A pasta `/utils` reunia originalmente **2 arquivos** responsáveis por funcional
 /utils
 ├── adminSession.js
 ├── csvExport.js
+├── customerSessionRefresh.js
 ├── empty-browser-module.js
 ├── format-order-date.js
+├── keyboardNavigation.js
 ├── reorder.js
 └── resolve-next.js
 ```
@@ -170,6 +174,48 @@ Centralizar a formatação e resolução de datas/horas dos pedidos internos exi
 
 ---
 
+## 4. `utils/keyboardNavigation.js`
+
+### Localização
+`/utils/keyboardNavigation.js`
+
+### Propósito
+Centralizar a lógica pura de resolução do próximo índice habilitado para navegação por teclado no padrão WAI-ARIA (`roving tabindex`), evitando duplicação entre grupos `tablist` (públicos e administrativos) e `radiogroup`.
+
+### Função exportada
+- `resolveRovingIndex(currentIndex, count, key, { includeVertical = false, isDisabled = null } = {})` — mapeia `ArrowRight`/`ArrowLeft` (e `ArrowUp`/`ArrowDown` quando `includeVertical = true`) com wrap circular e `Home`/`End`, pulando itens onde `isDisabled(index)` é verdadeiro e devolvendo `-1` para teclas não mapeadas, `count <= 0` ou ausência de itens habilitados.
+
+### Consumidores
+- `pages/checkout/[id].js` (`radiogroup` de formas de pagamento, `includeVertical: true`)
+- `pages/entrar.js` (`tablist` `Já tenho conta` / `Criar conta`)
+- `components/Features/ContentTabs/index.js` (`tablist` público principal, pulando `projeto1` desabilitado)
+- `pages/admin.js` (subabas `SECURITY_SUBTABS`), `components/Admin/AdminSales.js` (subabas `Pedidos` / `Produtos Internos`), `components/Admin/AdminUsers.js` e `components/Admin/Tools/RateLimitViewer.js`
+
+### Cobertura de testes
+- `tests/unit/utils/keyboardNavigation.test.js` — **100%** Stmts/Branch/Funcs/Lines.
+
+---
+
+## 5. `utils/customerSessionRefresh.js`
+
+### Localização
+`/utils/customerSessionRefresh.js`
+
+### Propósito
+Padronizar a renovação silenciosa única da sessão do visitante via `POST /api/customer/auth` (`{ action: 'refresh' }`) sem propagar mensagens internas de erro `5xx` para a interface.
+
+### Função exportada
+- `refreshCustomerSession()` — devolve `{ status: 'refreshed', customer }`, `{ status: 'unauthenticated' }` (HTTP `401` ou `authenticated !== true`) ou `{ status: 'error', message }` (preservando mensagem amigável em `4xx` distintos de `401` e usando mensagem local genérica em `5xx` ou falha de rede).
+
+### Consumidores
+- `pages/checkout/[id].js` (`handleCheckoutSubmit` e `verifyOrderStatus` quando recebem HTTP `401`)
+- `pages/minha-conta.js` (`loadAccountData` quando `GET /api/customer/orders` retorna HTTP `401`)
+
+### Cobertura de testes
+- `tests/unit/utils/customerSessionRefresh.test.js` — **100%** Stmts/Branch/Funcs/Lines.
+
+---
+
 ## Resumo das Relações
 
 ```
@@ -200,6 +246,6 @@ Centralizar a formatação e resolução de datas/horas dos pedidos internos exi
 - **Nenhum arquivo irrelevante** foi encontrado na pasta. Os módulos utilitários descritos são utilizados ativamente pelos componentes administrativos e pela página pública `/minha-conta`.
 - Os arquivos seguem o padrão **ES Modules** (`import`/`export`) do projeto.
 - Não há subpastas dentro de `/utils`.
-- `csvExport.js` e `format-order-date.js` possuem suítes unitárias dedicadas (`csvExport.test.js` e `format-order-date.test.js`), enquanto `reorder.js` é coberto indiretamente via testes dos consumidores.
-- A função `handleReorder` é **assíncrona** (`async function`) e retorna `Promise<void>`.
-- As funções `exportToCSV`, `formatOrderDateTime` e `resolveOrderDateTime` são síncronas.
+- `csvExport.js`, `format-order-date.js`, `keyboardNavigation.js` e `customerSessionRefresh.js` possuem suítes unitárias dedicadas (com **100%** de cobertura), enquanto `reorder.js` é coberto indiretamente via testes dos consumidores.
+- A função `handleReorder` e a função `refreshCustomerSession` são **assíncronas** (`async function`) e retornam `Promise`.
+- As funções `exportToCSV`, `formatOrderDateTime`, `resolveOrderDateTime` e `resolveRovingIndex` são síncronas.

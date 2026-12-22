@@ -25,17 +25,22 @@ export default function ToggleField({
   activeLabel = 'Publicado',
   inactiveLabel = 'Rascunho'
 }) {
+  const descriptionId = description ? `${name}-description` : undefined;
+
   return (
     <div className={`${styles.formGroup} ${className}`}>
       <label
+        htmlFor={name}
         className={`${styles.toggleLabel}${disabled ? ` ${styles.toggleLabelDisabled}` : ''}`}
       >
         <input
+          id={name}
           type="checkbox"
           name={name}
           checked={checked}
           onChange={onChange}
           disabled={disabled}
+          aria-describedby={descriptionId}
           className={styles.toggleCheckbox}
         />
         <span>{label}</span>
@@ -46,7 +51,7 @@ export default function ToggleField({
         </span>
       </label>
       {description && (
-        <small className={styles.formHint}>
+        <small id={descriptionId} className={styles.formHint}>
           {description}
         </small>
       )}

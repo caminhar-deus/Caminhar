@@ -1,6 +1,7 @@
-import { useState, Suspense, lazy } from 'react';
+import { useState, useRef, Suspense, lazy } from 'react';
 import { Spinner } from '@/components/UI';
 import { AppIcon } from '@/components/UI/icons';
+import { resolveRovingIndex } from '@/utils/keyboardNavigation';
 import tabsStyles from './styles/tabs.module.css';
 import miscStyles from './styles/misc.module.css';
 
@@ -30,6 +31,7 @@ const AdminRolesTab = lazy(() => import('./AdminRolesTab'));
  */
 export default function AdminUsers() {
   const [activeTab, setActiveTab] = useState('users');
+  const tabRefs = useRef({});
 
   const tabs = [
     { id: 'users', label: 'Gestão de Usuários e Admins', icon: 'user' },
@@ -37,24 +39,18 @@ export default function AdminUsers() {
   ];
 
   /**
-   * Navegação por teclado entre abas (setas direita/esquerda)
+   * Navegação por teclado entre abas (`ArrowRight`, `ArrowLeft`, `Home`, `End`)
    * @param {React.KeyboardEvent} e - Evento de teclado
    */
   const handleKeyDown = (e) => {
     const currentIndex = tabs.findIndex(t => t.id === activeTab);
-    let nextIndex;
+    const nextIndex = resolveRovingIndex(currentIndex, tabs.length, e.key);
 
-    if (e.key === 'ArrowRight') {
-      nextIndex = (currentIndex + 1) % tabs.length;
-    } else if (e.key === 'ArrowLeft') {
-      nextIndex = (currentIndex - 1 + tabs.length) % tabs.length;
-    }
-
-    if (nextIndex !== undefined) {
+    if (nextIndex !== -1) {
       e.preventDefault();
       const nextTabId = tabs[nextIndex].id;
       setActiveTab(nextTabId);
-      document.getElementById(`tab-${nextTabId}`)?.focus();
+      tabRefs.current[nextTabId]?.focus();
     }
   };
 
@@ -70,6 +66,9 @@ export default function AdminUsers() {
         {tabs.map(tab => (
           <button
             key={tab.id}
+            ref={(el) => {
+              tabRefs.current[tab.id] = el;
+            }}
             role="tab"
             type="button"
             id={`tab-${tab.id}`}
