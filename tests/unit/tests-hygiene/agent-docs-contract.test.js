@@ -186,4 +186,33 @@ describe('Higiene e contrato dos documentos de referência dos agentes', () => {
     expect(publicArch).toContain('#main-content');
     expect(publicArch).not.toContain('altura `md` `40px–44px`');
   });
+
+  it('consolida as proteções do Ciclo 7 em AGENTS.md, ARQUITETURA_SITE_PRIVADO.md e ARQUITETURA_SITE_PUBLICO.md', () => {
+    const agents = readRepoFile('AGENTS.md');
+    const ownAgents = agents.slice(0, agents.indexOf('<!-- ai-memory:start -->'));
+    expect(ownAgents).toContain('mercadopago-mcp-server');
+    expect(ownAgents).toContain('get_credentials');
+    expect(ownAgents).toContain('lib/maintenance/');
+    expect(ownAgents).toContain('instrumentation.js');
+    expect(ownAgents).toContain('errors.length');
+    expect(ownAgents).toContain('memory_lint');
+    expect(ownAgents).toContain('dry_run');
+    expect(ownAgents).toContain('árvore suja');
+    expect(ownAgents).toContain('marcos');
+
+    const privateArch = readRepoFile('docs/ARQUITETURA_SITE_PRIVADO.md');
+    expect(privateArch).toContain('724001336');
+    expect(privateArch).toContain('lock_not_acquired');
+    expect(privateArch).toContain('late_approval_ignored');
+    expect(privateArch).toContain('reconciledTerminalCount');
+    expect(privateArch).toContain('ADR-0064');
+    expect(privateArch).toContain('ADR-0066');
+
+    const publicArch = readRepoFile('docs/ARQUITETURA_SITE_PUBLICO.md');
+    expect(publicArch).toContain('CHECKOUT_IN_PROGRESS');
+    expect(publicArch).toContain('CHECKOUT_PERSISTENCE_ERROR');
+    expect(publicArch).toContain('MP_ORDER_ID_PATTERN');
+    expect(publicArch).toContain('MP_SANDBOX_ORDER_IN_PRODUCTION');
+    expect(publicArch).toContain('ADR-0064');
+  });
 });
