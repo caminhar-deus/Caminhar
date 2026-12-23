@@ -1,6 +1,6 @@
 # Página pública inicial (home) — spec de implementação (override do MASTER)
 
-> Última atualização: 2026-12-12 (Ciclo 3 / `PR-10`: reconciliação de §1.6 e §8 com o estado saneado do seletor de Vídeos e de `ARQUITETURA_SITE_PUBLICO.md`. Anteriores: 2026-11-28 — estilos inline, `"Ver todas as postagens"`, `--color-text-secondary` e paginação; 2026-11-21 — alinhamento em linha única da barra de filtros de `ProductList` em desktop; 2026-11-19 — contraste AA dos botões de marketplace em `ProductCard.module.css`; 2026-11-08 — ADR-0037).
+> Última atualização: 2026-12-23 (Ciclo 4 / `DS-11`, `DS-12`, `PR-11`: contrato WAI-ARIA de `ContentTabs` com `aria-label="Seções principais"`, `roving tabindex`, `resolveRovingIndex` em `@/utils/keyboardNavigation`, `role="tabpanel"` e `role="status"` no fallback `<Suspense>`, além da hierarquia `h2 → h3` em `Testimonials`. Anteriores: 2026-12-12 Ciclo 3 / `PR-10`; 2026-11-28; 2026-11-21; 2026-11-19; 2026-11-08 — ADR-0037).
 > Override de `design-system/MASTER.md`. Tudo aqui vence o MASTER; o que não for mencionado segue o MASTER. Stack: Next.js Pages Router + React + CSS Modules + variáveis CSS (sem Tailwind). Idioma da interface: pt-BR. Tokens: sempre a variável, nunca hex.
 
 > Escopo: a página única com abas (`pages/index.js` + `components/Features/ContentTabs`). Esta spec cobre os 6 itens definidos no `docs/PLANO_ACAO_SITE_PUBLICO.md` (F1.3, F1.4, F1.6, F2.3 + decisões de design) e não toca lógica de negócio nem o painel administrativo.
@@ -208,6 +208,11 @@
 - Vídeos — opções: "Padrão", "Posicionados", "Mais antigos", "A-Z", "Z-A" (mesmo `<select>`, sem distinção visual nem legenda — decisão D6; expõe "Posicionados" desde 2026-11-01, ADR-0033).
 - Vídeos — link: "Assistir no YouTube".
 - Paginação (todas as abas): "❮ Anterior", "Página X de Y (Z itens)", "Próxima ❯".
+
+## 7.1 Navegação horizontal (`ContentTabs`) e Dicas do Dia (`Testimonials`)
+
+- **Barra de abas principal (`components/Features/ContentTabs/index.js`):** `<div className={styles.tabsContainer} role="tablist" aria-label="Seções principais">` com `5` botões `role="tab"` na ordem canônica (`Reflexões & Estudos`, `Em Desenvolvimento` desabilitada, `Músicas`, `Vídeos`, `Produtos Religiosos`), `roving tabindex` (`0`/`-1`), navegação por teclado (`ArrowLeft`, `ArrowRight`, `Home`, `End`) via `resolveRovingIndex` (`@/utils/keyboardNavigation`) pulando a aba `"Em Desenvolvimento"` desabilitada, painel `role="tabpanel"` ligado por `aria-labelledby` e fallback `<Suspense>` com `role="status"`.
+- **Bloco global "Dicas do Dia" (`components/Features/Testimonials/index.js`):** título `<h2 className={styles['testimonials-title']}>Dicas do Dia</h2>` seguido de autor `<h3 className={styles['dica-name']}>` em cada cartão (sem salto `h2 → h4`, preservando integralmente o estilo `.dica-name`).
 
 ## 8. Reconciliação com ARQUITETURA_SITE_PUBLICO.md (concluída)
 

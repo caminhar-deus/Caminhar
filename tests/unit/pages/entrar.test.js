@@ -628,4 +628,34 @@ describe('Página de Acesso do Visitante (pages/entrar.js)', () => {
     expect(loginTab).toHaveAttribute('aria-selected', 'true');
     expect(loginTab).toHaveFocus();
   });
+
+  it('DS-13: inputs possuem name semântico e associam erro via aria-invalid e aria-describedby (#customer-auth-error)', async () => {
+    render(<EntrarPage />);
+
+    const emailInput = screen.getByLabelText('E-mail');
+    const passwordInput = screen.getByLabelText(/^Senha/);
+    expect(emailInput).toHaveAttribute('name', 'email');
+    expect(passwordInput).toHaveAttribute('name', 'password');
+    expect(emailInput).not.toHaveAttribute('aria-invalid');
+    expect(emailInput).not.toHaveAttribute('aria-describedby');
+
+    fetchMock.mockResolvedValueOnce({
+      ok: false,
+      status: 401,
+      json: async () => ({ message: 'Credenciais inválidas.' }),
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveAttribute('id', 'customer-auth-error');
+    expect(emailInput).toHaveAttribute('aria-invalid', 'true');
+    expect(emailInput).toHaveAttribute('aria-describedby', 'customer-auth-error');
+    expect(passwordInput).toHaveAttribute('aria-invalid', 'true');
+    expect(passwordInput).toHaveAttribute('aria-describedby', 'customer-auth-error');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Criar conta' }));
+    expect(screen.getByLabelText('Nome completo')).toHaveAttribute('name', 'name');
+    expect(screen.getByLabelText(/Telefone/)).toHaveAttribute('name', 'phone');
+    expect(screen.getByLabelText('E-mail')).not.toHaveAttribute('aria-invalid');
+  });
 });

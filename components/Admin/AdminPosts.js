@@ -6,6 +6,7 @@ import TextAreaField from './fields/TextAreaField';
 import ImageUploadField from './fields/ImageUploadField';
 import ToggleField from './fields/ToggleField';
 import { handleReorder } from '@/utils/reorder';
+import { resolveRovingIndex } from '@/utils/keyboardNavigation';
 import { useApiFetch } from '@/hooks/useApiFetch';
 import { z } from 'zod';
 import toast from 'react-hot-toast';
@@ -97,7 +98,7 @@ const CategorySelectField = ({ name, value, onChange, label, error, hint, gridCo
         )}
       </div>
       {hint && !error && <p id={hintId} className={styles.categoryHint}>{hint}</p>}
-      {error && <span id={errorId} className={styles.categoryError}>{error}</span>}
+      {error && <span id={errorId} role="alert" className={styles.categoryError}>{error}</span>}
     </div>
   );
 };
@@ -235,9 +236,23 @@ const validate = (data) => {
  */
 export default function AdminPostsNew() {
   const slugGeneratedRef = useRef(false);
+  const viewTabRefs = useRef({});
 
   // Aba interna: 'posts' (default) ou 'categories' (spec posts.md §3.2)
   const [view, setView] = useState('posts');
+  const postSubTabs = [
+    { id: 'posts', label: 'Posts' },
+    { id: 'categories', label: 'Categorias' },
+  ];
+
+  const handleViewTabKeyDown = (event, currentIndex) => {
+    const nextIndex = resolveRovingIndex(currentIndex, postSubTabs.length, event.key);
+    if (nextIndex === -1) return;
+    event.preventDefault();
+    const nextView = postSubTabs[nextIndex].id;
+    setView(nextView);
+    viewTabRefs.current[nextView]?.focus();
+  };
 
   // Lista completa de categorias para o campo de atribuição (spec posts.md §2.2)
   const { data: categoriesData } = useApiFetch('/api/admin/categories?all=1', {
@@ -324,60 +339,69 @@ export default function AdminPostsNew() {
 
   return (
     <>
-      {/* Toggle "Posts | Categorias" (spec posts.md §3.2–§3.3) */}
+      {/* Toggle "Posts | Categorias" com contrato WAI-ARIA Tabs (spec posts.md §3.2–§3.3) */}
       <div
-        role="group"
-        aria-label="Visualização da aba Posts/Artigos"
+        role="tablist"
+        aria-label="Seções de Posts e Artigos"
         className={styles.toggle}
       >
-        <button
-          type="button"
-          aria-pressed={view === 'posts'}
-          onClick={() => setView('posts')}
-          className={toggleButtonClass(view === 'posts')}
-        >
-          Posts
-        </button>
-        <button
-          type="button"
-          aria-pressed={view === 'categories'}
-          onClick={() => setView('categories')}
-          className={toggleButtonClass(view === 'categories')}
-        >
-          Categorias
-        </button>
+        {postSubTabs.map((tab, index) => (
+          <button
+            key={tab.id}
+            id={`posts-tab-${tab.id}`}
+            ref={(el) => {
+              viewTabRefs.current[tab.id] = el;
+            }}
+            type="button"
+            role="tab"
+            aria-selected={view === tab.id}
+            aria-controls={`posts-tabpanel-${tab.id}`}
+            tabIndex={view === tab.id ? 0 : -1}
+            onClick={() => setView(tab.id)}
+            onKeyDown={(e) => handleViewTabKeyDown(e, index)}
+            className={toggleButtonClass(view === tab.id)}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
-      {view === 'posts' ? (
-        <AdminCrudBase
-          apiEndpoint="/api/admin/posts"
-          title="Gerenciar Posts"
-          fields={formFields}
-          columns={columns}
-          initialFormData={initialFormData}
-          validationSchema={postSchema}
-          validate={validate}
-          renderCustomFormField={renderCustomFormField}
-          mapItemToFormData={mapItemToFormData}
-          // 10 por página (padrão de AdminVideos): sem isso a API admin devolve
-          // só a 1ª página e os demais posts ficam invisíveis no painel.
-          usePagination={true}
-          itemsPerPage={10}
-          newButtonText="+ Novo Post"
-          saveButtonText="Salvar"
-          updateButtonText="Atualizar"
-          emptyMessage="Nenhum post encontrado."
-          searchable={true}
-          exportable={true}
-          reorderable={true}
-          onReorder={(items, page, perPage) => handleReorder('/api/admin/posts', items, page, perPage)}
-          showItemCount={true}
-          itemNameSingular="post cadastrado"
-          itemNamePlural="posts cadastrados"
-        />
-      ) : (
-        <AdminCategories />
-      )}
+      <div
+        role="tabpanel"
+        id={`posts-tabpanel-${view}`}
+        aria-labelledby={`posts-tab-${view}`}
+      >
+        {view === 'posts' ? (
+          <AdminCrudBase
+            apiEndpoint="/api/admin/posts"
+            title="Gerenciar Posts"
+            fields={formFields}
+            columns={columns}
+            initialFormData={initialFormData}
+            validationSchema={postSchema}
+            validate={validate}
+            renderCustomFormField={renderCustomFormField}
+            mapItemToFormData={mapItemToFormData}
+            // 10 por página (padrão de AdminVideos): sem isso a API admin devolve
+            // só a 1ª página e os demais posts ficam invisíveis no painel.
+            usePagination={true}
+            itemsPerPage={10}
+            newButtonText="+ Novo Post"
+            saveButtonText="Salvar"
+            updateButtonText="Atualizar"
+            emptyMessage="Nenhum post encontrado."
+            searchable={true}
+            exportable={true}
+            reorderable={true}
+            onReorder={(items, page, perPage) => handleReorder('/api/admin/posts', items, page, perPage)}
+            showItemCount={true}
+            itemNameSingular="post cadastrado"
+            itemNamePlural="posts cadastrados"
+          />
+        ) : (
+          <AdminCategories />
+        )}
+      </div>
     </>
   );
 }

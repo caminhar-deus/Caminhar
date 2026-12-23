@@ -1,6 +1,6 @@
 import { useState, useRef, Suspense } from 'react';
 import { AppIcon } from '@/components/UI/icons';
-import { resolveRovingIndex } from '../../../utils/keyboardNavigation';
+import { resolveRovingIndex } from '@/utils/keyboardNavigation';
 import styles from './styles/ContentTabs.module.css';
 import BlogSection from '../Blog/BlogSection';
 import MusicGallery from '../Music/MusicGallery';
@@ -50,7 +50,7 @@ export default function ContentTabs() {
   return (
     <section className={styles.tabsSection}>
       <div className={styles.container}>
-        <div className={styles.tabsContainer} role="tablist">
+        <div className={styles.tabsContainer} role="tablist" aria-label="Seções principais">
           {tabs.map((tab, index) => {
             const isDisabledTab = tab.id === 'projeto1';
             return (
@@ -91,7 +91,7 @@ export default function ContentTabs() {
           id={activeTab + '-panel'}
           aria-labelledby={activeTab + '-tab'}
         >
-          <Suspense fallback={<div className={styles.loading}>Carregando...</div>}>
+          <Suspense fallback={<div className={styles.loading} role="status">Carregando...</div>}>
             {renderContent()}
           </Suspense>
         </div>

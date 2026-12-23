@@ -67,7 +67,7 @@ export default function AdminBackupManager() {
   return (
     <div className={styles.toolCard}>
       <div className={styles.toolHeader}>
-        <h3 className={styles.toolTitle}>Backup do Sistema</h3>
+        <h2 className={styles.toolTitle}>Backup do Sistema</h2>
       </div>
       <p className={styles.toolSubtitle}>
         Gerencie os backups do banco de dados. O sistema realiza backups automáticos diariamente, mas você pode forçar um backup manual aqui.
@@ -84,9 +84,9 @@ export default function AdminBackupManager() {
       )}
 
       <div className={styles.sectionBlock}>
-        <h4 className={styles.sectionSubtitle}>Último Backup Realizado</h4>
+        <h3 className={styles.sectionSubtitle}>Último Backup Realizado</h3>
         {loading ? (
-          <p className={styles.toolSubtitle}>Carregando informações...</p>
+          <p className={styles.toolSubtitle} role="status">Carregando informações...</p>
         ) : latestBackup ? (
           <div className={styles.backupMetaBox}>
             <div className={`${styles.backupMetaRow} ${styles.backupFileName}`}>

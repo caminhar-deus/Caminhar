@@ -126,8 +126,9 @@
   color: var(--color-primary-500);
 }
 
-.placeholderCard h3 {
+.placeholderCard h2 {
   margin: 0 0 var(--spacing-2) 0;
+  font-size: var(--font-size-lg);
   color: var(--color-text-primary);
 }
 
@@ -304,7 +305,7 @@
   border: var(--border-width-1) solid var(--color-border-light);
 }
 
-.preview h3 {
+.preview h2 {
   margin: 0 0 var(--spacing-5) 0;
   color: var(--color-text-secondary);
   font-size: var(--font-size-lg);
@@ -314,7 +315,7 @@
   text-align: center;
 }
 
-.previewContent h2 {
+.previewContent h3 {
   font-size: var(--font-size-3xl);
   color: var(--color-text-primary);
   margin: 0 0 var(--spacing-2_5) 0;
@@ -768,7 +769,7 @@
 }
 
 @media (max-width: 768px) {
-  .previewContent h2 {
+  .previewContent h3 {
     font-size: var(--font-size-2xl);
   }
 

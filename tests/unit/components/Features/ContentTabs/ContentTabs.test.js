@@ -1,15 +1,24 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, act } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
+import { hydrateRoot } from 'react-dom/client';
 import { describe, it, expect, jest, afterEach } from '@jest/globals';
 import ContentTabs from '../../../../../components/Features/ContentTabs/index.js';
 
+let mockSuspendMusic = false;
 jest.mock('../../../../../components/Features/Blog/BlogSection', () => () => <div data-testid="blog">Blog</div>);
-jest.mock('../../../../../components/Features/Music/MusicGallery', () => () => <div data-testid="music">Music</div>);
+jest.mock('../../../../../components/Features/Music/MusicGallery', () => () => {
+  if (mockSuspendMusic) {
+    throw new Promise(() => {});
+  }
+  return <div data-testid="music">Music</div>;
+});
 jest.mock('../../../../../components/Features/Video/VideoGallery', () => () => <div data-testid="video">Video</div>);
 jest.mock('../../../../../components/Features/Products/ProductList', () => () => <div data-testid="products">Products</div>);
 
 describe('Componente Front-End - ContentTabs', () => {
   afterEach(() => {
+    mockSuspendMusic = false;
     jest.restoreAllMocks();
   });
 
@@ -49,6 +58,9 @@ describe('Componente Front-End - ContentTabs', () => {
   it('B2: navega nas abas por teclado (setas/Home/End) com roving tabindex pulando projeto1 desabilitado', () => {
     render(<ContentTabs />);
 
+    const tablist = screen.getByRole('tablist', { name: 'Seções principais' });
+    expect(tablist).toBeInTheDocument();
+
     const reflexoesTab = screen.getByRole('tab', { name: /Reflexões & Estudos/i });
     const projetoTab = screen.getByRole('tab', { name: /Em Desenvolvimento/i });
     const musicasTab = screen.getByRole('tab', { name: /Músicas/i });
@@ -76,5 +88,47 @@ describe('Componente Front-End - ContentTabs', () => {
     fireEvent.keyDown(produtosTab, { key: 'Home' });
     expect(screen.getByTestId('blog')).toBeInTheDocument();
     expect(reflexoesTab).toHaveFocus();
+  });
+
+  it('DS-11/C4-B01: fallback de Suspense declara role="status"', () => {
+    mockSuspendMusic = true;
+    render(<ContentTabs />);
+    fireEvent.click(screen.getByRole('tab', { name: /Músicas/i }));
+    expect(screen.getByRole('status')).toHaveTextContent('Carregando...');
+  });
+
+  it('SSR -> hidratação: mantém aria-label="Seções principais" no tablist sem Hydration Mismatch', () => {
+    const ssrHtml = renderToString(<ContentTabs />);
+    expect(ssrHtml).toContain('role="tablist"');
+    expect(ssrHtml).toContain('aria-label="Seções principais"');
+
+    const container = document.createElement('div');
+    container.innerHTML = ssrHtml;
+    document.body.appendChild(container);
+
+    const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const recoverableErrors = [];
+    let root;
+
+    try {
+      act(() => {
+        root = hydrateRoot(container, <ContentTabs />, {
+          onRecoverableError: (error) => recoverableErrors.push(error),
+        });
+      });
+
+      expect(recoverableErrors).toEqual([]);
+      expect(consoleErrorSpy).not.toHaveBeenCalled();
+
+      const tablist = container.querySelector('[role="tablist"]');
+      expect(tablist).toHaveAttribute('aria-label', 'Seções principais');
+      expect(container.querySelectorAll('[role="tab"]')).toHaveLength(5);
+    } finally {
+      act(() => {
+        root?.unmount();
+      });
+      container.remove();
+      consoleErrorSpy.mockRestore();
+    }
   });
 });

@@ -15,6 +15,9 @@ describe('Componente Front-End - AdminUsers', () => {
   it('deve renderizar a aba de usuários por padrão', async () => {
     render(<AdminUsers />);
 
+    expect(screen.getByRole('status')).toHaveAttribute('aria-label', 'Carregando...');
+    expect(screen.getByRole('heading', { level: 2, name: 'Carregando...' })).toBeInTheDocument();
+
     await screen.findByTestId('users-tab');
     expect(screen.getByTestId('users-tab')).toBeInTheDocument();
     expect(screen.queryByTestId('roles-tab')).not.toBeInTheDocument();

@@ -94,7 +94,7 @@ export default function AdminUsers() {
               <div className={styles.placeholderIcon}>
                 <Spinner size="md" />
               </div>
-              <h3>Carregando...</h3>
+              <h2>Carregando...</h2>
               <p>Aguardando carregamento do conteúdo</p>
             </div>
           </div>

@@ -90,7 +90,7 @@ export default function UrlField({
     if (platform === 'youtube' && youtubeId) {
       return (
         <div className={styles.previewSection}>
-          <label>Pré-visualização</label>
+          <p className={styles.previewLabel}>Pré-visualização</p>
           <div className={styles.videoPreview}>
             <iframe
               src={`https://www.youtube.com/embed/${youtubeId}?autoplay=0`}
@@ -99,7 +99,7 @@ export default function UrlField({
               frameBorder="0"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
               allowFullScreen
-              title="Preview do vídeo"
+              title="Pré-visualização do vídeo"
             />
           </div>
         </div>
@@ -109,7 +109,7 @@ export default function UrlField({
     if (platform === 'spotify' && spotifyId) {
       return (
         <div className={styles.previewSection}>
-          <label>Pré-visualização</label>
+          <p className={styles.previewLabel}>Pré-visualização</p>
           <iframe
             data-testid="embed-iframe"
             className={styles.spotifyPreviewIframe}
@@ -120,7 +120,7 @@ export default function UrlField({
             allowFullScreen
             allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
             loading="lazy"
-            title="Preview do Spotify"
+            title="Pré-visualização do Spotify"
           />
         </div>
       );
@@ -136,6 +136,11 @@ export default function UrlField({
     generic: 'https://...'
   };
 
+  const activeError = validationError || error;
+  const errorId = activeError ? `${name}-error` : null;
+  const hintId = hint && !activeError ? `${name}-hint` : null;
+  const describedBy = [errorId, hintId].filter(Boolean).join(' ') || undefined;
+
   return (
     <div className={`${styles.formGroup} ${className}`}>
       <label htmlFor={name}>
@@ -150,15 +155,17 @@ export default function UrlField({
         onChange={handleChange}
         placeholder={placeholder || platformPlaceholders[platform]}
         required={required}
+        aria-invalid={activeError ? 'true' : undefined}
+        aria-describedby={describedBy}
         className={styles.input}
       />
-      {(validationError || error) && (
-        <small className={styles.fieldError}>
-          {validationError || error}
+      {activeError && (
+        <small id={errorId} role="alert" className={styles.fieldError}>
+          {activeError}
         </small>
       )}
-      {hint && !validationError && !error && (
-        <small className={styles.formHint}>{hint}</small>
+      {hint && !activeError && (
+        <small id={hintId} className={styles.formHint}>{hint}</small>
       )}
       
       {showPreview && renderPreview()}

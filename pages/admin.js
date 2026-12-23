@@ -535,8 +535,8 @@ export default function Admin() {
 
         <main className={styles.authLoadingMain}>
           <div className={styles.authLoadingCard}>
-            <Spinner size="lg" />
-            <p className={styles.authLoadingText}>
+            <Spinner size="lg" label="Verificando permissões de acesso..." />
+            <p className={styles.authLoadingText} aria-hidden="true">
               Verificando permissões de acesso...
             </p>
           </div>
@@ -637,6 +637,7 @@ export default function Admin() {
                     <label htmlFor="site-title-input">Título da Página</label>
                     <input
                       id="site-title-input"
+                      name="site_title"
                       type="text"
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
@@ -648,6 +649,7 @@ export default function Admin() {
                     <label htmlFor="site-subtitle-input">Subtítulo</label>
                     <input
                       id="site-subtitle-input"
+                      name="site_subtitle"
                       type="text"
                       value={subtitle}
                       onChange={(e) => setSubtitle(e.target.value)}
@@ -759,7 +761,7 @@ export default function Admin() {
                         </div>
                         <img
                           src={URL.createObjectURL(imageFile)}
-                          alt="Pré-visualização"
+                          alt="Pré-visualização da imagem selecionada"
                           className={styles.selectionImage}
                         />
                       </div>
@@ -799,9 +801,9 @@ export default function Admin() {
                   </div>
 
                   <div className={styles.preview}>
-                    <h3>Visualização</h3>
+                    <h2>Visualização</h2>
                     <div className={styles.previewContent}>
-                      <h2>{title}</h2>
+                      <h3>{title}</h3>
                       <p>{subtitle}</p>
                       {imageFile ? (
                         <img

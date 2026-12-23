@@ -42,7 +42,7 @@ describe('UrlField Component', () => {
     expect(screen.getByText(/URL do YouTube inválida/)).toBeInTheDocument();
 
     rerender(<UrlField name="link" label="Link" value="https://www.youtube.com/watch?v=dQw4w9WgXcQ" onChange={onChange} platform="youtube" showPreview />);
-    expect(screen.getByTitle('Preview do vídeo')).toHaveAttribute('src', 'https://www.youtube.com/embed/dQw4w9WgXcQ?autoplay=0');
+    expect(screen.getByTitle('Pré-visualização do vídeo')).toHaveAttribute('src', 'https://www.youtube.com/embed/dQw4w9WgXcQ?autoplay=0');
   });
 
   it('deve validar formato e extrair ID do Spotify e mostrar preview', () => {
@@ -54,6 +54,7 @@ describe('UrlField Component', () => {
     expect(screen.getByText(/URL do Spotify inválida/)).toBeInTheDocument();
 
     rerender(<UrlField name="link" label="Link" value="https://open.spotify.com/track/123456" onChange={onChange} platform="spotify" showPreview />);
+    expect(screen.getByTitle('Pré-visualização do Spotify')).toHaveAttribute('src', 'https://open.spotify.com/embed/track/123456?utm_source=generator&theme=0');
     expect(screen.getByTestId('embed-iframe')).toHaveAttribute('src', 'https://open.spotify.com/embed/track/123456?utm_source=generator&theme=0');
   });
 
@@ -101,24 +102,67 @@ describe('UrlField Component', () => {
 
       const input = screen.getByRole('textbox');
       expect(input).toHaveValue('');
-      expect(screen.queryByTitle('Preview do vídeo')).not.toBeInTheDocument();
+      expect(screen.queryByTitle('Pré-visualização do vídeo')).not.toBeInTheDocument();
       expect(consoleErrorSpy).not.toHaveBeenCalled();
 
       rerender(
         <UrlField name="url_youtube" label="URL do YouTube" value="https://www.youtube.com/watch?v=dQw4w9WgXcQ" onChange={onChange} platform="youtube" showPreview />
       );
       expect(input).toHaveValue('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
-      expect(screen.getByTitle('Preview do vídeo')).toBeInTheDocument();
+      expect(screen.getByTitle('Pré-visualização do vídeo')).toBeInTheDocument();
       expect(consoleErrorSpy).not.toHaveBeenCalled();
 
       rerender(
         <UrlField name="url_youtube" label="URL do YouTube" value={null} onChange={onChange} platform="youtube" showPreview />
       );
       expect(input).toHaveValue('');
-      expect(screen.queryByTitle('Preview do vídeo')).not.toBeInTheDocument();
+      expect(screen.queryByTitle('Pré-visualização do vídeo')).not.toBeInTheDocument();
       expect(consoleErrorSpy).not.toHaveBeenCalled();
     } finally {
       consoleErrorSpy.mockRestore();
     }
+  });
+
+  it('DS-13: associa hint e erro via aria-describedby, aria-invalid e role="alert" sem <label> órfão na pré-visualização', () => {
+    const { container, unmount } = render(
+      <UrlField
+        name="url_video"
+        label="URL do Vídeo"
+        value="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+        onChange={jest.fn()}
+        platform="youtube"
+        showPreview
+        hint="Cole a URL do YouTube"
+      />
+    );
+
+    const input = screen.getByLabelText('URL do Vídeo');
+    expect(input).toHaveAttribute('aria-describedby', 'url_video-hint');
+    expect(input).not.toHaveAttribute('aria-invalid');
+    expect(document.getElementById('url_video-hint')).toHaveTextContent('Cole a URL do YouTube');
+    expect(container.querySelectorAll('label')).toHaveLength(1);
+    expect(screen.getByText('Pré-visualização').tagName).toBe('P');
+
+    fireEvent.change(input, { target: { value: 'invalida' } });
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input).toHaveAttribute('aria-describedby', 'url_video-error');
+    const internalAlert = screen.getByRole('alert');
+    expect(internalAlert).toHaveAttribute('id', 'url_video-error');
+    expect(internalAlert).toHaveTextContent('URL inválida');
+    unmount();
+
+    render(
+      <UrlField
+        name="url_video"
+        label="URL do Vídeo"
+        value="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+        onChange={jest.fn()}
+        platform="youtube"
+        error="Erro do servidor"
+        hint="Oculto durante erro"
+      />
+    );
+    expect(screen.getByLabelText('URL do Vídeo')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('alert')).toHaveTextContent('Erro do servidor');
   });
 });

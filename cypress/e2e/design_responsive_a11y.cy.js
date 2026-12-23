@@ -42,6 +42,14 @@ describe('Design System, Responsividade (4 viewports) e Acessibilidade (PR-03)',
       body: { authenticated: false },
     }).as('getCustomerAuth');
 
+    cy.intercept('GET', '/api/musicas*', {
+      statusCode: 200,
+      body: {
+        data: [],
+        pagination: { page: 1, totalPages: 1, total: 0 },
+      },
+    }).as('getMusicasHome');
+
     cy.intercept('GET', '/api/products*', {
       statusCode: 200,
       body: {
@@ -92,9 +100,32 @@ describe('Design System, Responsividade (4 viewports) e Acessibilidade (PR-03)',
 
     assertAcrossViewports('Home /');
 
+    // Teclado WAI-ARIA em ContentTabs: aria-label, roving tabindex e pulo de "Em Desenvolvimento"
+    cy.get('[role="tablist"]').should('have.attr', 'aria-label', 'Seções principais');
+    cy.get('#reflexoes-tab').should('have.attr', 'tabindex', '0').and('have.attr', 'aria-selected', 'true');
+    cy.get('#projeto1-tab').should('have.attr', 'tabindex', '-1');
+    cy.get('#musicas-tab').should('have.attr', 'tabindex', '-1');
+    cy.get('#reflexoes-tab').focus();
+    cy.get('#reflexoes-tab').trigger('keydown', { key: 'ArrowRight' });
+    cy.wait('@getMusicasHome');
+    cy.get('#musicas-tab')
+      .should('have.attr', 'aria-selected', 'true')
+      .and('have.attr', 'tabindex', '0')
+      .and('have.focus');
+    cy.get('#musicas-tab').trigger('keydown', { key: 'End' });
+    cy.wait('@getProducts');
+    cy.get('#produtos-tab')
+      .should('have.attr', 'aria-selected', 'true')
+      .and('have.attr', 'tabindex', '0')
+      .and('have.focus');
+    cy.get('#produtos-tab').trigger('keydown', { key: 'Home' });
+    cy.get('#reflexoes-tab')
+      .should('have.attr', 'aria-selected', 'true')
+      .and('have.attr', 'tabindex', '0')
+      .and('have.focus');
+
     // Aba Produtos Religiosos: barra desktop e sem overflow nos 4 viewports
     cy.get('#produtos-tab').click();
-    cy.wait('@getProducts');
     cy.contains('Bíblia Sagrada Estudo').should('be.visible');
     cy.contains('Terço Artesanal São Bento').should('be.visible');
 
@@ -151,6 +182,26 @@ describe('Design System, Responsividade (4 viewports) e Acessibilidade (PR-03)',
 
     cy.get('a.skip-link[href="#main-content"]').should('exist');
     cy.get('main#main-content').should('exist');
+
+    // WAI-ARIA Tabs em .modeTabs e atributos name semânticos (PR-12 / DS-13)
+    cy.get('[role="tablist"]').should('have.attr', 'aria-label', 'Opções de acesso');
+    cy.get('#tab-customer-login').should('have.attr', 'tabindex', '0').and('have.attr', 'aria-selected', 'true');
+    cy.get('#tab-customer-register').should('have.attr', 'tabindex', '-1');
+    cy.get('#tab-customer-login').focus();
+    cy.get('#tab-customer-login').trigger('keydown', { key: 'ArrowRight' });
+    cy.get('#tab-customer-register')
+      .should('have.attr', 'aria-selected', 'true')
+      .and('have.attr', 'tabindex', '0')
+      .and('have.focus');
+    cy.get('#customer-name').should('be.visible').and('have.attr', 'name', 'name');
+    cy.get('#tab-customer-register').trigger('keydown', { key: 'Home' });
+    cy.get('#tab-customer-login').should('have.attr', 'aria-selected', 'true').and('have.focus');
+    cy.get('#tab-customer-login').trigger('keydown', { key: 'End' });
+    cy.get('#tab-customer-register').should('have.attr', 'aria-selected', 'true').and('have.focus');
+    cy.get('#tab-customer-register').trigger('keydown', { key: 'ArrowLeft' });
+    cy.get('#tab-customer-login').should('have.attr', 'aria-selected', 'true').and('have.focus');
+    cy.get('#customer-email').should('have.attr', 'name', 'email');
+    cy.get('#customer-password').should('have.attr', 'name', 'password');
 
     assertAcrossViewports('Visitante /entrar');
 
@@ -367,7 +418,13 @@ describe('Design System, Responsividade (4 viewports) e Acessibilidade (PR-03)',
       statusCode: 200,
       body: {
         authenticated: true,
-        customer: { id: 10, name: 'Ana Silva', email: 'ana@exemplo.com' },
+        customer: {
+          id: 10,
+          name: 'Ana Silva',
+          email: 'ana@exemplo.com',
+          google_linked: true,
+          has_password: false,
+        },
       },
     }).as('getCustomerAuthAccount');
 
@@ -616,6 +673,11 @@ describe('Design System, Responsividade (4 viewports) e Acessibilidade (PR-03)',
     };
 
     assertAcrossViewports('Visitante /minha-conta', (width) => {
+      cy.contains('Conta vinculada ao Google').should('be.visible');
+      cy.contains('O acesso a esta conta é feito pelo botão').should('be.visible').and(($hint) => {
+        const rect = $hint[0].getBoundingClientRect();
+        expect(rect.right, `hint Google sem corte horizontal (${width}px)`).to.be.at.most(width);
+      });
       [901, 904, 905].forEach((orderId) => assertOrderCardLayout(orderId, width));
     });
 

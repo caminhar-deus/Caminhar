@@ -166,7 +166,7 @@ export default function ImageUploadField({
             <div key={`${url}-${index}`} className={styles.uploadPreviewItem}>
               <img 
                 src={url} 
-                alt={multiple ? `Preview ${index + 1}` : 'Preview'} 
+                alt={multiple ? `Pré-visualização ${index + 1}` : 'Pré-visualização'} 
                 className={styles.uploadPreviewImg}
               />
               {multiple && (

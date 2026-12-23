@@ -26,7 +26,7 @@ describe('ImageUploadField Component', () => {
     render(<ImageUploadField name="image" label="Imagem" value="https://example.com/img.jpg" onChange={jest.fn()} required hint="Dica de imagem" />);
     
     expect(screen.getByLabelText(/Imagem/)).toBeInTheDocument();
-    expect(screen.getByAltText('Preview')).toHaveAttribute('src', 'https://example.com/img.jpg');
+    expect(screen.getByAltText('Pré-visualização')).toHaveAttribute('src', 'https://example.com/img.jpg');
     expect(screen.getByText('Dica de imagem')).toBeInTheDocument();
   });
 
@@ -142,8 +142,8 @@ describe('ImageUploadField Component', () => {
     const onChange = jest.fn();
     render(<ImageUploadField name="image_url" label="Imagens" value={'https://a.jpg\nhttps://b.jpg'} onChange={onChange} multiple />);
 
-    expect(screen.getByAltText('Preview 1')).toHaveAttribute('src', 'https://a.jpg');
-    expect(screen.getByAltText('Preview 2')).toHaveAttribute('src', 'https://b.jpg');
+    expect(screen.getByAltText('Pré-visualização 1')).toHaveAttribute('src', 'https://a.jpg');
+    expect(screen.getByAltText('Pré-visualização 2')).toHaveAttribute('src', 'https://b.jpg');
 
     fireEvent.click(screen.getByLabelText('Remover imagem 2'));
 
@@ -176,21 +176,21 @@ describe('ImageUploadField Component', () => {
 
       const input = screen.getByLabelText('Thumbnail');
       expect(input).toHaveValue('');
-      expect(screen.queryByAltText('Preview')).not.toBeInTheDocument();
+      expect(screen.queryByAltText('Pré-visualização')).not.toBeInTheDocument();
       expect(consoleErrorSpy).not.toHaveBeenCalled();
 
       rerender(
         <ImageUploadField name="thumbnail" label="Thumbnail" value="https://example.com/capa.jpg" onChange={onChange} />
       );
       expect(input).toHaveValue('https://example.com/capa.jpg');
-      expect(screen.getByAltText('Preview')).toHaveAttribute('src', 'https://example.com/capa.jpg');
+      expect(screen.getByAltText('Pré-visualização')).toHaveAttribute('src', 'https://example.com/capa.jpg');
       expect(consoleErrorSpy).not.toHaveBeenCalled();
 
       rerender(
         <ImageUploadField name="thumbnail" label="Thumbnail" value={null} onChange={onChange} />
       );
       expect(input).toHaveValue('');
-      expect(screen.queryByAltText('Preview')).not.toBeInTheDocument();
+      expect(screen.queryByAltText('Pré-visualização')).not.toBeInTheDocument();
       expect(consoleErrorSpy).not.toHaveBeenCalled();
     } finally {
       consoleErrorSpy.mockRestore();

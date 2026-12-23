@@ -117,9 +117,9 @@ export default function Testimonials() {
             
             <div className={styles['dica-author']}>
               <div>
-                <h4 className={styles['dica-name']}>
+                <h3 className={styles['dica-name']}>
                   {dica.name}
-                </h4>
+                </h3>
               </div>
             </div>
           </div>

@@ -75,7 +75,7 @@ describe('Componentes Admin - Tools - RateLimitViewer', () => {
 
     render(<RateLimitViewer />);
 
-    expect(await screen.findByRole('heading', { level: 3, name: 'Rate Limiting' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Rate Limiting' })).toBeInTheDocument();
     expect(await screen.findByText('Atualizar')).toBeInTheDocument();
     expect(screen.getByText('Bloqueados (0)')).toBeInTheDocument();
     expect(screen.getByText('Whitelist (0)')).toBeInTheDocument();
@@ -168,10 +168,16 @@ describe('Componentes Admin - Tools - RateLimitViewer', () => {
     await screen.findByText('Atualizar');
 
     fireEvent.click(screen.getByText('Whitelist (0)'));
-    fireEvent.change(screen.getByPlaceholderText('Ex: 192.168.1.1'), { target: { value: '999.999.999.999' } });
+    const ipInput = screen.getByPlaceholderText('Ex: 192.168.1.1');
+    expect(ipInput).toHaveAttribute('name', 'ip');
+    fireEvent.change(ipInput, { target: { value: '999.999.999.999' } });
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }));
 
-    expect(await screen.findByText('IP inválido')).toBeInTheDocument();
+    const alertEl = await screen.findByRole('alert');
+    expect(alertEl).toHaveAttribute('id', 'rate-limit-whitelist-error');
+    expect(alertEl).toHaveTextContent('IP inválido');
+    expect(ipInput).toHaveAttribute('aria-invalid', 'true');
+    expect(ipInput).toHaveAttribute('aria-describedby', 'rate-limit-whitelist-error');
   });
 
   it('deve não chamar a API quando o IP está vazio', async () => {

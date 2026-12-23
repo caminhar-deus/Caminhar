@@ -376,7 +376,7 @@ export default function EntrarPage() {
           aria-labelledby={`tab-customer-${mode}`}
         >
         {errorMessage && (
-          <div className={styles.alertError} role="alert">
+          <div id="customer-auth-error" className={styles.alertError} role="alert">
             {errorMessage}
           </div>
         )}
@@ -389,11 +389,14 @@ export default function EntrarPage() {
               </label>
               <input
                 id="customer-name"
+                name="name"
                 type="text"
                 required
                 autoComplete="name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
+                aria-invalid={errorMessage ? 'true' : undefined}
+                aria-describedby={errorMessage ? 'customer-auth-error' : undefined}
                 className={styles.input}
                 placeholder="Ex.: Maria da Silva"
               />
@@ -406,11 +409,14 @@ export default function EntrarPage() {
             </label>
             <input
               id="customer-email"
+              name="email"
               type="email"
               required
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              aria-invalid={errorMessage ? 'true' : undefined}
+              aria-describedby={errorMessage ? 'customer-auth-error' : undefined}
               className={styles.input}
               placeholder="seuemail@exemplo.com"
             />
@@ -423,10 +429,13 @@ export default function EntrarPage() {
               </label>
               <input
                 id="customer-phone"
+                name="phone"
                 type="tel"
                 autoComplete="tel"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
+                aria-invalid={errorMessage ? 'true' : undefined}
+                aria-describedby={errorMessage ? 'customer-auth-error' : undefined}
                 className={styles.input}
                 placeholder="(11) 99999-9999"
               />
@@ -439,11 +448,14 @@ export default function EntrarPage() {
             </label>
             <input
               id="customer-password"
+              name="password"
               type="password"
               required
               autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              aria-invalid={errorMessage ? 'true' : undefined}
+              aria-describedby={errorMessage ? 'customer-auth-error' : undefined}
               className={styles.input}
               placeholder="••••••••"
             />

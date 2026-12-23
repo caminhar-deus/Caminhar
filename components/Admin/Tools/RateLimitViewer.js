@@ -201,7 +201,7 @@ function RateLimitViewer() {
     return (
       <div className={styles.toolCard}>
         <div className={styles.toolHeader}>
-          <h3 className={styles.toolTitle}>Rate Limiting</h3>
+          <h2 className={styles.toolTitle}>Rate Limiting</h2>
         </div>
         {[1, 2, 3].map(i => (
           <div
@@ -218,7 +218,7 @@ function RateLimitViewer() {
     return (
       <div className={styles.toolCard}>
         <div className={styles.toolHeader}>
-          <h3 className={styles.toolTitle}>Rate Limiting</h3>
+          <h2 className={styles.toolTitle}>Rate Limiting</h2>
         </div>
         <div className={styles.statusAlertBox} role="alert">
           <p className={styles.statusAlertTitle}>
@@ -313,11 +313,14 @@ function RateLimitViewer() {
                   </label>
                   <input
                     id="rate-limit-whitelist-ip"
+                    name="ip"
                     type="text"
                     value={newIp}
                     onChange={(e) => setNewIp(e.target.value)}
                     placeholder="Ex: 192.168.1.1"
                     aria-label="Endereço IP para adicionar à lista"
+                    aria-invalid={actionError ? 'true' : undefined}
+                    aria-describedby={actionError ? 'rate-limit-whitelist-error' : undefined}
                     className={styles.inlineInput}
                   />
                 </div>
@@ -330,7 +333,7 @@ function RateLimitViewer() {
                 </button>
               </div>
               {actionError && (
-                <p className={styles.inlineError} role="alert">
+                <p id="rate-limit-whitelist-error" className={styles.inlineError} role="alert">
                   <AppIcon name="xCircle" size={16} />
                   <span>{actionError}</span>
                 </p>
@@ -458,7 +461,7 @@ function RateLimitViewer() {
   return (
     <div className={styles.toolCard}>
       <div className={styles.toolHeader}>
-        <h3 className={styles.toolTitle}>Rate Limiting</h3>
+        <h2 className={styles.toolTitle}>Rate Limiting</h2>
         <button
           type="button"
           onClick={() => fetchData(true)}

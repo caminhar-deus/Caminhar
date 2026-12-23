@@ -2,7 +2,7 @@
 
 > **Data:** 23/09/2026  
 > **Última atualização completa:** 23/09/2026  
-> **Último acréscimo pontual:** 22/12/2026 (Fechamento do backlog `PR-05` de [`melhoria_mercadopago.md`](melhoria_mercadopago.md) §4.11 item 8): navegação por teclado WAI-ARIA (`roving tabindex` + `ArrowLeft`/`ArrowRight`/`Home`/`End` via `utils/keyboardNavigation.js`) em `AdminSales.js`, `RateLimitViewer.js`, `AdminUsers.js` (`Home`/`End`) e `ContentTabs/index.js` (pulando `projeto1` desabilitado); associação de hints/erros via `aria-describedby`/`aria-invalid` em `AdminSales.js` (`ShippingTypeSelect`, `#modal-order-status`, `#modal-refund-payment` e `id`/`name` na busca/filtros), `fields/ImageUploadField.js` e `fields/ToggleField.js`; `autoComplete="off"` em `#modal-tracking-code`; `alt=""` decorativo em miniaturas de tabela de `AdminSales.js`, `AdminProducts.js` e `AdminVideos.js`; e `.alertTitle` normalizada em `misc.module.css`. Anteriores: 20/12/2026 (Ciclo 6 Mercado Pago — [`ADR-0066`](adr/0066-mercadopago-orders-api-mcp-alignment-and-antifraud-enrichment.md)); 12/12/2026 (referências CSS órfãs e fechamento `PR-05`); 05/12/2026; 28/11/2026.
+> **Último acréscimo pontual:** 23/12/2026 (Fechamento do Ciclo 4 de Design System — `DS-11`..`DS-13`, `PR-11`..`PR-12` e reincidência `PR-05` em [`melhoria_design.md`](melhoria_design.md)): migração das subabas de `AdminPosts.js` para WAI-ARIA `tablist`/`tab`/`tabpanel` com `resolveRovingIndex` (`utils/keyboardNavigation.js`) + `role="alert"` em `CategorySelectField`; `ContentTabs/index.js` com `aria-label="Seções principais"` e `<Suspense>` com `role="status"`; correção de hierarquia de headings em `Testimonials/index.js` (`h2` → `h3`), `AdminUsers.js` (`<h2>Carregando...</h2>` sem duplicar `role="status"`), `RateLimitViewer.js` (`<h2>Rate Limiting</h2>`), `IntegrityCheck.js` (`<h2>`/`<h3>`) e `BackupManager.js` (`<h2>`/`<h3>` + `role="status"`); campos/estados a11y e pt-BR em `UrlField.js` (`<p className={styles.previewLabel}>`, `title` pt-BR, `aria-invalid`/`aria-describedby`/`role="alert"`), `fields/ImageUploadField.js` (`alt` pt-BR `"Pré-visualização..."`), `RateLimitViewer.js` (`#rate-limit-whitelist-ip` com `name`/`aria-invalid`/`aria-describedby`) e `AdminRolesTab.js` (`role="group"`/`aria-labelledby`/`aria-describedby`/`role="alert"`); e sincronização dos seletores em `misc.module.css` (`.placeholderCard h2`, `.preview h2`, `.previewContent h3`) e `form.module.css` (`.previewLabel`). Anteriores: 22/12/2026 (Fechamento do backlog `PR-05` de `melhoria_mercadopago.md` §4.11 item 8); 20/12/2026 (Ciclo 6 Mercado Pago — [`ADR-0066`](adr/0066-mercadopago-orders-api-mcp-alignment-and-antifraud-enrichment.md)); 12/12/2026 (referências CSS órfãs e fechamento `PR-05`); 05/12/2026; 28/11/2026.
 > **Objetivo:** Documentar todos os arquivos da pasta `components/`, descrevendo localização, propósito, funcionalidades e responsabilidades de cada módulo, com base na análise atual do código.
 
 ---
@@ -44,7 +44,7 @@ Sistema administrativo completo construído sobre um **CRUD genérico reutilizá
 
 Todos delegam ao `AdminCrudBase`, configurando campos, colunas e validação.
 
-**AdminPosts.js** (`AdminPosts.js`) — Gestão de posts. Geração automática de slug a partir do título (com feedback via toast), validação Zod, imagem de capa obrigatória para publicação, reordenação e exportação CSV. 251 linhas.
+**AdminPosts.js** (`AdminPosts.js`) — Gestão de posts e categorias com subabas `"Posts | Categorias"` em WAI-ARIA completo (`role="tablist"`, `aria-label="Seções de Posts e Artigos"`, `roving tabindex` via `utils/keyboardNavigation.js`, `role="tabpanel"`). Geração automática de slug a partir do título (com feedback via toast), validação Zod, `CategorySelectField` com `role="alert"`, imagem de capa obrigatória para publicação, reordenação e exportação CSV. 407 linhas.
 
 **AdminMusicas.js** (`AdminMusicas.js`) — Gestão de músicas com integração Spotify. Botão "Puxar Dados" via `ExternalDataButton`, preview embed na tabela, validação Zod. 192 linhas.
 
@@ -58,11 +58,11 @@ Todos delegam ao `AdminCrudBase`, configurando campos, colunas e validação.
 
 ### 1.3 Usuários e Cargos
 
-**AdminUsers.js** (`AdminUsers.js`) — Container de abas para "Gestão de Usuários" e "Gestão de Cargos". Lazy loading das abas inativas, navegação por teclado (`ArrowLeft`, `ArrowRight`, `Home`, `End` via `utils/keyboardNavigation.js`) e `tabRefs` com `roving tabindex`. 120 linhas.
+**AdminUsers.js** (`AdminUsers.js`) — Container de abas para "Gestão de Usuários" e "Gestão de Cargos". Lazy loading das abas inativas com fallback `<h2>Carregando...</h2>` sem duplicar `role="status"` do `<Spinner />`, navegação por teclado (`ArrowLeft`, `ArrowRight`, `Home`, `End` via `utils/keyboardNavigation.js`) e `tabRefs` com `roving tabindex`. 120 linhas.
 
 **AdminUsersTab.js** (`AdminUsersTab.js`) — CRUD de usuários. Senha com validação (mín. 6 caracteres, obrigatória para novos), select de cargos dinâmico com cache em `sessionStorage` (5 min), formatação de último login relativa (date-fns). 184 linhas.
 
-**AdminRolesTab.js** (`AdminRolesTab.js`) — CRUD de cargos. Checkboxes de permissões, normalização de nomes antigos (ex: 'Dicas' → 'Gestão de Dicas'), validação Zod. 84 linhas.
+**AdminRolesTab.js** (`AdminRolesTab.js`) — CRUD de cargos. Checkboxes de permissões agrupadas com `role="group"`, `aria-labelledby`, `aria-describedby` e erro com `role="alert"`, normalização de nomes antigos (ex: 'Dicas' → 'Gestão de Dicas'), validação Zod. 104 linhas.
 
 ### 1.4 Dashboard e Auditoria
 
@@ -82,20 +82,20 @@ Adaptadores que delegam para os componentes base da UI, mantendo a API específi
 |------------|---------|-----------|
 | TextField | `fields/TextField.js` | Adaptador para `Input` da UI |
 | TextAreaField | `fields/TextAreaField.js` | Adaptador para `TextArea` da UI |
-| UrlField | `fields/UrlField.js` | URL com validação e preview (YouTube/Spotify) |
+| UrlField | `fields/UrlField.js` | URL com `aria-invalid`/`aria-describedby`/`role="alert"` e pré-visualização em pt-BR (YouTube/Spotify, `.previewLabel`) |
 | ToggleField | `fields/ToggleField.js` | Toggle "Publicado"/"Rascunho" com `id={name}` e `aria-describedby` para `description` (`73` linhas) |
 | ImageUploadField | `fields/ImageUploadField.js` | Upload de imagem com preview, `aria-invalid`, `aria-describedby` e `role="alert"` (`213` linhas) |
 | ExternalDataButton | `fields/ExternalDataButton.js` | Botão "Puxar Dados" genérico (Spotify/YouTube/ML) |
 
 ### 1.7 Ferramentas (Tools/)
 
-**IntegrityCheck.js** (`Tools/IntegrityCheck.js`) — Verificação de integridade do sistema (banco, cache, storage, backup, sistema). Auto-refresh 30s, cards por status (ok, error, warning, degraded). 280 linhas.
+**IntegrityCheck.js** (`Tools/IntegrityCheck.js`) — Verificação de integridade do sistema (banco, cache, storage, backup, sistema) com hierarquia `<h2>`/`<h3>`. Auto-refresh 30s, cards por status (ok, error, warning, degraded). 256 linhas.
 
-**RateLimitViewer.js** (`Tools/RateLimitViewer.js`) — Visualização de rate limiting. Três abas (`Bloqueados`, `Whitelist`, `Auditoria`) com `id`, `aria-controls`, `role="tabpanel"`, `roving tabindex` e navegação por setas/`Home`/`End` via `utils/keyboardNavigation.js`, auto-refresh 15s, desbloqueio de IPs e adição à whitelist, tratamento de sessão expirada (401) em todas as rotas de dados. 518 linhas.
+**RateLimitViewer.js** (`Tools/RateLimitViewer.js`) — Visualização de rate limiting com título `<h2>Rate Limiting</h2>` em todos os estados. Três abas (`Bloqueados`, `Whitelist`, `Auditoria`) com `id`, `aria-controls`, `role="tabpanel"`, `roving tabindex` e navegação por setas/`Home`/`End` via `utils/keyboardNavigation.js`, input `#rate-limit-whitelist-ip` com `name`/`aria-invalid`/`aria-describedby`/`role="alert"`, auto-refresh 15s, desbloqueio de IPs e adição à whitelist, tratamento de sessão expirada (401) em todas as rotas de dados. 521 linhas.
 
 ### 1.8 Gerenciadores (Managers/)
 
-**BackupManager.js** (`Managers/BackupManager.js`) — Gerenciamento de backups. Exibe último backup, criação manual com modal de confirmação. 152 linhas.
+**BackupManager.js** (`Managers/BackupManager.js`) — Gerenciamento de backups com hierarquia `<h2>`/`<h3>` e `role="status"` no estado inicial. Exibe último backup, criação manual com modal de confirmação. 146 linhas.
 
 **CacheManager.js** (`Managers/CacheManager.js`) — Gerenciamento de cache Redis. Limpeza com confirmação, métricas de status (conexão, erros, fallbacks), sem estilos inline estáticos (usa classes de `misc.module.css`). 147 linhas.
 
@@ -114,8 +114,8 @@ Adaptadores que delegam para os componentes base da UI, mantendo a API específi
 | `AdminSales.module.css` | Estilos da aba Gestão de Vendas (`AdminSales.js`, 338 linhas): subabas horizontais (`.subTabButton` `--border-radius-lg`), busca com lupa e botão limpar (`.searchWrapper`, `.clearSearchButton`), filtros e `.modalInput` com foco duplo e `border-color: var(--color-primary-500)`, cabeçalho e ações (`Sincronizar MP`, `Expirar vencidos`, `Exportar CSV`), selos semânticos, alerta `.modalWarningBox` (`needs_manual_refund` e `logistics_attention_required`, `--border-radius-lg`) e bloco `.refundOptionBox`. |
 | `tabs.module.css` | Abas, painel de abas, indicador ativo, ícones (`AdminUsers.js`). |
 | `permissions.module.css` | Checkboxes de permissões, grid de permissões, badges (`AdminRolesTab.js`). |
-| `form.module.css` | Grupos de formulário, inputs, preview de vídeo/URL (`ToggleField.js`, `UrlField.js`, `ImageUploadField.js`). |
-| `misc.module.css` | Botões compartilhados, sub navegação, placeholders, mensagens de erro/sucesso, estados vazios, preview, textarea, embed Spotify e estados de `CacheManager`. |
+| `form.module.css` | Grupos de formulário, inputs, `.previewLabel` e prévia de vídeo/URL (`ToggleField.js`, `UrlField.js`, `ImageUploadField.js`). |
+| `misc.module.css` | Botões compartilhados, sub navegação, `.placeholderCard h2`, mensagens de erro/sucesso, estados vazios, `.preview h2`/`.previewContent h3`, textarea, embed Spotify e estados de `CacheManager`. |
 
 ---
 
@@ -135,7 +135,7 @@ Componentes de funcionalidades públicas do site, agrupados por domínio.
 
 ### 2.2 ContentTabs
 
-**index.js** (`ContentTabs/index.js`) — Sistema de abas organizando Blog, Músicas, Vídeos, Produtos. Imports estáticos (substituiu `React.lazy` para evitar erro de chunk CSS no Turbopack), WAI-ARIA completo com `roving tabindex` e navegação por teclado (`ArrowLeft`, `ArrowRight`, `Home`, `End` via `utils/keyboardNavigation.js`) pulando a aba placeholder "Em Desenvolvimento" desabilitada. 118 linhas.
+**index.js** (`ContentTabs/index.js`) — Sistema de abas organizando Blog, Músicas, Vídeos, Produtos. Imports estáticos (substituiu `React.lazy` para evitar erro de chunk CSS no Turbopack), WAI-ARIA completo com `aria-label="Seções principais"`, `roving tabindex` e navegação por teclado (`ArrowLeft`, `ArrowRight`, `Home`, `End` via `utils/keyboardNavigation.js`) pulando a aba placeholder "Em Desenvolvimento" desabilitada, e `<Suspense>` com fallback `role="status"`. 117 linhas.
 
 **ContentTabs.module.css** (`ContentTabs/styles/`) — Estilos de abas, container com `min-height: 600px` para evitar layout shift, responsivo.
 
@@ -167,7 +167,7 @@ Componentes de funcionalidades públicas do site, agrupados por domínio.
 
 ### 2.6 Testimonials (Dicas do Dia)
 
-**index.js** (`Testimonials/index.js`) — Seção "Dicas do Dia", sem estilos inline estáticos. Carrossel ou grid, navegação com setas, paginação, scroll detection com debounce; exibe apenas os dados retornados pela API `/api/dicas` e oculta a seção quando não há dicas cadastradas. 142 linhas.
+**index.js** (`Testimonials/index.js`) — Seção "Dicas do Dia" (`<h2>` → `<h3>` por card), sem estilos inline estáticos. Carrossel ou grid, navegação com setas, paginação, scroll detection com debounce; exibe apenas os dados retornados pela API `/api/dicas` e oculta a seção quando não há dicas cadastradas. 145 linhas.
 
 **Testimonials.module.css** (`Testimonials/`) — Estilos da seção, cards, navegação, hover effects, responsivo.
 

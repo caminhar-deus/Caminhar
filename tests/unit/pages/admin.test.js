@@ -1,5 +1,7 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
+import { hydrateRoot } from 'react-dom/client';
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 import { mockGlobalFetch, suppressConsoleError } from '../../helpers/index.js';
 import '../../mocks/next-setup.js';
@@ -168,6 +170,7 @@ describe('pages/admin.js — Navegação lateral esquerda recolhível e RBAC', (
 
     render(<Admin />);
 
+    expect(screen.getByRole('status')).toHaveAttribute('aria-label', 'Verificando permissões de acesso...');
     expect(await screen.findByRole('heading', { level: 1, name: 'Painel Administrativo' })).toBeInTheDocument();
 
     const sidebarNav = screen.getByRole('navigation', { name: 'Seções do painel administrativo' });
@@ -588,5 +591,73 @@ describe('pages/admin.js — Navegação lateral esquerda recolhível e RBAC', (
     fireEvent.keyDown(tabs[2], { key: 'Home' });
     expect(screen.getByTestId('security-integrity')).toBeInTheDocument();
     expect(tabs[0]).toHaveFocus();
+  });
+
+  it('DS-12: aba Configuração de Cabeçalho mantém hierarquia h1 → h2 ("Visualização") → h3 ({title}) e inputs com name', async () => {
+    setupAuthAndSettings(fetchMock, {
+      id: 1,
+      username: 'admin',
+      role: 'admin',
+      permissions: CANONICAL_TABS,
+      permissionsLoaded: true,
+    });
+
+    render(<Admin />);
+    await screen.findByTestId('admin-dashboard');
+
+    const sidebarNav = screen.getByRole('navigation', { name: 'Seções do painel administrativo' });
+    fireEvent.click(within(sidebarNav).getByRole('button', { name: 'Configuração de Cabeçalho' }));
+
+    expect(screen.getByLabelText('Título da Página')).toHaveAttribute('name', 'site_title');
+    expect(screen.getByLabelText('Subtítulo')).toHaveAttribute('name', 'site_subtitle');
+
+    const previewSectionHeading = screen.getByRole('heading', { level: 2, name: 'Visualização' });
+    const previewTitleHeading = screen.getByRole('heading', { level: 3, name: 'O Caminhar com Deus' });
+    expect(previewSectionHeading).toBeInTheDocument();
+    expect(previewTitleHeading).toBeInTheDocument();
+    expect(
+      Boolean(previewSectionHeading.compareDocumentPosition(previewTitleHeading) & Node.DOCUMENT_POSITION_FOLLOWING)
+    ).toBe(true);
+  });
+
+  it('SSR -> hidratação: estado inicial de verificação de permissões hidrata sem Hydration Mismatch', () => {
+    fetchMock.mockImplementation(() => new Promise(() => {}));
+
+    const ssrHtml = renderToString(<Admin />);
+    expect(ssrHtml).toContain('role="status"');
+    expect(ssrHtml).toContain('aria-label="Verificando permissões de acesso..."');
+    expect(ssrHtml).toContain('aria-hidden="true"');
+
+    const container = document.createElement('div');
+    container.innerHTML = ssrHtml;
+    document.body.appendChild(container);
+
+    consoleErrorSpy.mockClear();
+    const recoverableErrors = [];
+    let root;
+
+    try {
+      act(() => {
+        root = hydrateRoot(container, <Admin />, {
+          onRecoverableError: (error) => recoverableErrors.push(error),
+        });
+      });
+
+      expect(recoverableErrors).toEqual([]);
+      expect(consoleErrorSpy).not.toHaveBeenCalled();
+
+      const statusElements = container.querySelectorAll('[role="status"]');
+      expect(statusElements).toHaveLength(1);
+      expect(statusElements[0]).toHaveAttribute('aria-label', 'Verificando permissões de acesso...');
+
+      const loadingParagraph = container.querySelector('p[aria-hidden="true"]');
+      expect(loadingParagraph).toBeInTheDocument();
+      expect(loadingParagraph).toHaveTextContent('Verificando permissões de acesso...');
+    } finally {
+      act(() => {
+        root?.unmount();
+      });
+      container.remove();
+    }
   });
 });

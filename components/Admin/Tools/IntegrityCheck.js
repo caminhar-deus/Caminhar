@@ -85,7 +85,7 @@ function IntegrityCheck() {
         className={`${styles.checkCard} ${statusMeta.className}`}
       >
         <div className={styles.checkCardHeader}>
-          <h4 className={styles.checkCardTitle}>{check.label}</h4>
+          <h3 className={styles.checkCardTitle}>{check.label}</h3>
           <span className={styles.checkStatusPill}>
             <AppIcon name={statusMeta.icon} size={16} />
             <span>{statusMeta.label}</span>
@@ -176,7 +176,7 @@ function IntegrityCheck() {
     return (
       <div className={styles.toolCard}>
         <div className={styles.toolHeader}>
-          <h3 className={styles.toolTitle}>Verificação de Integridade</h3>
+          <h2 className={styles.toolTitle}>Verificação de Integridade</h2>
         </div>
         {[1, 2, 3, 4, 5].map(i => (
           <div
@@ -193,7 +193,7 @@ function IntegrityCheck() {
     return (
       <div className={styles.toolCard}>
         <div className={styles.toolHeader}>
-          <h3 className={styles.toolTitle}>Verificação de Integridade</h3>
+          <h2 className={styles.toolTitle}>Verificação de Integridade</h2>
         </div>
         <div className={styles.statusAlertBox} role="alert">
           <p className={styles.statusAlertTitle}>
@@ -220,7 +220,7 @@ function IntegrityCheck() {
   return (
     <div className={styles.toolCard}>
       <div className={styles.toolHeader}>
-        <h3 className={styles.toolTitle}>Verificação de Integridade</h3>
+        <h2 className={styles.toolTitle}>Verificação de Integridade</h2>
         <button
           type="button"
           onClick={() => fetchIntegrity(true)}

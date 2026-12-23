@@ -86,7 +86,8 @@ describe('Componentes Admin - Tools - IntegrityCheck', () => {
   it('deve renderizar o título e o texto descritivo corretamente', async () => {
     render(<IntegrityCheck />);
 
-    expect(await screen.findByRole('heading', { level: 3, name: 'Verificação de Integridade' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Verificação de Integridade' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 3, name: 'Banco de Dados' })).toBeInTheDocument();
     expect(await screen.findByText('Sistema operacional')).toBeInTheDocument();
   });
 

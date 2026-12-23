@@ -167,22 +167,31 @@ describe('Componente Front-End - AdminPosts', () => {
     expect(container.querySelector('img')).not.toBeInTheDocument();
   });
 
-  // ── Toggle "Posts | Categorias" (spec posts.md §3.2–§3.3) ──────────
-  it('deve iniciar na visão Posts e alternar para Categorias e voltar', async () => {
+  // ── Toggle "Posts | Categorias" com WAI-ARIA Tabs (spec posts.md §3.2–§3.3) ──
+  it('deve iniciar na visão Posts, alternar para Categorias e navegar via teclado (setas/Home/End)', async () => {
     await renderAdminPosts();
 
-    const group = screen.getByRole('group', { name: 'Visualização da aba Posts/Artigos' });
-    expect(group).toBeInTheDocument();
+    const tablist = screen.getByRole('tablist', { name: 'Seções de Posts e Artigos' });
+    expect(tablist).toBeInTheDocument();
 
-    const postsButton = screen.getByRole('button', { name: 'Posts' });
-    const categoriesButton = screen.getByRole('button', { name: 'Categorias' });
-    expect(postsButton).toHaveAttribute('aria-pressed', 'true');
-    expect(categoriesButton).toHaveAttribute('aria-pressed', 'false');
+    const postsTab = screen.getByRole('tab', { name: 'Posts' });
+    const categoriesTab = screen.getByRole('tab', { name: 'Categorias' });
+    expect(postsTab).toHaveAttribute('id', 'posts-tab-posts');
+    expect(postsTab).toHaveAttribute('aria-controls', 'posts-tabpanel-posts');
+    expect(postsTab).toHaveAttribute('aria-selected', 'true');
+    expect(postsTab).toHaveAttribute('tabindex', '0');
+    expect(categoriesTab).toHaveAttribute('id', 'posts-tab-categories');
+    expect(categoriesTab).toHaveAttribute('aria-controls', 'posts-tabpanel-categories');
+    expect(categoriesTab).toHaveAttribute('aria-selected', 'false');
+    expect(categoriesTab).toHaveAttribute('tabindex', '-1');
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'posts-tab-posts');
     expect(passedProps.title).toBe('Gerenciar Posts');
 
-    fireEvent.click(categoriesButton);
-    expect(screen.getByRole('button', { name: 'Posts' })).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByRole('button', { name: 'Categorias' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(categoriesTab);
+    expect(postsTab).toHaveAttribute('aria-selected', 'false');
+    expect(categoriesTab).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('id', 'posts-tabpanel-categories');
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'posts-tab-categories');
     // O AdminCrudBase está mockado: o mock recebe a config do AdminCategories
     expect(passedProps.title).toBe('Gerenciar Categorias');
     expect(passedProps.apiEndpoint).toBe('/api/admin/categories');
@@ -190,9 +199,29 @@ describe('Componente Front-End - AdminPosts', () => {
     expect(passedProps.usePagination).toBe(true);
     expect(passedProps.itemsPerPage).toBe(10);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Posts' }));
+    fireEvent.click(postsTab);
     expect(passedProps.title).toBe('Gerenciar Posts');
     expect(passedProps.apiEndpoint).toBe('/api/admin/posts');
+
+    postsTab.focus();
+    fireEvent.keyDown(postsTab, { key: 'ArrowRight' });
+    expect(categoriesTab).toHaveAttribute('aria-selected', 'true');
+    expect(categoriesTab).toHaveAttribute('tabindex', '0');
+    expect(categoriesTab).toHaveFocus();
+    expect(passedProps.title).toBe('Gerenciar Categorias');
+
+    fireEvent.keyDown(categoriesTab, { key: 'Home' });
+    expect(postsTab).toHaveAttribute('aria-selected', 'true');
+    expect(postsTab).toHaveFocus();
+
+    fireEvent.keyDown(postsTab, { key: 'End' });
+    expect(categoriesTab).toHaveAttribute('aria-selected', 'true');
+    expect(categoriesTab).toHaveFocus();
+
+    fireEvent.keyDown(categoriesTab, { key: 'ArrowLeft' });
+    expect(postsTab).toHaveAttribute('aria-selected', 'true');
+    expect(postsTab).toHaveFocus();
+    expect(passedProps.title).toBe('Gerenciar Posts');
   });
 
   it('deve buscar as categorias no mount em /api/admin/categories?all=1', async () => {
@@ -301,5 +330,27 @@ describe('Componente Front-End - AdminPosts', () => {
     // O campo não some: o rótulo continua visível acima do grupo
     expect(container.querySelector('label')).toHaveTextContent('Categorias');
     expect(screen.getByRole('group', { name: 'Categorias' })).toBeInTheDocument();
+  });
+
+  it('CategorySelectField: deve associar mensagem de erro com role="alert" e aria-describedby', async () => {
+    await renderAdminPosts();
+    const CategoryField = passedProps.fields.find((f) => f.name === 'category_ids').component;
+
+    render(
+      <CategoryField
+        name="category_ids"
+        value={[]}
+        onChange={jest.fn()}
+        label="Categorias"
+        error="Selecione uma categoria válida"
+        options={[{ id: 1, name: 'Fé', slug: 'fe' }]}
+      />
+    );
+
+    const group = screen.getByRole('group', { name: 'Categorias' });
+    expect(group).toHaveAttribute('aria-describedby', 'category_ids-error');
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveAttribute('id', 'category_ids-error');
+    expect(alert).toHaveTextContent('Selecione uma categoria válida');
   });
 });

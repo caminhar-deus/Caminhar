@@ -627,6 +627,99 @@ function detectarTabelasSemSemantica(conteudoJs, arquivoRelativo) {
   return violacoes;
 }
 
+function extrairValoresAtributosJsx(tag, nomesAtributos) {
+  const valores = [];
+  const reNome = new RegExp(`\\b(${nomesAtributos.join('|')})\\s*=\\s*`, 'g');
+  let match;
+
+  while ((match = reNome.exec(tag)) !== null) {
+    const atributo = match[1];
+    let i = match.index + match[0].length;
+    const inicioValor = tag[i];
+    if (inicioValor === '"' || inicioValor === "'") {
+      const quote = inicioValor;
+      i += 1;
+      const start = i;
+      while (i < tag.length) {
+        if (tag[i] === '\\') {
+          i += 2;
+          continue;
+        }
+        if (tag[i] === quote) break;
+        i += 1;
+      }
+      valores.push({ atributo, tipo: 'string', bruto: tag.slice(start, i) });
+    } else if (inicioValor === '{') {
+      let depth = 0;
+      let quote = null;
+      const start = i + 1;
+      while (i < tag.length) {
+        const ch = tag[i];
+        if (quote) {
+          if (ch === '\\') {
+            i += 2;
+            continue;
+          }
+          if (ch === quote) quote = null;
+        } else if (ch === '"' || ch === "'" || ch === '`') {
+          quote = ch;
+        } else if (ch === '{') {
+          depth += 1;
+        } else if (ch === '}') {
+          depth -= 1;
+          if (depth === 0) break;
+        }
+        i += 1;
+      }
+      valores.push({ atributo, tipo: 'expr', bruto: tag.slice(start, i) });
+    }
+  }
+
+  return valores;
+}
+
+function detectarGruposAriaSemNome(conteudoJs, arquivoRelativo) {
+  const limpo = removerComentariosJsPreservandoLinhas(conteudoJs);
+  const violacoes = [];
+  let totalGrupos = 0;
+
+  for (const { inicio, tag } of extrairTagsAberturaJsx(limpo, '[a-zA-Z][a-zA-Z0-9]*')) {
+    const roleMatch = /\brole\s*=\s*(?:["'](tablist|radiogroup)["']|\{\s*["'](tablist|radiogroup)["']\s*\})/.exec(tag);
+    if (!roleMatch) continue;
+    totalGrupos += 1;
+    if (!/\baria-label(?:ledby)?\s*=/.test(tag)) {
+      const linha = limpo.slice(0, inicio).split(/\r?\n/).length;
+      violacoes.push({
+        arquivo: arquivoRelativo,
+        linha,
+        role: roleMatch[1] || roleMatch[2],
+      });
+    }
+  }
+
+  return { totalGrupos, violacoes };
+}
+
+function detectarAtributosPreviewEmIngles(conteudoJs, arquivoRelativo) {
+  const limpo = removerComentariosJsPreservandoLinhas(conteudoJs);
+  const violacoes = [];
+  const reLiteral = /(?:"([^"\\]*(?:\\.[^"\\]*)*)"|'([^'\\]*(?:\\.[^'\\]*)*)'|`([^`\\]*(?:\\.[^`\\]*)*)`)/g;
+
+  for (const { inicio, tag } of extrairTagsAberturaJsx(limpo, '[a-zA-Z][a-zA-Z0-9]*')) {
+    for (const { atributo, tipo, bruto } of extrairValoresAtributosJsx(tag, ['alt', 'title', 'aria-label'])) {
+      const textos = tipo === 'string'
+        ? [bruto]
+        : [...bruto.matchAll(reLiteral)].map((m) => m[1] ?? m[2] ?? m[3] ?? '');
+      if (textos.some((texto) => /\bpreview\b/i.test(texto))) {
+        const linha = limpo.slice(0, inicio).split(/\r?\n/).length;
+        violacoes.push({ arquivo: arquivoRelativo, linha, atributo });
+      }
+    }
+  }
+
+  return violacoes;
+}
+
 function detectarHexesNaoAutorizados(conteudoCss, arquivoRelativo) {
   if (arquivoRelativo === 'pages/styles/variables.css') return [];
   const permitidos = HEXES_MARCA_PERMITIDOS[arquivoRelativo] || new Set();
@@ -1156,6 +1249,73 @@ describe('Higiene de CSS e Design System', () => {
     ]);
     expect(
       detectarTabelasSemSemantica('<table aria-label="Pedidos"><thead><tr><th scope="col">ID</th></tr></thead></table>', 'components/Admin/Exemplo.js')
+    ).toEqual([]);
+  });
+
+  it('exige aria-label ou aria-labelledby em todo role="tablist" ou role="radiogroup" em pages/ e components/', () => {
+    const arquivosJs = [
+      ...listarArquivosPorExtensao(path.join(RAIZ_PROJETO, 'pages'), ['.js', '.jsx'], new Set(['pages/api'])),
+      ...listarArquivosPorExtensao(path.join(RAIZ_PROJETO, 'components'), ['.js', '.jsx'], new Set(['pages/api'])),
+    ];
+
+    const violacoes = [];
+    let totalGrupos = 0;
+    for (const arquivoAbs of arquivosJs) {
+      const rel = caminhoRelativo(arquivoAbs);
+      const conteudo = fs.readFileSync(arquivoAbs, 'utf8');
+      const res = detectarGruposAriaSemNome(conteudo, rel);
+      totalGrupos += res.totalGrupos;
+      violacoes.push(...res.violacoes);
+    }
+
+    expect(totalGrupos).toBeGreaterThanOrEqual(8);
+    expect(violacoes).toEqual([]);
+
+    // Sanidade do detector
+    expect(
+      detectarGruposAriaSemNome('<div role="tablist" />', 'components/Features/ContentTabs/index.js').violacoes
+    ).toEqual([{ arquivo: 'components/Features/ContentTabs/index.js', linha: 1, role: 'tablist' }]);
+    expect(
+      detectarGruposAriaSemNome('<div role="radiogroup" />', 'pages/checkout/[id].js').violacoes
+    ).toEqual([{ arquivo: 'pages/checkout/[id].js', linha: 1, role: 'radiogroup' }]);
+    expect(
+      detectarGruposAriaSemNome(
+        '<div role="tablist" aria-label="Seções" />\n<div role="radiogroup" aria-labelledby="pay-title" />',
+        'exemplo.js'
+      ).violacoes
+    ).toEqual([]);
+  });
+
+  it('proíbe "Preview" em inglês em atributos alt/title/aria-label em pages/ e components/', () => {
+    const arquivosJs = [
+      ...listarArquivosPorExtensao(path.join(RAIZ_PROJETO, 'pages'), ['.js', '.jsx'], new Set(['pages/api'])),
+      ...listarArquivosPorExtensao(path.join(RAIZ_PROJETO, 'components'), ['.js', '.jsx'], new Set(['pages/api'])),
+    ];
+
+    const violacoes = [];
+    for (const arquivoAbs of arquivosJs) {
+      const rel = caminhoRelativo(arquivoAbs);
+      const conteudo = fs.readFileSync(arquivoAbs, 'utf8');
+      violacoes.push(...detectarAtributosPreviewEmIngles(conteudo, rel));
+    }
+
+    expect(violacoes).toEqual([]);
+
+    // Sanidade do detector (inclui template literal aninhado e preservação de className/comentário)
+    expect(
+      detectarAtributosPreviewEmIngles(
+        '<iframe title="Preview do vídeo" />\n<img alt={multiple ? `Preview ${index + 1}` : "Preview"} />',
+        'components/Admin/fields/Exemplo.js'
+      )
+    ).toEqual([
+      { arquivo: 'components/Admin/fields/Exemplo.js', linha: 1, atributo: 'title' },
+      { arquivo: 'components/Admin/fields/Exemplo.js', linha: 2, atributo: 'alt' },
+    ]);
+    expect(
+      detectarAtributosPreviewEmIngles(
+        '// alt="Preview"\n<img className={styles.previewImage} alt={multiple ? `Pré-visualização ${i + 1}` : "Pré-visualização"} title="Pré-visualização do vídeo" />',
+        'components/Admin/fields/Exemplo.js'
+      )
     ).toEqual([]);
   });
 });

@@ -19,6 +19,8 @@ const normalizeRolePermissions = (value) => {
 // Componente customizado para selecionar as permissões do cargo via Checkboxes
 const PermissionsSelectField = ({ name, value, onChange, label, error, gridColumn }) => {
   const selected = normalizeRolePermissions(value);
+  const labelId = `${name}-label`;
+  const errorId = `${name}-error`;
 
   const togglePerm = (perm) => {
     if (selected.includes(perm)) {
@@ -30,8 +32,13 @@ const PermissionsSelectField = ({ name, value, onChange, label, error, gridColum
 
   return (
     <div style={{ gridColumn }} className={styles.permissionsField}>
-      <label className={styles.permissionsLabel}>{label}</label>
-      <div className={`${styles.permissionsGrid}${error ? ` ${styles.permissionsGridError}` : ''}`}>
+      <label id={labelId} className={styles.permissionsLabel}>{label}</label>
+      <div
+        role="group"
+        aria-labelledby={labelId}
+        aria-describedby={error ? errorId : undefined}
+        className={`${styles.permissionsGrid}${error ? ` ${styles.permissionsGridError}` : ''}`}
+      >
         {permissionsList.map(perm => (
           <label key={perm} className={styles.permissionsCheckbox}>
             <input
@@ -44,7 +51,7 @@ const PermissionsSelectField = ({ name, value, onChange, label, error, gridColum
           </label>
         ))}
       </div>
-      {error && <span className={styles.permissionsError}>{error}</span>}
+      {error && <span id={errorId} role="alert" className={styles.permissionsError}>{error}</span>}
     </div>
   );
 };

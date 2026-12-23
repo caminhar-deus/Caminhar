@@ -1,6 +1,6 @@
 # Posts & Categorias — spec de implementação (override do MASTER)
 
-> Última atualização: 2026-12-12 (Ciclo 3 / `PR-10`: atualização de §3.2 com a implementação real do toggle em CSS Module `adminPosts.module.css` no lugar do exemplo legado com `style={{`, além da remoção de fallbacks hex redundantes em `pages/blog/Blog.module.css`. Anteriores: 2026-11-28; 2026-10-27 — ADR-0024).
+> Última atualização: 2026-12-23 (Ciclo 4 / `DS-11`, `DS-13`, `PR-11`: migração do toggle `"Posts | Categorias"` de `AdminPosts.js` para contrato WAI-ARIA Tabs completo com `role="tablist"`, `aria-label="Seções de Posts e Artigos"`, `roving tabindex`, `resolveRovingIndex` e `role="tabpanel"` preservando `adminPosts.module.css`, e adição de `role="alert"` no erro de `CategorySelectField`. Anteriores: 2026-12-12 Ciclo 3 / `PR-10`; 2026-11-28; 2026-10-27 — ADR-0024).
 > Override de `design-system/MASTER.md`. Tudo aqui vence o MASTER; o que não for mencionado segue o MASTER. Stack: Next.js Pages Router + React + CSS Modules + variáveis CSS (sem Tailwind). Tokens: sempre a variável, nunca hex. Idioma da interface: pt-BR.
 
 > Escopo: (a) chips de categoria no `PostCard` público; (b) campo de atribuição de categorias no formulário de post do painel; (c) CRUD de categorias dentro da aba "Posts/Artigos" do painel. Não altera lógica de negócio nem permissões (reuso de `Posts/Artigos`).
@@ -105,7 +105,7 @@ Adicionar (dentro do bloco "PostCard Styles"):
 - Mapeamento na edição: ao carregar post para edição, preencher `category_ids` a partir de `post.categories` (ids). O fixer trata no `handleEdit`/hook conforme o payload da API.
 - Layout do grupo: `display: flex; flex-wrap: wrap; gap: var(--spacing-2)`; cada checkbox-label `display: inline-flex; align-items: center; gap: var(--spacing-2); min-height: 32px; padding: var(--spacing-1) var(--spacing-2); cursor: pointer;`. Borda/erro: container com borda `--color-error-500` + halo vermelho quando `error` (par do MASTER §7 Campo, sem `outline` fora de foco).
 - Estado vazio (0 categorias cadastradas): renderizar texto auxiliar `Nenhuma categoria cadastrada. Crie na aba "Categorias".` em `--color-text-secondary`, 12px, em vez da lista. Não esconder o campo.
-- Labels visíveis acima do grupo (MASTER §3/§8): `<label>` associado ao grupo via `htmlFor` no primeiro checkbox ou `aria-labelledby` no container.
+- Labels visíveis acima do grupo (MASTER §3/§8): `<label id={labelId}>` associado ao container `role="group"` via `aria-labelledby`, mais `aria-describedby` ligado ao `hint` ou ao erro `<span id={errorId} role="alert">`.
 
 ---
 
@@ -115,39 +115,48 @@ Adicionar (dentro do bloco "PostCard Styles"):
 **Sub-cabeçalho com toggle "Posts | Categorias"** (segmented control), em vez de seção abaixo da lista ou aba nova. Motivo: mantém uma única área de foco por vez, evita duas formulários abertos simultaneamente e não exige permissão nova (reuso de `Posts/Artigos`). A aba externa do painel continua "Posts/Artigos".
 
 ### 3.2 Estrutura em `components/Admin/AdminPosts.js`
-- Estado `const [view, setView] = useState('posts')` (default `'posts'`).
-- No topo do retorno, o controle segmentado usa exclusivamente classes de `components/Admin/styles/adminPosts.module.css` (zero `style={{` inline, conforme `css-tokens.test.js`):
+- Estado `const [view, setView] = useState('posts')` (default `'posts'`) e `const viewTabRefs = useRef({})`.
+- No topo do retorno, o controle segmentado usa contrato WAI-ARIA Tabs completo (`roving tabindex` `0`/`-1`, `ArrowLeft`/`ArrowRight`/`Home`/`End` via `resolveRovingIndex` em `@/utils/keyboardNavigation` movendo foco por `ref`, e `role="tabpanel"` ligado por `aria-labelledby`/`aria-controls`), mantendo exclusivamente classes de `components/Admin/styles/adminPosts.module.css` (zero `style={{` inline):
   ```jsx
   const toggleButtonClass = (active) => (
     active ? `${styles.toggleButton} ${styles.toggleButtonActive}` : styles.toggleButton
   );
 
   <div
-    role="group"
-    aria-label="Visualização da aba Posts/Artigos"
+    role="tablist"
+    aria-label="Seções de Posts e Artigos"
     className={styles.toggle}
   >
-    <button
-      type="button"
-      aria-pressed={view === 'posts'}
-      onClick={() => setView('posts')}
-      className={toggleButtonClass(view === 'posts')}
-    >
-      Posts
-    </button>
-    <button
-      type="button"
-      aria-pressed={view === 'categories'}
-      onClick={() => setView('categories')}
-      className={toggleButtonClass(view === 'categories')}
-    >
-      Categorias
-    </button>
+    {postSubTabs.map((tab, index) => (
+      <button
+        key={tab.id}
+        id={`posts-tab-${tab.id}`}
+        ref={(el) => {
+          viewTabRefs.current[tab.id] = el;
+        }}
+        type="button"
+        role="tab"
+        aria-selected={view === tab.id}
+        aria-controls={`posts-tabpanel-${tab.id}`}
+        tabIndex={view === tab.id ? 0 : -1}
+        onClick={() => setView(tab.id)}
+        onKeyDown={(e) => handleViewTabKeyDown(e, index)}
+        className={toggleButtonClass(view === tab.id)}
+      >
+        {tab.label}
+      </button>
+    ))}
+  </div>
+
+  <div
+    role="tabpanel"
+    id={`posts-tabpanel-${view}`}
+    aria-labelledby={`posts-tab-${view}`}
+  >
+    {view === 'posts' ? <AdminCrudBase ... /> : <AdminCategories />}
   </div>
   ```
   Nota de implementação: `.toggle` omite `overflow: hidden` para não recortar o anel de foco duplo exigido em §3.3 (`outline-offset: 2px`), aplicando os cantos externos arredondados diretamente em `.toggleButton:first-child` e `.toggleButton:last-child` (`calc(var(--border-radius-lg) - 1px)`).
-- Se `view === 'posts'`: renderizar o `AdminCrudBase` de posts existente.
-- Se `view === 'categories'`: renderizar `<AdminCategories />`.
 
 ### 3.3 Foco visível do toggle
 Ambos os botões usam o par do MASTER: `:focus-visible { outline: 2px solid var(--color-focus-primary); outline-offset: 2px; box-shadow: var(--color-focus-ring); }`. Nunca `outline: none` seco.

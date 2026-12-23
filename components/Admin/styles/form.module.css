@@ -307,9 +307,9 @@
   border-top: var(--border-width-1) solid var(--color-border-light);
 }
 
-.previewSection label {
+.previewLabel {
   display: block;
-  margin-bottom: var(--spacing-2_5);
+  margin: 0 0 var(--spacing-2_5) 0;
   font-weight: var(--font-weight-semibold);
   color: var(--color-text-primary);
   font-size: var(--font-size-sm);

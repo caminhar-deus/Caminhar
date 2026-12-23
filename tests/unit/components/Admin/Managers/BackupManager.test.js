@@ -28,7 +28,9 @@ describe('Componentes Admin - BackupManager', () => {
 
     render(<BackupManager />);
 
-    expect(screen.getByText(/Carregando informações/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Backup do Sistema' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'Último Backup Realizado' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(/Carregando informações/i);
 
     await waitFor(() => {
       expect(screen.getByText('meubackup.sql')).toBeInTheDocument();

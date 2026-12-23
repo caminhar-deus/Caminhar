@@ -77,7 +77,11 @@ describe('Componente Front-End - AdminRolesTab', () => {
     const PermissionsSelectField = passedProps.fields.find(f => f.name === 'permissions').component;
     
     render(<PermissionsSelectField name="permissions" value={null} onChange={jest.fn()} label="Permissões" error="Selecione ao menos 1" />);
-    expect(screen.getByText('Selecione ao menos 1')).toBeInTheDocument();
+    const group = screen.getByRole('group', { name: 'Permissões' });
+    expect(group).toHaveAttribute('aria-describedby', 'permissions-error');
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveAttribute('id', 'permissions-error');
+    expect(alert).toHaveTextContent('Selecione ao menos 1');
   });
 
   it('colunas: deve exibir e normalizar as permissões formatadas', () => {

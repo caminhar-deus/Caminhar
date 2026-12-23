@@ -2,7 +2,7 @@
 
 > Escopo: painel administrativo em `/admin` (acesso só com login). Área pública em `docs/ARQUITETURA_SITE_PUBLICO.md`. Ambos compartilham a mesma identidade visual (`design-system/MASTER.md` e `pages/styles/variables.css`), preservando estruturas de navegação e responsabilidades próprias.
 > Fonte: 23 capturas de tela (`localhost:3000/admin`) + código-fonte atual + diretrizes do dono do projeto.
-> Última atualização: 2026-12-22
+> Última atualização: 2026-12-23
 > Legenda: [PLANEJADO] = alvo não implementado | [OBSERVADO] = visto nas imagens/legado | [HIPÓTESE] = confirmar no código.
 
 ---
@@ -74,8 +74,8 @@ Exclusiva do painel (`pages/admin.js` + `components/Layout/Sidebar.js`, [ADR-003
 
 ### 2.3 Subabas internas de seção
 
-Controles horizontais enxutos no topo da aba principal com navegação WAI-ARIA por teclado (`roving tabindex`, `ArrowLeft`/`ArrowRight`/`Home`/`End` via `utils/keyboardNavigation.js` e `role="tabpanel"`):
-- **Posts/Artigos:** toggle **"Posts | Categorias"** (§4.2).
+Controles horizontais enxutos no topo da aba principal — todas as 4 seções listadas abaixo implementam contrato WAI-ARIA Tabs completo (`role="tablist"` com `aria-label`, `roving tabindex`, `ArrowLeft`/`ArrowRight`/`Home`/`End` via `utils/keyboardNavigation.js` e `role="tabpanel"`):
+- **Posts/Artigos:** subabas **"Posts | Categorias"** (`aria-label="Seções de Posts e Artigos"`, §4.2).
 - **Gestão de Vendas:** **Pedidos** e **Produtos Internos** (§4.8).
 - **Segurança:** Verificação de Integridade, Backup do Sistema, Rate Limiting e Cache do Sistema (§5.1).
 - **Usuários:** Gestão de Usuários e Admins e Gestão de Cargos (§5.2).
@@ -103,7 +103,7 @@ Construídas sobre `AdminCrudBase` (`components/Admin/AdminCrudBase.js`):
 - **API:** `GET /api/admin/stats` (`createAdminHandler`, permissão `Visão Geral`, `30 req/min`, `7` queries `COUNT(*) FILTER` em `posts`, `musicas`, `videos`, `products`, `users`, `dicas`, `orders`). Nota histórica: contadores zerados iniciais esclarecidos em §8 #1.
 
 ### 4.2 Posts/Artigos
-- **Título:** `"Gerenciar Posts"` | `+ Novo Post` | toggle **"Posts | Categorias"** ([ADR-0024](adr/0024-crud-categorias-posts-chips-display-only.md)). Tabela: `☰ | ID | Título | Status | Data | Ações` (vazio: `"Nenhum post encontrado."`). Busca server-side em título (`GET /api/admin/posts?search=...`, `ILIKE`).
+- **Título:** `"Gerenciar Posts"` | `+ Novo Post` | subabas `role="tablist"` **"Posts | Categorias"** ([ADR-0024](adr/0024-crud-categorias-posts-chips-display-only.md)). Tabela: `☰ | ID | Título | Status | Data | Ações` (vazio: `"Nenhum post encontrado."`). Busca server-side em título (`GET /api/admin/posts?search=...`, `ILIKE`).
 - **Formulário:** Título *, Slug (URL amigável) *, Resumo (até 500 chars, `"0 / 500"`), Conteúdo (`TextAreaField` simples), Imagem de Capa (URL `https://...` ou `"Upload"`), Categorias (checkboxes; vazio: `"Nenhuma categoria cadastrada. Crie na aba \"Categorias\"."`), Publicar post imediatamente (Rascunho default), botão `"Salvar"`. Alimenta Reflexões & Estudos.
 
 #### 4.2.1 Categorias (subaba de Posts/Artigos)

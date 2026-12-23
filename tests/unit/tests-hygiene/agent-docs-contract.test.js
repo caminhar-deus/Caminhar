@@ -241,4 +241,39 @@ describe('Higiene e contrato dos documentos de referência dos agentes', () => {
     expect(publicArch).toContain('MP_SANDBOX_ORDER_IN_PRODUCTION');
     expect(publicArch).toContain('ADR-0064');
   });
+
+  it('mantém sincronia do Ciclo 4 (PR-11/DS-11) entre subabas AdminPosts/ContentTabs e documentação', () => {
+    const privateArch = readRepoFile('docs/ARQUITETURA_SITE_PRIVADO.md');
+    expect(privateArch).toContain('Posts/Artigos');
+    expect(privateArch).toContain('role="tablist"');
+    expect(privateArch).toContain('utils/keyboardNavigation.js');
+
+    for (const subTabFile of [
+      'components/Admin/AdminPosts.js',
+      'components/Admin/AdminSales.js',
+      'pages/admin.js',
+      'components/Admin/Tools/RateLimitViewer.js',
+      'components/Admin/AdminUsers.js',
+    ]) {
+      const src = readRepoFile(subTabFile);
+      expect(src).toContain('role="tablist"');
+      expect(src).toContain('resolveRovingIndex');
+      expect(src).toContain('role="tabpanel"');
+    }
+
+    const postsSpec = readRepoFile('design-system/pages/posts.md');
+    expect(postsSpec).toContain('role="tablist"');
+    expect(postsSpec).toContain('role="tabpanel"');
+    expect(postsSpec).not.toContain('aria-pressed={view ===');
+
+    const homeSpec = readRepoFile('design-system/pages/home.md');
+    const publicArch = readRepoFile('docs/ARQUITETURA_SITE_PUBLICO.md');
+    const contentTabsSrc = readRepoFile('components/Features/ContentTabs/index.js');
+    expect(contentTabsSrc).toContain('aria-label="Seções principais"');
+    expect(contentTabsSrc).toContain('@/utils/keyboardNavigation');
+    expect(homeSpec).toContain('Seções principais');
+    expect(homeSpec).toContain('roving tabindex');
+    expect(publicArch).toContain('Seções principais');
+    expect(publicArch).toContain('utils/keyboardNavigation.js');
+  });
 });

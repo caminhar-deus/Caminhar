@@ -50,9 +50,12 @@ describe('Componentes Features - Testimonials', () => {
     render(<Testimonials />);
 
     await waitFor(() => {
-      expect(screen.getByText('Dicas do Dia')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 2, name: 'Dicas do Dia' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 3, name: 'Dica da API 1' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 3, name: 'Dica da API 2' })).toBeInTheDocument();
       expect(screen.getByText(/"Conteúdo API 1"/)).toBeInTheDocument();
     });
+    expect(screen.queryByRole('heading', { level: 4 })).not.toBeInTheDocument();
   });
 
   it('deve ocultar a seção se a API retornar erro ou exceção (catch)', async () => {
