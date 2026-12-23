@@ -327,8 +327,11 @@ describe('Componente Front-End - AdminPosts', () => {
       screen.getByText('Nenhuma categoria cadastrada. Crie na aba "Categorias".')
     ).toBeInTheDocument();
     expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
-    // O campo não some: o rótulo continua visível acima do grupo
-    expect(container.querySelector('label')).toHaveTextContent('Categorias');
+    // O campo não some: o rótulo permanece visível acima do grupo sem <label> órfão
+    const groupLabel = document.getElementById('category_ids-label');
+    expect(groupLabel).toHaveTextContent('Categorias');
+    expect(groupLabel?.tagName).toBe('SPAN');
+    expect(container.querySelector('label')).toBeNull();
     expect(screen.getByRole('group', { name: 'Categorias' })).toBeInTheDocument();
   });
 

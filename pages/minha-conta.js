@@ -193,8 +193,10 @@ export default function MinhaContaPage() {
             <p className={styles.pageSubtitle}>
               Olá, <strong>{customer.name}</strong> ({customer.email}). Aqui você acompanha suas compras diretas realizadas no site.
             </p>
-          ) : (
+          ) : loading ? (
             <p className={styles.pageSubtitle} role="status">Carregando informações da sua conta...</p>
+          ) : (
+            <p className={styles.pageSubtitle}>Acompanhe aqui suas compras diretas realizadas no site.</p>
           )}
           {customer?.google_linked && (
             <div className={styles.accountMethodRow}>

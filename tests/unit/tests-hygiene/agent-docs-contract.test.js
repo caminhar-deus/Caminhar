@@ -132,26 +132,40 @@ describe('Higiene e contrato dos documentos de referência dos agentes', () => {
     expect(findBrokenRelativeLinks(relPath, text)).toEqual([]);
   });
 
-  it('AGENTS.md e anexos slim impõem auditoria do arquivo completo e paridade Público ↔ Privado (anti-PR-05)', () => {
+  it('AGENTS.md e anexos slim impõem auditoria do arquivo completo, irmãos da pasta/família, backlogs e paridade Público ↔ Privado (anti-PR-05)', () => {
     const agents = readRepoFile('AGENTS.md');
     expect(agents).not.toContain('só no que mudou');
     expect(agents).toContain('arquivo de UI completo tocado');
+    expect(agents).toContain('mesma pasta/família');
+    expect(agents).toContain('backlog');
     expect(agents).toContain('módulo irmão do outro ambiente');
     expect(agents).toContain('PR-05');
 
     const oracleAppend = readRepoFile('.opencode/oh-my-opencode-slim/oracle_append.md');
     expect(oracleAppend).not.toContain('focado no diff');
     expect(oracleAppend).toContain('arquivo completo tocado');
+    expect(oracleAppend).toContain('mesma pasta/família');
+    expect(oracleAppend).toContain('backlog');
     expect(oracleAppend).toContain('Público ↔ Privado');
     expect(oracleAppend).toContain('PR-05');
 
     const designerAppend = readRepoFile('.opencode/oh-my-opencode-slim/designer_append.md');
     expect(designerAppend).toContain('arquivo completo tocado');
+    expect(designerAppend).toContain('mesma pasta/família');
+    expect(designerAppend).toContain('backlog');
     expect(designerAppend).toContain('Público ↔ Privado');
 
     const orchestratorAppend = readRepoFile('.opencode/oh-my-opencode-slim/orchestrator_append.md');
     expect(orchestratorAppend).toContain('arquivo completo tocado');
+    expect(orchestratorAppend).toContain('mesma pasta/família');
+    expect(orchestratorAppend).toContain('backlog');
     expect(orchestratorAppend).toContain('Público ↔ Privado');
+
+    const fixerAppend = readRepoFile('.opencode/oh-my-opencode-slim/fixer_append.md');
+    expect(fixerAppend).toContain('arquivo completo tocado');
+    expect(fixerAppend).toContain('mesma pasta/família');
+    expect(fixerAppend).toContain('backlog');
+    expect(fixerAppend).toContain('PR-05');
   });
 
   it('consolida as proteções do Ciclo 6 em AGENTS.md, oracle_append.md e ARQUITETURA_SITE_PUBLICO.md', () => {

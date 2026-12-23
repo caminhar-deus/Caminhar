@@ -12,8 +12,18 @@ const mockReplace = jest.fn();
 const mockReload = jest.fn();
 
 jest.mock('react-easy-crop', () => {
-  return function DummyCropper() {
-    return <div data-testid="mock-cropper" />;
+  return function DummyCropper({ onCropComplete }) {
+    return (
+      <div
+        data-testid="mock-cropper"
+        onClick={() =>
+          onCropComplete?.(
+            { x: 0, y: 0, width: 100, height: 100 },
+            { x: 0, y: 0, width: 1100, height: 320 }
+          )
+        }
+      />
+    );
   };
 });
 
@@ -248,7 +258,7 @@ describe('pages/admin.js — Navegação lateral esquerda recolhível e RBAC', (
     fireEvent.click(within(sidebarNav).getByRole('button', { name: 'Segurança' }));
     expect(screen.getByLabelText('Abrir menu')).toBeInTheDocument();
 
-    // Verifica as 4 subabas de 2º nível de Segurança
+    // Verifica as 4 subabas de 2º nível de Segurança e ícones decorativos ocultos a leitores de tela
     const securityTablist = screen.getByRole('tablist', { name: 'Ferramentas de segurança' });
     const securityTabs = within(securityTablist).getAllByRole('tab');
     expect(securityTabs.map((t) => t.textContent.trim())).toEqual([
@@ -257,6 +267,10 @@ describe('pages/admin.js — Navegação lateral esquerda recolhível e RBAC', (
       'Rate Limiting',
       'Cache do Sistema',
     ]);
+    securityTabs.forEach((tab) => {
+      const iconWrapper = tab.querySelector('span[aria-hidden="true"]');
+      expect(iconWrapper).not.toBeNull();
+    });
     expect(screen.getByTestId('security-integrity')).toBeInTheDocument();
 
     fireEvent.click(within(securityTablist).getByRole('tab', { name: 'Backup do Sistema' }));
@@ -593,31 +607,120 @@ describe('pages/admin.js — Navegação lateral esquerda recolhível e RBAC', (
     expect(tabs[0]).toHaveFocus();
   });
 
-  it('DS-12: aba Configuração de Cabeçalho mantém hierarquia h1 → h2 ("Visualização") → h3 ({title}) e inputs com name', async () => {
-    setupAuthAndSettings(fetchMock, {
-      id: 1,
-      username: 'admin',
-      role: 'admin',
-      permissions: CANONICAL_TABS,
-      permissionsLoaded: true,
-    });
+  it('DS-12 / PR-05: aba Configuração de Cabeçalho mantém hierarquia h1 → h2 → h3, inputs com name e revoga objectURL no cleanup', async () => {
+    const originalCreateObjectURL = global.URL.createObjectURL;
+    const originalRevokeObjectURL = global.URL.revokeObjectURL;
+    global.URL.createObjectURL = jest.fn(() => 'blob:admin-preview-1');
+    global.URL.revokeObjectURL = jest.fn();
 
-    render(<Admin />);
-    await screen.findByTestId('admin-dashboard');
+    try {
+      setupAuthAndSettings(fetchMock, {
+        id: 1,
+        username: 'admin',
+        role: 'admin',
+        permissions: CANONICAL_TABS,
+        permissionsLoaded: true,
+      });
 
-    const sidebarNav = screen.getByRole('navigation', { name: 'Seções do painel administrativo' });
-    fireEvent.click(within(sidebarNav).getByRole('button', { name: 'Configuração de Cabeçalho' }));
+      const { unmount } = render(<Admin />);
+      await screen.findByTestId('admin-dashboard');
 
-    expect(screen.getByLabelText('Título da Página')).toHaveAttribute('name', 'site_title');
-    expect(screen.getByLabelText('Subtítulo')).toHaveAttribute('name', 'site_subtitle');
+      const sidebarNav = screen.getByRole('navigation', { name: 'Seções do painel administrativo' });
+      fireEvent.click(within(sidebarNav).getByRole('button', { name: 'Configuração de Cabeçalho' }));
 
-    const previewSectionHeading = screen.getByRole('heading', { level: 2, name: 'Visualização' });
-    const previewTitleHeading = screen.getByRole('heading', { level: 3, name: 'O Caminhar com Deus' });
-    expect(previewSectionHeading).toBeInTheDocument();
-    expect(previewTitleHeading).toBeInTheDocument();
-    expect(
-      Boolean(previewSectionHeading.compareDocumentPosition(previewTitleHeading) & Node.DOCUMENT_POSITION_FOLLOWING)
-    ).toBe(true);
+      expect(screen.getByLabelText('Título da Página')).toHaveAttribute('name', 'site_title');
+      expect(screen.getByLabelText('Subtítulo')).toHaveAttribute('name', 'site_subtitle');
+
+      const previewSectionHeading = screen.getByRole('heading', { level: 2, name: 'Visualização' });
+      const previewTitleHeading = screen.getByRole('heading', { level: 3, name: 'O Caminhar com Deus' });
+      expect(previewSectionHeading).toBeInTheDocument();
+      expect(previewTitleHeading).toBeInTheDocument();
+      expect(
+        Boolean(previewSectionHeading.compareDocumentPosition(previewTitleHeading) & Node.DOCUMENT_POSITION_FOLLOWING)
+      ).toBe(true);
+
+      // Fluxo de seleção de imagem -> crop -> URL.createObjectURL único + revogação no cancelar/desmontar
+      const fileInput = document.getElementById('banner-file-input');
+      const fakeFile = new File(['abc'], 'banner.png', { type: 'image/png' });
+      const originalFileReader = global.FileReader;
+      global.FileReader = class {
+        constructor() {
+          this.listeners = [];
+          this.onload = null;
+          this.result = null;
+        }
+        addEventListener(evt, cb) {
+          if (evt === 'load') this.listeners.push(cb);
+        }
+        readAsDataURL() {
+          setTimeout(() => {
+            this.result = 'data:image/png;base64,AAAA';
+            const event = { target: { result: this.result } };
+            this.listeners.forEach((cb) => cb(event));
+            this.onload?.(event);
+          }, 0);
+        }
+      };
+
+      const originalCreateElement = document.createElement.bind(document);
+      const originalImage = global.Image;
+      global.Image = class {
+        constructor() {
+          this.width = 1100;
+          this.height = 320;
+        }
+        set src(_) {
+          setTimeout(() => this.onload?.(), 0);
+        }
+      };
+      const createElementSpy = jest.spyOn(document, 'createElement').mockImplementation((tag) => {
+        if (tag === 'canvas') {
+          return {
+            width: 0,
+            height: 0,
+            getContext: () => ({ drawImage: jest.fn() }),
+            toBlob: (cb) => cb(new Blob(['img'], { type: 'image/webp' })),
+          };
+        }
+        return originalCreateElement(tag);
+      });
+
+      try {
+        fireEvent.change(fileInput, { target: { files: [fakeFile] } });
+        const cropper = await screen.findByTestId('mock-cropper');
+        fireEvent.click(cropper);
+        const confirmCropBtn = await screen.findByRole('button', { name: /Recortar & Confirmar/i });
+        await act(async () => {
+          fireEvent.click(confirmCropBtn);
+          await new Promise((r) => setTimeout(r, 30));
+        });
+
+        await waitFor(() => {
+          expect(screen.getByAltText('Pré-visualização da imagem selecionada')).toHaveAttribute(
+            'src',
+            'blob:admin-preview-1'
+          );
+        });
+        expect(screen.getByAltText('Pré-visualização do cabeçalho selecionado')).toHaveAttribute(
+          'src',
+          'blob:admin-preview-1'
+        );
+        expect(global.URL.createObjectURL).toHaveBeenCalledTimes(1);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+        await waitFor(() => {
+          expect(global.URL.revokeObjectURL).toHaveBeenCalledWith('blob:admin-preview-1');
+        });
+      } finally {
+        createElementSpy.mockRestore();
+        global.Image = originalImage;
+        global.FileReader = originalFileReader;
+        unmount();
+      }
+    } finally {
+      global.URL.createObjectURL = originalCreateObjectURL;
+      global.URL.revokeObjectURL = originalRevokeObjectURL;
+    }
   });
 
   it('SSR -> hidratação: estado inicial de verificação de permissões hidrata sem Hydration Mismatch', () => {

@@ -9,7 +9,9 @@ describe('UrlField Component', () => {
     render(<UrlField name="link" label="Link Genérico" value="" onChange={onChange} required />);
     
     expect(screen.getByLabelText(/Link Genérico/)).toBeInTheDocument();
-    expect(screen.getByText('*')).toBeInTheDocument();
+    const requiredStar = screen.getByText('*');
+    expect(requiredStar).toBeInTheDocument();
+    expect(requiredStar).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('deve validar URL obrigatória e exibir erro', () => {

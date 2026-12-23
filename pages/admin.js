@@ -184,6 +184,7 @@ export default function Admin() {
   const [title, setTitle] = useState('O Caminhar com Deus');
   const [subtitle, setSubtitle] = useState('Reflexões e ensinamentos sobre a fé, espiritualidade e a jornada cristã');
   const [imageFile, setImageFile] = useState(null);
+  const [imagePreviewUrl, setImagePreviewUrl] = useState(null);
   const [originalSize, setOriginalSize] = useState(0);
   const [currentImageUrl, setCurrentImageUrl] = useState('');
   const [saving, setSaving] = useState(false);
@@ -279,6 +280,20 @@ export default function Admin() {
       endSessionAndRedirect({ reason });
     });
   }, [isAuthenticated, endSessionAndRedirect]);
+
+  useEffect(() => {
+    if (!imageFile || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
+      setImagePreviewUrl(null);
+      return undefined;
+    }
+    const objectUrl = URL.createObjectURL(imageFile);
+    setImagePreviewUrl(objectUrl);
+    return () => {
+      if (typeof URL.revokeObjectURL === 'function') {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+  }, [imageFile]);
 
   // Check authentication status on component mount
   useEffect(() => {
@@ -759,11 +774,13 @@ export default function Admin() {
                             </span>
                           </div>
                         </div>
-                        <img
-                          src={URL.createObjectURL(imageFile)}
-                          alt="Pré-visualização da imagem selecionada"
-                          className={styles.selectionImage}
-                        />
+                        {imagePreviewUrl && (
+                          <img
+                            src={imagePreviewUrl}
+                            alt="Pré-visualização da imagem selecionada"
+                            className={styles.selectionImage}
+                          />
+                        )}
                       </div>
                     )}
                     {(imageFile || isCropping) && (
@@ -805,9 +822,9 @@ export default function Admin() {
                     <div className={styles.previewContent}>
                       <h3>{title}</h3>
                       <p>{subtitle}</p>
-                      {imageFile ? (
+                      {imageFile && imagePreviewUrl ? (
                         <img
-                          src={URL.createObjectURL(imageFile)}
+                          src={imagePreviewUrl}
                           alt="Pré-visualização do cabeçalho selecionado"
                           className={styles.previewImage}
                         />
@@ -860,7 +877,7 @@ export default function Admin() {
                         onClick={() => handleSelectSecurityTab(subTab.key)}
                         onKeyDown={(e) => handleSecurityTabKeyDown(e, index)}
                       >
-                        <span className={styles.icon}>
+                        <span className={styles.icon} aria-hidden="true">
                           <AppIcon name={subTab.icon} size={18} />
                         </span>
                         {subTab.label}

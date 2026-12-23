@@ -1,8 +1,9 @@
 /**
  * Higiene de design e CSS — invariantes globais de tokens, estilos inline,
- * foco acessível duplo, restauração de outline e contraste WCAG AA.
+ * foco acessível duplo, restauração de outline, contraste WCAG AA, semântica
+ * de tabelas/grupos WAI-ARIA, labels associados e hierarquia de headings.
  *
- * Evolução (DS-01..DS-07 / PR-01 / PR-05):
+ * Evolução (DS-01..DS-13 / PR-01 / PR-05 / PR-11..PR-12):
  * - Cobre todos os arquivos `.css` do repositório contra `pages/styles/variables.css`.
  * - Varre todos os `.js`/`.jsx` em `pages/` (exceto `pages/api/`) e `components/`
  *   contra `style={{` com baseline congelada para usos dinâmicos/legados.
@@ -397,9 +398,18 @@ function detectarSkipLinkAusenteEmPagina(conteudoJs, arquivoRelativo) {
 }
 
 function removerComentariosJsPreservandoLinhas(conteudoJs) {
-  return conteudoJs
-    .replace(/\/\*[\s\S]*?\*\//g, (trecho) => trecho.replace(/[^\n]/g, ' '))
-    .replace(/(^|[^:\\])\/\/.*$/gm, '$1');
+  return conteudoJs.replace(
+    /("[^"\n\\]*(?:\\.[^"\n\\]*)*"|'[^'\n\\]*(?:\\.[^'\n\\]*)*')|(\/\*[\s\S]*?\*\/)|((?:^|[^:\\])\/\/.*$)/gm,
+    (match, strLiteral, blockComment, lineComment) => {
+      if (strLiteral) return strLiteral;
+      if (blockComment) return blockComment.replace(/[^\n]/g, ' ');
+      if (lineComment) {
+        const idx = lineComment.indexOf('//');
+        return lineComment.slice(0, idx);
+      }
+      return match;
+    }
+  );
 }
 
 function extrairTagsAberturaJsx(conteudoJs, nomeTag) {
@@ -713,6 +723,108 @@ function detectarAtributosPreviewEmIngles(conteudoJs, arquivoRelativo) {
       if (textos.some((texto) => /\bpreview\b/i.test(texto))) {
         const linha = limpo.slice(0, inicio).split(/\r?\n/).length;
         violacoes.push({ arquivo: arquivoRelativo, linha, atributo });
+      }
+    }
+  }
+
+  return violacoes;
+}
+
+function detectarLabelsOrfaos(conteudoJs, arquivoRelativo) {
+  const limpo = removerComentariosJsPreservandoLinhas(conteudoJs);
+  const violacoes = [];
+
+  for (const { inicio, tag } of extrairTagsAberturaJsx(limpo, 'label')) {
+    if (/\bhtmlFor\s*=/.test(tag) || /\/\s*>$/.test(tag)) continue;
+
+    const afterOpen = inicio + tag.length;
+    const closeIdx = limpo.indexOf('</label>', afterOpen);
+    const body = closeIdx === -1 ? '' : limpo.slice(afterOpen, closeIdx);
+    if (!/<(?:input|select|textarea|meter|output|progress)\b/.test(body)) {
+      const linha = limpo.slice(0, inicio).split(/\r?\n/).length;
+      violacoes.push({ arquivo: arquivoRelativo, linha });
+    }
+  }
+
+  return violacoes;
+}
+
+function detectarHierarquiaHeadingsInvalida(conteudoJs, arquivoRelativo) {
+  const ehPagina = arquivoRelativo.startsWith('pages/') && !arquivoRelativo.startsWith('pages/api/');
+  const ehAdmin = arquivoRelativo.startsWith('components/Admin/') && arquivoRelativo !== 'components/Admin/withAdminAuth.js';
+  const ehFeature = arquivoRelativo.startsWith('components/Features/');
+  if (!ehPagina && !ehAdmin && !ehFeature) return [];
+
+  const limpo = removerComentariosJsPreservandoLinhas(conteudoJs);
+  const headings = [...limpo.matchAll(/<h([1-6])(?=[\s>])/g)].map((m) => ({
+    level: Number.parseInt(m[1], 10),
+    index: m.index,
+    linha: limpo.slice(0, m.index).split(/\r?\n/).length,
+  }));
+
+  if (headings.length === 0) return [];
+
+  const violacoes = [];
+  const niveis = [...new Set(headings.map((h) => h.level))].sort((a, b) => a - b);
+  const primeiraLinhaPorNivel = new Map();
+  for (const h of headings) {
+    if (!primeiraLinhaPorNivel.has(h.level)) {
+      primeiraLinhaPorNivel.set(h.level, h.linha);
+    }
+  }
+
+  // Lacuna de níveis no mesmo arquivo (ex.: h2 -> h4 ou h1 -> h3)
+  for (let i = 0; i < niveis.length - 1; i += 1) {
+    if (niveis[i + 1] - niveis[i] > 1) {
+      violacoes.push({
+        arquivo: arquivoRelativo,
+        linha: primeiraLinhaPorNivel.get(niveis[i + 1]),
+        motivo: `Salto de nível h${niveis[i]} -> h${niveis[i + 1]}`,
+      });
+    }
+  }
+
+  if (ehAdmin && niveis[0] !== 2) {
+    violacoes.push({
+      arquivo: arquivoRelativo,
+      linha: primeiraLinhaPorNivel.get(niveis[0]),
+      motivo: `Subcomponente Admin deve iniciar em h2 (encontrado h${niveis[0]})`,
+    });
+  }
+
+  if (ehPagina) {
+    if (niveis[0] !== 1) {
+      violacoes.push({
+        arquivo: arquivoRelativo,
+        linha: primeiraLinhaPorNivel.get(niveis[0]),
+        motivo: `Página deve iniciar em h1 (encontrado h${niveis[0]})`,
+      });
+    }
+
+    for (let i = 0; i < niveis.length - 1; i += 1) {
+      const linhaAtual = primeiraLinhaPorNivel.get(niveis[i]);
+      const linhaProx = primeiraLinhaPorNivel.get(niveis[i + 1]);
+      if (linhaAtual > linhaProx) {
+        violacoes.push({
+          arquivo: arquivoRelativo,
+          linha: linhaProx,
+          motivo: `Inversão de primeira ocorrência: h${niveis[i + 1]} antes de h${niveis[i]}`,
+        });
+      }
+    }
+
+    for (let i = 0; i < headings.length - 1; i += 1) {
+      const anterior = headings[i];
+      const atual = headings[i + 1];
+      if (anterior.level === 3 && atual.level === 2) {
+        const entre = limpo.slice(anterior.index, atual.index);
+        if (!/<\/section>|return\s*\(|\)\s*:\s*\(/.test(entre)) {
+          violacoes.push({
+            arquivo: arquivoRelativo,
+            linha: atual.linha,
+            motivo: 'Inversão h3 imediatamente seguido de h2 no mesmo bloco',
+          });
+        }
       }
     }
   }
@@ -1315,6 +1427,107 @@ describe('Higiene de CSS e Design System', () => {
       detectarAtributosPreviewEmIngles(
         '// alt="Preview"\n<img className={styles.previewImage} alt={multiple ? `Pré-visualização ${i + 1}` : "Pré-visualização"} title="Pré-visualização do vídeo" />',
         'components/Admin/fields/Exemplo.js'
+      )
+    ).toEqual([]);
+  });
+
+  it('proíbe <label> órfão sem htmlFor nem controle aninhado em pages/ e components/', () => {
+    const arquivosJs = [
+      ...listarArquivosPorExtensao(path.join(RAIZ_PROJETO, 'pages'), ['.js', '.jsx'], new Set(['pages/api'])),
+      ...listarArquivosPorExtensao(path.join(RAIZ_PROJETO, 'components'), ['.js', '.jsx'], new Set(['pages/api'])),
+    ];
+
+    const violacoes = [];
+    for (const arquivoAbs of arquivosJs) {
+      const rel = caminhoRelativo(arquivoAbs);
+      const conteudo = fs.readFileSync(arquivoAbs, 'utf8');
+      violacoes.push(...detectarLabelsOrfaos(conteudo, rel));
+    }
+
+    expect(violacoes).toEqual([]);
+
+    // Sanidade do detector
+    expect(
+      detectarLabelsOrfaos(
+        '<label>Pré-visualização</label>\n<label id="grp">Grupo</label><div role="group" aria-labelledby="grp" />',
+        'components/Admin/fields/Exemplo.js'
+      )
+    ).toEqual([
+      { arquivo: 'components/Admin/fields/Exemplo.js', linha: 1 },
+      { arquivo: 'components/Admin/fields/Exemplo.js', linha: 2 },
+    ]);
+    expect(
+      detectarLabelsOrfaos(
+        '<label htmlFor="campo">Nome</label>\n<label><input type="checkbox" /> Opção</label>',
+        'components/Admin/Exemplo.js'
+      )
+    ).toEqual([]);
+  });
+
+  it('garante hierarquia semântica de headings (sem saltos nem inversões) em pages/, components/Admin/ e components/Features/', () => {
+    const arquivosJs = [
+      ...listarArquivosPorExtensao(path.join(RAIZ_PROJETO, 'pages'), ['.js', '.jsx'], new Set(['pages/api'])),
+      ...listarArquivosPorExtensao(path.join(RAIZ_PROJETO, 'components', 'Admin'), ['.js', '.jsx']),
+      ...listarArquivosPorExtensao(path.join(RAIZ_PROJETO, 'components', 'Features'), ['.js', '.jsx']),
+    ];
+
+    const violacoes = [];
+    for (const arquivoAbs of arquivosJs) {
+      const rel = caminhoRelativo(arquivoAbs);
+      const conteudo = fs.readFileSync(arquivoAbs, 'utf8');
+      violacoes.push(...detectarHierarquiaHeadingsInvalida(conteudo, rel));
+    }
+
+    expect(violacoes).toEqual([]);
+
+    // Sanidade do detector: salto h2 -> h4, subaba admin iniciando em h3 e inversão h1 -> h3 -> h2
+    expect(
+      detectarHierarquiaHeadingsInvalida(
+        '<section><h2>Dicas</h2><h4>Autor</h4></section>',
+        'components/Features/Testimonials/index.js'
+      )
+    ).toEqual([
+      {
+        arquivo: 'components/Features/Testimonials/index.js',
+        linha: 1,
+        motivo: 'Salto de nível h2 -> h4',
+      },
+    ]);
+    expect(
+      detectarHierarquiaHeadingsInvalida(
+        '<div><h3>Carregando...</h3></div>',
+        'components/Admin/AdminUsers.js'
+      )
+    ).toEqual([
+      {
+        arquivo: 'components/Admin/AdminUsers.js',
+        linha: 1,
+        motivo: 'Subcomponente Admin deve iniciar em h2 (encontrado h3)',
+      },
+    ]);
+    expect(
+      detectarHierarquiaHeadingsInvalida(
+        '<main><h1>Admin</h1><h2>Ok</h2><div className={styles.preview}><h3>Visualização</h3><div><h2>{title}</h2></div></div></main>',
+        'pages/admin.js'
+      )
+    ).toEqual([
+      {
+        arquivo: 'pages/admin.js',
+        linha: 1,
+        motivo: 'Inversão h3 imediatamente seguido de h2 no mesmo bloco',
+      },
+    ]);
+    // Helper com h3 declarado acima do return principal com h2 deve passar
+    expect(
+      detectarHierarquiaHeadingsInvalida(
+        'const renderCard = () => <h3>Card</h3>;\nexport default function Tool() { return <div><h2>Tool</h2>{renderCard()}</div>; }',
+        'components/Admin/Tools/IntegrityCheck.js'
+      )
+    ).toEqual([]);
+    expect(
+      detectarHierarquiaHeadingsInvalida(
+        '<main><h1>Título</h1><h2>Seção</h2><h3>Subseção</h3></main>',
+        'pages/exemplo.js'
       )
     ).toEqual([]);
   });

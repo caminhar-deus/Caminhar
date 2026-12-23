@@ -203,12 +203,14 @@ function RateLimitViewer() {
         <div className={styles.toolHeader}>
           <h2 className={styles.toolTitle}>Rate Limiting</h2>
         </div>
-        {[1, 2, 3].map(i => (
-          <div
-            key={i}
-            className={`${crudStyles.skeletonBox} ${styles.skeletonCard}`}
-          />
-        ))}
+        <div role="status" aria-label="Carregando dados de rate limiting..." aria-busy="true">
+          {[1, 2, 3].map(i => (
+            <div
+              key={i}
+              className={`${crudStyles.skeletonBox} ${styles.skeletonCard}`}
+            />
+          ))}
+        </div>
       </div>
     );
   }
@@ -260,6 +262,12 @@ function RateLimitViewer() {
       case 'blocked':
         return (
           <div>
+            {actionError && (
+              <p id="rate-limit-blocked-error" className={styles.inlineError} role="alert">
+                <AppIcon name="xCircle" size={16} />
+                <span>{actionError}</span>
+              </p>
+            )}
             {blockedIps.length === 0 ? (
               <div className={styles.dashedEmptyBox}>
                 <div className={styles.dashedEmptyIcon} aria-hidden="true">
@@ -318,7 +326,6 @@ function RateLimitViewer() {
                     value={newIp}
                     onChange={(e) => setNewIp(e.target.value)}
                     placeholder="Ex: 192.168.1.1"
-                    aria-label="Endereço IP para adicionar à lista"
                     aria-invalid={actionError ? 'true' : undefined}
                     aria-describedby={actionError ? 'rate-limit-whitelist-error' : undefined}
                     className={styles.inlineInput}
@@ -437,7 +444,7 @@ function RateLimitViewer() {
                 >
                   Anterior
                 </button>
-                <span className={crudStyles.paginationInfo}>
+                <span className={crudStyles.paginationInfo} aria-live="polite" aria-atomic="true">
                   Página {auditPage} de {auditTotalPages}
                 </span>
                 <button

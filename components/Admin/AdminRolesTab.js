@@ -32,7 +32,7 @@ const PermissionsSelectField = ({ name, value, onChange, label, error, gridColum
 
   return (
     <div style={{ gridColumn }} className={styles.permissionsField}>
-      <label id={labelId} className={styles.permissionsLabel}>{label}</label>
+      <span id={labelId} className={styles.permissionsLabel}>{label}</span>
       <div
         role="group"
         aria-labelledby={labelId}

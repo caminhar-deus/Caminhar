@@ -178,12 +178,14 @@ function IntegrityCheck() {
         <div className={styles.toolHeader}>
           <h2 className={styles.toolTitle}>Verificação de Integridade</h2>
         </div>
-        {[1, 2, 3, 4, 5].map(i => (
-          <div
-            key={i}
-            className={`${crudStyles.skeletonBox} ${styles.skeletonCard}`}
-          />
-        ))}
+        <div role="status" aria-label="Carregando verificação de integridade..." aria-busy="true">
+          {[1, 2, 3, 4, 5].map(i => (
+            <div
+              key={i}
+              className={`${crudStyles.skeletonBox} ${styles.skeletonCard}`}
+            />
+          ))}
+        </div>
       </div>
     );
   }

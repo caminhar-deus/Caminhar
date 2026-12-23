@@ -115,7 +115,7 @@ export default function ImageUploadField({
     <div className={`${styles.formGroup} ${className}`}>
       <label htmlFor={name}>
         {label}
-        {required && <span className={styles.requiredMark}>*</span>}
+        {required && <span className={styles.requiredMark} aria-hidden="true">*</span>}
       </label>
       <div className={styles.inlineUploadRow}>
         {multiple ? (

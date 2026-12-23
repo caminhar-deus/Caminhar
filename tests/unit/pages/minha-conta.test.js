@@ -271,6 +271,10 @@ describe('Página Minha Conta do Visitante (pages/minha-conta.js)', () => {
 
     const rateAlert = await screen.findByRole('alert');
     expect(rateAlert).toHaveTextContent('Muitas consultas em sequência. Aguarde um instante.');
+    expect(screen.queryByText('Carregando informações da sua conta...')).not.toBeInTheDocument();
+    expect(
+      screen.getByText('Acompanhe aqui suas compras diretas realizadas no site.')
+    ).toBeInTheDocument();
     expect(mockReplace).not.toHaveBeenCalled();
 
     fetchMock.mockResolvedValueOnce({
@@ -288,6 +292,7 @@ describe('Página Minha Conta do Visitante (pages/minha-conta.js)', () => {
         'Não foi possível verificar sua sessão no momento. Tente novamente em instantes.'
       );
     });
+    expect(screen.queryByText('Carregando informações da sua conta...')).not.toBeInTheDocument();
     expect(mockReplace).not.toHaveBeenCalled();
   });
 

@@ -70,10 +70,13 @@ describe('Componentes Admin - Tools - RateLimitViewer', () => {
     fetchMock?.mockRestore();
   });
 
-  it('deve renderizar o título, abas e botão de atualizar', async () => {
+  it('deve renderizar o título, abas e botão de atualizar (e status acessível durante loading)', async () => {
     setupRateLimitMock(fetchMock);
 
     render(<RateLimitViewer />);
+
+    const loadingStatus = screen.getByRole('status', { name: 'Carregando dados de rate limiting...' });
+    expect(loadingStatus).toHaveAttribute('aria-busy', 'true');
 
     expect(await screen.findByRole('heading', { level: 2, name: 'Rate Limiting' })).toBeInTheDocument();
     expect(await screen.findByText('Atualizar')).toBeInTheDocument();
@@ -113,13 +116,25 @@ describe('Componentes Admin - Tools - RateLimitViewer', () => {
     expect(await screen.findByText('Nenhum IP na whitelist.')).toBeInTheDocument();
   });
 
-  it('deve desbloquear um IP e removê-lo da lista', async () => {
-    setupRateLimitMock(fetchMock, { blocked: [{ ip: '1.2.3.4', count: 7, ttl: 15 }] });
+  it('deve desbloquear um IP e removê-lo da lista e exibir role="alert" na aba Bloqueados se DELETE falhar', async () => {
+    const config = setupRateLimitMock(fetchMock, {
+      blocked: [{ ip: '1.2.3.4', count: 7, ttl: 15 }, { ip: '5.6.7.8', count: 9, ttl: 20 }],
+      delete: { ok: false, status: 500, json: async () => ({ message: 'Falha ao desbloquear IP' }) },
+    });
 
     render(<RateLimitViewer />);
     await screen.findByText('1.2.3.4');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Desbloquear' }));
+    const unblockButtons = screen.getAllByRole('button', { name: 'Desbloquear' });
+    fireEvent.click(unblockButtons[0]);
+
+    const blockedAlert = await screen.findByRole('alert');
+    expect(blockedAlert).toHaveAttribute('id', 'rate-limit-blocked-error');
+    expect(blockedAlert).toHaveTextContent('Falha ao desbloquear IP');
+    expect(screen.getByText('1.2.3.4')).toBeInTheDocument();
+
+    config.delete = defaultAction;
+    fireEvent.click(screen.getAllByRole('button', { name: 'Desbloquear' })[0]);
 
     await waitFor(() => {
       expect(global.fetch).toHaveBeenCalledWith('/api/admin/rate-limit?ip=1.2.3.4', expect.objectContaining({ method: 'DELETE', credentials: 'include' }));
@@ -168,8 +183,10 @@ describe('Componentes Admin - Tools - RateLimitViewer', () => {
     await screen.findByText('Atualizar');
 
     fireEvent.click(screen.getByText('Whitelist (0)'));
-    const ipInput = screen.getByPlaceholderText('Ex: 192.168.1.1');
+    const ipInput = screen.getByLabelText('Adicionar IP à Whitelist');
+    expect(ipInput).toHaveAttribute('id', 'rate-limit-whitelist-ip');
     expect(ipInput).toHaveAttribute('name', 'ip');
+    expect(ipInput).not.toHaveAttribute('aria-label');
     fireEvent.change(ipInput, { target: { value: '999.999.999.999' } });
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }));
 
@@ -282,7 +299,9 @@ describe('Componentes Admin - Tools - RateLimitViewer', () => {
     await screen.findByText('Atualizar');
 
     fireEvent.click(screen.getByText('Auditoria'));
-    await screen.findByText('Página 1 de 3');
+    const pageInfo = await screen.findByText('Página 1 de 3');
+    expect(pageInfo).toHaveAttribute('aria-live', 'polite');
+    expect(pageInfo).toHaveAttribute('aria-atomic', 'true');
 
     expect(screen.getByRole('button', { name: 'Anterior' })).toBeDisabled();
 

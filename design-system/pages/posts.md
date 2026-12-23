@@ -1,6 +1,6 @@
 # Posts & Categorias — spec de implementação (override do MASTER)
 
-> Última atualização: 2026-12-23 (Ciclo 4 / `DS-11`, `DS-13`, `PR-11`: migração do toggle `"Posts | Categorias"` de `AdminPosts.js` para contrato WAI-ARIA Tabs completo com `role="tablist"`, `aria-label="Seções de Posts e Artigos"`, `roving tabindex`, `resolveRovingIndex` e `role="tabpanel"` preservando `adminPosts.module.css`, e adição de `role="alert"` no erro de `CategorySelectField`. Anteriores: 2026-12-12 Ciclo 3 / `PR-10`; 2026-11-28; 2026-10-27 — ADR-0024).
+> Última atualização: 2026-12-23 (Ciclo 4 / `DS-11`, `DS-13`, `PR-11` e fechamento estrutural `PR-05`: migração do toggle `"Posts | Categorias"` de `AdminPosts.js` para contrato WAI-ARIA Tabs completo com `role="tablist"`, `aria-label="Seções de Posts e Artigos"`, `roving tabindex`, `resolveRovingIndex` e `role="tabpanel"` preservando `adminPosts.module.css`, e conversão de `<label id={labelId}>` para `<span id={labelId}>` + `role="alert"` no erro de `CategorySelectField`. Anteriores: 2026-12-12 Ciclo 3 / `PR-10`; 2026-11-28; 2026-10-27 — ADR-0024).
 > Override de `design-system/MASTER.md`. Tudo aqui vence o MASTER; o que não for mencionado segue o MASTER. Stack: Next.js Pages Router + React + CSS Modules + variáveis CSS (sem Tailwind). Tokens: sempre a variável, nunca hex. Idioma da interface: pt-BR.
 
 > Escopo: (a) chips de categoria no `PostCard` público; (b) campo de atribuição de categorias no formulário de post do painel; (c) CRUD de categorias dentro da aba "Posts/Artigos" do painel. Não altera lógica de negócio nem permissões (reuso de `Posts/Artigos`).
@@ -105,7 +105,7 @@ Adicionar (dentro do bloco "PostCard Styles"):
 - Mapeamento na edição: ao carregar post para edição, preencher `category_ids` a partir de `post.categories` (ids). O fixer trata no `handleEdit`/hook conforme o payload da API.
 - Layout do grupo: `display: flex; flex-wrap: wrap; gap: var(--spacing-2)`; cada checkbox-label `display: inline-flex; align-items: center; gap: var(--spacing-2); min-height: 32px; padding: var(--spacing-1) var(--spacing-2); cursor: pointer;`. Borda/erro: container com borda `--color-error-500` + halo vermelho quando `error` (par do MASTER §7 Campo, sem `outline` fora de foco).
 - Estado vazio (0 categorias cadastradas): renderizar texto auxiliar `Nenhuma categoria cadastrada. Crie na aba "Categorias".` em `--color-text-secondary`, 12px, em vez da lista. Não esconder o campo.
-- Labels visíveis acima do grupo (MASTER §3/§8): `<label id={labelId}>` associado ao container `role="group"` via `aria-labelledby`, mais `aria-describedby` ligado ao `hint` ou ao erro `<span id={errorId} role="alert">`.
+- Rótulo visível acima do grupo (MASTER §3/§8): `<span id={labelId}>` (evitando `<label>` órfão sobre container) associado ao `role="group"` via `aria-labelledby`, mais `aria-describedby` ligado ao `hint` ou ao erro `<span id={errorId} role="alert">`.
 
 ---
 

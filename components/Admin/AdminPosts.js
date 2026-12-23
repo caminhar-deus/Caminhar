@@ -72,7 +72,7 @@ const CategorySelectField = ({ name, value, onChange, label, error, hint, gridCo
 
   return (
     <div style={{ gridColumn }} className={styles.categoryField}>
-      <label id={labelId} className={styles.categoryLabel}>{label}</label>
+      <span id={labelId} className={styles.categoryLabel}>{label}</span>
       <div
         className={error ? `${styles.categoryGroup} ${styles.categoryGroupError}` : styles.categoryGroup}
         role="group"

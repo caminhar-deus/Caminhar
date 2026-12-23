@@ -78,6 +78,7 @@ describe('Componente Front-End - AdminRolesTab', () => {
     
     render(<PermissionsSelectField name="permissions" value={null} onChange={jest.fn()} label="Permissões" error="Selecione ao menos 1" />);
     const group = screen.getByRole('group', { name: 'Permissões' });
+    expect(document.getElementById('permissions-label')?.tagName).toBe('SPAN');
     expect(group).toHaveAttribute('aria-describedby', 'permissions-error');
     const alert = screen.getByRole('alert');
     expect(alert).toHaveAttribute('id', 'permissions-error');

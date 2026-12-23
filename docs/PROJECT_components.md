@@ -2,7 +2,7 @@
 
 > **Data:** 23/09/2026  
 > **Última atualização completa:** 23/09/2026  
-> **Último acréscimo pontual:** 23/12/2026 (Fechamento do Ciclo 4 de Design System — `DS-11`..`DS-13`, `PR-11`..`PR-12` e reincidência `PR-05` em [`melhoria_design.md`](melhoria_design.md)): migração das subabas de `AdminPosts.js` para WAI-ARIA `tablist`/`tab`/`tabpanel` com `resolveRovingIndex` (`utils/keyboardNavigation.js`) + `role="alert"` em `CategorySelectField`; `ContentTabs/index.js` com `aria-label="Seções principais"` e `<Suspense>` com `role="status"`; correção de hierarquia de headings em `Testimonials/index.js` (`h2` → `h3`), `AdminUsers.js` (`<h2>Carregando...</h2>` sem duplicar `role="status"`), `RateLimitViewer.js` (`<h2>Rate Limiting</h2>`), `IntegrityCheck.js` (`<h2>`/`<h3>`) e `BackupManager.js` (`<h2>`/`<h3>` + `role="status"`); campos/estados a11y e pt-BR em `UrlField.js` (`<p className={styles.previewLabel}>`, `title` pt-BR, `aria-invalid`/`aria-describedby`/`role="alert"`), `fields/ImageUploadField.js` (`alt` pt-BR `"Pré-visualização..."`), `RateLimitViewer.js` (`#rate-limit-whitelist-ip` com `name`/`aria-invalid`/`aria-describedby`) e `AdminRolesTab.js` (`role="group"`/`aria-labelledby`/`aria-describedby`/`role="alert"`); e sincronização dos seletores em `misc.module.css` (`.placeholderCard h2`, `.preview h2`, `.previewContent h3`) e `form.module.css` (`.previewLabel`). Anteriores: 22/12/2026 (Fechamento do backlog `PR-05` de `melhoria_mercadopago.md` §4.11 item 8); 20/12/2026 (Ciclo 6 Mercado Pago — [`ADR-0066`](adr/0066-mercadopago-orders-api-mcp-alignment-and-antifraud-enrichment.md)); 12/12/2026 (referências CSS órfãs e fechamento `PR-05`); 05/12/2026; 28/11/2026.
+> **Último acréscimo pontual:** 23/12/2026 (Fechamento do Ciclo 4 de Design System e confronto estrutural `PR-05` — `DS-11`..`DS-13`, `PR-11`..`PR-12` em [`melhoria_design.md`](melhoria_design.md)): migração das subabas de `AdminPosts.js` para WAI-ARIA `tablist`/`tab`/`tabpanel` com `resolveRovingIndex` (`utils/keyboardNavigation.js`) + `<span id={labelId}>` e `role="alert"` em `CategorySelectField`; `ContentTabs/index.js` com `aria-label="Seções principais"` e `<Suspense>` com `role="status"`; hierarquia de headings em `Testimonials/index.js` (`h2` → `h3`), `AdminUsers.js` (`<h2>Carregando...</h2>`), `RateLimitViewer.js` (`<h2>Rate Limiting</h2>` + `role="status"`/`aria-busy="true"` no skeleton + `actionError` `#rate-limit-blocked-error` em `Bloqueados` + `#rate-limit-whitelist-ip` sem `aria-label` conflitante + `aria-live="polite"` na paginação), `IntegrityCheck.js` (`<h2>`/`<h3>` + `role="status"`/`aria-busy="true"` no skeleton) e `BackupManager.js` (`<h2>`/`<h3>` + `role="status"`); campos/estados em `UrlField.js` (`<p className={styles.previewLabel}>`, `title` pt-BR, `aria-invalid`/`aria-describedby`/`role="alert"`, `aria-hidden="true"` no `*`), `fields/ImageUploadField.js` (`alt` pt-BR + `aria-hidden="true"` no `*`) e `AdminRolesTab.js` (`<span id={labelId}>` + `role="group"`/`aria-labelledby`/`aria-describedby`/`role="alert"`); e sincronização em `misc.module.css` e `form.module.css`. Anteriores: 22/12/2026 (Fechamento do backlog `PR-05` de `melhoria_mercadopago.md` §4.11 item 8); 20/12/2026 (Ciclo 6 Mercado Pago — [`ADR-0066`](adr/0066-mercadopago-orders-api-mcp-alignment-and-antifraud-enrichment.md)); 12/12/2026 (referências CSS órfãs e fechamento `PR-05`); 05/12/2026; 28/11/2026.
 > **Objetivo:** Documentar todos os arquivos da pasta `components/`, descrevendo localização, propósito, funcionalidades e responsabilidades de cada módulo, com base na análise atual do código.
 
 ---
@@ -44,7 +44,7 @@ Sistema administrativo completo construído sobre um **CRUD genérico reutilizá
 
 Todos delegam ao `AdminCrudBase`, configurando campos, colunas e validação.
 
-**AdminPosts.js** (`AdminPosts.js`) — Gestão de posts e categorias com subabas `"Posts | Categorias"` em WAI-ARIA completo (`role="tablist"`, `aria-label="Seções de Posts e Artigos"`, `roving tabindex` via `utils/keyboardNavigation.js`, `role="tabpanel"`). Geração automática de slug a partir do título (com feedback via toast), validação Zod, `CategorySelectField` com `role="alert"`, imagem de capa obrigatória para publicação, reordenação e exportação CSV. 407 linhas.
+**AdminPosts.js** (`AdminPosts.js`) — Gestão de posts e categorias com subabas `"Posts | Categorias"` em WAI-ARIA completo (`role="tablist"`, `aria-label="Seções de Posts e Artigos"`, `roving tabindex` via `utils/keyboardNavigation.js`, `role="tabpanel"`). Geração automática de slug a partir do título (com feedback via toast), validação Zod, `CategorySelectField` com `<span id={labelId}>`, `role="group"`, `aria-labelledby` e `role="alert"`, imagem de capa obrigatória para publicação, reordenação e exportação CSV. 407 linhas.
 
 **AdminMusicas.js** (`AdminMusicas.js`) — Gestão de músicas com integração Spotify. Botão "Puxar Dados" via `ExternalDataButton`, preview embed na tabela, validação Zod. 192 linhas.
 
@@ -62,7 +62,7 @@ Todos delegam ao `AdminCrudBase`, configurando campos, colunas e validação.
 
 **AdminUsersTab.js** (`AdminUsersTab.js`) — CRUD de usuários. Senha com validação (mín. 6 caracteres, obrigatória para novos), select de cargos dinâmico com cache em `sessionStorage` (5 min), formatação de último login relativa (date-fns). 184 linhas.
 
-**AdminRolesTab.js** (`AdminRolesTab.js`) — CRUD de cargos. Checkboxes de permissões agrupadas com `role="group"`, `aria-labelledby`, `aria-describedby` e erro com `role="alert"`, normalização de nomes antigos (ex: 'Dicas' → 'Gestão de Dicas'), validação Zod. 104 linhas.
+**AdminRolesTab.js** (`AdminRolesTab.js`) — CRUD de cargos. Checkboxes de permissões agrupadas com `<span id={labelId}>`, `role="group"`, `aria-labelledby`, `aria-describedby` e erro com `role="alert"`, normalização de nomes antigos (ex: 'Dicas' → 'Gestão de Dicas'), validação Zod. 103 linhas.
 
 ### 1.4 Dashboard e Auditoria
 
@@ -82,16 +82,16 @@ Adaptadores que delegam para os componentes base da UI, mantendo a API específi
 |------------|---------|-----------|
 | TextField | `fields/TextField.js` | Adaptador para `Input` da UI |
 | TextAreaField | `fields/TextAreaField.js` | Adaptador para `TextArea` da UI |
-| UrlField | `fields/UrlField.js` | URL com `aria-invalid`/`aria-describedby`/`role="alert"` e pré-visualização em pt-BR (YouTube/Spotify, `.previewLabel`) |
+| UrlField | `fields/UrlField.js` | URL (`189` linhas) com `aria-invalid`/`aria-describedby`/`role="alert"`, `aria-hidden="true"` no `*` e pré-visualização em pt-BR (YouTube/Spotify, `.previewLabel`) |
 | ToggleField | `fields/ToggleField.js` | Toggle "Publicado"/"Rascunho" com `id={name}` e `aria-describedby` para `description` (`73` linhas) |
-| ImageUploadField | `fields/ImageUploadField.js` | Upload de imagem com preview, `aria-invalid`, `aria-describedby` e `role="alert"` (`213` linhas) |
+| ImageUploadField | `fields/ImageUploadField.js` | Upload de imagem (`212` linhas) com preview (`alt` pt-BR), `aria-hidden="true"` no `*`, `aria-invalid`, `aria-describedby` e `role="alert"` |
 | ExternalDataButton | `fields/ExternalDataButton.js` | Botão "Puxar Dados" genérico (Spotify/YouTube/ML) |
 
 ### 1.7 Ferramentas (Tools/)
 
-**IntegrityCheck.js** (`Tools/IntegrityCheck.js`) — Verificação de integridade do sistema (banco, cache, storage, backup, sistema) com hierarquia `<h2>`/`<h3>`. Auto-refresh 30s, cards por status (ok, error, warning, degraded). 256 linhas.
+**IntegrityCheck.js** (`Tools/IntegrityCheck.js`) — Verificação de integridade do sistema (banco, cache, storage, backup, sistema) com hierarquia `<h2>`/`<h3>` e skeleton inicial anunciado por `role="status"` + `aria-busy="true"`. Auto-refresh 30s, cards por status (ok, error, warning, degraded). 257 linhas.
 
-**RateLimitViewer.js** (`Tools/RateLimitViewer.js`) — Visualização de rate limiting com título `<h2>Rate Limiting</h2>` em todos os estados. Três abas (`Bloqueados`, `Whitelist`, `Auditoria`) com `id`, `aria-controls`, `role="tabpanel"`, `roving tabindex` e navegação por setas/`Home`/`End` via `utils/keyboardNavigation.js`, input `#rate-limit-whitelist-ip` com `name`/`aria-invalid`/`aria-describedby`/`role="alert"`, auto-refresh 15s, desbloqueio de IPs e adição à whitelist, tratamento de sessão expirada (401) em todas as rotas de dados. 521 linhas.
+**RateLimitViewer.js** (`Tools/RateLimitViewer.js`) — Visualização de rate limiting com título `<h2>Rate Limiting</h2>` em todos os estados e skeleton inicial com `role="status"` + `aria-busy="true"`. Três abas (`Bloqueados`, `Whitelist`, `Auditoria`) com `id`, `aria-controls`, `role="tabpanel"`, `roving tabindex` e navegação por setas/`Home`/`End` via `utils/keyboardNavigation.js`, exibição de `actionError` (`#rate-limit-blocked-error`, `role="alert"`) em `Bloqueados`, input `#rate-limit-whitelist-ip` com `name`/`aria-invalid`/`aria-describedby`/`role="alert"` (sem `aria-label` conflitante), paginação da aba `Auditoria` com `aria-live="polite" aria-atomic="true"`, auto-refresh 15s, desbloqueio de IPs e adição à whitelist, tratamento de sessão expirada (401) em todas as rotas de dados. 527 linhas.
 
 ### 1.8 Gerenciadores (Managers/)
 

@@ -83,8 +83,11 @@ describe('Componentes Admin - Tools - IntegrityCheck', () => {
     clearFetchMock();
   });
 
-  it('deve renderizar o título e o texto descritivo corretamente', async () => {
+  it('deve renderizar o título e o texto descritivo corretamente (e status acessível durante loading)', async () => {
     render(<IntegrityCheck />);
+
+    const loadingStatus = screen.getByRole('status', { name: 'Carregando verificação de integridade...' });
+    expect(loadingStatus).toHaveAttribute('aria-busy', 'true');
 
     expect(await screen.findByRole('heading', { level: 2, name: 'Verificação de Integridade' })).toBeInTheDocument();
     expect(await screen.findByRole('heading', { level: 3, name: 'Banco de Dados' })).toBeInTheDocument();
