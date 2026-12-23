@@ -58,6 +58,31 @@ describe('next.config.js — hardening de /uploads/*', () => {
   });
 });
 
+describe('next.config.js — X-Content-Type-Options global (ADR-0067)', () => {
+  test('somente a regra global /(.*) declara nosniff, sem exceção para /_next/*', async () => {
+    // Em `next dev` (Next.js 16.5.3), o handler virtual de
+    // `server/lib/router-utils/setup-dev-bundler.js:1144-1152` serve
+    // `_clientMiddlewareManifest.js` como `application/json`, enquanto
+    // `pages/_document.js:160-185` o emite como <script>; o `nosniff` global
+    // bloqueia a execução e gera um aviso de console inerte (o `page-loader`
+    // busca `_devMiddlewareManifest.json` em dev; em produção o manifesto é
+    // JavaScript). Não abra exceção para `/_next/*` para silenciá-lo: o header
+    // vale para toda a origem e esta guarda impede a regressão.
+    const headers = await nextConfig.headers();
+    const rulesWithNoSniff = headers.filter((rule) =>
+      rule.headers.some((h) => h.key.toLowerCase() === 'x-content-type-options')
+    );
+    const declaredValues = rulesWithNoSniff.flatMap((rule) =>
+      rule.headers
+        .filter((h) => h.key.toLowerCase() === 'x-content-type-options')
+        .map((h) => h.value)
+    );
+
+    expect(rulesWithNoSniff.map((rule) => rule.source)).toEqual(['/(.*)']);
+    expect(declaredValues).toEqual(['nosniff']);
+  });
+});
+
 describe('next.config.js — headers de /entrar (Google Identity Services) e CORS', () => {
   test('aplica Cross-Origin-Opener-Policy: same-origin-allow-popups na rota /entrar', async () => {
     const headers = await nextConfig.headers();
