@@ -2656,6 +2656,25 @@ a reserva documentada do `oracle` (`mimo-v2.6-flash-free`, fora de cadeia por de
 contra `opencode models` nesta data: **presente** no catálogo. Nenhuma troca de modelo ou
 de preset foi feita; o monitoramento segue em `§24` #5 (`OC-38`).
 
+## 23/12/2026: conferência complementar no host — `--service`, `12 → 11` e reserva `mimo`
+
+Fechando os três `NÃO DETERMINADO` da conferência de `22/12` registrada em
+`docs/melhoria_agente.md` §25.6, rodado no host (`opencode v2.6.7`, árvore limpa no
+`HEAD` `4d19f747`):
+
+- `npm run models:check` (`--standalone`): **exit `0`**, catálogo com `11` ids e os
+  mesmos `6` agentes (`5` papéis + `title`) e reserva `ok` da conferência de `22/12`.
+- `npm run models:check -- --service`: **exit `0`** com a mesma lista; `opencode debug agents`
+  com e sem `--standalone` devolve os mesmos `6` agentes — disco × serviço em sincronia.
+- Contagem `12 → 11` explicada: saiu `opencode/tidepool-alpha-free` (listado em `16/12`,
+  ausente hoje); nenhum outro id mudou. `tidepool-alpha-free` já falhava no upstream desde
+  `30/11` (seção "30/11/2026") e nunca esteve no preset; sem impacto nos modelos ativos.
+- Reserva documentada do `oracle`: `opencode models | grep mimo` devolve
+  `opencode/mimo-v2.6-flash-free` (exit `0`) — **presente** no catálogo. Continua fora do
+  preset (o `oracle` declara o primário em string), então não passa pelo preflight.
+- Nenhuma troca de modelo ou de preset; `OC-38` segue mitigada (externa), com o mesmo
+  acompanhamento de volatilidade do catálogo.
+
 ## Consequências
 
 ### Positivas
