@@ -30,7 +30,7 @@
 | DS-05 | Inconsistência de busca/foco/raios em `AdminSales` (`Pedidos`) e mistura `--border-radius-md`/`-lg` em `CustomerPages` (e `Login`) | Média | Corrigido (28/11/2026, commit `775d925d`) | 2 |
 | DS-06 | Contraste < 4,5:1 na barra `Dicas` de `AdminDashboard` (`--color-secondary-700`, 4,09:1) e aperto potencial de `.statColumns` em 375px | Média | Corrigido (28/11/2026, commit `775d925d` — `--color-secondary-800` 5,69:1 e empilhamento em `≤ 480px`) | 2 |
 | DS-07 | Assimetria de UX na paginação das galerias irmãs (`ProductList` × `MusicGallery`/`VideoGallery`) e dívidas menores pré-existentes (`Pagination`, `pages/404.js`, `pages/design-system.js`) | Baixa | Corrigido (28/11/2026, commit `775d925d`) | 2 |
-| PR-05 | Guards de `style={{` (2 arquivos) e par de foco duplo (4 de 43 `.css`) restritos em `css-tokens.test.js`, somados a ajustes pontuais sem revisão de arquivo completo/irmãos | Alta | Corrigido nos guards originais (28/11/2026, commits `775d925d` e `67a13f4d` — `11` invariantes cobrindo todos os `45` `.css`, `style={{` global e bloqueio global de `--color-text-tertiary` indevido); reincidência parcial de revisão restrita ao diff em `pages/minha-conta.js` (08/12/2026) corrigida estruturalmente em `12/12/2026`: primeiro nos sintomas (`039d5610`, `C3-A01`/`C3-M02` — `15` invariantes), e em seguida na causa raiz normativa (`AGENTS.md` §5/§7.2 e `*_append.md`), nos defeitos residuais de `AdminSales`/`checkout`/`minha-conta` e na blindagem de `18` invariantes em `css-tokens.test.js` + `4` guardas em `agent-docs-contract.test.js` | 2, 3 |
+| PR-05 | Guards de `style={{` (2 arquivos) e par de foco duplo (4 de 43 `.css`) restritos em `css-tokens.test.js`, somados a ajustes pontuais sem revisão de arquivo completo/irmãos | Alta | Reincidência parcial aberta (Ciclo 4) — corrigido nos guards originais (28/11/2026, commits `775d925d` e `67a13f4d` — `11` invariantes cobrindo todos os `45` `.css`, `style={{` global e bloqueio global de `--color-text-tertiary` indevido); reincidência parcial de revisão restrita ao diff em `pages/minha-conta.js` (08/12/2026) corrigida estruturalmente em `12/12/2026`: primeiro nos sintomas (`039d5610`, `C3-A01`/`C3-M02` — `15` invariantes), e em seguida na causa raiz normativa (`AGENTS.md` §5/§7.2 e `*_append.md`), nos defeitos residuais de `AdminSales`/`checkout`/`minha-conta` e na blindagem de `18` invariantes em `css-tokens.test.js` + `4` guardas em `agent-docs-contract.test.js`; nova reincidência parcial em 22/12/2026 (`aa5fa96c`): a varredura de `B1`–`B7` cobriu bem `tablist` irmãs, mas deixou lacunas adjacentes nos mesmos arquivos/pastas tocados (`pages/admin.js:802-804`, `ImageUploadField.js:169`, `UrlField.js`, `pages/minha-conta.js:197`, `pages/entrar.js`, `AdminUsers.js:97`, `RateLimitViewer.js:461`) — vinculada a `DS-12`, `DS-13` e `PR-11` | 2, 3, 4 |
 | PR-06 | Lacunas residuais em overrides (`login.md`, `posts.md`, `customer.md`, `/blog`) e conflito de `designer_append.md` saneado apenas no working tree em 23/11 | Média | Corrigido (23/11 OpenCode/AGENTS em `084568e6`/`6c37ecae`; 28/11 todos os overrides em `design-system/pages/` e inventários sincronizados em `775d925d` e `67a13f4d`) | 2 |
 | PR-07 | Observabilidade limitada entre OpenCode e Antigravity (`ai-memory` MCP negado + 20 warnings em `_lint/report.md`, `models:check` não verificado fora do host, 20 arquivos em working tree) | Baixa | Corrigido (working tree e `models:check` em 23/11 nos commits `6c37ecae`..`d3d3e3de`; 20 warnings originais de `_lint/report.md` saneados no OpenCode em 23–24/11; 8 grants globais do MCP `ai-memory` liberados no Antigravity em 25/11; em 28/11 confrontado ao vivo via MCP com `_lint/report.md` a `0` warnings; reconfirmado ao vivo em 12/12/2026 via MCP `ai-memory` com `0` warnings, atribuição `antigravity-cli` × `open-code` visível e `models:check` validado no host OpenCode em 09–10/12 em `c67ba24e`/`c8af84dc`, retornando `NÃO VERIFICADO` esperado fora do host) | 2, 3 |
 | DS-08 | Acessibilidade e affordance em `pages/minha-conta.js` (e irmãs do visitante): links invisíveis sob `globals.css`, botões `< 44px` e ausência de `skip-link` / `id="main-content"` em `login.js` | Alta | Corrigido (12/12/2026) | 3 |
@@ -39,6 +39,11 @@
 | PR-08 | `css-tokens.test.js` não ignora `coverage-db/` (criado no ADR-0060 em 10/12), varrendo 2 CSS gerados do Istanbul e mascarando contagem mínima (`47` vs `45`) | Alta | Corrigido (12/12/2026) | 3 |
 | PR-09 | Lacunas de cobertura no E2E (`/checkout/[id]` fora de `design_responsive_a11y.cy.js`; altura `>= 44px` não assertada em `/minha-conta`) e no guard estático (`skip-link`, `Button size="sm"` público e hexes não-marca) | Média | Corrigido (12/12/2026) | 3 |
 | PR-10 | Trechos obsoletos/contraditórios em overrides de `design-system/pages/` (`posts.md` §3.2 instruindo `style={{` já migrado em `AdminPosts.js`; `home.md` §1.6/§8 com notas resolvidas) | Baixa | Corrigido (12/12/2026) | 3 |
+| DS-11 | Divergência estrutural nas subabas de Posts/Artigos (`AdminPosts.js` em `role="group"`/`aria-pressed` × `ARQUITETURA_SITE_PRIVADO.md` §2.3 e `admin.md` §1.4 declarando WAI-ARIA `tablist`/`keyboardNavigation`/`tabpanel`) e `role="tablist"` sem `aria-label` em `ContentTabs/index.js:53` | Alta | Aberto | 4 |
+| DS-12 | Inversão e saltos de hierarquia de headings (`h1 → h3 → h2` em `pages/admin.js:802-804`; `h1 → h3` em `AdminUsers.js:97`, `RateLimitViewer.js`, `IntegrityCheck.js` e `BackupManager.js` vs `h2` em `CacheManager.js`; e `h2 → h4` pré-existente em `Testimonials/index.js:120`) | Média | Aberto | 4 |
+| DS-13 | Lacunas residuais de a11y e idioma em campos/estados irmãos adjacentes a `aa5fa96c`: `UrlField.js` sem `aria-invalid`/`aria-describedby`/`role="alert"` + `<label>` órfão/`title` em inglês, `ImageUploadField.js:169` `alt="Preview..."`, `minha-conta.js:197` sem `role="status"`, `entrar.js` sem `name`/`aria-describedby` e `AdminRolesTab`/`AdminPosts` sem `role="alert"` | Média | Aberto | 4 |
+| PR-11 | Desincronia documental introduzida em `aa5fa96c` (22/12): `ContentTabs/index.js` alterado sem atualizar `design-system/pages/home.md` nem `ARQUITETURA_SITE_PUBLICO.md` (§1.1/§2), e redação superabrangente em `ARQUITETURA_SITE_PRIVADO.md` §2.3 e `admin.md` §1.4 contradizendo `AdminPosts.js` e `posts.md` §3.2 | Alta | Aberto | 4 |
+| PR-12 | Lacunas de cobertura E2E (`ContentTabs`, `/entrar` `.modeTabs` e bloco Google H6 `.accountMethodRow` em `/minha-conta` fora de `design_responsive_a11y.cy.js`) e de guard estático (`css-tokens.test.js` sem regra para `aria-label` em `tablist`/`radiogroup` nem `alt`/`title` `"Preview"`), somadas a Docker local parado bloqueando E2E pré-push | Média | Aberto | 4 |
 
 ---
 
@@ -1147,6 +1152,324 @@ Em **14/12/2026**, sem nova auditoria semanal e sem alteração de código, CSS 
 
 ---
 
+# Ciclo 4 — 23/12/2026
+
+## 6.1 Identificação da auditoria
+
+- **Data e horário da execução:** 23/12/2026, 11:55 (America/Sao_Paulo, BRT — `2026-12-23T11:55:28-03:00`).
+- **Período auditado:** **16/12/2026 11:55 → 23/12/2026 11:55 (BRT)** (últimos 7 dias móveis exclusivos / 168 h).
+  - **Commits na janela (`main...origin/main`, árvore limpa):** **19 commits** (`7bae139a` em 16/12 12:45 até `33a3c074` em 23/12 11:46; os 4 commits da manhã de 16/12 até 08:16 ficam fora da janela), sendo:
+    - **3 commits diretos de UI, CSS, acessibilidade ou Design System:** `eaef63c2` (19/12 18:51 — Google Sign-In H1/H4/H6 + `CustomerPages.module.css` + `customer.md`, ADR-0063), `d53101e8` (20/12 22:34 — Mercado Pago Ciclos 4–6, `AdminSales.js`, `pages/checkout/[id].js`, `pages/minha-conta.js`, ADR-0064/0065/0066) e `aa5fa96c` (22/12 06:58 — fechamento dos `7` achados não bloqueantes `B1`–`B7` do Front-End-Checklist em `48` arquivos, novos `utils/keyboardNavigation.js` e `utils/customerSessionRefresh.js`, `CustomerPages.module.css`, `misc.module.css`, `design-system/pages/{admin,customer}.md` e `design_responsive_a11y.cy.js`);
+    - **1 commit de bump de dependências/skills:** `1261724c` (19/12 20:50 — `next 16.5.1 → 16.5.3`, `cypress 16.5.1 → 16.6.0`, `eslint-plugin-cypress`, `knip`, `@testcontainers/postgresql`);
+    - **4 commits de governança e catálogo com impacto no fluxo:** `4b1f53ff` (22/12 — Ciclo 7 Plano de Melhoria Agente), `1891e6b3` (22/12 — `AGENTS.md`, `ARQUITETURA_SITE_{PRIVADO,PUBLICO}.md`, `agent-docs-contract.test.js`), `4d19f747` (23/12 — `OP-36`..`OP-41`, `agent-docs-contract.test.js` `6/6`) e `33a3c074` (23/12 11:46 — conferência viva `models:check` `--standalone`/`--service` no host OpenCode);
+    - **11 commits de tracking upstream `ai-memory`/logs/higiene:** `7bae139a`, `2d4f4a09`, `88e47833`, `353e95b2`, `b2c5c60b`, `d3ff8c2e`, `63764a63`, `1c34ac5d`, `1509b1cc`, `30507e65`, `1817f2f9`.
+  - **Sessões `ai-memory` e CI na janela:**
+    - `ai-memory` MCP ativo ao vivo (`pessoal/caminhar`, `activity_7d`: `21` sessões, `5.298` observações, `27` páginas atualizadas; `recent_sessions` na janela exata: `22` sessões anteriores + atual = `23`, sendo **`14` `open-code`** [incluindo `1f76c5fc` + `9` subagentes sequenciais em 20/12, `40ab9452`, `00e50fc9`, `1f95a05f`, `b1fc89d8`] e **`8` `antigravity-cli`** anteriores); `_lint/report.md` em **`0` warnings** (`59` achados `info`);
+    - `logs/github-actions-snapshot.json` (capturado em `2026-12-23T03:30:58Z`, até `4d19f747`): **`52/52` runs `success` (`0` falhas)** na janela exata (`15` `E2E Isolated (Cypress)`, `15` `Test Coverage Gate (banco real)`, `15` `Lint & Test Coverage Gate`, `7` `Load Tests (k6)`). O commit `33a3c074` (23/12 11:46, `2` arquivos `.md`) ocorreu após a captura do snapshot.
+- **Executor:** Antigravity (rotina semanal exclusivamente de análise, diagnóstico e planejamento — nenhuma implementação ou alteração em arquivos protegidos/código autorizada).
+- **Escopo da análise:** fluxo completo de design do Site Público e do Painel Administrativo (`/admin`) — hierarquia normativa (`AGENTS.md`), aderência dos dois documentos de arquitetura, `design-system/MASTER.md` e overrides em `design-system/pages/`, tokens em `pages/styles/variables.css`, `45` arquivos `.css` reais, `76` arquivos `.js`/`.jsx` em `pages/` + `components/`, utilitários `utils/keyboardNavigation.js` e `utils/customerSessionRefresh.js`, guards `css-tokens.test.js` / `agent-docs-contract.test.js` / `bench-ground-truth.test.js`, spec `cypress/e2e/design_responsive_a11y.cy.js` e operação `@designer`/`@oracle` no OpenCode e no Antigravity.
+- **Fontes consultadas (somente leitura):**
+  - Hierarquia normativa e arquitetura: `AGENTS.md` (completo), `docs/ARQUITETURA_SITE_PUBLICO.md` (completo), `docs/ARQUITETURA_SITE_PRIVADO.md` (completo), `docs/melhoria_design.md` (Ciclos 1–3), `CHANGELOG.md`, `docs/melhoria_agente.md` (Ciclo 7).
+  - Design System e agentes: `design-system/MASTER.md`, `design-system/pages/{admin,customer,home,posts}.md`, `.opencode/oh-my-opencode-slim.json`, `.opencode/oh-my-opencode-slim/{designer,oracle}_append.md`.
+  - Código, testes e logs: `tests/unit/tests-hygiene/css-tokens.test.js`, `cypress/e2e/design_responsive_a11y.cy.js`, `components/Features/ContentTabs/index.js`, `components/Features/Products/ProductList.js`, `components/Features/Testimonials/index.js`, `components/Admin/{AdminPosts,AdminUsers,AdminRolesTab}.js`, `components/Admin/fields/{TextField,TextAreaField,UrlField,ImageUploadField,ToggleField}.js`, `components/Admin/Tools/{RateLimitViewer,IntegrityCheck}.js`, `components/Admin/Managers/BackupManager.js`, `pages/{admin,entrar,minha-conta}.js`, `pages/styles/CustomerPages.module.css`, `logs/{github-actions-snapshot.json,eslint.log,tests-output.log,coverage-output.log}`.
+  - Git e memória (`ai-memory` MCP ativo ao vivo): `git status -sb`, `git log --since`, `git show` (`eaef63c2`, `1261724c`, `d53101e8`, `aa5fa96c`), `memory_briefing`, `memory_recent`, `memory_query`, `memory_handoff_list`, `memory_read_page` (`notes/fechamento-backlog-ui-pr05-2026-12-22.md`, `sessions/b32d0f6b-*.md`, `sessions/1f76c5fc-*.md`, `notes/auditoria-google-ciclo-7-h1-h4-h6-ml-access-token-2026-12-17.md`, `notes/auditoria-agentes-ciclo-7-2026-12-22.md`, `sessions/b1fc89d8-*.md`).
+  - Verificações somente leitura executadas ao vivo em `23/12/2026`:
+    - `npx jest tests/unit/tests-hygiene/css-tokens.test.js tests/unit/tests-hygiene/agent-docs-contract.test.js tests/unit/scripts/bench-ground-truth.test.js --no-coverage` → **`3/3` suítes, `40/40` testes aprovados** (`18/18` `css-tokens`, `6/6` `agent-docs-contract`, `16/16` `bench-ground-truth` com `5/5` papéis calibrados);
+    - `npm run lint` (`0` erros), `npm run lint:chars` (`880` arquivos, `0` erros), `npm run knip` (`0 issues`), `npm run lint:workflows` (`actionlint 1.7.12`, `0` erros);
+    - `npm run models:check` → `EXIT=2` (`NÃO VERIFICADO — spawnSync opencode ENOENT`, esperado fora do host OpenCode; conferido ao vivo no host OpenCode em `23/12 ~11:40 BRT` no commit `33a3c074` via `--standalone` e `--service`, `11` ids, `6` agentes + reserva `ok`);
+    - Cálculos WCAG 2.x nos novos estilos da janela: `.accountMethodHint` (`#525252` sobre `#fafafa` = **`7,49:1`**), `.badgeInfo` (`#1e40af` sobre `#eff6ff` = **`8,01:1`**), `.alertError` (`7,60:1`), `.alertSuccess` (`7,29:1`), `.alertWarning` (`6,84:1`) — todos `≥ 4,5:1`;
+    - Varredura estática global em memória nos `76` arquivos `.js`/`.jsx` de `pages/` + `components/` e `45` arquivos `.css` reais (tablists/radiogroups, `<img>`/`ImageOptimized`, headings `h1`–`h6`, campos admin/UI e cobertura E2E).
+- **Limitações registradas:**
+  1. **Sem renderização em navegador vivo nesta rodada de análise:** nenhum navegador foi aberto manualmente; a validação responsiva nos `4` viewports é sustentada pelos `15/15` runs `E2E Isolated (Cypress)` `success` na CI.
+  2. **`npm run models:check` retorna `NÃO VERIFICADO` fora do host OpenCode:** comportamento esperado neste host (`AGENTS.md` §0.3 item 6), compensado pela conferência ao vivo no host OpenCode em `33a3c074` (23/12).
+  3. **`.env*` não lido** (`AGENTS.md` §6).
+  4. **Snapshot CI anterior ao último commit documental:** `33a3c074` (23/12 11:46, somente `2` arquivos `.md` de agentes/ADR-0008) é posterior ao snapshot de `logs/github-actions-snapshot.json` (`03:30Z`).
+
+## 6.2 Resumo do diagnóstico
+
+O período de **16/12 a 23/12/2026** foi altamente produtivo para acessibilidade e paridade Público ↔ Privado: **`0` regressões** nos `10` itens de implementação anteriores (`DS-01`..`DS-10`), **`52/52` runs verdes na CI**, **primeiro ciclo real em campo** do trio OpenCode (`@designer` → `@fixer` → `@oracle` na sessão `1f76c5fc`, 20/12, originando `A1`–`A4` corrigidos na hora e o backlog `B1`–`B7`) e fechamento substancial de `B1`–`B7` no Antigravity (`aa5fa96c`, 22/12, criando `utils/keyboardNavigation.js` e `utils/customerSessionRefresh.js` com `100%` de cobertura).
+
+Contudo, a auditoria identificou **`5` novos problemas** (**`3` de implementação/design:** `DS-11` Alta, `DS-12` Média, `DS-13` Média; **`2` de processo:** `PR-11` Alta, `PR-12` Média) e **`1` reincidência parcial vinculada a `PR-05`**, concentrados em quatro eixos:
+1. **Contradição documento × código em `AdminPosts.js` e `tablist` sem `aria-label` em `ContentTabs` (`DS-11` + `PR-11`):** `ARQUITETURA_SITE_PRIVADO.md` §2.3 e `admin.md` §1.4 passaram em `aa5fa96c` a declarar WAI-ARIA `tablist`/`keyboardNavigation`/`tabpanel` para as `4` seções com subabas (incluindo `Posts/Artigos`), mas `components/Admin/AdminPosts.js:328-349` e `design-system/pages/posts.md` §3.2 operam em `role="group"`/`aria-pressed`; na frente pública, `components/Features/ContentTabs/index.js:53` renderiza `role="tablist"` sem `aria-label`/`aria-labelledby`.
+2. **Desincronia documental após alteração de `ContentTabs/index.js` (`PR-11`):** `aa5fa96c` (22/12) adicionou navegação por teclado com `resolveRovingIndex` em `ContentTabs/index.js`, mas `design-system/pages/home.md` permaneceu datado em `2026-12-12` e `docs/ARQUITETURA_SITE_PUBLICO.md` foi atualizado em `2026-12-22` apenas em §5.1 (sem atualizar §1.1 item 3 / §2 item 3).
+3. **Inversão/saltos de headings e lacunas residuais em campos/estados irmãos (`DS-12`, `DS-13`, reincidência `PR-05`):** embora `B1`–`B7` tenham sido bem aplicados nos alvos do backlog, permaneceram intactos nos mesmos arquivos/pastas tocados: `h1 → h3 → h2` em `pages/admin.js:802-804`, `h1 → h3` em `AdminUsers.js:97`, `RateLimitViewer.js`, `IntegrityCheck.js` e `BackupManager.js` (vs `h2` em `CacheManager.js`), `UrlField.js` sem `aria-invalid`/`aria-describedby`/`role="alert"` + `<label>` órfão/`title` em inglês, `ImageUploadField.js:169` com `alt="Preview..."`, `pages/minha-conta.js:197` sem `role="status"`, `pages/entrar.js` sem `name`/`aria-describedby` nos `4` inputs e `AdminRolesTab`/`AdminPosts` sem `role="alert"`.
+4. **Lacunas de cobertura E2E, guards estáticos e ambiente local (`PR-12`):** `design_responsive_a11y.cy.js` não cobre teclado em `ContentTabs`, `.modeTabs` em `/entrar` nem renderização responsiva do bloco Google H6 `.accountMethodRow` em `/minha-conta`; `css-tokens.test.js` (`18` invariantes) não verifica `aria-label`/`aria-labelledby` em `tablist`/`radiogroup` nem `alt`/`title` `"Preview"` em inglês; e o daemon Docker local esteve parado nas entregas de 19/12 e 22/12, postergando a validação E2E/DB real exclusivamente à CI pós-push.
+
+### Diferenciação temporal (regra de temporalidade)
+- **Aconteceu na janela (`16/12 11:55 → 23/12 11:55`):** entrega de H6 `.accountMethodRow`/`.accountMethodHint` em `/minha-conta` e `fetchGoogleNonce` em `/entrar` (`eaef63c2`, ADR-0063, 19/12); bump `next 16.5.3`/`cypress 16.6.0` (`1261724c`, 19/12); 1º ciclo real `@designer` → `@fixer` → `@oracle` no OpenCode e alinhamento MP (`1f76c5fc`/`d53101e8`, ADR-0064/0065/0066, 20/12); fechamento de `B1`–`B7` em `48` arquivos (`aa5fa96c`, 22/12 — que também introduziu a divergência documental em `ARQUITETURA_SITE_PRIVADO.md` §2.3/`admin.md` §1.4 e omitiu `home.md`/`ARQUITETURA_SITE_PUBLICO.md` para `ContentTabs`); e endurecimento normativo + conferência viva `models:check` (`4b1f53ff`, `1891e6b3`, `4d19f747`, `33a3c074`, 22–23/12).
+- **Pré-existente (anterior a `16/12`), exposto ou mantido durante o período:** `pages/admin.js:802-804` (`h3 → h2` e `L762` `"Pré-visualização"`), `AdminUsers.js:97` (`h3` sem `role="status"`), `RateLimitViewer.js`/`IntegrityCheck.js`/`BackupManager.js` (`h3`/`h4`), `components/Admin/fields/UrlField.js` (erro/hint/label/title em inglês), `ImageUploadField.js:169` (`alt="Preview..."`), `pages/minha-conta.js:197` (sem `role="status"`), `pages/entrar.js:390-449` (sem `name`/`aria-describedby`), `AdminPosts.js:100` e `AdminRolesTab.js:33-47` (`role="group"`/`role="alert"`), `ContentTabs/index.js:53,94` (`role="tablist"` sem `aria-label` e fallback sem `role="status"`) e `Testimonials/index.js:120` (`h2 → h4`).
+
+### Validação crítica do fluxo (10 critérios do §5)
+
+| # | Critério avaliado | Resultado | Origem / Classificação | Evidência verificada |
+|---|---|---|---|---|
+| 1 | Instruções do `AGENTS.md` seguidas corretamente | **Parcial (falha pontual de sincronia e varredura)** | **Processo validado** (regras/testes) + **Confirmado** (`PR-11`, `PR-05`) | `customer.md`, `admin.md`, `CHANGELOG.md` e `agent-docs-contract.test.js` (`6/6`) atualizados; porém `aa5fa96c` omitiu `home.md` e `ARQUITETURA_SITE_PUBLICO.md` §1.1/§2 ao alterar `ContentTabs`, e generalizou §2.3/`admin.md` §1.4 sobre `AdminPosts.js`. |
+| 2 | Agentes executando tarefas de design adequadamente | **Sim (estreia real do OpenCode + Antigravity)** | **Processo validado** | Trio `open-code` (`@designer` `big-pickle` → `@fixer` `iceman-free` → `@oracle` `muse-ember-1.1-free`) rodou em campo em `1f76c5fc` (20/12), gerando `A1`–`A4` + `B1`–`B7`; `antigravity-cli` executou `eaef63c2` (19/12) e `aa5fa96c` (22/12). Ressalva: `@designer` no OpenCode ainda não editou CSS/`design-system/pages/*.md` em campo. |
+| 3 | Análises acontecendo antes das implementações | **Sim nos itens do backlog; incompleta nos adjacentes** | **Processo validado** (`B1`–`B7`/`H6`) / **Confirmado** (`PR-05`) | Sessões `1f76c5fc` e `b32d0f6b` confrontaram o código antes de editar; faltou estender a análise às linhas/campos vizinhos (`UrlField.js`, `admin.js:802-804`, `ImageUploadField.js:169`, `minha-conta.js:197`). |
+| 4 | Arquivos corretos identificados e utilizados | **Sim (zero duplicação)** | **Processo validado** | Criados utilitários compartilhados `utils/keyboardNavigation.js` e `utils/customerSessionRefresh.js` (`100%` cobertura), reaproveitando `CustomerPages.module.css` e `misc.module.css` sem CSS paralelo. |
+| 5 | Divergências entre arquitetura documentada e código real | **Sim (`2` divergências confirmadas)** | **Confirmado** (`DS-11`, `PR-11`) | (a) `ARQUITETURA_SITE_PRIVADO.md` §2.3 e `admin.md` §1.4 afirmam que `Posts/Artigos` usa `roving tabindex`/`keyboardNavigation`/`tabpanel`, mas `AdminPosts.js:328-349` e `posts.md` §3.2 usam `role="group"`/`aria-pressed`; (b) `home.md` e `ARQUITETURA_SITE_PUBLICO.md` §1.1/§2 não refletem o `roving tabindex` adicionado a `ContentTabs/index.js`. |
+| 6 | Procedimentos redundantes ou desnecessários | **Baixo em design; médio em tracking** | **Processo validado** (mitigado) | Na janela houve `11/19` commits de tracking/logs/docs (mitigado por `AGENTS.md` §7.6 / `1891e6b3` em 22/12); no fluxo de UI não houve retrabalho de código CSS. |
+| 7 | Problemas identificados recebendo soluções definitivas | **Sim para Ciclos 1–3; novos abertos aguardam plano** | **Processo validado** | `0` regressões em `DS-01`..`DS-10` (`css-tokens.test.js` `18/18`); os `7` itens `B1`–`B7` foram resolvidos em `aa5fa96c`; novos achados `DS-11`..`PR-12` ficam documentados neste plano. |
+| 8 | Validações realizadas são suficientes | **Fortes na CI, com brechas pontuais de escopo** | **Confirmado** (`PR-12`) | `52/52` runs CI verdes (`15/15` E2E), porém `design_responsive_a11y.cy.js` não cobre `ContentTabs`, `/entrar` `.modeTabs` nem `.accountMethodRow` (H6); `css-tokens.test.js` não vigia `aria-label` em `tablist`/`radiogroup` nem `Preview` em inglês; Docker local parado adiou E2E à CI. |
+| 9 | Melhorias propostas preservam funcionamento atual | **Sim** | **Processo validado** | As `6` ações (`C4-A01`..`C4-B01`) preservam `100%` das regras §8 (público) / §9 (privado), os `5` arquivos vigiados por `bench-ground-truth.test.js` e todos os contratos de API/banco. |
+| 10 | Oportunidades para tornar o fluxo mais eficiente e previsível | **Sim** | **Confirmado** | Resolver divergência `AdminPosts` + sincronizar `home.md`/`ARQUITETURA_SITE_PUBLICO.md` (`C4-A01`), corrigir headings/campos irmãos (`C4-M01`/`C4-M02`), blindar `css-tokens.test.js` (`C4-A02`) e cobrir blocos novos no E2E (`C4-M03`). |
+
+## 6.3 Fluxo de trabalho identificado
+
+### 4.1 Rotinas e atores
+- **Fluxo prescrito (`AGENTS.md` §0–§7):** identificação da área (`Site Público`, `Site Privado` ou ambas) → leitura integral de `ARQUITETURA_SITE_*.md` → leitura/atualização de `design-system/MASTER.md` e `design-system/pages/<pagina>.md` → execução (`orchestrator` → `explorer` → `designer` `opencode/big-pickle` → `fixer` `opencode/iceman-free` → `oracle` `opencode/muse-ember-1.1-free` + MCP `frontend-checklist`, ou acúmulo sequencial no `antigravity-cli` com guardrails locais) → validação (`css-tokens.test.js`, `agent-docs-contract.test.js`, `bench-ground-truth.test.js`, `design_responsive_a11y.cy.js`, `lint`, `lint:chars`, `knip`, `lint:workflows`).
+- **Rotinas reais observadas na janela (`16/12–23/12`):**
+  - **Estreia em campo do trio OpenCode (`1f76c5fc`, 20/12):** `@designer` revisou os toasts de `AdminSales.js` (aprovando sem edição de CSS/spec) e `@oracle` aplicou o checklist de arquivo completo + módulo irmão (`PR-05`), corrigindo `A1`–`A4` na hora e registrando `B1`–`B7` em `docs/melhoria_mercadopago.md` §4.11 #8.
+  - **Execuções diretas de UI/CSS no Antigravity:** `eaef63c2` (19/12, H6 `.accountMethodRow`) e `aa5fa96c` (22/12, fechamento de `B1`–`B7` em `48` arquivos) rodaram no `antigravity-cli`, gerando utilitários reutilizáveis com `100%` de cobertura unitária.
+  - **Ponto de atenção:** `@designer` no OpenCode ainda não realizou uma edição real completa de CSS e `design-system/pages/*.md` em campo — acompanhar no próximo ciclo.
+
+### 4.2 Etapas e 4.3 Processos observados na janela (`16/12–23/12`)
+1. **Descoberta cruzada entre agentes:** `@oracle` (OpenCode, 20/12) gerou backlog estruturado (`B1`–`B7`) em `docs/melhoria_mercadopago.md` §4.11 #8; `antigravity-cli` (22/12) consumiu o backlog, confrontou no código, implementou e publicou em `aa5fa96c`.
+2. **Encadeamento de árvore suja (mitigado na janela):** em 20/12, a sessão `1f76c5fc` encerrou sem commit (33 arquivos modificados) e a sessão seguinte empilhou `ADR-0066` no mesmo mega-commit `d53101e8` (`58` arquivos). Em 22/12 (`1891e6b3`), `AGENTS.md` §0.3.5 passou a vedar empilhar novo ADR sobre árvore suja de outro agente sem fechar commit e sincronia documental.
+3. **Validação e CI:** todas as entregas de código passaram `100%` na CI (`52/52` runs `success` na janela exata, incluindo `15/15` `E2E Isolated (Cypress)` com `Chrome for Testing`), porém localmente o Docker esteve parado em `19/12` e `22/12`, adiando o E2E para depois do push.
+4. **Higiene de catálogo e memória:** `npm run models:check` foi confirmado ao vivo no host OpenCode em `23/12` (`33a3c074`, `--standalone` e `--service`, `11` ids, `6` agentes + reserva `ok`), e `_lint/report.md` permaneceu em `0` warnings.
+
+### 4.6 Procedimentos que devem ser evitados (baseados nas ocorrências da janela)
+- **Generalizar redação em `ARQUITETURA_*` ou `design-system/pages/*.md` para uma lista inteira de seções sem confirmar cada item no código:** levou `ARQUITETURA_SITE_PRIVADO.md` §2.3 e `admin.md` §1.4 a contradizerem `AdminPosts.js` e `posts.md` §3.2 (`DS-11` / `PR-11`).
+- **Alterar componente público central (`ContentTabs/index.js`) sem atualizar seu override (`home.md`) e `ARQUITETURA_SITE_PUBLICO.md` (§1.1/§2):** quebra a rastreabilidade de contrato (`PR-11`).
+- **Executar backlog de acessibilidade focado apenas nos bullets listados, ignorando linhas/campos irmãos no mesmo arquivo ou pasta:** repetiu `PR-05` em `pages/admin.js:802-804`, `ImageUploadField.js:169`, `UrlField.js`, `minha-conta.js:197`, `entrar.js`, `AdminUsers.js:97` e `RateLimitViewer.js:461` (`DS-12` / `DS-13`).
+- **Entregar novos padrões WAI-ARIA ou blocos visuais sem asserção em `design_responsive_a11y.cy.js` nem invariante em `css-tokens.test.js`:** permite regressões silenciosas em `ContentTabs`, `/entrar` `.modeTabs` e `.accountMethodRow` (`PR-12`).
+- **Empilhar novo ADR ou grande refatoração sobre árvore suja de outro agente:** dificulta auditoria e reversão isolada (observado em `d53101e8`, vedado em `AGENTS.md` §0.3.5 desde `1891e6b3`).
+
+### 4.7 Correções e entregas realizadas nos últimos 7 dias (evidência de execução e validação)
+
+| Data / Commit / Agente | Escopo / Problema resolvido | Aderência aos padrões | Retrabalho / Pendência |
+|---|---|---|---|
+| 19/12 `eaef63c2` (`antigravity-cli` `76190b98`) | Google Sign-In H1/H4/H6 (ADR-0063): `fetchGoogleNonce()` em `/entrar` e selo `.badgeInfo` `"Conta vinculada ao Google"` + `.accountMethodHint` em `/minha-conta` (`CustomerPages.module.css`, `customer.md`) | Alta — tokens canônicos (`7,49:1` e `8,01:1`), `customer.md` e `ARQUITETURA_SITE_PUBLICO.md` atualizados; CI `#271`/`#280`/`#286` verdes | Bloco `.accountMethodRow` ainda não coberto em `design_responsive_a11y.cy.js` (`PR-12`); `minha-conta.js:197` e inputs de `entrar.js` ficaram pendentes (`DS-13`) |
+| 19/12 `1261724c` (autor git `caminhar`) | Bump de dependências (`next 16.5.3`, `cypress 16.6.0`, `eslint-plugin-cypress`, `knip`, `@testcontainers/postgresql`) e skills | Alta — `bench-ground-truth.test.js` (`16/16`) e CI `#272`/`#281`/`#287` verdes | Nenhum retrabalho |
+| 20/12 `d53101e8` (`open-code` `1f76c5fc` + sessão seguinte) | Mercado Pago Ciclos 4–6 (ADR-0064/0065/0066): toasts em `AdminSales.js`, `security.js`/boleto/`401` em `checkout/[id].js` e paridade em `minha-conta.js`; 1º ciclo real `@designer` → `@fixer` → `@oracle` no OpenCode | Boa no código — `A1`–`A4` corrigidos e `B1`–`B7` documentados; CI `#275`/`#284`/`#290` verdes | Mega-commit `58` arquivos empilhou árvore suja; gerou `OC-42`/`OC-43` (fechados em `1891e6b3`) e backlog `B1`–`B7` (fechado em `aa5fa96c`) |
+| 22/12 `aa5fa96c` (`antigravity-cli` `b32d0f6b`) | Fechamento dos `7` achados não bloqueantes `B1`–`B7` do Front-End-Checklist em `48` arquivos (`utils/keyboardNavigation.js`, `utils/customerSessionRefresh.js`, `CustomerPages.module.css`, `misc.module.css`, `admin.md`, `customer.md`, `design_responsive_a11y.cy.js`) | Alta nos alvos `B1`–`B7` — `276/276` suítes (`2.660` testes), `98,34%` Stmts/Lines, CI `#278`/`#287`/`#293` verdes | Introduziu `PR-11` (redação superabrangente sobre `AdminPosts.js` e omissão de `home.md`/`ARQUITETURA_SITE_PUBLICO.md`); deixou adjacentes `DS-11`..`DS-13` (`PR-05` parcial) e lacuna E2E `PR-12` |
+| 22–23/12 `4b1f53ff`, `1891e6b3`, `4d19f747` (`antigravity-cli`) | Ciclo 7 dos agentes (`OC-42`–`OC-50` / `OP-36`–`OP-41`): `AGENTS.md` §0.2.5/§0.3.5/§3/§6/§7.1/§7.6/§7.9, `ARQUITETURA_SITE_{PRIVADO,PUBLICO}.md` e `agent-docs-contract.test.js` (`6/6`) | Alta — `276/276` suítes (`2.662` testes), `0` ruídos, CI `#291`/`#282`/`#297` verdes | Não detectou a contradição de `AdminPosts.js` em §2.3 (`PR-11`) por não ser foco de MP/agentes |
+| 23/12 `33a3c074` (`open-code` `b1fc89d8`) | Conferência complementar viva de `models:check` no host OpenCode (`--standalone` e `--service`, `11` ids, `6` agentes + reserva `ok`) | Alta — `agent-docs-contract` + `check-model-catalog` `28/28` | Commit posterior ao snapshot `logs/github-actions-snapshot.json` (`03:30Z`) |
+
+## 6.4 Problemas encontrados
+
+### Reavaliação dos itens dos Ciclos 1, 2 e 3 (`DS-01`..`DS-10`, `PR-01`..`PR-10`)
+- **`DS-01` a `DS-10` (Implementação/Design):** todos os **`10` problemas** permanecem **corrigidos e sem regressão** em `23/12/2026` (`css-tokens.test.js` `18/18` verde, `0` tokens inexistentes nos `45` `.css` reais, `0` hexes não-marca, `0` links nus, `0` `<Button size="sm">` públicos, `0` tabelas sem `aria-label`/`scope`).
+- **`PR-01` a `PR-04`, `PR-06` a `PR-10` (Processo):** permanecem **corrigidos/encerrados** (`PR-07` reconfirmado ao vivo em `23/12` via MCP `ai-memory` com `_lint/report.md` em **`0` warnings** e `models:check` validado no host OpenCode em `33a3c074`). A **Opção 2B** (`axe-core` + `cypress-axe`) segue preservada como evolução opcional sob decisão do dono.
+- **`PR-05` (Revisão restrita ao escopo imediato sem auditar arquivo completo/irmãos — REINCIDÊNCIA PARCIAL EM 22/12):** embora os `18` invariantes de `css-tokens.test.js` e os `6` testes de `agent-docs-contract.test.js` sigam verdes e `aa5fa96c` tenha corretamente alcançado abas irmãs (`ContentTabs`, `entrar`, `AdminUsers`, `RateLimitViewer`), a revisão voltou a se restringir aos itens literais de `B1`–`B7`, deixando expostos defeitos adjacentes nos mesmos arquivos/pastas tocados: `pages/admin.js:802-804` (`h3 → h2` e `L762` `"Pré-visualização"`), `ImageUploadField.js:169` (`alt="Preview..."`), `UrlField.js` (irmão na mesma pasta `components/Admin/fields/`), `pages/minha-conta.js:197` (loading sem `role="status"`), `pages/entrar.js` (`name`/`aria-describedby` nos `4` inputs), `AdminUsers.js:97` e `RateLimitViewer.js:461` (`h3`). Vinculada a `DS-12`, `DS-13` e `PR-11`.
+
+---
+
+### Novos problemas identificados no Ciclo 4
+
+#### DS-11 — Divergência estrutural nas subabas de Posts/Artigos (`AdminPosts.js` × docs) e `role="tablist"` sem `aria-label` em `ContentTabs/index.js`
+- **Classificação:** **Confirmado** *(divergência documento × código sujeita à decisão do dono conforme `AGENTS.md` §0.2 item 4)*.
+- **Descrição:**
+  1. `docs/ARQUITETURA_SITE_PRIVADO.md` §2.3 e `design-system/pages/admin.md` §1.4 (atualizados em `aa5fa96c`, 22/12) passaram a declarar que todas as `4` seções com subabas — listando explicitamente **Posts/Artigos** (`toggle "Posts | Categorias"`) — seguem contrato WAI-ARIA Tabs completo (`roving tabindex`, `ArrowLeft`/`ArrowRight`/`Home`/`End` via `utils/keyboardNavigation.js` e `role="tabpanel"`). No código real, porém, `components/Admin/AdminPosts.js:328-349` implementa `role="group"` + `aria-pressed` (alinhado a `design-system/pages/posts.md` §3.2), sem `roving tabindex`, sem `keyboardNavigation.js` e sem `role="tabpanel"`.
+  2. Em `components/Features/ContentTabs/index.js:53`, o container `<div className={styles.tabsContainer} role="tablist">` não possui `aria-label` nem `aria-labelledby`, sendo o **único** `tablist`/`radiogroup` do repositório sem nome acessível (os outros `6` possuem: `pages/admin.js:842`, `pages/checkout/[id].js:1228`, `pages/entrar.js:351`, `AdminSales.js:585`, `AdminUsers.js:62` e `RateLimitViewer.js:474`).
+- **Evidências encontradas:** `components/Admin/AdminPosts.js:328-349`, `design-system/pages/posts.md` §3.2, `docs/ARQUITETURA_SITE_PRIVADO.md` §2.3, `design-system/pages/admin.md` §1.4 e `components/Features/ContentTabs/index.js:53` (varredura global nos `76` `.js`/`.jsx`).
+- **Arquivos/componentes relacionados:** `components/Admin/AdminPosts.js`, `components/Features/ContentTabs/index.js`, `design-system/pages/{admin,posts,home}.md`, `docs/ARQUITETURA_SITE_PRIVADO.md`, `docs/ARQUITETURA_SITE_PUBLICO.md`.
+- **Etapa em que ocorre:** implementação e sincronização documental de `aa5fa96c` (22/12).
+- **Causa identificada:** aplicação seletiva de `B2` (`utils/keyboardNavigation.js`) combinada com redação genérica nos documentos de arquitetura/admin que não excetuou `AdminPosts.js`; omissão de `aria-label` pré-existente no `role="tablist"` de `ContentTabs`.
+- **Impactos:** inconsistência de navegação por teclado dentro do `/admin`, divergência explícita entre arquitetura documentada e código real, e nome acessível ausente na navegação principal de abas do site público (WAI-ARIA APG / WCAG 2.2 SC 4.1.2).
+- **Situação atual:** **aberto** (aguarda decisão do dono sobre `AdminPosts.js`: Opção A `tablist` vs Opção B preservar `role="group"`).
+
+#### DS-12 — Inversão e saltos de hierarquia de headings em páginas e subabas do painel e no bloco público de dicas
+- **Classificação:** **Confirmado**.
+- **Descrição:** Apesar do fechamento pontual de `B7` em `pages/checkout/[id].js` e `pages/admin.js:613`, a varredura global de `<h1>`–`<h6>` revelou três inconsistências ativas de hierarquia:
+  1. **Inversão `h1 → h3 → h2` na aba `Configuração de Cabeçalho`:** `pages/admin.js:802` renderiza `<h3>Visualização</h3>` imediatamente acima de `<h2>{title}</h2>` (`L804`), sob o `<h1>Painel Administrativo</h1>` (`L594`).
+  2. **Salto `h1 → h3` nas subabas de `Segurança` e `Usuários`:** `components/Admin/AdminUsers.js:97` (`<h3>Carregando...</h3>`, sem `role="status"`), `components/Admin/Tools/RateLimitViewer.js:204,221,461` (`<h3>Rate Limiting</h3>`), `components/Admin/Tools/IntegrityCheck.js:88,179,196,223` (`<h3>`/`<h4>`) e `components/Admin/Managers/BackupManager.js:70,87` (`<h3>`/`<h4>`) pulam o nível `<h2>`, divergindo de `CacheManager.js:71,115` (`<h2>`/`<h3>`), `AdminDashboard.js` (`<h2>`/`<h3>`), `AdminSales.js:626` (`<h2>`) e `AdminAudit.js:93` (`<h2>`).
+  3. **Salto pré-existente `h2 → h4` em `Dicas do Dia`:** `components/Features/Testimonials/index.js:120` usa `<h4 className={styles['dica-name']}>` logo abaixo de `<h2>Dicas do Dia</h2>` (`L90`).
+- **Evidências encontradas:** varredura estática global `h1`–`h6` nos `76` `.js`/`.jsx` e leitura direta de `pages/admin.js:801-820`, `AdminUsers.js:90-101`, `RateLimitViewer.js:204,221,461`, `IntegrityCheck.js:88,179,196,223`, `BackupManager.js:70,87` e `Testimonials/index.js:90,120`.
+- **Arquivos/componentes relacionados:** os arquivos listados acima + respectivos CSS Modules.
+- **Etapa em que ocorre:** implementação pré-existente não coberta pelo recorte `B7` de `aa5fa96c` (`PR-05`).
+- **Causa identificada:** ausência de verificação global de hierarquia de headings durante o fechamento de `B7` e falta de regra automatizada.
+- **Impactos:** degradação da navegação por cabeçalhos em leitores de tela (WCAG 2.2 SC 1.3.1 / boa prática semântica) e assimetria entre as 4 subabas de `Segurança`.
+- **Situação atual:** **aberto**.
+
+#### DS-13 — Lacunas residuais de acessibilidade e idioma em campos e estados irmãos adjacentes a `aa5fa96c`
+- **Classificação:** **Confirmado**.
+- **Descrição:** Embora `ImageUploadField.js`, `ToggleField.js`, `checkout/[id].js`, `AdminSales.js` e `minha-conta.js` tenham recebido melhorias importantes em `aa5fa96c`, arquivos irmãos na mesma pasta ou trechos vizinhos nos mesmos arquivos mantêm lacunas:
+  1. **`components/Admin/fields/UrlField.js`:** input (`L145-154`) sem `aria-invalid` nem `aria-describedby`; erro (`L155-159`) sem `id`/`role="alert"`; dica (`L160-162`) sem `id`; `<label>Pré-visualização</label>` órfão sem `htmlFor` (`L93`, `L112`); e `title` em inglês (`"Preview do vídeo"` `L102`, `"Preview do Spotify"` `L123`).
+  2. **`components/Admin/fields/ImageUploadField.js:169`:** `alt={multiple ? \`Preview ${index + 1}\` : 'Preview'}` em inglês (contrasta com os `alt` traduzidos em `pages/admin.js:809,815` no mesmo commit `aa5fa96c`; além disso `pages/admin.js:762` ainda usa `alt="Pré-visualização"` genérico).
+  3. **`pages/minha-conta.js:197`:** `"Carregando informações da sua conta..."` sem `role="status"` (enquanto `"Carregando seus pedidos..."` em `L234` possui).
+  4. **`pages/entrar.js:378-450`:** os `4` inputs (`#customer-name`, `#customer-email`, `#customer-phone`, `#customer-password`) não possuem `name`, `aria-invalid` nem `aria-describedby` apontando para o alerta de erro (`L378-382`).
+  5. **`components/Admin/AdminPosts.js:100` e `components/Admin/AdminRolesTab.js:33-47`:** mensagens de erro inline sem `role="alert"`; em `AdminRolesTab.js`, `permissionsGrid` não tem `role="group"`/`aria-labelledby` e o `<label>` de `L33` não tem `id`/`htmlFor`.
+- **Evidências encontradas:** leitura integral dos `5` componentes em `components/Admin/fields/`, `AdminPosts.js`, `AdminRolesTab.js`, `pages/entrar.js:378-450`, `pages/minha-conta.js:197` e `pages/admin.js:762`.
+- **Arquivos/componentes relacionados:** os `7` arquivos citados acima e suas suítes unitárias.
+- **Etapa em que ocorre:** implementação pré-existente exposta na varredura irmã pós-`aa5fa96c`.
+- **Causa identificada:** execução de `B1`/`B6` restrita aos itens literais do backlog de `melhoria_mercadopago.md` §4.11 #8 (`PR-05`).
+- **Impactos:** anúncio incompleto de erros/loading em leitores de tela, texto em inglês na interface pt-BR e perda de associação semântica em formulários de administração e cadastro.
+- **Situação atual:** **aberto**.
+
+#### PR-11 — Desincronia documental introduzida em `aa5fa96c` (`ContentTabs` × `home.md`/`ARQUITETURA_SITE_PUBLICO.md` e `AdminPosts` × `ARQUITETURA_SITE_PRIVADO.md`/`admin.md`)
+- **Classificação:** **Confirmado**.
+- **Descrição:** O commit `aa5fa96c` (22/12) gerou duas dessincronizações documentais no próprio passo de entrega:
+  1. Alterou `components/Features/ContentTabs/index.js` adicionando `roving tabindex` + `resolveRovingIndex`, mas **não** atualizou `design-system/pages/home.md` (última data segue `2026-12-12`) nem `docs/ARQUITETURA_SITE_PUBLICO.md` §1.1 item 3 / §2 item 3 (atualizado em `2026-12-22` apenas em §5.1).
+  2. Redigiu `docs/ARQUITETURA_SITE_PRIVADO.md` §2.3 e `design-system/pages/admin.md` §1.4 de forma superabrangente, afirmando que todas as `4` subabas (incluindo `Posts/Artigos`) usam WAI-ARIA `tablist`/`keyboardNavigation`/`tabpanel` — contradizendo `AdminPosts.js:328-349` e `design-system/pages/posts.md` §3.2 (`role="group"`/`aria-pressed`).
+- **Evidências encontradas:** `git show aa5fa96c -- design-system/ docs/ARQUITETURA_SITE_PUBLICO.md docs/ARQUITETURA_SITE_PRIVADO.md`, `design-system/pages/home.md:3`, `design-system/pages/posts.md:125-147` e `components/Admin/AdminPosts.js:328-349`.
+- **Arquivos/componentes relacionados:** `design-system/pages/{home,admin,posts}.md`, `docs/ARQUITETURA_SITE_PUBLICO.md`, `docs/ARQUITETURA_SITE_PRIVADO.md`.
+- **Etapa em que ocorre:** fechamento documental da entrega `aa5fa96c` (22/12).
+- **Causa identificada:** ausência de verificação item a item dos documentos afetados ao agrupar mudanças transversais em um único commit (`48` arquivos) e falta de cobertura contratual específica em `agent-docs-contract.test.js` para a matriz de subabas.
+- **Impactos:** orienta incorretamente agentes e humanos sobre o comportamento real das abas de `Posts/Artigos` e oculta a evolução de teclado da barra horizontal pública `ContentTabs`.
+- **Situação atual:** **aberto**.
+
+#### PR-12 — Lacunas de cobertura E2E e guard estático pós-entregas da janela, somadas ao Docker local parado
+- **Classificação:** **Confirmado**.
+- **Descrição:** Três lacunas de validação ficaram abertas ao final do período:
+  1. `cypress/e2e/design_responsive_a11y.cy.js` não testa: (a) navegação por teclado em `ContentTabs` na Home (inclusive pulo de `"Em Desenvolvimento"` desabilitada); (b) `.modeTabs` (`tablist` + `ArrowRight`/`Home`/`End`) em `/entrar`; (c) renderização responsiva nos `4` viewports do novo bloco Google H6 `.accountMethodRow`/`.accountMethodHint` em `/minha-conta` (`eaef63c2`, 19/12).
+  2. `tests/unit/tests-hygiene/css-tokens.test.js` (`18` invariantes) não cobra `aria-label`/`aria-labelledby` em `role="tablist"`/`role="radiogroup"` (com `tabIndex` gerenciado em `role="tab"`/`role="radio"`) nem impede `alt`/`title` de pré-visualização em inglês (`Preview`) nas telas pt-BR.
+  3. Nas entregas `eaef63c2` (19/12) e `aa5fa96c` (22/12), o daemon Docker esteve indisponível no ambiente local, impedindo `npm run test:e2e:isolated` e `npm run test:db:container` antes do push (ambos rodaram com sucesso na CI pós-push).
+- **Evidências encontradas:** busca em `cypress/e2e/design_responsive_a11y.cy.js` (`google_linked: false`, `Conta vinculada: false`, `ContentTabs: false`, `security: false`, `RateLimit: false`, `AdminUsers: false`), leitura integral de `tests/unit/tests-hygiene/css-tokens.test.js` (`18` testes) e notas de sessão `76190b98`/`b32d0f6b` no `ai-memory`.
+- **Arquivos/componentes relacionados:** `cypress/e2e/design_responsive_a11y.cy.js`, `tests/unit/tests-hygiene/css-tokens.test.js`.
+- **Etapa em que ocorre:** validação final e manutenção da suíte automatizada.
+- **Causa identificada:** expansão parcial do spec E2E em `aa5fa96c` (cobrindo apenas `AdminSales` e `/checkout/[id]`), ausência de invariantes WAI-ARIA/idioma no guard estático e indisponibilidade recorrente do Docker local.
+- **Impactos:** regressões em `ContentTabs`, `/entrar` `.modeTabs`, `.accountMethodRow` e `alt`/`title` em inglês podem passar invisíveis no `npm test` local e no `design_responsive_a11y.cy.js`.
+- **Situação atual:** **aberto**.
+
+## 6.5 Pontos positivos
+
+- **Estreia em campo do trio OpenCode (`1f76c5fc`, 20/12):** primeira entrega real de revisão visual/checklist no OpenCode (`@designer` `opencode/big-pickle` → `@fixer` `opencode/iceman-free` → `@oracle` `opencode/muse-ember-1.1-free`), validando na prática `PR-05` e gerando o backlog estruturado `B1`–`B7`. **Processo validado.**
+- **Fechamento substancial de `B1`–`B7` com zero duplicação (`aa5fa96c`, 22/12):** criação de `utils/keyboardNavigation.js` (`resolveRovingIndex`) e `utils/customerSessionRefresh.js` (`refreshCustomerSession`), ambos com **`100%` de cobertura** (Stmts/Branches/Funcs/Lines) e reutilização limpa entre Site Público e Painel. **Processo validado.**
+- **Zero regressões nos `10` problemas de implementação anteriores (`DS-01`..`DS-10`):** `css-tokens.test.js` **`18/18`**, `agent-docs-contract.test.js` **`6/6`**, `bench-ground-truth.test.js` **`16/16`** (`5/5` papéis calibrados mesmo após bump `next 16.5.3` em `1261724c`), `eslint` `0` erros, `lint:chars` `880` arquivos limpos, `knip` `0` issues e `actionlint 1.7.12` `0` erros. **Processo validado.**
+- **Conformidade WCAG AA comprovada em todos os novos estilos da janela:** `.accountMethodHint` (`7,49:1`), `.badgeInfo` (`8,01:1`), `.alertError` (`7,60:1`), `.alertSuccess` (`7,29:1`) e `.alertWarning` (`6,84:1`), todos usando exclusivamente tokens de `pages/styles/variables.css`. **Processo validado.**
+- **Estabilidade de CI, observabilidade e preservação de escopo:** `52/52` runs `success` na janela exata (`15` E2E, `15` DB, `15` Coverage, `7` k6), `_lint/report.md` em **`0` warnings**, `models:check` conferido ao vivo no host OpenCode em `23/12` (`33a3c074`, `--standalone` e `--service`) e regras de proteção §8 (público) e §9 (privado) integralmente preservadas.
+
+## 6.6 Oportunidades de melhoria
+
+| # | Oportunidade | Justificativa concreta (regra / evidência) |
+|---|---|---|
+| 1 | Alinhar `AdminPosts.js` × `ARQUITETURA_SITE_PRIVADO.md` §2.3/`admin.md` §1.4, adicionar `aria-label` em `ContentTabs/index.js:53` e sincronizar `home.md`/`ARQUITETURA_SITE_PUBLICO.md` | Elimina contradição documento × código (`AGENTS.md` §0.2 item 4), cumpre WAI-ARIA APG em `ContentTabs` e fecha a desincronia de `aa5fa96c` (`DS-11`, `PR-11`). |
+| 2 | Corrigir inversão `h1 → h3 → h2` em `pages/admin.js:802-804` e unificar headings das subabas de `Segurança` e `AdminUsers.js:97` | Cumpre semântica WCAG 2.2 SC 1.3.1 e uniformiza `RateLimitViewer`, `IntegrityCheck` e `BackupManager` com `CacheManager`/`AdminSales`/`AdminAudit` (`DS-12`). |
+| 3 | Completar a11y/idioma nos campos e estados irmãos (`UrlField.js`, `ImageUploadField.js`, `minha-conta.js:197`, `entrar.js`, `AdminPosts`/`AdminRolesTab`) | Fecha a reincidência parcial de `PR-05` nos arquivos adjacentes a `aa5fa96c` (`DS-13`). |
+| 4 | Expandir `css-tokens.test.js` (`18 → 20` invariantes) para `aria-label` em `tablist`/`radiogroup` e `alt`/`title` `"Preview"` em inglês | Impede regressões estruturais de WAI-ARIA e idioma pt-BR diretamente no gate rápido do Jest (`PR-12`). |
+| 5 | Ampliar `design_responsive_a11y.cy.js` com `ContentTabs`, `/entrar` `.modeTabs` e bloco Google H6 `.accountMethodRow` em `/minha-conta` | Fecha lacuna de validação E2E nos 4 viewports para os blocos alterados em `eaef63c2` e `aa5fa96c` (`PR-12`). |
+| 6 | Polir `Testimonials/index.js:120` (`h2 → h4`), import `@/` e `role="status"` em `ContentTabs/index.js:3,94` e consolidar decisões opcionais herdadas | Elimina salto semântico pré-existente em `Dicas do Dia`, padroniza alias e organiza pendências opcionais (`DS-12`, `PR-12`). |
+
+Nenhuma recomendação decorre de preferência estética: todas se apoiam em WCAG 2.2 AA, WAI-ARIA APG, `design-system/MASTER.md`, `AGENTS.md` ou nos dois documentos de arquitetura.
+
+## 6.7 Plano de Ação por prioridade
+
+> **Nenhuma ação abaixo foi executada.** Aguardar autorização específica do dono antes de iniciar qualquer edição.
+> **Ordem recomendada de execução:** **`C4-A01` → `C4-M01` → `C4-M02` → `C4-A02` → `C4-M03` → `C4-B01`** *(executar `C4-A01` e `C4-M02` antes de `C4-A02` para que os 2 novos invariantes do `css-tokens.test.js` nasçam verdes)*.
+
+### Prioridade alta (2 ações)
+
+#### C4-A01 — Resolver divergência `AdminPosts.js` × docs, adicionar `aria-label` em `ContentTabs` e sincronizar `home.md`/`ARQUITETURA_SITE_PUBLICO.md`
+- **Objetivo:** eliminar a divergência documento × código nas subabas de `Posts/Artigos`, dar nome acessível ao `role="tablist"` público principal e sincronizar os contratos da Home com `aa5fa96c`.
+- **Problema que pretende resolver:** `DS-11` e `PR-11`.
+- **Arquivos e componentes envolvidos:** `components/Features/ContentTabs/index.js`, `components/Admin/AdminPosts.js`, `design-system/pages/{home,admin,posts}.md`, `docs/ARQUITETURA_SITE_PUBLICO.md` (§1.1 item 3 / §2 item 3), `docs/ARQUITETURA_SITE_PRIVADO.md` (§2.3 / §4.2), `tests/unit/components/Features/ContentTabs/ContentTabs.test.js`, `tests/unit/components/Admin/AdminPosts.test.js`.
+- **Alterações recomendadas:**
+  1. Em `components/Features/ContentTabs/index.js:53`, adicionar `aria-label="Seções principais"` ao `<div className={styles.tabsContainer} role="tablist">`.
+  2. **Decisão do dono (`AGENTS.md` §0.2 item 4) sobre `Posts/Artigos`:**
+     - **Opção A (recomendada pela consistência):** migrar o toggle de `components/Admin/AdminPosts.js:328-349` para `role="tablist"` + `aria-label="Seções de Posts e Artigos"` + `roving tabindex` + `resolveRovingIndex` (`utils/keyboardNavigation.js`) + `role="tabpanel"`, atualizando `design-system/pages/posts.md` §3.2;
+     - **Opção B (mínima):** preservar `role="group"`/`aria-pressed` em `AdminPosts.js` e corrigir `docs/ARQUITETURA_SITE_PRIVADO.md` §2.3 e `design-system/pages/admin.md` §1.4 para excetuar explicitamente o toggle `Posts | Categorias`.
+  3. Atualizar `design-system/pages/home.md` (data e contrato `roving tabindex`/`resolveRovingIndex` + `aria-label` em `ContentTabs`) e `docs/ARQUITETURA_SITE_PUBLICO.md` (§1.1 item 3 / §2 item 3), respeitando os tetos de `agent-docs-contract.test.js` (`≤ 46.080` B formatados, `≤ 850` chars/linha).
+- **Dependências e impactos:** depende de escolha do dono (Opção A vs Opção B) para `AdminPosts.js`; zero alteração de API, banco ou ordem das abas protegidas.
+- **Riscos:** na Opção A, testes unitários de `AdminPosts.js` que consultem `aria-pressed` ou `role="group"` precisarão ser atualizados para `role="tab"`/`aria-selected`; risco de estourar o teto de bytes/chars de `ARQUITETURA_*.md` se não compactado.
+- **Cuidados para evitar duplicidades e regressões:** reutilizar `utils/keyboardNavigation.js` (nunca reimplementar handler de setas); **NÃO** alterar `design-system/MASTER.md`, `pages/styles/variables.css` nem `components/UI/{Button,Input,BaseCard}.module.css` (vigiados por `bench-ground-truth.test.js`); preservar `"Em Desenvolvimento"` desabilitada e a ordem das `5` abas públicas.
+- **Critérios de validação:** `ContentTabs` com `aria-label` no `role="tablist"` e testes verdes; zero contradição entre `AdminPosts.js`, `posts.md`, `admin.md` e `ARQUITETURA_SITE_PRIVADO.md`; `agent-docs-contract.test.js` e `bench-ground-truth.test.js` verdes.
+- **Ordem recomendada de execução:** **1º**.
+
+#### C4-A02 — Ampliar `css-tokens.test.js` (`18 → 20` invariantes) para `aria-label` em `tablist`/`radiogroup` e `alt`/`title` `"Preview"` em inglês
+- **Objetivo:** travar automaticamente a integridade de nome acessível em grupos WAI-ARIA de abas/rádios e impedir regressões de atributos `alt`/`title` de pré-visualização em inglês nas telas pt-BR.
+- **Problema que pretende resolver:** `PR-12` (prevenção de reincidência de `DS-11` e `DS-13`).
+- **Arquivos e componentes envolvidos:** `tests/unit/tests-hygiene/css-tokens.test.js` e `docs/PROJECT_tests.md` (§5.16, reconciliando contagem `18 → 20`).
+- **Alterações recomendadas:**
+  1. Invariante #19: exigir `aria-label` ou `aria-labelledby` em toda tag com `role="tablist"` ou `role="radiogroup"` em `pages/` (exceto `api/`) e `components/`, com teste de sanidade (válido vs inválido).
+  2. Invariante #20: proibir literais `alt`/`title` contendo `"Preview"` isolado (em inglês) em `pages/` e `components/`, exigindo `"Pré-visualização"` em pt-BR, com teste de sanidade.
+- **Dependências e impactos:** executar **após** `C4-A01` e `C4-M02` para que os 2 novos invariantes nasçam verdes; zero impacto em código de produção.
+- **Riscos:** falso positivo em comentários ou strings que não sejam atributos JSX `alt`/`title` — usar `removerComentariosJsPreservandoLinhas` e `extrairTagsAberturaJsx` já existentes no próprio arquivo.
+- **Cuidados para evitar duplicidades e regressões:** reaproveitar integralmente os helpers já presentes em `css-tokens.test.js` (zero duplicação); manter todos os `18` invariantes existentes intactos.
+- **Critérios de validação:** cada detector falha em regressão plantada e passa no código limpo (`20/20` em `css-tokens.test.js`); `npm run lint` e `npm run knip` verdes.
+- **Ordem recomendada de execução:** **4º**.
+
+---
+
+### Prioridade média (3 ações)
+
+#### C4-M01 — Corrigir inversão de headings em `pages/admin.js:802-804` e unificar headings das subabas de `Segurança` e `AdminUsers.js:97`
+- **Objetivo:** eliminar a inversão `h1 → h3 → h2` na aba `Configuração de Cabeçalho` e padronizar o nível `<h2>`/`<h3>` nas subabas de `Segurança` e no fallback de `AdminUsers`.
+- **Problema que pretende resolver:** `DS-12` (parte do painel).
+- **Arquivos e componentes envolvidos:** `pages/admin.js`, `components/Admin/AdminUsers.js`, `components/Admin/Tools/{RateLimitViewer,IntegrityCheck}.js`, `components/Admin/Managers/BackupManager.js`, respectivos CSS Modules (se necessário para preservar escala visual), `design-system/pages/admin.md`, e testes unitários correspondentes.
+- **Alterações recomendadas:**
+  1. Em `pages/admin.js:802-804`, ajustar `<h3>Visualização</h3>` para `<h2>` e `<h2>{title}</h2>` (preview interno) para `<h3>` ou `<p className={...}>` (preservando aparência visual com classes existentes).
+  2. Em `RateLimitViewer.js:204,221,461`, `IntegrityCheck.js:88,179,196,223` e `BackupManager.js:70,87`, promover o título principal da subaba de `<h3>` para `<h2>` (e subtítulos internos de `<h4>` para `<h3>`), alinhando ao padrão de `CacheManager.js:71,115`, `AdminSales.js:626` e `AdminAudit.js:93`.
+  3. Em `AdminUsers.js:97`, trocar `<h3>Carregando...</h3>` por `<h2 ...>` ou `<p role="status">`, garantindo anúncio acessível do loading.
+- **Dependências e impactos:** baixo risco visual; sem alteração de APIs ou RBAC.
+- **Riscos:** testes unitários que consultem `getByRole('heading', { level: 3 })` precisarem de ajuste para `level: 2`.
+- **Cuidados para evitar duplicidades e regressões:** preservar integralmente a aparência tipográfica via classes CSS Modules existentes (sem hex avulso nem estilo inline); manter `h1` único (`"Painel Administrativo"`).
+- **Critérios de validação:** zero inversão `h3 → h2` ou salto `h1 → h3` nas abas do `/admin`; testes unitários afetados, `css-tokens.test.js` e `npm run lint` verdes.
+- **Ordem recomendada de execução:** **2º**.
+
+#### C4-M02 — Alinhar acessibilidade e idioma nos campos e estados irmãos adjacentes a `aa5fa96c`
+- **Objetivo:** concluir a paridade de acessibilidade e idioma pt-BR nos campos/estados irmãos deixados fora do recorte de `B1`–`B7`.
+- **Problema que pretende resolver:** `DS-13` (e fechamento da reincidência parcial de `PR-05`).
+- **Arquivos e componentes envolvidos:** `components/Admin/fields/UrlField.js`, `components/Admin/fields/ImageUploadField.js`, `pages/admin.js:762`, `pages/minha-conta.js:197`, `pages/entrar.js:378-450`, `components/Admin/AdminPosts.js:100`, `components/Admin/AdminRolesTab.js:33-47`, e respectivas suítes unitárias.
+- **Alterações recomendadas:**
+  1. `UrlField.js`: adicionar `aria-invalid`, `aria-describedby`, `id` + `role="alert"` no erro e `id` no hint; trocar `<label>Pré-visualização</label>` órfão (`L93`, `L112`) por `<span className={...}>` ou associar via `aria-labelledby`; traduzir `title` para `"Pré-visualização do vídeo"` e `"Pré-visualização do Spotify"`.
+  2. `ImageUploadField.js:169`: alterar `alt` para `multiple ? \`Pré-visualização ${index + 1}\` : 'Pré-visualização'`; em `pages/admin.js:762`, detalhar `alt="Pré-visualização da imagem selecionada"`.
+  3. `pages/minha-conta.js:197`: adicionar `role="status"` em `"Carregando informações da sua conta..."`.
+  4. `pages/entrar.js:378-450`: adicionar `name` nos `4` inputs (`name`, `email`, `phone`, `password`) e `id="customer-auth-error"` no alerta + `aria-describedby`/`aria-invalid` quando houver erro de formulário.
+  5. `AdminPosts.js:100` e `AdminRolesTab.js:33-47`: adicionar `role="alert"` nos erros inline; em `AdminRolesTab.js`, adicionar `id` no `<label>`, `role="group"` + `aria-labelledby` em `permissionsGrid` (espelhando `CategorySelectField` de `AdminPosts.js`).
+- **Dependências e impactos:** zero impacto em payloads de API (mantém valores/controles existentes); melhora conformidade WCAG 2.2 AA e consistência pt-BR.
+- **Riscos:** testes unitários que busquem `alt="Preview"` ou `title="Preview..."` precisarão ser atualizados.
+- **Cuidados para evitar duplicidades e regressões:** reaproveitar o padrão exato já aplicado em `ImageUploadField.js`/`ToggleField.js` e `CategorySelectField` (`AdminPosts.js`) — sem criar novo wrapper de campo.
+- **Critérios de validação:** zero `"Preview"` em inglês em `alt`/`title`; `aria-invalid`/`aria-describedby`/`role="alert"` consistentes nos campos listados; suítes unitárias afetadas, `lint` e `knip` verdes.
+- **Ordem recomendada de execução:** **3º**.
+
+#### C4-M03 — Expandir `design_responsive_a11y.cy.js` para `ContentTabs`, `/entrar` `.modeTabs` e bloco Google H6 em `/minha-conta`
+- **Objetivo:** validar em navegador real (4 viewports e teclado) as entregas de `eaef63c2` (H6) e `aa5fa96c` (`ContentTabs` e `/entrar`).
+- **Problema que pretende resolver:** `PR-12` (lacuna E2E).
+- **Arquivos e componentes envolvidos:** `cypress/e2e/design_responsive_a11y.cy.js` e `docs/PROJECT_cypress.md`.
+- **Alterações recomendadas:**
+  1. Na Home (`/`), testar navegação por teclado (`ArrowRight`/`Home`/`End`) em `ContentTabs`, confirmando `aria-label`, `tabindex` `0`/`-1` e pulo da aba `"Em Desenvolvimento"` desabilitada.
+  2. Em `/entrar`, testar `.modeTabs` com `ArrowRight`/`ArrowLeft`/`Home`/`End` e foco gerenciado (`aria-selected="true"` + `.and('have.focus')`).
+  3. Em `/minha-conta`, estender o intercept `customer` com `google_linked: true` e `has_password: false` e validar presença, contraste/visibilidade e ausência de overflow de `.accountMethodRow`/`.accountMethodHint` nos `4` viewports (`375×812`, `768×1024`, `1024×768`, `1440×900`).
+- **Dependências e impactos:** depende de `C4-A01` (para assertar `aria-label` em `ContentTabs`); exige Docker ativo localmente ou validação na CI `e2e.yml`.
+- **Riscos:** aumento marginal no tempo do spec (`~2–4 s`).
+- **Cuidados para evitar duplicidades e regressões:** manter `cy.intercept` sem chamadas externas reais ao Google/Mercado Pago; seguir o padrão já usado em `AdminSales` (`L350-360`) e `/checkout/[id]` (`L730-742`).
+- **Critérios de validação:** `npx cypress run --spec cypress/e2e/design_responsive_a11y.cy.js` (ou CI `E2E Isolated`) verde nos `4` viewports sem overflow e com todas as asserções de teclado passando.
+- **Ordem recomendada de execução:** **5º**.
+
+---
+
+### Prioridade baixa (1 ação)
+
+#### C4-B01 — Polimento residual (`Testimonials`, alias e `role="status"` em `ContentTabs`) e revisão de decisões opcionais herdadas
+- **Objetivo:** eliminar o salto `h2 → h4` pré-existente em `Dicas do Dia`, padronizar import e anúncio de fallback em `ContentTabs`, e consolidar decisões opcionais/ambiente.
+- **Problema que pretende resolver:** `DS-12` (parte pública) e dívida residual de `PR-12`.
+- **Arquivos e componentes envolvidos:** `components/Features/Testimonials/index.js`, `components/Features/ContentTabs/index.js`, `docs/PROJECT_components.md` (se necessário).
+- **Alterações recomendadas:**
+  1. Em `components/Features/Testimonials/index.js:120`, trocar `<h4 className={styles['dica-name']}>` por `<h3>` (ou `<p>` semântico preservando `.dica-name`).
+  2. Em `components/Features/ContentTabs/index.js:3`, trocar `'../../../utils/keyboardNavigation'` por `'@/utils/keyboardNavigation'`; em `L94`, adicionar `role="status"` no fallback `<div className={styles.loading}>Carregando...</div>`.
+  3. **Decisões opcionais a reconfirmar com o dono (sem edição automática):** manter ou agendar a **Opção 2B** (`axe-core` + `cypress-axe` no E2E) e a extensão opcional do guard de hexes para fallbacks CSS-in-JS (`criticalCSSRaw.js`, `_app.js`, `placeholder-image.js`); verificar disponibilidade do daemon Docker antes de entregas extensas de UI.
+- **Dependências e impactos:** baixo risco; sem mudança de layout ou regras de proteção (`Dicas do Dia` permanece global e irremovível).
+- **Riscos:** mínimo; testes de `Testimonials` que busquem heading nível `4` precisarão ser ajustados.
+- **Cuidados para evitar duplicidades e regressões:** preservar integralmente estilos visuais de `.dica-name` e `ContentTabs`; não instalar `axe-core`/`cypress-axe` sem autorização explícita (`AGENTS.md` §4 e §6).
+- **Critérios de validação:** zero salto `h2 → h4` em `Testimonials`; `Testimonials.test.js`, `ContentTabs.test.js`, `npm run lint` e `npm run knip` verdes.
+- **Ordem recomendada de execução:** **6º**.
+
+## 6.8 Pendências e acompanhamento
+
+Para reavaliar no **Ciclo 5** (a partir de **30/12/2026**):
+
+1. **Ações do Ciclo 4 abertas aguardando autorização do dono:** `C4-A01`, `C4-A02` (Alta), `C4-M01`, `C4-M02`, `C4-M03` (Média) e `C4-B01` (Baixa).
+2. **Decisões pendentes do dono:**
+   - `AdminPosts.js` (`DS-11` / `PR-11` / `C4-A01`): **Opção A** (migrar toggle `"Posts | Categorias"` para `role="tablist"` + `utils/keyboardNavigation.js` + `role="tabpanel"`) vs **Opção B** (preservar `role="group"`/`aria-pressed` e excetuar em `ARQUITETURA_SITE_PRIVADO.md` §2.3 e `admin.md` §1.4);
+   - **Opção 2B** (`axe-core` + `cypress-axe` no Cypress E2E — preservada desde o Ciclo 1, mediante autorização prévia de pacotes);
+   - Extensão opcional da invariante de hexes de `css-tokens.test.js` para fallbacks CSS-in-JS (`components/Performance/styles/criticalCSSRaw.js`, `pages/_app.js`, `pages/api/placeholder-image.js` — preservada da reconciliação de 14/12).
+3. **Acompanhamento operacional do fluxo:**
+   - Observar a primeira entrega real no **OpenCode** onde `@designer` (`opencode/big-pickle`) edite CSS e `design-system/pages/*.md` ponta a ponta (em 20/12 `1f76c5fc`, `@designer` apenas aprovou toasts sem edição de CSS/spec);
+   - Restabelecer o daemon Docker no ambiente local para permitir `npm run test:e2e:isolated` e `npm run test:db:container` antes do push em entregas de UI;
+   - Higiene rotineira fora do escopo de design no `ai-memory`: `2` auto-handoffs abertos de sessões já commitadas (`76190b98` e `b1fc89d8`) presentes na fila em `23/12/2026`.
+
+## 6.9 Conclusão
+
+Na janela de **16/12 a 23/12/2026**, o fluxo de design do Caminhar demonstrou **maturidade sólida e alta capacidade de entrega**: `0` regressões nos `10` itens dos Ciclos 1–3 (`DS-01`..`DS-10`), `52/52` runs verdes na CI (`15/15` E2E), `40/40` nos guardas/canários executados ao vivo (`css-tokens` `18/18`, `agent-docs-contract` `6/6`, `bench-ground-truth` `16/16`), estreia em campo bem-sucedida do trio OpenCode (`@designer` → `@fixer` → `@oracle` em 20/12), fechamento substancial dos `7` achados `B1`–`B7` (`aa5fa96c`) e validação viva de `models:check` no host OpenCode (`33a3c074`).
+
+Os pontos que exigem ação estão bem circunscritos: resolver a contradição documental/estrutural de `AdminPosts.js` + `aria-label` em `ContentTabs` e sincronizar `home.md`/`ARQUITETURA_SITE_PUBLICO.md` (`C4-A01`), corrigir inversões/saltos de headings (`C4-M01`), fechar lacunas adjacentes de acessibilidade e idioma pt-BR (`C4-M02`), blindar `css-tokens.test.js` (`C4-A02`), ampliar o E2E responsivo (`C4-M03`) e concluir o polimento residual (`C4-B01`).
+
+**Próximos passos recomendados, somente após autorização expressa do dono:** decidir Opção A × Opção B para `AdminPosts.js` e executar na ordem `C4-A01` → `C4-M01` → `C4-M02` → `C4-A02` → `C4-M03` → `C4-B01`. Nenhuma implementação foi realizada nesta etapa.
+
+---
+
 # Histórico de ciclos
 
 | Ciclo | Data | Período | Problemas novos | Atualizados | Observação |
@@ -1154,3 +1477,4 @@ Em **14/12/2026**, sem nova auditoria semanal e sem alteração de código, CSS 
 | 1 | 19/11/2026 23:29 | 12/11 23:29 → 19/11 23:29 | 7 (DS-01 a DS-03, PR-01 a PR-04) | 7 (pós-implementação em 19–20/11) | Auditoria + ações A-01..B-03 + decisões 1A/2A (7 testes no guard CSS) e Opção 2B documentada para validação futura |
 | 2 | 23/11/2026 12:00 | 16/11 12:00 → 23/11 12:00 | 7 (DS-04 a DS-07, PR-05 a PR-07) | 15 (reavaliação em 23/11 + 3 rodadas em 28/11) | Auditoria de 23/11 seguida da entrega de C2-A01..C2-B02 (`775d925d`), fechamento dos "Problemas recorrentes" + sincronização documental em `67a13f4d` (`11` invariantes no guard CSS, `0` estilos inline estáticos residuais e `design_responsive_a11y.cy.js`), aprovação completa na CI (`E2E #197`, `Coverage #203`, `DB #188` em `28/11/2026`) e fechamento de `PR-07` (`_lint/report.md` em `0` warnings e MCP `ai-memory` validado ao vivo no Antigravity); restam apenas a decisão opcional da Opção 2B e o acompanhamento natural dos sidecars agendados em `30/11/2026` |
 | 3 | 12/12/2026 19:24 | 05/12 19:24 → 12/12 19:24 | 6 (DS-08 a DS-10, PR-08 a PR-10) | 9 (PR-03, PR-05, PR-07 + fechamento integral de DS-08..DS-10, PR-08..PR-10 e fechamento estrutural PR-05 em 12/12) | Auditoria semanal (`26d92fea`), execução do Ciclo 3 (`039d5610`) e fechamento estrutural de `PR-05` (`12/12/2026`): causa raiz normativa corrigida em `AGENTS.md` §5/§7.2 + `*_append.md` (`4/4` em `agent-docs-contract`), paridade/a11y em `AdminSales`/`checkout`/`minha-conta` (`.modalInput`, `complement`, `aria-label`+`scope`, `role="tabpanel"`, `actionLink`, `role="status"`), `css-tokens.test.js` em `18` invariantes, E2E em `52/52` cenários (`design_responsive_a11y.cy.js` `6/6`), `272/272` suítes Jest (`2.571` testes, `98,24%` Lines) e documentação sincronizada; na sequência, a allowlist legada da invariante #17 foi zerada (`Sidebar.js` sem `styles.collapsed`/`collapsible`, `.mediaImage` restaurada em `BaseCard.module.css`, `2.572` testes); restam apenas a decisão opcional da Opção 2B e o acompanhamento natural de campo no OpenCode; reconciliação de verificação em `14/12/2026` reconfirmou as `6` ações contra código e testes e corrigiu a contagem de invariantes do guard CSS no inventário `docs/PROJECT_tests.md` (`15 → 18`) |
+| 4 | 23/12/2026 11:55 | 16/12 11:55 → 23/12 11:55 | 5 (DS-11 a DS-13, PR-11 a PR-12) | 1 (reincidência parcial PR-05) | Auditoria semanal read-only sobre 19 commits (`eaef63c2` H6, `d53101e8` MP/1º ciclo real `@designer`+`@oracle` no OpenCode, `aa5fa96c` backlog `B1`–`B7` em 48 arquivos), 22 sessões `ai-memory` e `52/52` runs CI verdes; `0` regressões em `DS-01`..`DS-10` e `40/40` nos guardas (`css-tokens` `18/18`, `agent-docs-contract` `6/6`, `bench-ground-truth` `16/16`); mapeados `5` novos achados (`DS-11`..`DS-13`, `PR-11`..`PR-12`), `1` reincidência parcial de `PR-05` e `6` ações priorizadas (`C4-A01`..`C4-B01`) aguardando autorização do dono |
