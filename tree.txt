@@ -1362,6 +1362,7 @@
 │   │   ├── 0064-mercadopago-cycle-4-order-integrity-expiration-lock-and-hardening.md
 │   │   ├── 0065-method-aware-mercadopago-rejection-messages.md
 │   │   ├── 0066-mercadopago-orders-api-mcp-alignment-and-antifraud-enrichment.md
+│   │   ├── 0067-keep-global-nosniff-despite-next-dev-client-middleware-manifest-warning.md
 │   │   ├── README.md
 │   │   └── template.md
 │   ├── ai-memory-error.md
@@ -2297,4 +2298,4 @@
     ├── reorder.js
     └── resolve-next.js
 
-317 directories, 1981 files
+317 directories, 1982 files

@@ -115,7 +115,7 @@
     "prop-types": "^15.8.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-easy-crop": "^6.2.5",
+    "react-easy-crop": "^6.3.0",
     "react-hot-toast": "^2.6.1",
     "sharp": "^0.35.6",
     "web-vitals": "^6.2.3",
@@ -131,7 +131,7 @@
     "@eslint/css": "^2.0.1",
     "@eslint/js": "^10.0.1",
     "@eslint/json": "^2.1.2",
-    "@eslint/markdown": "^9.0.0",
+    "@eslint/markdown": "^9.1.0",
     "@faker-js/faker": "^10.6.0",
     "@jest/globals": "^30.5.2",
     "@jest/reporters": "^30.5.2",
@@ -140,16 +140,16 @@
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.15",
-    "cypress": "^16.6.0",
+    "cypress": "^16.7.0",
     "dependency-cruiser": "^18.9.1",
     "esbuild": "^0.28.2",
     "eslint": "^10.17.0",
     "eslint-plugin-cypress": "^7.3.0",
-    "globals": "^17.15.0",
+    "globals": "^17.15.1",
     "jest": "^30.5.2",
     "jest-environment-jsdom": "^30.5.2",
     "jest-watch-typeahead": "^3.0.1",
-    "knip": "^6.57.0",
+    "knip": "^6.58.0",
     "next-sitemap": "^4.2.3",
     "node-mocks-http": "^1.18.1",
     "vscode-languageserver-textdocument": "^1.0.16",
@@ -167,6 +167,9 @@
     "katex": "^0.18.2",
     "babel-preset-current-node-syntax": {
       "@babel/core": "^8.1.9"
+    },
+    "@types/jsdom": {
+      "parse5": "^8.1.1"
     }
   },
   "_overridesReason": {
@@ -185,7 +188,7 @@
     "ssh2@1.17.0": true,
     "unrs-resolver@1.12.2": true,
     "protobufjs@7.6.6": true,
-    "cypress@16.6.0": true,
+    "cypress@16.7.0": true,
     "@parcel/watcher@2.6.0": true,
     "esbuild@0.28.2": true
   }

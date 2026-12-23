@@ -85,6 +85,7 @@ components/Admin/AdminPosts.js → components/Admin/fields/ToggleField.js
 components/Admin/AdminPosts.js → components/Admin/styles/adminPosts.module.css
 components/Admin/AdminPosts.js → components/Admin/styles/crud.module.css
 components/Admin/AdminPosts.js → hooks/useApiFetch.js
+components/Admin/AdminPosts.js → utils/keyboardNavigation.js
 components/Admin/AdminPosts.js → utils/reorder.js
 components/Admin/fields/ImageUploadField.js → components/Admin/styles/form.module.css
 components/Admin/fields/ImageUploadField.js → components/UI/icons.js
@@ -188,13 +189,13 @@ components/Features/Blog/BlogSection.js → components/Features/Blog/styles/Blog
 components/Features/Blog/BlogSection.js → hooks/index.js
 components/Features/Blog/PostCard.js → components/Features/Blog/styles/Blog.module.css
 components/Features/Blog/PostCard.js → components/UI/index.js
-components/Features/ContentTabs/index.js → utils/keyboardNavigation.js
 components/Features/ContentTabs/index.js → components/Features/Blog/BlogSection.js
 components/Features/ContentTabs/index.js → components/Features/Music/MusicGallery.js
 components/Features/ContentTabs/index.js → components/Features/Products/ProductList.js
 components/Features/ContentTabs/index.js → components/Features/Video/VideoGallery.js
 components/Features/ContentTabs/index.js → components/Features/ContentTabs/styles/ContentTabs.module.css
 components/Features/ContentTabs/index.js → components/UI/icons.js
+components/Features/ContentTabs/index.js → utils/keyboardNavigation.js
 components/Features/Music/MusicGallery.js → components/Features/Music/MusicCard.js
 components/Features/Music/MusicGallery.js → components/Features/Music/styles/MusicGallery.module.css
 components/Features/Music/MusicGallery.js → components/UI/index.js
