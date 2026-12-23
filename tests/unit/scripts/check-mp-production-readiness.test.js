@@ -225,4 +225,81 @@ describe('scripts/maintenance/check-mp-production-readiness.js', () => {
     expect(checklistText).toContain('orders e chargebacks');
     expect(checklistText).not.toMatch(/cron/i);
   });
+
+  it('trata valores literais vazios "" do .env.example com asserções nominais por check', () => {
+    const emptyExampleReport = evaluateMercadoPagoProductionReadiness({
+      env: {
+        NODE_ENV: 'production',
+        MP_ACCESS_TOKEN: '',
+        NEXT_PUBLIC_MP_PUBLIC_KEY: '',
+        MP_WEBHOOK_SECRET: '',
+        MP_STATEMENT_DESCRIPTOR: '',
+        MP_ENABLE_DEBIT_CARD: '',
+        NEXT_PUBLIC_MP_ENABLE_DEBIT_CARD: '',
+        SITE_URL: 'https://caminhar.com.br',
+        TRUST_PROXY: '',
+        ALLOWED_ORIGINS: '',
+        UPSTASH_REDIS_REST_URL: '',
+        UPSTASH_REDIS_REST_TOKEN: '',
+        JWT_SECRET: 'jwt-secret-de-producao',
+        DATABASE_URL: 'postgres://user:pass@db:5432/caminhar',
+      },
+    });
+
+    expect(emptyExampleReport.ready).toBe(false);
+    expect(emptyExampleReport.debitCardEnabled).toBe(true);
+
+    const checksById = Object.fromEntries(emptyExampleReport.checks.map((c) => [c.id, c.status]));
+    expect(checksById).toEqual({
+      node_env: 'ok',
+      mp_credentials_present: 'fail',
+      mp_credential_environment: 'ok',
+      runtime_env: 'ok',
+      allowed_origins: 'warn',
+      webhook_https_url: 'ok',
+      trust_proxy: 'warn',
+      distributed_redis: 'warn',
+      webhook_hmac_selftest: 'ok',
+      debit_card_policy: 'ok',
+    });
+
+    expect(emptyExampleReport.errors).toEqual([
+      'Variáveis obrigatórias do Mercado Pago ausentes: MP_ACCESS_TOKEN, NEXT_PUBLIC_MP_PUBLIC_KEY, MP_WEBHOOK_SECRET.',
+    ]);
+    expect(emptyExampleReport.warnings).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/ALLOWED_ORIGINS/),
+        expect.stringMatching(/TRUST_PROXY/),
+        expect.stringMatching(/UPSTASH_REDIS_REST_URL \/ UPSTASH_REDIS_REST_TOKEN/),
+      ])
+    );
+
+    const divergentEmptyDebitReport = evaluateMercadoPagoProductionReadiness({
+      env: {
+        NODE_ENV: 'production',
+        MP_ACCESS_TOKEN: 'APP_USR-live-token',
+        NEXT_PUBLIC_MP_PUBLIC_KEY: 'APP_USR-public-live',
+        MP_WEBHOOK_SECRET: 'segredo-webhook',
+        SITE_URL: 'https://caminhar.com.br',
+        TRUST_PROXY: '1',
+        UPSTASH_REDIS_REST_URL: 'https://redis.upstash.io',
+        UPSTASH_REDIS_REST_TOKEN: 'upstash-live-value',
+        JWT_SECRET: 'jwt-secret-de-producao',
+        DATABASE_URL: 'postgres://user:pass@db:5432/caminhar',
+        ALLOWED_ORIGINS: 'https://caminhar.com.br',
+        MP_ENABLE_DEBIT_CARD: '',
+        NEXT_PUBLIC_MP_ENABLE_DEBIT_CARD: 'false',
+      },
+    });
+
+    const divergentChecks = Object.fromEntries(
+      divergentEmptyDebitReport.checks.map((c) => [c.id, c.status])
+    );
+    expect(divergentEmptyDebitReport.ready).toBe(false);
+    expect(divergentEmptyDebitReport.debitCardEnabled).toBe(false);
+    expect(divergentChecks.debit_card_policy).toBe('fail');
+    expect(divergentEmptyDebitReport.errors).toEqual([
+      'Divergência entre MP_ENABLE_DEBIT_CARD e NEXT_PUBLIC_MP_ENABLE_DEBIT_CARD: alinhe as duas flags antes do build de produção.',
+    ]);
+  });
 });

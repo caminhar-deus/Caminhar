@@ -105,10 +105,17 @@ describe('Higiene da configuração Jest e ContentTabs.test.js', () => {
     for (const dirKey of expectedDirGates) {
       expect(jestConfig.coverageThreshold).toHaveProperty([dirKey]);
     }
+    expect(Object.keys(jestConfig.coverageThreshold).sort()).toEqual(
+      [...expectedFileGates, ...expectedDirGates].sort()
+    );
 
     expect(jestDbConfig.testMatch).toEqual(['**/*.db.test.js']);
     expect(jestDbConfig.coverageThreshold).toHaveProperty(['lib/domain/']);
     expect(jestDbConfig.coverageThreshold).toHaveProperty(['pages/api/admin/stats.js']);
+    expect(Object.keys(jestDbConfig.coverageThreshold).sort()).toEqual([
+      'lib/domain/',
+      'pages/api/admin/stats.js',
+    ]);
     expect(jestDbConfig.coverageThreshold).not.toHaveProperty(['global']);
   });
 });
