@@ -21,7 +21,7 @@ describe('Dicas do Dia (listagem pública na home)', () => {
 
       dicas.data.forEach((dica) => {
         cy.contains(`"${dica.content}"`).should('be.visible');
-        cy.contains('h4', dica.name).should('be.visible');
+        cy.contains('h3', dica.name).should('be.visible');
       });
 
       // 4 dicas > 3 → modo carrossel (seta "Próxima" já visível).
