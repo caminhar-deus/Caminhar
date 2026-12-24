@@ -95,7 +95,7 @@ export default function Testimonials() {
 
       <div className={styles.carouselWrapper}>
         {hasCarousel && canScrollLeft && (
-          <button onClick={() => scroll('left')} className={`${styles['nav-button']} ${styles['left']}`} aria-label="Anterior" aria-controls="testimonials-carousel">
+          <button type="button" onClick={() => scroll('left')} className={`${styles['nav-button']} ${styles['left']}`} aria-label="Anterior" aria-controls="testimonials-carousel">
             ❮
           </button>
         )}
@@ -127,7 +127,7 @@ export default function Testimonials() {
         </div>
 
         {hasCarousel && canScrollRight && (
-          <button onClick={() => scroll('right')} className={`${styles['nav-button']} ${styles['right']}`} aria-label="Próxima" aria-controls="testimonials-carousel">
+          <button type="button" onClick={() => scroll('right')} className={`${styles['nav-button']} ${styles['right']}`} aria-label="Próxima" aria-controls="testimonials-carousel">
             ❯
           </button>
         )}

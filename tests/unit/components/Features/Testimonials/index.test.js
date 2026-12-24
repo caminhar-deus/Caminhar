@@ -106,6 +106,7 @@ describe('Componentes Features - Testimonials', () => {
 
     const rightButton = screen.getByLabelText('Próxima');
     expect(rightButton).toBeInTheDocument();
+    expect(rightButton).toHaveAttribute('type', 'button');
     expect(screen.queryByLabelText('Anterior')).not.toBeInTheDocument();
 
     fireEvent.click(rightButton);
@@ -118,7 +119,9 @@ describe('Componentes Features - Testimonials', () => {
     fireEvent.scroll(scrollContainer);
 
     await waitFor(() => expect(screen.getByLabelText('Anterior')).toBeInTheDocument());
-    fireEvent.click(screen.getByLabelText('Anterior'));
+    const leftButton = screen.getByLabelText('Anterior');
+    expect(leftButton).toHaveAttribute('type', 'button');
+    fireEvent.click(leftButton);
     expect(HTMLElement.prototype.scrollBy).toHaveBeenCalledWith({ left: -340, behavior: 'smooth' });
 
     Object.defineProperty(scrollContainer, 'scrollLeft', { configurable: true, value: 900 });

@@ -104,7 +104,7 @@ function PlaceholderContent() {
   return (
     <div className={styles.placeholderContainer}>
       <div className={styles.placeholderCard}>
-        <h3 className={styles.placeholderTitle}>Projeto Futuro</h3>
+        <h2 className={styles.placeholderTitle}>Projeto Futuro</h2>
         <p className={styles.placeholderText}>Conteúdo será implementado em breve</p>
         <div className={styles.placeholderImage}>
           <div className={styles.imagePlaceholder}>

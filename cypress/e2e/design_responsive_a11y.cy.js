@@ -194,6 +194,7 @@ describe('Design System, Responsividade (4 viewports) e Acessibilidade (PR-03)',
       .and('have.attr', 'tabindex', '0')
       .and('have.focus');
     cy.get('#customer-name').should('be.visible').and('have.attr', 'name', 'name');
+    cy.get('#customer-phone').should('be.visible').and('have.attr', 'name', 'phone');
     cy.get('#tab-customer-register').trigger('keydown', { key: 'Home' });
     cy.get('#tab-customer-login').should('have.attr', 'aria-selected', 'true').and('have.focus');
     cy.get('#tab-customer-login').trigger('keydown', { key: 'End' });

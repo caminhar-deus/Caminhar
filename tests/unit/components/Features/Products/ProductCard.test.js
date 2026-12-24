@@ -68,8 +68,21 @@ describe('Componentes Features - Products - ProductCard', () => {
     };
     render(<ProductCard product={product} />);
 
-    expect(screen.getByLabelText('Imagem anterior')).toBeInTheDocument();
-    expect(screen.getByLabelText('Próxima imagem')).toBeInTheDocument();
+    const prevButton = screen.getByLabelText('Imagem anterior');
+    const nextButton = screen.getByLabelText('Próxima imagem');
+
+    expect(prevButton).toBeInTheDocument();
+    expect(prevButton).toHaveAttribute('type', 'button');
+    expect(nextButton).toBeInTheDocument();
+    expect(nextButton).toHaveAttribute('type', 'button');
+
+    const prevSvg = prevButton.querySelector('svg');
+    const nextSvg = nextButton.querySelector('svg');
+    expect(prevSvg).toHaveAttribute('aria-hidden', 'true');
+    expect(prevSvg).toHaveAttribute('focusable', 'false');
+    expect(nextSvg).toHaveAttribute('aria-hidden', 'true');
+    expect(nextSvg).toHaveAttribute('focusable', 'false');
+
     expect(screen.getByText('1 / 3')).toBeInTheDocument();
   });
 

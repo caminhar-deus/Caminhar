@@ -52,7 +52,7 @@ describe('Componente Front-End - ContentTabs', () => {
     jest.spyOn(React, 'useState').mockReturnValueOnce(['projeto1', jest.fn()]);
     render(<ContentTabs />);
     expect(screen.getByText('Conteúdo será implementado em breve')).toBeInTheDocument();
-    expect(screen.getByText('Projeto Futuro')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Projeto Futuro' })).toBeInTheDocument();
   });
 
   it('B2: navega nas abas por teclado (setas/Home/End) com roving tabindex pulando projeto1 desabilitado', () => {

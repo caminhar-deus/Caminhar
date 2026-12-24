@@ -710,6 +710,36 @@ function detectarGruposAriaSemNome(conteudoJs, arquivoRelativo) {
   return { totalGrupos, violacoes };
 }
 
+function detectarItensAriaSemRoving(conteudoJs, arquivoRelativo) {
+  const limpo = removerComentariosJsPreservandoLinhas(conteudoJs);
+  const violacoes = [];
+  let totalItens = 0;
+
+  for (const { inicio, tag } of extrairTagsAberturaJsx(limpo, '[a-zA-Z][a-zA-Z0-9]*')) {
+    const roleMatch = /\brole\s*=\s*(?:["'](tab|radio)["']|\{\s*["'](tab|radio)["']\s*\})/.exec(tag);
+    if (!roleMatch) continue;
+    totalItens += 1;
+    const role = roleMatch[1] || roleMatch[2];
+    const estadoAttr = role === 'tab' ? 'aria-selected' : 'aria-checked';
+    const temEstado =
+      role === 'tab' ? /\baria-selected\s*=/.test(tag) : /\baria-checked\s*=/.test(tag);
+    const faltantes = [];
+    if (!/\btabIndex\s*=/.test(tag)) faltantes.push('tabIndex');
+    if (!temEstado) faltantes.push(estadoAttr);
+    if (faltantes.length > 0) {
+      const linha = limpo.slice(0, inicio).split(/\r?\n/).length;
+      violacoes.push({
+        arquivo: arquivoRelativo,
+        linha,
+        role,
+        faltantes,
+      });
+    }
+  }
+
+  return { totalItens, violacoes };
+}
+
 function detectarAtributosPreviewEmIngles(conteudoJs, arquivoRelativo) {
   const limpo = removerComentariosJsPreservandoLinhas(conteudoJs);
   const violacoes = [];
@@ -1364,26 +1394,33 @@ describe('Higiene de CSS e Design System', () => {
     ).toEqual([]);
   });
 
-  it('exige aria-label ou aria-labelledby em todo role="tablist" ou role="radiogroup" em pages/ e components/', () => {
+  it('exige aria-label/aria-labelledby em tablist/radiogroup e roving tabindex + estado ARIA em role="tab"/role="radio" em pages/ e components/', () => {
     const arquivosJs = [
       ...listarArquivosPorExtensao(path.join(RAIZ_PROJETO, 'pages'), ['.js', '.jsx'], new Set(['pages/api'])),
       ...listarArquivosPorExtensao(path.join(RAIZ_PROJETO, 'components'), ['.js', '.jsx'], new Set(['pages/api'])),
     ];
 
     const violacoes = [];
+    const violacoesItens = [];
     let totalGrupos = 0;
+    let totalItens = 0;
     for (const arquivoAbs of arquivosJs) {
       const rel = caminhoRelativo(arquivoAbs);
       const conteudo = fs.readFileSync(arquivoAbs, 'utf8');
       const res = detectarGruposAriaSemNome(conteudo, rel);
       totalGrupos += res.totalGrupos;
       violacoes.push(...res.violacoes);
+      const resItens = detectarItensAriaSemRoving(conteudo, rel);
+      totalItens += resItens.totalItens;
+      violacoesItens.push(...resItens.violacoes);
     }
 
     expect(totalGrupos).toBeGreaterThanOrEqual(8);
     expect(violacoes).toEqual([]);
+    expect(totalItens).toBeGreaterThanOrEqual(8);
+    expect(violacoesItens).toEqual([]);
 
-    // Sanidade do detector
+    // Sanidade do detector de grupos
     expect(
       detectarGruposAriaSemNome('<div role="tablist" />', 'components/Features/ContentTabs/index.js').violacoes
     ).toEqual([{ arquivo: 'components/Features/ContentTabs/index.js', linha: 1, role: 'tablist' }]);
@@ -1394,6 +1431,26 @@ describe('Higiene de CSS e Design System', () => {
       detectarGruposAriaSemNome(
         '<div role="tablist" aria-label="Seções" />\n<div role="radiogroup" aria-labelledby="pay-title" />',
         'exemplo.js'
+      ).violacoes
+    ).toEqual([]);
+
+    // Sanidade do detector de itens tab/radio
+    expect(
+      detectarItensAriaSemRoving('<button role="tab" aria-selected={true} />', 'exemplo-tab.js').violacoes
+    ).toEqual([{ arquivo: 'exemplo-tab.js', linha: 1, role: 'tab', faltantes: ['tabIndex'] }]);
+    expect(
+      detectarItensAriaSemRoving('<button role="tab" tabIndex={0} />', 'exemplo-tab.js').violacoes
+    ).toEqual([{ arquivo: 'exemplo-tab.js', linha: 1, role: 'tab', faltantes: ['aria-selected'] }]);
+    expect(
+      detectarItensAriaSemRoving('<button role="radio" aria-checked={false} />', 'exemplo-radio.js').violacoes
+    ).toEqual([{ arquivo: 'exemplo-radio.js', linha: 1, role: 'radio', faltantes: ['tabIndex'] }]);
+    expect(
+      detectarItensAriaSemRoving('<button role="radio" tabIndex={-1} />', 'exemplo-radio.js').violacoes
+    ).toEqual([{ arquivo: 'exemplo-radio.js', linha: 1, role: 'radio', faltantes: ['aria-checked'] }]);
+    expect(
+      detectarItensAriaSemRoving(
+        '<button role="tab" tabIndex={0} aria-selected={true} />\n<button role="radio" tabIndex={-1} aria-checked={false} />',
+        'exemplo-ok.js'
       ).violacoes
     ).toEqual([]);
   });

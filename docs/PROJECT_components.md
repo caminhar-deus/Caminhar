@@ -2,7 +2,7 @@
 
 > **Data:** 23/09/2026  
 > **Última atualização completa:** 23/09/2026  
-> **Último acréscimo pontual:** 23/12/2026 (Fechamento do Ciclo 4 de Design System e confronto estrutural `PR-05` — `DS-11`..`DS-13`, `PR-11`..`PR-12` em [`melhoria_design.md`](melhoria_design.md)): migração das subabas de `AdminPosts.js` para WAI-ARIA `tablist`/`tab`/`tabpanel` com `resolveRovingIndex` (`utils/keyboardNavigation.js`) + `<span id={labelId}>` e `role="alert"` em `CategorySelectField`; `ContentTabs/index.js` com `aria-label="Seções principais"` e `<Suspense>` com `role="status"`; hierarquia de headings em `Testimonials/index.js` (`h2` → `h3`), `AdminUsers.js` (`<h2>Carregando...</h2>`), `RateLimitViewer.js` (`<h2>Rate Limiting</h2>` + `role="status"`/`aria-busy="true"` no skeleton + `actionError` `#rate-limit-blocked-error` em `Bloqueados` + `#rate-limit-whitelist-ip` sem `aria-label` conflitante + `aria-live="polite"` na paginação), `IntegrityCheck.js` (`<h2>`/`<h3>` + `role="status"`/`aria-busy="true"` no skeleton) e `BackupManager.js` (`<h2>`/`<h3>` + `role="status"`); campos/estados em `UrlField.js` (`<p className={styles.previewLabel}>`, `title` pt-BR, `aria-invalid`/`aria-describedby`/`role="alert"`, `aria-hidden="true"` no `*`), `fields/ImageUploadField.js` (`alt` pt-BR + `aria-hidden="true"` no `*`) e `AdminRolesTab.js` (`<span id={labelId}>` + `role="group"`/`aria-labelledby`/`aria-describedby`/`role="alert"`); e sincronização em `misc.module.css` e `form.module.css`. Anteriores: 22/12/2026 (Fechamento do backlog `PR-05` de `melhoria_mercadopago.md` §4.11 item 8); 20/12/2026 (Ciclo 6 Mercado Pago — [`ADR-0066`](adr/0066-mercadopago-orders-api-mcp-alignment-and-antifraud-enrichment.md)); 12/12/2026 (referências CSS órfãs e fechamento `PR-05`); 05/12/2026; 28/11/2026.
+> **Último acréscimo pontual:** 23/12/2026 (Reconciliação final das 6 melhorias recomendadas do Ciclo 4 + fechamento estrutural `PR-05` — [`melhoria_design.md`](melhoria_design.md) §6.10): `PlaceholderContent` em `ContentTabs/index.js` passa a `<h2 className={styles.placeholderTitle}>`, botões de carrossel em `Testimonials/index.js` e `ProductCard.js` ganham `type="button"` (e `<svg aria-hidden="true" focusable="false">` em `ProductCard.js`), `AdminUsersTab.js` reconciliado no inventário (`mín. 12 caracteres`, `RoleSelectField`, `197` linhas), além das melhorias anteriores do Ciclo 4 (`AdminPosts.js` WAI-ARIA + `CategorySelectField`, `ContentTabs/index.js`, `Testimonials/index.js` `h2 → h3`, `AdminUsers.js`, `RateLimitViewer.js`, `IntegrityCheck.js`, `BackupManager.js`, `UrlField.js`, `ImageUploadField.js`, `AdminRolesTab.js`, `misc.module.css` e `form.module.css`). Anteriores: 22/12/2026 (`PR-05` `melhoria_mercadopago.md` §4.11 item 8); 20/12/2026 ([`ADR-0066`](adr/0066-mercadopago-orders-api-mcp-alignment-and-antifraud-enrichment.md)); 12/12/2026; 05/12/2026; 28/11/2026.
 > **Objetivo:** Documentar todos os arquivos da pasta `components/`, descrevendo localização, propósito, funcionalidades e responsabilidades de cada módulo, com base na análise atual do código.
 
 ---
@@ -60,7 +60,7 @@ Todos delegam ao `AdminCrudBase`, configurando campos, colunas e validação.
 
 **AdminUsers.js** (`AdminUsers.js`) — Container de abas para "Gestão de Usuários" e "Gestão de Cargos". Lazy loading das abas inativas com fallback `<h2>Carregando...</h2>` sem duplicar `role="status"` do `<Spinner />`, navegação por teclado (`ArrowLeft`, `ArrowRight`, `Home`, `End` via `utils/keyboardNavigation.js`) e `tabRefs` com `roving tabindex`. 120 linhas.
 
-**AdminUsersTab.js** (`AdminUsersTab.js`) — CRUD de usuários. Senha com validação (mín. 6 caracteres, obrigatória para novos), select de cargos dinâmico com cache em `sessionStorage` (5 min), formatação de último login relativa (date-fns). 184 linhas.
+**AdminUsersTab.js** (`AdminUsersTab.js`) — CRUD de usuários. Senha com validação (mín. 12 caracteres conforme ADR-0031, obrigatória para novos), campo `RoleSelectField` com select de cargos dinâmico e cache em `sessionStorage` (5 min), formatação de último login relativa (date-fns). 197 linhas.
 
 **AdminRolesTab.js** (`AdminRolesTab.js`) — CRUD de cargos. Checkboxes de permissões agrupadas com `<span id={labelId}>`, `role="group"`, `aria-labelledby`, `aria-describedby` e erro com `role="alert"`, normalização de nomes antigos (ex: 'Dicas' → 'Gestão de Dicas'), validação Zod. 103 linhas.
 
@@ -135,7 +135,7 @@ Componentes de funcionalidades públicas do site, agrupados por domínio.
 
 ### 2.2 ContentTabs
 
-**index.js** (`ContentTabs/index.js`) — Sistema de abas organizando Blog, Músicas, Vídeos, Produtos. Imports estáticos (substituiu `React.lazy` para evitar erro de chunk CSS no Turbopack), WAI-ARIA completo com `aria-label="Seções principais"`, `roving tabindex` e navegação por teclado (`ArrowLeft`, `ArrowRight`, `Home`, `End` via `utils/keyboardNavigation.js`) pulando a aba placeholder "Em Desenvolvimento" desabilitada, e `<Suspense>` com fallback `role="status"`. 117 linhas.
+**index.js** (`ContentTabs/index.js`) — Sistema de abas organizando Blog, Músicas, Vídeos, Produtos. Imports estáticos (substituiu `React.lazy` para evitar erro de chunk CSS no Turbopack), WAI-ARIA completo com `aria-label="Seções principais"`, `roving tabindex` e navegação por teclado (`ArrowLeft`, `ArrowRight`, `Home`, `End` via `utils/keyboardNavigation.js`) pulando a aba placeholder "Em Desenvolvimento" desabilitada, `PlaceholderContent` com `<h2 className={styles.placeholderTitle}>` e `<Suspense>` com fallback `role="status"`. 117 linhas.
 
 **ContentTabs.module.css** (`ContentTabs/styles/`) — Estilos de abas, container com `min-height: 600px` para evitar layout shift, responsivo.
 
@@ -159,7 +159,7 @@ Componentes de funcionalidades públicas do site, agrupados por domínio.
 
 **ProductList.js** (`Products/ProductList.js`) — Vitrine de produtos. Busca e filtro de preço com debounce único (500ms), paginação numerada (até 5 páginas visíveis), scroll suave, loading overlay para troca de página. Hover/foco de filtros e paginação via CSS Module. 309 linhas.
 
-**ProductCard.js** (`Products/ProductCard.js`) — Card com carrossel de imagens, lightbox, link de compra. Otimizado com `React.memo`, Schema.org Product. 171 linhas.
+**ProductCard.js** (`Products/ProductCard.js`) — Card com carrossel de imagens (`type="button"` nos botões de navegação e `<svg aria-hidden="true" focusable="false">`), lightbox, link de compra. Otimizado com `React.memo`, Schema.org Product. 194 linhas.
 
 **ProductCard.module.css** (`Products/styles/`) — Card media, navegação, lightbox, links de loja, botão esgotado e textos auxiliares em `--color-text-secondary`.
 
@@ -167,7 +167,7 @@ Componentes de funcionalidades públicas do site, agrupados por domínio.
 
 ### 2.6 Testimonials (Dicas do Dia)
 
-**index.js** (`Testimonials/index.js`) — Seção "Dicas do Dia" (`<h2>` → `<h3>` por card), sem estilos inline estáticos. Carrossel ou grid, navegação com setas, paginação, scroll detection com debounce; exibe apenas os dados retornados pela API `/api/dicas` e oculta a seção quando não há dicas cadastradas. 145 linhas.
+**index.js** (`Testimonials/index.js`) — Seção "Dicas do Dia" (`<h2>` → `<h3>` por card), sem estilos inline estáticos. Carrossel ou grid, navegação com setas (`type="button"`), paginação, scroll detection com debounce; exibe apenas os dados retornados pela API `/api/dicas` e oculta a seção quando não há dicas cadastradas. 145 linhas.
 
 **Testimonials.module.css** (`Testimonials/`) — Estilos da seção, cards, navegação, hover effects, responsivo.
 
