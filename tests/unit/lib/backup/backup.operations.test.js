@@ -92,11 +92,13 @@ function createAsyncDirIterator(files) {
 describe('Operações de Backup (lib/backup.js)', () => {
   const DATABASE_URL = 'postgresql://user:pass@host:5432/testdb';
   let warnSpy;
+  let logSpy;
 
   beforeEach(() => {
     process.env.DATABASE_URL = DATABASE_URL;
     jest.clearAllMocks();
     warnSpy = filterConsoleWarn(['Não foi possível verificar espaço em disco']);
+    logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
 
     fs.existsSync.mockReturnValue(true);
     fs.readFileSync.mockReturnValue('');
@@ -119,6 +121,7 @@ describe('Operações de Backup (lib/backup.js)', () => {
   });
 
   afterEach(() => {
+    logSpy?.mockRestore();
     warnSpy?.mockRestore();
   });
 

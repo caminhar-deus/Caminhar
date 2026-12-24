@@ -144,6 +144,7 @@ components/Admin/AdminVideos.js → components/Performance/LazyIframe.js
 components/Admin/AdminVideos.js → components/UI/icons.js
 components/Admin/AdminVideos.js → lib/media/youtube.js
 components/Admin/AdminVideos.js → utils/reorder.js
+components/Performance/LazyIframe.js → components/Performance/styles/LazyIframe.module.css
 components/Performance/LazyIframe.js → lib/media/youtube.js
 components/Admin/Managers/BackupManager.js → components/Admin/styles/misc.module.css
 components/Admin/Managers/BackupManager.js → components/UI/index.js

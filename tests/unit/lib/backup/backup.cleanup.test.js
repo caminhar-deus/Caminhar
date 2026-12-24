@@ -1,4 +1,4 @@
-import { jest, describe, it, expect, beforeEach } from '@jest/globals';
+import { jest, describe, it, expect, beforeEach, afterEach } from '@jest/globals';
 
 // Mock do módulo 'fs' para evitar operações reais no disco
 jest.mock('fs', () => ({
@@ -51,8 +51,10 @@ function createAsyncDirIterator(files) {
 
 describe('cleanupOldBackups (Rotação de Backups)', () => {
   const BACKUP_PREFIX = 'caminhar-pg-backup';
+  let logSpy;
 
   beforeEach(() => {
+    logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
     // Configuração padrão dos mocks para evitar erros de log
     fs.readFileSync.mockReturnValue('');
     fs.existsSync.mockReturnValue(true);
@@ -63,6 +65,10 @@ describe('cleanupOldBackups (Rotação de Backups)', () => {
     fs.promises.unlink.mockResolvedValue();
     fs.promises.mkdir.mockResolvedValue();
     fs.promises.readFile.mockResolvedValue('');
+  });
+
+  afterEach(() => {
+    logSpy?.mockRestore();
   });
 
   it('deve remover backups antigos excedendo o limite de 10', async () => {

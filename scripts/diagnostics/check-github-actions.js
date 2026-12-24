@@ -94,6 +94,9 @@ function printJestSummary(label, filePath, currentHeadSha = null) {
     } else {
       console.log('   Ruído de console: ✅ 0 console.error/warn (0 act, 0 jsdom nav)');
     }
+    if (summary.consoleLogs > 0) {
+      console.log(`   ℹ️ Logs informativos: ${summary.consoleLogs} bloco(s) de console.log`);
+    }
     console.log(`   Status Geral: ${summary.failed ? '❌ Falhas detectadas' : '✅ 100% Aprovado'}`);
   } catch (e) {
     console.log(`   Erro ao ler ${path.basename(filePath)}: ${e.message}`);
@@ -409,6 +412,15 @@ function printRunsReport({
     }
     summaryParts.push(`slots omitidos: ${k6Cadence.missedScheduleSlots.length}`);
     console.log(`⏱️ Cadência (${k6Cadence.workflowName}): ${summaryParts.join(' | ')}`);
+    if (k6Cadence.warnings.length === 0 && (!k6Cadence.notices || k6Cadence.notices.length === 0)) {
+      console.log('');
+    }
+  }
+  if (k6Cadence.notices && k6Cadence.notices.length > 0) {
+    console.log(`ℹ️ Observações de cadência (${k6Cadence.workflowName}):`);
+    for (const notice of k6Cadence.notices) {
+      console.log(`  ℹ️ ${notice}`);
+    }
     if (k6Cadence.warnings.length === 0) {
       console.log('');
     }

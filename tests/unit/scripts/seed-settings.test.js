@@ -45,6 +45,7 @@ const chavesInseridas = () =>
 
 describe('seed-settings.js — Seed de configurações padrão', () => {
   let seedSettings;
+  let consoleLogSpy;
 
   beforeEach(async () => {
     // resetModules + import dinâmico DENTRO do beforeEach: cada teste recarrega
@@ -52,11 +53,13 @@ describe('seed-settings.js — Seed de configurações padrão', () => {
     // anterior. O guard de CLI não dispara no Jest (argv[1] não termina em
     // seed-settings.js), então só a função exportada é executada.
     jest.resetModules();
+    consoleLogSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
 
     ({ default: seedSettings } = await import('../../../scripts/seed-settings.js'));
   });
 
   afterEach(() => {
+    consoleLogSpy?.mockRestore();
     jest.clearAllMocks();
   });
 

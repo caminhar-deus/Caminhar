@@ -220,11 +220,12 @@ describe('github-actions-helper e run-with-log', () => {
       expect(summarizeJestLog(failLog).failed).toBe(true);
     });
 
-    it('detecta ruído real de console/act/jsdom em summarizeJestLog e ignora títulos de spec aprovados', () => {
+    it('detecta ruído real de console/act/jsdom em summarizeJestLog, contabiliza consoleLogs sem bloquear e ignora títulos de spec aprovados', () => {
       const cleanSpecTitlesLog = [
         'PASS tests/unit/tests-hygiene/console-no-global-assignment.test.js',
         '  ✓ nenhum arquivo sob tests/ faz atribuição direta a console.error (1 ms)',
         '  ✓ não emite erro jsdom 31 (Not implemented: navigation) ao clicar em <a> real (5 ms)',
+        '  ✓ não emite o banner do dotenv em console.error/console.log e ainda injeta o .env (1 ms)',
         'Test Suites: 1 passed, 1 of 1 total',
       ].join('\n');
 
@@ -232,8 +233,20 @@ describe('github-actions-helper e run-with-log', () => {
       expect(cleanSummary.hasConsoleNoise).toBe(false);
       expect(cleanSummary.consoleErrors).toBe(0);
       expect(cleanSummary.consoleWarns).toBe(0);
+      expect(cleanSummary.consoleLogs).toBe(0);
       expect(cleanSummary.actWarnings).toBe(0);
       expect(cleanSummary.jsdomNavigationErrors).toBe(0);
+
+      const infoOnlyLog = [
+        '  console.log',
+        '    Saída informativa CLI 1',
+        '  console.log',
+        '    Saída informativa CLI 2',
+        'Test Suites: 1 passed, 1 of 1 total',
+      ].join('\n');
+      const infoSummary = summarizeJestLog(infoOnlyLog);
+      expect(infoSummary.hasConsoleNoise).toBe(false);
+      expect(infoSummary.consoleLogs).toBe(2);
 
       const noisyLog = [
         '  console.error',
@@ -249,6 +262,7 @@ describe('github-actions-helper e run-with-log', () => {
       expect(noisySummary.hasConsoleNoise).toBe(true);
       expect(noisySummary.consoleErrors).toBe(2);
       expect(noisySummary.consoleWarns).toBe(1);
+      expect(noisySummary.consoleLogs).toBe(0);
       expect(noisySummary.actWarnings).toBe(1);
       expect(noisySummary.jsdomNavigationErrors).toBe(1);
     });
@@ -1010,6 +1024,7 @@ describe('github-actions-helper e run-with-log', () => {
       expect(escalating.scheduleSeries.map((item) => item.run_number)).toEqual([62, 63, 64, 65, 66, 67, 68]);
       expect(escalating.warnings.some((w) => w.includes('Maior atraso de agendamento'))).toBe(true);
       expect(escalating.warnings.some((w) => w.includes('Escalada progressiva de atraso') && w.includes('6 aumento(s) consecutivo(s)'))).toBe(true);
+      expect(escalating.notices).toEqual([]);
 
       // Controle negativo 1: deriva pequena (< 4h) não gera alerta de escalada
       const smallDrift = evaluateScheduledWorkflowCadence(
@@ -1073,6 +1088,74 @@ describe('github-actions-helper e run-with-log', () => {
         expect(out).toContain('⏱️ Cadência (Load Tests (k6)): 7 schedule | 0 manual | atraso mediana +11.2h | máx +15.5h | maior intervalo 32.1h | tendência +1.0h → +15.5h (6 aumento(s) consecutivo(s)) | slots omitidos: 0');
         expect(out).toContain('⏱️ Alertas de cadência (Load Tests (k6)):');
         expect(out).toContain('Escalada progressiva de atraso em "Load Tests (k6)"');
+      } finally {
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+      }
+    });
+
+    it('emite nota informativa (notices) para atraso moderado estabilizado (6h–12h) sem gerar alerta crítico nem duplicar acima de 12h', () => {
+      const stabilizedRuns = [
+        { id: 77, run_number: 77, name: 'Load Tests (k6)', event: 'schedule', head_branch: 'main', conclusion: 'success', status: 'completed', created_at: '2026-12-18T10:36:13Z' },
+        { id: 78, run_number: 78, name: 'Load Tests (k6)', event: 'schedule', head_branch: 'main', conclusion: 'success', status: 'completed', created_at: '2026-12-19T10:05:44Z' },
+        { id: 79, run_number: 79, name: 'Load Tests (k6)', event: 'schedule', head_branch: 'main', conclusion: 'success', status: 'completed', created_at: '2026-12-20T10:11:22Z' },
+        { id: 80, run_number: 80, name: 'Load Tests (k6)', event: 'schedule', head_branch: 'main', conclusion: 'success', status: 'completed', created_at: '2026-12-21T11:53:47Z' },
+        { id: 81, run_number: 81, name: 'Load Tests (k6)', event: 'schedule', head_branch: 'main', conclusion: 'success', status: 'completed', created_at: '2026-12-22T11:41:17Z' },
+        { id: 82, run_number: 82, name: 'Load Tests (k6)', event: 'schedule', head_branch: 'main', conclusion: 'success', status: 'completed', created_at: '2026-12-23T11:32:21Z' },
+        { id: 83, run_number: 83, name: 'Load Tests (k6)', event: 'schedule', head_branch: 'main', conclusion: 'success', status: 'completed', created_at: '2026-12-24T11:34:51Z' },
+      ];
+
+      const stabilized = evaluateScheduledWorkflowCadence(stabilizedRuns, {
+        now: new Date('2026-12-24T20:07:39Z'),
+      });
+      expect(stabilized.warnings).toEqual([]);
+      expect(stabilized.notices).toHaveLength(1);
+      expect(stabilized.notices[0]).toContain('Atraso moderado estabilizado em "Load Tests (k6)"');
+      expect(stabilized.notices[0]).toContain('+7.3h');
+      expect(stabilized.notices[0]).toContain('+7.6h');
+
+      // Controle negativo 1: atraso < 6h não emite notice nem warning
+      const healthy = evaluateScheduledWorkflowCadence(
+        [
+          { id: 1, run_number: 1, name: 'Load Tests (k6)', event: 'schedule', conclusion: 'success', created_at: '2026-12-24T05:30:00Z' },
+        ],
+        { now: new Date('2026-12-24T12:00:00Z') }
+      );
+      expect(healthy.warnings).toEqual([]);
+      expect(healthy.notices).toEqual([]);
+
+      // Validação CLI end-to-end para atraso moderado estabilizado e contador consoleLogs
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'caminhar-k6-moderate-'));
+      try {
+        const logsDir = path.join(tmpDir, 'logs');
+        fs.mkdirSync(logsDir, { recursive: true });
+        const snap = buildActionsSnapshot({
+          repo: 'caminhar-deus/Caminhar',
+          capturedAt: '2026-12-24T20:07:39.391Z',
+          sevenDaysAgo: '2026-12-17T20:07:33.455Z',
+          runsResult: {
+            totalCount: 7,
+            pagesFetched: 1,
+            truncated: false,
+            recentRuns: stabilizedRuns,
+          },
+        });
+        expect(snap.scheduleCadence.notices).toHaveLength(1);
+        fs.writeFileSync(path.join(logsDir, 'snap.json'), JSON.stringify(snap), 'utf8');
+        fs.writeFileSync(
+          path.join(logsDir, 'tests-output.log'),
+          '  console.log\n    bloco 1\nTest Suites: 1 passed, 1 of 1 total\n',
+          'utf8'
+        );
+
+        const out = execFileSync(
+          process.execPath,
+          [diagScriptPath, '--from-snapshot', 'logs/snap.json'],
+          { cwd: tmpDir, env: { ...process.env, GITHUB_TOKEN: '' }, encoding: 'utf8' }
+        );
+        expect(out).toContain('ℹ️ Observações de cadência (Load Tests (k6)):');
+        expect(out).toContain('Atraso moderado estabilizado em "Load Tests (k6)"');
+        expect(out).not.toContain('Alertas de cadência');
+        expect(out).toContain('ℹ️ Logs informativos: 1 bloco(s) de console.log');
       } finally {
         fs.rmSync(tmpDir, { recursive: true, force: true });
       }

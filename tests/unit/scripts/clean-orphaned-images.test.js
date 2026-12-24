@@ -1,4 +1,4 @@
-import { jest, describe, it, expect, beforeEach } from '@jest/globals';
+import { jest, describe, it, expect, beforeEach, afterEach } from '@jest/globals';
 import fs from 'fs';
 import { mockQuery } from 'pg';
 
@@ -13,8 +13,11 @@ jest.mock('pg');
 import { cleanOrphanedImages } from '../../../scripts/clean-orphaned-images.js';
 
 describe('cleanOrphanedImages', () => {
+  let consoleLogSpy;
+
   beforeEach(() => {
     jest.clearAllMocks();
+    consoleLogSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
     mockQuery.mockReset();
     // Define um retorno padrão para evitar erros de 'undefined' em chamadas não mockadas
     mockQuery.mockResolvedValue({ rows: [], rowCount: 0 });
@@ -24,6 +27,10 @@ describe('cleanOrphanedImages', () => {
       mtimeMs: Date.now() - 25 * 60 * 60 * 1000,
       isDirectory: () => false,
     });
+  });
+
+  afterEach(() => {
+    consoleLogSpy?.mockRestore();
   });
 
   it('deve remover arquivos órfãos', async () => {

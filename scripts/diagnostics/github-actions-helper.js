@@ -581,6 +581,7 @@ export function evaluateScheduledWorkflowCadence(
     maxGapHours = 36,
     scheduledHourUtc = 4,
     scheduledMinuteUtc = 17,
+    moderateDelayHours = 6,
     highDelayHours = 12,
     minEscalationSteps = 3,
     minEscalationDriftHours = 4,
@@ -720,6 +721,7 @@ export function evaluateScheduledWorkflowCadence(
     }
   }
 
+  const notices = [];
   const warnings = [];
   if (wfRuns.length === 0) {
     warnings.push(`Nenhuma execução de "${workflowName}" registrada nos últimos 7 dias.`);
@@ -767,6 +769,17 @@ export function evaluateScheduledWorkflowCadence(
         `Escalada progressiva de atraso em "${workflowName}": ${consecutiveDelayIncreases} aumento(s) consecutivo(s) (+${streakStartDelayHours.toFixed(1)}h → +${lastDelayHours.toFixed(1)}h; risco de virada > 24h).`
       );
     }
+    if (
+      medianDelayHours !== null
+      && medianDelayHours >= moderateDelayHours
+      && (maxDelayHours === null || maxDelayHours < highDelayHours)
+      && !escalationDetected
+    ) {
+      const schedLabel = `${String(scheduledHourUtc).padStart(2, '0')}:${String(scheduledMinuteUtc).padStart(2, '0')} UTC`;
+      notices.push(
+        `Atraso moderado estabilizado em "${workflowName}": mediana +${medianDelayHours.toFixed(1)}h (máx +${maxDelayHours.toFixed(1)}h) sobre ${schedLabel} — abaixo do limiar de alerta (${highDelayHours}h; ADR-0061).`
+      );
+    }
   }
 
   return {
@@ -793,6 +806,7 @@ export function evaluateScheduledWorkflowCadence(
     delayDriftHours,
     escalationDetected,
     scheduleSeries,
+    notices,
     warnings,
   };
 }
@@ -1071,6 +1085,7 @@ export function summarizeJestLog(content) {
   let allFilesCoverageLine = null;
   let consoleErrors = 0;
   let consoleWarns = 0;
+  let consoleLogs = 0;
   let actWarnings = 0;
   let jsdomNavigationErrors = 0;
 
@@ -1082,6 +1097,7 @@ export function summarizeJestLog(content) {
 
     if (/^\s*console\.error\b/.test(line)) consoleErrors += 1;
     if (/^\s*console\.warn\b/.test(line)) consoleWarns += 1;
+    if (/^\s*console\.log\b/.test(line)) consoleLogs += 1;
 
     if (!SPEC_RESULT_LINE_RE.test(line)) {
       if (line.includes('not wrapped in act(')) actWarnings += 1;
@@ -1108,6 +1124,7 @@ export function summarizeJestLog(content) {
     failed,
     consoleErrors,
     consoleWarns,
+    consoleLogs,
     actWarnings,
     jsdomNavigationErrors,
     hasConsoleNoise,

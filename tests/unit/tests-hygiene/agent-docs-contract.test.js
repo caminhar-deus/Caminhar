@@ -290,4 +290,17 @@ describe('Higiene e contrato dos documentos de referência dos agentes', () => {
     expect(publicArch).toContain('Seções principais');
     expect(publicArch).toContain('utils/keyboardNavigation.js');
   });
+
+  it('trava paridade de headings Cypress e vedação de micro-commits pós-CI em CHANGELOG.md ou docs/ (OCOR-2026-12-24-01 e 03)', () => {
+    const agents = readRepoFile('AGENTS.md');
+    const ownAgents = agents.slice(0, agents.indexOf('<!-- ai-memory:start -->'));
+    expect(ownAgents).toContain('cypress-heading-parity.test.js');
+    expect(ownAgents).toContain('nunca abrir commit exclusivo pós-CI');
+    expect(ownAgents).toContain('ou em `docs/`');
+    expect(ownAgents).toContain('PROJECT_*.md');
+
+    const orchestratorAppend = readRepoFile('.opencode/oh-my-opencode-slim/orchestrator_append.md');
+    expect(orchestratorAppend).toContain('commit exclusivo pós-CI');
+    expect(orchestratorAppend).toContain('logs/github-actions-snapshot.json');
+  });
 });

@@ -1,4 +1,4 @@
-import { jest, describe, it, expect, beforeEach } from '@jest/globals';
+import { jest, describe, it, expect, beforeEach, afterEach } from '@jest/globals';
 
 const mockQuery = jest.fn();
 
@@ -31,14 +31,20 @@ describe('reset-db.js — reset completo das tabelas de conteúdo', () => {
   let resetDb;
   let run;
   let ensureMigrationTable;
+  let consoleLogSpy;
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    consoleLogSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
     mockQuery.mockResolvedValue({ rows: [] });
     // Import dinâmico (padrão de migrate.test.js): o módulo tem CLI guard,
     // então o import não dispara o reset
     ({ resetDb } = await import('../../../scripts/reset-db.js'));
     ({ run, ensureMigrationTable } = await import('../../../scripts/migrate.js'));
+  });
+
+  afterEach(() => {
+    consoleLogSpy?.mockRestore();
   });
 
   it('dropa conteúdo + auxiliares, incluindo as junctions que perdem FKs no CASCADE', async () => {

@@ -23,16 +23,19 @@ const COLUNAS_POR_POST = 6;
 describe('seed-posts.js — seed de posts', () => {
   let seedPostRecords;
   let consoleErrorSpy;
+  let consoleLogSpy;
 
   beforeEach(async () => {
     jest.resetModules();
     jest.clearAllMocks();
     consoleErrorSpy = suppressConsoleError();
+    consoleLogSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
 
     ({ default: seedPostRecords } = await import('../../../scripts/seed-posts.js'));
   });
 
   afterEach(() => {
+    consoleLogSpy?.mockRestore();
     consoleErrorSpy?.mockRestore();
     jest.clearAllMocks();
   });
