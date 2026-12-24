@@ -22,7 +22,7 @@ html{font-family:system-ui,-apple-system,sans-serif}
 body{
   min-height:100vh;
   line-height:1.6;
-  color:var(--color-text-primary, #333);
+  color:var(--color-text-primary, #171717);
   background:var(--color-bg-primary, #fafafa);
 }
 
@@ -45,8 +45,8 @@ img{
   position:absolute;
   top:-40px;
   left:0;
-  background:#000;
-  color:var(--color-text-inverse, #fff);
+  background:var(--color-bg-inverse, #171717);
+  color:var(--color-text-inverse, #fafafa);
   padding:8px;
   text-decoration:none;
   z-index:100;
@@ -54,11 +54,14 @@ img{
 
 .skip-link:focus{
   top:0;
+  outline:2px solid var(--color-focus-primary, #2563eb);
+  outline-offset:2px;
+  box-shadow:var(--color-focus-ring, 0 0 0 3px #bfdbfe);
 }
 
 /* Loading states */
 .skeleton{
-  background:linear-gradient(90deg,var(--color-bg-secondary, #f0f0f0) 25%,var(--color-bg-tertiary, #e0e0e0) 50%,var(--color-bg-secondary, #f0f0f0) 75%);
+  background:linear-gradient(90deg,var(--color-bg-secondary, #f5f5f5) 25%,var(--color-bg-tertiary, #e5e5e5) 50%,var(--color-bg-secondary, #f5f5f5) 75%);
   background-size:200% 100%;
   animation:loading 1.5s infinite;
 }
@@ -74,6 +77,7 @@ img{
     animation-duration:0.01ms!important;
     animation-iteration-count:1!important;
     transition-duration:0.01ms!important;
+    scroll-behavior:auto!important;
   }
 }
 `;

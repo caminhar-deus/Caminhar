@@ -1,9 +1,10 @@
 /**
  * Higiene de design e CSS — invariantes globais de tokens, estilos inline,
  * foco acessível duplo, restauração de outline, contraste WCAG AA, semântica
- * de tabelas/grupos WAI-ARIA, labels associados e hierarquia de headings.
+ * de tabelas/grupos WAI-ARIA, labels associados, hierarquia de headings e
+ * guarda de hexes/fallbacks CSS-in-JS.
  *
- * Evolução (DS-01..DS-13 / PR-01 / PR-05 / PR-11..PR-12):
+ * Evolução (DS-01..DS-13 / PR-01 / PR-05 / PR-11..PR-12 / Ciclo 4 #23):
  * - Cobre todos os arquivos `.css` do repositório contra `pages/styles/variables.css`.
  * - Varre todos os `.js`/`.jsx` em `pages/` (exceto `pages/api/`) e `components/`
  *   contra `style={{` com baseline congelada para usos dinâmicos/legados.
@@ -14,7 +15,12 @@
  * - Bloqueia regressões de `--color-text-tertiary` fora de placeholders, estados
  *   desabilitados, ícones puramente decorativos e fundo escuro.
  * - Valida contraste WCAG AA (>= 4,5:1) nos botões de marketplace, botões de
- *   compartilhamento do blog e nas 8 barras do gráfico em `AdminDashboard.js`.
+ *   compartilhamento do blog, nas 8 barras de `AdminDashboard.js` e nos pares
+ *   visuais JS/SVG (`_app.js`, `placeholder-image.js` e `criticalCSSRaw.js`).
+ * - Valida tokens/fallbacks `var(--token, fallback)` e veta hexes literais
+ *   avulsos em JS/JSX (`pages/` incluindo `pages/api/` e `components/`), com
+ *   allowlist token-backed restrita a `<meta>` (`_document.js`) e SVG servido
+ *   por endpoint (`placeholder-image.js`).
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -65,7 +71,7 @@ const BASELINE_STYLE_INLINE = {
   'components/Layout/Grid.js': 2,
   'components/Layout/Sidebar.js': 2,
   'components/Performance/ImageOptimized.js': 3,
-  'components/Performance/LazyIframe.js': 5,
+  'components/Performance/LazyIframe.js': 2,
   'components/UI/Button.js': 1,
   'components/UI/Toast.js': 1,
 };
@@ -83,6 +89,17 @@ const HEXES_MARCA_PERMITIDOS = {
     '#ff9900',
   ]),
   'pages/blog/Blog.module.css': new Set(['#3b5998', '#25d366', '#c13584']),
+};
+
+/**
+ * Tokens de `variables.css` cujos hexes resolvidos são permitidos como literais
+ * em JS apenas quando o contexto técnico não suporta CSS Custom Properties:
+ * - `pages/_document.js`: `<meta name="theme-color">` e `msapplication-navbutton-color`
+ * - `pages/api/placeholder-image.js`: SVG estático retornado com `image/svg+xml`
+ */
+const HEXES_JS_TOKENS_PERMITIDOS = {
+  'pages/_document.js': ['--color-bg-primary', '--color-bg-inverse'],
+  'pages/api/placeholder-image.js': ['--color-bg-tertiary', '--color-text-secondary'],
 };
 
 const PAGINAS_EXCECAO_SKIP_LINK = new Set([
@@ -885,6 +902,113 @@ function detectarHexesNaoAutorizados(conteudoCss, arquivoRelativo) {
   return violacoes;
 }
 
+function normalizarValorTokenCss(valor) {
+  return String(valor)
+    .trim()
+    .replace(/\s+/g, ' ')
+    .replace(/#([0-9a-fA-F]{3,8})\b/g, (_match, raw) => {
+      if (raw.length === 3) {
+        return `#${raw[0]}${raw[0]}${raw[1]}${raw[1]}${raw[2]}${raw[2]}`.toLowerCase();
+      }
+      return `#${raw}`.toLowerCase();
+    });
+}
+
+function normalizarHexLiteralParaComparacao(rawHex) {
+  const raw = rawHex.slice(1).toLowerCase();
+  if (raw.length === 3) {
+    return `#${raw[0]}${raw[0]}${raw[1]}${raw[1]}${raw[2]}${raw[2]}`;
+  }
+  return `#${raw}`;
+}
+
+function resolverHexesPermitidosJs(arquivoRelativo, tokensGlobais) {
+  const tokensPermitidos = HEXES_JS_TOKENS_PERMITIDOS[arquivoRelativo] || [];
+  const conjunto = new Set();
+  for (const token of tokensPermitidos) {
+    conjunto.add(normalizarHex(`var(${token})`, tokensGlobais));
+  }
+  return conjunto;
+}
+
+function ehHexEmContextoVisualJs(linhaSemUrls, indiceHex, tamanhoHex) {
+  const antes = linhaSemUrls.slice(0, indiceHex);
+  const depois = linhaSemUrls.slice(indiceHex + tamanhoHex);
+
+  if (/['"`]\s*$/.test(antes) && /^\s*['"`]/.test(depois)) {
+    return true;
+  }
+  if (/:\s*$/.test(antes)) {
+    return true;
+  }
+  if (
+    /\b(?:color|background|background-color|backgroundColor|border(?:-[a-z]+)?|border(?:Top|Right|Bottom|Left)?Color|outline|outline-color|outlineColor|fill|stroke|stop-color|stopColor|box-shadow|boxShadow|text-shadow|textShadow|accent-color|accentColor|caret-color|caretColor|text-decoration-color|column-rule-color)\s*[:=]\s*[^;{}]*$/.test(
+      antes
+    )
+  ) {
+    return true;
+  }
+  if (/\b(?:linear-gradient|radial-gradient|conic-gradient|drop-shadow)\([^)]*$/.test(antes)) {
+    return true;
+  }
+  return false;
+}
+
+function detectarHexesEFallbacksEmJs(conteudoJs, arquivoRelativo, tokensGlobais) {
+  const limpo = removerComentariosJsPreservandoLinhas(conteudoJs);
+  const hexesPermitidos = resolverHexesPermitidosJs(arquivoRelativo, tokensGlobais);
+  const violacoes = [];
+  const reVar = /var\(\s*(--[a-zA-Z0-9_-]+)(?:\s*,\s*([^()]+(?:\([^()]*\)[^()]*)*))?\s*\)/g;
+  const reHex = /(?<!&)#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})(?![0-9a-fA-F_-])/g;
+
+  limpo.split(/\r?\n/).forEach((linha, indice) => {
+    const numeroLinha = indice + 1;
+    const linhaSemVars = linha.replace(reVar, (match, token, fallback) => {
+      if (!tokensGlobais.has(token)) {
+        violacoes.push({
+          tipo: 'js-var-unknown',
+          arquivo: arquivoRelativo,
+          linha: numeroLinha,
+          token,
+        });
+      } else if (fallback !== undefined) {
+        const valorEsperado = tokensGlobais.get(token);
+        if (normalizarValorTokenCss(fallback) !== normalizarValorTokenCss(valorEsperado)) {
+          violacoes.push({
+            tipo: 'js-var-fallback-drift',
+            arquivo: arquivoRelativo,
+            linha: numeroLinha,
+            token,
+            fallback: fallback.trim(),
+            esperado: valorEsperado,
+          });
+        }
+      }
+      return ' '.repeat(match.length);
+    });
+
+    const linhaSemUrls = linhaSemVars
+      .replace(/url\([^)]*\)/gi, '')
+      .replace(/https?:\/\/[^\s'"`)]+/gi, '')
+      .replace(/\bhref\s*=\s*(?:"[^"]*"|'[^']*')/gi, '');
+
+    for (const match of linhaSemUrls.matchAll(reHex)) {
+      if (!ehHexEmContextoVisualJs(linhaSemUrls, match.index, match[0].length)) continue;
+      const hex = normalizarHexLiteralParaComparacao(match[0]);
+      if (!hexesPermitidos.has(hex)) {
+        violacoes.push({
+          tipo: 'js-hex-nao-autorizado',
+          arquivo: arquivoRelativo,
+          linha: numeroLinha,
+          hex,
+        });
+      }
+    }
+  });
+
+  return violacoes;
+}
+
 describe('Higiene de CSS e Design System', () => {
   const variablesPath = path.join(RAIZ_PROJETO, 'pages/styles/variables.css');
   const variablesCss = fs.readFileSync(variablesPath, 'utf8');
@@ -892,7 +1016,7 @@ describe('Higiene de CSS e Design System', () => {
 
   it('garante que todos os tokens var(--*) em todos os arquivos .css existem em variables.css ou localmente', () => {
     const arquivosCss = listarArquivosCss();
-    expect(arquivosCss.length).toBeGreaterThanOrEqual(45);
+    expect(arquivosCss.length).toBeGreaterThanOrEqual(46);
 
     const todasViolacoes = [];
     for (const arquivoAbs of arquivosCss) {
@@ -906,7 +1030,7 @@ describe('Higiene de CSS e Design System', () => {
 
   it('ignora coverage-db/ e coverage/ na varredura de arquivos CSS mesmo quando os diretórios existem no disco', () => {
     const arquivosCss = listarArquivosCss();
-    expect(arquivosCss.length).toBeGreaterThanOrEqual(45);
+    expect(arquivosCss.length).toBeGreaterThanOrEqual(46);
     for (const arquivoAbs of arquivosCss) {
       const rel = caminhoRelativo(arquivoAbs);
       expect(rel.startsWith('coverage-db/')).toBe(false);
@@ -1030,7 +1154,7 @@ describe('Higiene de CSS e Design System', () => {
 
   it('proíbe outline: none ou outline: 0 dentro de seletores :focus / :focus-visible em todos os .css', () => {
     const arquivosCss = listarArquivosCss();
-    expect(arquivosCss.length).toBeGreaterThanOrEqual(45);
+    expect(arquivosCss.length).toBeGreaterThanOrEqual(46);
 
     const violacoes = [];
     for (const arquivoAbs of arquivosCss) {
@@ -1078,7 +1202,7 @@ describe('Higiene de CSS e Design System', () => {
 
   it('garante par de foco duplo (outline + halo) em TODOS os arquivos .css do repositório', () => {
     const arquivosCss = listarArquivosCss();
-    expect(arquivosCss.length).toBeGreaterThanOrEqual(45);
+    expect(arquivosCss.length).toBeGreaterThanOrEqual(46);
 
     const violacoes = [];
     let totalBlocosFocus = 0;
@@ -1257,7 +1381,7 @@ describe('Higiene de CSS e Design System', () => {
 
   it('proíbe hexes literais fora de variables.css exceto marcas externas autorizadas', () => {
     const arquivosCss = listarArquivosCss();
-    expect(arquivosCss.length).toBeGreaterThanOrEqual(45);
+    expect(arquivosCss.length).toBeGreaterThanOrEqual(46);
 
     const violacoes = [];
     for (const arquivoAbs of arquivosCss) {
@@ -1585,6 +1709,226 @@ describe('Higiene de CSS e Design System', () => {
       detectarHierarquiaHeadingsInvalida(
         '<main><h1>Título</h1><h2>Seção</h2><h3>Subseção</h3></main>',
         'pages/exemplo.js'
+      )
+    ).toEqual([]);
+  });
+
+  it('valida fallbacks var(--token, fallback), veta hexes avulsos em JS/JSX e garante contraste AA nos pares JS/SVG', () => {
+    const arquivosJs = [
+      ...listarArquivosPorExtensao(path.join(RAIZ_PROJETO, 'pages'), ['.js', '.jsx']),
+      ...listarArquivosPorExtensao(path.join(RAIZ_PROJETO, 'components'), ['.js', '.jsx']),
+    ];
+    expect(arquivosJs.length).toBeGreaterThanOrEqual(100);
+
+    const relsVarredura = new Set(arquivosJs.map((arq) => caminhoRelativo(arq)));
+    for (const arquivoChave of [
+      'components/Performance/styles/criticalCSSRaw.js',
+      'components/Performance/LazyIframe.js',
+      'pages/_app.js',
+      'pages/_document.js',
+      'pages/api/placeholder-image.js',
+    ]) {
+      expect(relsVarredura.has(arquivoChave)).toBe(true);
+    }
+
+    for (const arquivoSemExcecao of [
+      'components/Performance/styles/criticalCSSRaw.js',
+      'pages/_app.js',
+      'components/Performance/LazyIframe.js',
+    ]) {
+      expect(Object.prototype.hasOwnProperty.call(HEXES_JS_TOKENS_PERMITIDOS, arquivoSemExcecao)).toBe(false);
+    }
+
+    const violacoes = [];
+    for (const arquivoAbs of arquivosJs) {
+      const rel = caminhoRelativo(arquivoAbs);
+      const conteudo = fs.readFileSync(arquivoAbs, 'utf8');
+      violacoes.push(...detectarHexesEFallbacksEmJs(conteudo, rel, tokensGlobais));
+    }
+    expect(violacoes).toEqual([]);
+
+    // Contraste WCAG AA (>= 4,5:1) nos pares visuais em JS/SVG
+    const appJs = fs.readFileSync(path.join(RAIZ_PROJETO, 'pages/_app.js'), 'utf8');
+    expect(appJs).toContain('var(--color-success-100, #d1fae5)');
+    expect(appJs).toContain('var(--color-success-800, #065f46)');
+    expect(appJs).toContain('var(--color-error-100, #fee2e2)');
+    expect(appJs).toContain('var(--color-error-800, #991b1b)');
+    expect(
+      razaoContraste(
+        normalizarHex('var(--color-success-800)', tokensGlobais),
+        normalizarHex('var(--color-success-100)', tokensGlobais)
+      )
+    ).toBeGreaterThanOrEqual(4.5);
+    expect(
+      razaoContraste(
+        normalizarHex('var(--color-error-800)', tokensGlobais),
+        normalizarHex('var(--color-error-100)', tokensGlobais)
+      )
+    ).toBeGreaterThanOrEqual(4.5);
+
+    const placeholderJs = fs.readFileSync(path.join(RAIZ_PROJETO, 'pages/api/placeholder-image.js'), 'utf8');
+    const rectFill = /<rect\b[^>]*fill="([^"]+)"/.exec(placeholderJs);
+    const textFills = [...placeholderJs.matchAll(/<text\b[^>]*fill="([^"]+)"/g)];
+    expect(rectFill).not.toBeNull();
+    expect(textFills.length).toBeGreaterThanOrEqual(2);
+    for (const [, textColor] of textFills) {
+      expect(razaoContraste(normalizarHex(textColor, tokensGlobais), normalizarHex(rectFill[1], tokensGlobais))).toBeGreaterThanOrEqual(4.5);
+    }
+
+    const criticalCssJs = fs.readFileSync(
+      path.join(RAIZ_PROJETO, 'components/Performance/styles/criticalCSSRaw.js'),
+      'utf8'
+    );
+    expect(criticalCssJs).toContain('color:var(--color-text-primary, #171717);');
+    expect(criticalCssJs).toContain('background:var(--color-bg-primary, #fafafa);');
+    expect(criticalCssJs).toContain('background:var(--color-bg-inverse, #171717);');
+    expect(criticalCssJs).toContain('color:var(--color-text-inverse, #fafafa);');
+    expect(
+      razaoContraste(
+        normalizarHex('var(--color-text-primary)', tokensGlobais),
+        normalizarHex('var(--color-bg-primary)', tokensGlobais)
+      )
+    ).toBeGreaterThanOrEqual(4.5);
+    expect(
+      razaoContraste(
+        normalizarHex('var(--color-text-inverse)', tokensGlobais),
+        normalizarHex('var(--color-bg-inverse)', tokensGlobais)
+      )
+    ).toBeGreaterThanOrEqual(4.5);
+
+    // Sanidade do detector
+    expect(
+      detectarHexesEFallbacksEmJs(
+        'const css = `body{color:var(--color-text-primary, #333);}`;',
+        'components/Performance/styles/criticalCSSRaw.js',
+        tokensGlobais
+      )
+    ).toEqual([
+      {
+        tipo: 'js-var-fallback-drift',
+        arquivo: 'components/Performance/styles/criticalCSSRaw.js',
+        linha: 1,
+        token: '--color-text-primary',
+        fallback: '#333',
+        esperado: '#171717',
+      },
+    ]);
+
+    expect(
+      detectarHexesEFallbacksEmJs(
+        'const css = `background:linear-gradient(90deg,var(--color-bg-secondary, #f5f5f5) 25%,var(--color-bg-tertiary, #e0e0e0) 50%);`;',
+        'components/Performance/styles/criticalCSSRaw.js',
+        tokensGlobais
+      )
+    ).toEqual([
+      {
+        tipo: 'js-var-fallback-drift',
+        arquivo: 'components/Performance/styles/criticalCSSRaw.js',
+        linha: 1,
+        token: '--color-bg-tertiary',
+        fallback: '#e0e0e0',
+        esperado: '#e5e5e5',
+      },
+    ]);
+
+    expect(
+      detectarHexesEFallbacksEmJs(
+        'const css = `color:var(--token-inexistente, #171717);border:var(--token-inexistente);`;',
+        'pages/_app.js',
+        tokensGlobais
+      )
+    ).toEqual([
+      {
+        tipo: 'js-var-unknown',
+        arquivo: 'pages/_app.js',
+        linha: 1,
+        token: '--token-inexistente',
+      },
+      {
+        tipo: 'js-var-unknown',
+        arquivo: 'pages/_app.js',
+        linha: 1,
+        token: '--token-inexistente',
+      },
+    ]);
+
+    expect(
+      detectarHexesEFallbacksEmJs(
+        [
+          'const a = `background:#000;`;',
+          "const b = { backgroundColor: '#1a1a1a', border: '1px solid #ccc' };",
+          '<rect fill="#ff0000" />',
+          '<meta name="theme-color" content="#2c3e50" />',
+        ].join('\n'),
+        'components/Exemplo.js',
+        tokensGlobais
+      )
+    ).toEqual([
+      { tipo: 'js-hex-nao-autorizado', arquivo: 'components/Exemplo.js', linha: 1, hex: '#000000' },
+      { tipo: 'js-hex-nao-autorizado', arquivo: 'components/Exemplo.js', linha: 2, hex: '#1a1a1a' },
+      { tipo: 'js-hex-nao-autorizado', arquivo: 'components/Exemplo.js', linha: 2, hex: '#cccccc' },
+      { tipo: 'js-hex-nao-autorizado', arquivo: 'components/Exemplo.js', linha: 3, hex: '#ff0000' },
+      { tipo: 'js-hex-nao-autorizado', arquivo: 'components/Exemplo.js', linha: 4, hex: '#2c3e50' },
+    ]);
+
+    expect(
+      detectarHexesEFallbacksEmJs(
+        '<rect fill="#ff0000" />',
+        'pages/api/placeholder-image.js',
+        tokensGlobais
+      )
+    ).toEqual([
+      {
+        tipo: 'js-hex-nao-autorizado',
+        arquivo: 'pages/api/placeholder-image.js',
+        linha: 1,
+        hex: '#ff0000',
+      },
+    ]);
+
+    expect(
+      detectarHexesEFallbacksEmJs(
+        '<meta name="theme-color" content="#2c3e50" />',
+        'pages/_document.js',
+        tokensGlobais
+      )
+    ).toEqual([
+      {
+        tipo: 'js-hex-nao-autorizado',
+        arquivo: 'pages/_document.js',
+        linha: 1,
+        hex: '#2c3e50',
+      },
+    ]);
+
+    expect(
+      detectarHexesEFallbacksEmJs(
+        [
+          'const okFocus = `box-shadow:var(--color-focus-ring, 0 0 0 3px #bfdbfe);`;',
+          'const okGrad = `background:linear-gradient(90deg,var(--color-bg-secondary, #f5f5f5) 25%,var(--color-bg-tertiary, #e5e5e5) 50%);`;',
+          "const prosa = 'Pedido #123 com entidade &#160; e URL https://exemplo.com/#def123';",
+          '<a href="#abc">Ir</a>',
+          '// background: #ff0000',
+          '/* color: #123456 */',
+        ].join('\n'),
+        'components/Exemplo.js',
+        tokensGlobais
+      )
+    ).toEqual([]);
+
+    expect(
+      detectarHexesEFallbacksEmJs(
+        '<meta name="theme-color" content="#fafafa" /><meta name="theme-color" content="#171717" />',
+        'pages/_document.js',
+        tokensGlobais
+      )
+    ).toEqual([]);
+
+    expect(
+      detectarHexesEFallbacksEmJs(
+        '<rect fill="#e5e5e5" /><text fill="#525252">Ok</text>',
+        'pages/api/placeholder-image.js',
+        tokensGlobais
       )
     ).toEqual([]);
   });

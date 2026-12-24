@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { extractYoutubeId } from '@/lib/media/youtube';
+import styles from './styles/LazyIframe.module.css';
 
 // Gerenciador global de fila de carregamento de iframes
 // Limita a 2 carregamentos simultâneos para evitar contenção de banda
@@ -158,14 +159,9 @@ export default function LazyIframe({
   return (
     <div
       ref={containerRef}
-      className={className}
+      className={className ? `${styles.container} ${className}` : styles.container}
       style={{
-        position: 'relative',
-        width: '100%',
         aspectRatio,
-        backgroundColor: '#000',
-        borderRadius: '8px',
-        overflow: 'hidden',
         ...style,
       }}
     >
@@ -182,43 +178,17 @@ export default function LazyIframe({
           role="button"
           tabIndex={0}
           aria-label={placeholderText.replace(/[▶●■]/g, '').trim() || `Carregar: ${title}`}
-          style={{
-            position: 'absolute',
-            inset: 0,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            cursor: 'pointer',
-            backgroundColor: '#1a1a1a',
-            backgroundImage: thumbUrl ? `url(${thumbUrl})` : undefined,
-            backgroundSize: 'cover',
-            backgroundPosition: 'center',
-          }}
+          className={styles.placeholder}
+          style={thumbUrl ? { backgroundImage: `url(${thumbUrl})` } : undefined}
         >
           {/* Overlay escuro */}
           <div
-            style={{
-              position: 'absolute',
-              inset: 0,
-              backgroundColor: thumbUrl ? 'rgba(0,0,0,0.4)' : 'transparent',
-            }}
+            className={`${styles.overlay}${thumbUrl ? ` ${styles.overlayWithThumb}` : ''}`}
+            aria-hidden="true"
           />
 
           {/* Texto do placeholder */}
-          <span
-            style={{
-              position: 'absolute',
-              bottom: '20px',
-              left: '50%',
-              transform: 'translateX(-50%)',
-              zIndex: 1,
-              color: '#fff',
-              fontSize: '14px',
-              fontWeight: 500,
-              textShadow: '0 1px 3px rgba(0,0,0,0.6)',
-              pointerEvents: 'none',
-            }}
-          >
+          <span className={styles.placeholderText}>
             {placeholderText}
           </span>
         </div>
@@ -234,14 +204,9 @@ export default function LazyIframe({
           allowFullScreen
           loading="lazy"
           onLoad={handleLoad}
+          className={styles.iframe}
           style={{
-            position: 'absolute',
-            inset: 0,
-            width: '100%',
-            height: '100%',
-            border: 'none',
             opacity: isLoaded ? 1 : 0,
-            transition: 'opacity 0.3s ease',
           }}
           {...rest}
         />

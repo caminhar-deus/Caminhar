@@ -1,0 +1,57 @@
+.container {
+  position: relative;
+  width: 100%;
+  background-color: var(--color-neutral-950);
+  border-radius: var(--border-radius-lg);
+  overflow: hidden;
+}
+
+.placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  background-color: var(--color-bg-inverse);
+  background-size: cover;
+  background-position: center;
+}
+
+.placeholder:focus-visible {
+  outline: 2px solid var(--color-focus-primary);
+  outline-offset: -2px;
+  box-shadow: var(--color-focus-ring);
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  background-color: transparent;
+}
+
+.overlayWithThumb {
+  background-color: rgba(0, 0, 0, 0.4);
+}
+
+.placeholderText {
+  position: absolute;
+  bottom: var(--spacing-5);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1;
+  color: var(--color-text-inverse);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+
+.iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: none;
+  transition: var(--transition-opacity);
+}

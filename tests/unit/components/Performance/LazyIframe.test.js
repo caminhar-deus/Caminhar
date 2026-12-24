@@ -125,4 +125,24 @@ describe('Componente de Performance - LazyIframe', () => {
     fireEvent.click(container.firstChild.firstChild);
     expect(container.querySelector('iframe')).toHaveAttribute('src', 'https://invalid');
   });
+
+  it('deve ativar o iframe por teclado (Enter e Espaço), marcar overlay com aria-hidden e não usar hexes inline', () => {
+    for (const key of ['Enter', ' ']) {
+      const { container } = render(
+        <LazyIframe src="https://exemplo.com" title="Vídeo Teclado" placeholderText="Reproduzir" loadOnVisible={false} />
+      );
+      const wrapper = container.firstChild;
+      const placeholder = wrapper.firstChild;
+      const overlay = placeholder.firstChild;
+      const textSpan = placeholder.querySelector('span');
+
+      expect(overlay).toHaveAttribute('aria-hidden', 'true');
+      expect(wrapper.style.backgroundColor).toBe('');
+      expect(placeholder.style.backgroundColor).toBe('');
+      expect(textSpan.style.color).toBe('');
+
+      fireEvent.keyDown(placeholder, { key });
+      expect(container.querySelector('iframe')).toHaveAttribute('src', 'https://exemplo.com');
+    }
+  });
 });

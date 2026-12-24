@@ -2,7 +2,7 @@
 
 > **Data:** 23/09/2026  
 > **Última atualização completa:** 23/09/2026  
-> **Último acréscimo pontual:** 23/12/2026 (Reconciliação final das 6 melhorias recomendadas do Ciclo 4 + fechamento estrutural `PR-05` — [`melhoria_design.md`](melhoria_design.md) §6.10): `PlaceholderContent` em `ContentTabs/index.js` passa a `<h2 className={styles.placeholderTitle}>`, botões de carrossel em `Testimonials/index.js` e `ProductCard.js` ganham `type="button"` (e `<svg aria-hidden="true" focusable="false">` em `ProductCard.js`), `AdminUsersTab.js` reconciliado no inventário (`mín. 12 caracteres`, `RoleSelectField`, `197` linhas), além das melhorias anteriores do Ciclo 4 (`AdminPosts.js` WAI-ARIA + `CategorySelectField`, `ContentTabs/index.js`, `Testimonials/index.js` `h2 → h3`, `AdminUsers.js`, `RateLimitViewer.js`, `IntegrityCheck.js`, `BackupManager.js`, `UrlField.js`, `ImageUploadField.js`, `AdminRolesTab.js`, `misc.module.css` e `form.module.css`). Anteriores: 22/12/2026 (`PR-05` `melhoria_mercadopago.md` §4.11 item 8); 20/12/2026 ([`ADR-0066`](adr/0066-mercadopago-orders-api-mcp-alignment-and-antifraud-enrichment.md)); 12/12/2026; 05/12/2026; 28/11/2026.
+> **Último acréscimo pontual:** 24/12/2026 (Guarda de hexes CSS-in-JS — [`melhoria_design.md`](melhoria_design.md) §6.11): `criticalCSSRaw.js` alinhado a `variables.css` (`#171717`/`#fafafa`/`#f5f5f5`/`#e5e5e5`), foco duplo em `.skip-link:focus` e `scroll-behavior:auto!important` em `prefers-reduced-motion`, mais migração dos estilos estáticos e hexes de `LazyIframe.js` (`217` linhas) para `styles/LazyIframe.module.css` (`57` linhas, `:focus-visible` duplo azul e zero hexes literais). Anteriores: 23/12/2026 (Reconciliação final Ciclo 4 + `PR-05` — [`melhoria_design.md`](melhoria_design.md) §6.10); 22/12/2026 (`PR-05` `melhoria_mercadopago.md` §4.11 item 8); 20/12/2026 ([`ADR-0066`](adr/0066-mercadopago-orders-api-mcp-alignment-and-antifraud-enrichment.md)); 12/12/2026; 05/12/2026; 28/11/2026.
 > **Objetivo:** Documentar todos os arquivos da pasta `components/`, descrevendo localização, propósito, funcionalidades e responsabilidades de cada módulo, com base na análise atual do código.
 
 ---
@@ -250,7 +250,7 @@ Componentes de funcionalidades públicas do site, agrupados por domínio.
 
 **Localização:** `Performance/LazyIframe.js`
 
-**Propósito:** Lazy loading de iframes (YouTube, Spotify). IntersectionObserver, thumbnail preview, clique para carregar, conversão automática de URL YouTube, **sequenciamento de carregamento via fila global** (máx. 2 iframes simultâneos). 252 linhas.
+**Propósito:** Lazy loading de iframes (YouTube, Spotify). IntersectionObserver, thumbnail preview, clique/teclado (`Enter`/`Espaço`) para carregar, conversão automática de URL YouTube, **sequenciamento de carregamento via fila global** (máx. 2 iframes simultâneos), estilos em `styles/LazyIframe.module.css` (sem hexes literais e apenas `aspectRatio`/`opacity` + `backgroundImage` dinâmicos), `:focus-visible` duplo azul com `outline-offset: -2px` e overlay decorativo com `aria-hidden="true"`. 217 linhas.
 
 **Funcionalidades-chave:**
 - **IntersectionObserver:** Detecta quando o iframe entra no viewport e ativa o carregamento automático.
@@ -282,7 +282,8 @@ Componentes de funcionalidades públicas do site, agrupados por domínio.
 | Arquivo | Propósito |
 |---------|-----------|
 | `ImageOptimized.module.css` | Skeleton loader tokenizado (`--color-bg-tertiary`) e animação via `@keyframes pulse`. |
-| `criticalCSSRaw.js` | CSS crítico como string raw para inline. Usa `.js` em vez de `.css` para evitar conflitos com o Turbopack. Contém: reset básico, prevenção de FOIT/FOUT, layout crítico, skip link para acessibilidade, skeleton loading, e suporte a `prefers-reduced-motion`. |
+| `LazyIframe.module.css` | Estilos tokenizados do `LazyIframe` (57 linhas; `--color-neutral-950`, `--color-bg-inverse`, `--color-text-inverse`, `--border-radius-lg`, foco duplo `--color-focus-primary`/`--color-focus-ring` em `.placeholder:focus-visible`, zero hexes literais). |
+| `criticalCSSRaw.js` | CSS crítico como string raw para inline (84 linhas). Usa `.js` em vez de `.css` para evitar conflitos com o Turbopack. Contém: reset básico, prevenção de FOIT/FOUT, layout crítico (`--color-text-primary`/`--color-bg-primary` com fallbacks canônicos `#171717`/`#fafafa`), skip link com foco duplo canônico (`--color-focus-primary`/`--color-focus-ring`), skeleton loading (`#f5f5f5`/`#e5e5e5`), e suporte completo a `prefers-reduced-motion` (incluindo `scroll-behavior:auto!important`). |
 
 ---
 
