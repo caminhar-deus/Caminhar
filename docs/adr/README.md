@@ -77,6 +77,7 @@ apoio, não a fonte oficial; a decisão não é duplicada como página de memór
 | [0065](0065-method-aware-mercadopago-rejection-messages.md) | Mensagens de recusa do Mercado Pago sensíveis ao meio de pagamento (`high_risk`) | Aceito | 2026-12-20 |
 | [0066](0066-mercadopago-orders-api-mcp-alignment-and-antifraud-enrichment.md) | Alinhamento oficial da Orders API via MCP do Mercado Pago, antifraude e paridade de boleto | Aceito | 2026-12-20 |
 | [0067](0067-keep-global-nosniff-despite-next-dev-client-middleware-manifest-warning.md) | Manter `X-Content-Type-Options: nosniff` global apesar do aviso de dev do Next.js (`_clientMiddlewareManifest.js`) | Aceito | 2026-12-23 |
+| [0068](0068-free-model-audit-per-agent-and-recommended-matrix.md) | Auditoria dos modelos FREE por agente e matriz recomendada para o preset `zen` | Aceito | 2026-12-25 |
 
 ## Quando criar um ADR
 
