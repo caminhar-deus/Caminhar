@@ -200,7 +200,10 @@ describe('Checkout Transparente e Minha Conta (Modalidade B)', () => {
     }).as('createCardOrder');
 
     cy.visit('/checkout/101', {
-      onBeforeLoad: stubMercadoPagoSdk,
+      onBeforeLoad(win) {
+        stubMercadoPagoSdk(win);
+        win.MP_DEVICE_SESSION_ID = 'e2e_meli_session_2026';
+      },
     });
     cy.wait(['@getCustomerAuth', '@getCheckoutProduct']);
 
@@ -214,6 +217,7 @@ describe('Checkout Transparente e Minha Conta (Modalidade B)', () => {
 
     cy.wait('@createCardOrder').then((interception) => {
       expect(interception.request.headers).to.have.property('x-idempotency-key');
+      expect(interception.request.headers).to.have.property('x-meli-session-id', 'e2e_meli_session_2026');
       expect(interception.request.body?.paymentDetails).to.not.have.property('cardNumber');
     });
     cy.contains('Pedido #502 confirmado e pago!').should('be.visible');

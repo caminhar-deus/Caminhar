@@ -79,28 +79,9 @@ export default function AdminCategories() {
   /**
    * Renderizador customizado para campos especiais:
    * - `name`: `onBlur` gera o slug quando o campo slug está vazio (toast uma vez);
-   * - `slug`: renderização normal do TextField.
+   * - demais campos (incluindo `slug`): delegados ao `CrudForm` via retorno `null`.
    */
   const renderCustomFormField = (fieldConfig, formData, handleInputChange, setFieldValue, error) => {
-    if (fieldConfig.name === 'slug') {
-      const fieldError = error?.errors?.[fieldConfig.name]?.[0];
-
-      return (
-        <div key="slug" style={{ gridColumn: fieldConfig.gridColumn || 'span 1' }}>
-          <fieldConfig.component
-            name="slug"
-            label={fieldConfig.label}
-            value={formData.slug ?? ''}
-            onChange={handleInputChange}
-            required={fieldConfig.required}
-            placeholder={fieldConfig.placeholder}
-            hint={fieldConfig.hint}
-            error={fieldError}
-          />
-        </div>
-      );
-    }
-
     if (fieldConfig.name === 'name') {
       const fieldError = error?.errors?.[fieldConfig.name]?.[0];
 
@@ -128,7 +109,7 @@ export default function AdminCategories() {
       );
     }
 
-    return null; // Deixa o AdminCrudBase renderizar os outros campos normalmente
+    return null; // Deixa o AdminCrudBase/CrudForm renderizar os outros campos (incluindo slug) normalmente
   };
 
   return (

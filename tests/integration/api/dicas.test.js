@@ -16,15 +16,24 @@ jest.mock('../../../lib/infra/logger.js', () => ({
   },
 }));
 
+jest.mock('../../../lib/cache/cache.js', () => {
+  const actual = jest.requireActual('../../../lib/cache/cache.js');
+  return {
+    ...actual,
+    checkRateLimit: jest.fn().mockResolvedValue(false),
+  };
+});
+
 // Importa o handler
 import handler from '../../../pages/api/dicas.js';
 import { query } from '../../../lib/infra/db.js';
-import { invalidateCache } from '../../../lib/cache/cache.js';
+import { invalidateCache, checkRateLimit } from '../../../lib/cache/cache.js';
 import { logger } from '../../../lib/infra/logger.js';
 
 describe('API Pública - Dicas do Dia (/api/dicas)', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
+    checkRateLimit.mockResolvedValue(false);
     // Limpa o cache entre testes para evitar que o resultado de um teste
     // influencie o outro (getOrSetCache mantém estado em memória)
     await invalidateCache('dicas:public:published:*');
@@ -114,5 +123,29 @@ describe('API Pública - Dicas do Dia (/api/dicas)', () => {
     await handler(req, res);
 
     expect(res._getStatusCode()).toBe(405);
+  });
+
+  it('deve retornar 429 quando o rate limit for excedido e tratar COUNT vazio como total 0', async () => {
+    checkRateLimit.mockResolvedValueOnce(true);
+
+    const { req: rlReq, res: rlRes } = createMocks({
+      method: 'GET',
+      socket: { remoteAddress: '203.0.113.210' },
+    });
+    await handler(rlReq, rlRes);
+
+    expect(rlRes._getStatusCode()).toBe(429);
+    expect(query).not.toHaveBeenCalled();
+
+    query.mockResolvedValueOnce({ rows: [] });
+    query.mockResolvedValueOnce({ rows: [] });
+
+    const { req: emptyReq, res: emptyRes } = createMocks({ method: 'GET' });
+    await handler(emptyReq, emptyRes);
+
+    expect(emptyRes._getStatusCode()).toBe(200);
+    const body = JSON.parse(emptyRes._getData());
+    expect(body.data).toEqual([]);
+    expect(body.pagination.total).toBe(0);
   });
 });

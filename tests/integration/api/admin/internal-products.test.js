@@ -20,7 +20,7 @@ jest.mock('../../../../lib/domain/products.js', () => ({
   createProduct: jest.fn(),
   updateProduct: jest.fn(),
   deleteProduct: jest.fn(),
-  normalizePrice: jest.fn((p) => (typeof p === 'number' ? p : parseFloat(String(p).replace(',', '.')) || 0)),
+  normalizePrice: jest.requireActual('../../../../lib/api/utils.js').normalizePrice,
 }));
 
 jest.mock('../../../../lib/crud/crud.js', () => ({
@@ -271,7 +271,7 @@ describe('API Admin - Produtos Internos (/api/admin/internal-products)', () => {
       );
     });
 
-    it('deve normalizar stock negativo/vazio e shipping_cost vazio para zero ao criar', async () => {
+    it('deve normalizar stock/shipping_cost omitidos ou vazios para zero ao criar e rejeitar inválidos com 400', async () => {
       createProduct.mockResolvedValueOnce({
         id: 16,
         name: 'Terço Simples',
@@ -289,8 +289,8 @@ describe('API Admin - Produtos Internos (/api/admin/internal-products)', () => {
           name: 'Terço Simples',
           price: 15,
           image_url: 'https://exemplo.com/terco.jpg',
-          stock: -5,
-          shipping_cost: '',
+          stock: '',
+          shipping_cost: '   ',
         },
       });
 
@@ -303,6 +303,31 @@ describe('API Admin - Produtos Internos (/api/admin/internal-products)', () => {
           modality: 'internal',
         })
       );
+
+      createProduct.mockClear();
+      const invalidPayloads = [
+        { stock: -5 },
+        { stock: 'abc' },
+        { stock: 1.5 },
+        { stock: '10abc' },
+        { shipping_cost: 'abc' },
+        { shipping_cost: -1 },
+        { shipping_cost: '19,90x' },
+      ];
+      for (const extra of invalidPayloads) {
+        const bad = createMocks({
+          method: 'POST',
+          body: {
+            name: 'Terço Inválido',
+            price: 15,
+            image_url: 'https://exemplo.com/terco.jpg',
+            ...extra,
+          },
+        });
+        await handler(bad.req, bad.res);
+        expect(bad.res._getStatusCode()).toBe(400);
+      }
+      expect(createProduct).not.toHaveBeenCalled();
     });
 
     it('deve normalizar espaços múltiplos na categoria e rejeitar categoria acima de 100 caracteres (400)', async () => {
@@ -398,21 +423,53 @@ describe('API Admin - Produtos Internos (/api/admin/internal-products)', () => {
       expect(updateProduct).toHaveBeenLastCalledWith(15, { name: 'Novo nome' }, { expectedModality: 'internal' });
     });
 
-    it('rejeita stock ou shipping_cost vazio/só espaços no PUT parcial sem chamar updateProduct', async () => {
-      const stockCase = createMocks({
-        method: 'PUT',
-        body: { id: 15, stock: '' },
-      });
-      await handler(stockCase.req, stockCase.res);
-      expect(stockCase.res._getStatusCode()).toBe(400);
-      expect(updateProduct).not.toHaveBeenCalled();
+    it('aceita stock/shipping_cost válidos no PUT parcial e rejeita vazios, não numéricos, negativos ou fracionários com 400 sem chamar updateProduct', async () => {
+      updateProduct.mockResolvedValue({ id: 15, modality: 'internal' });
 
-      const shippingCase = createMocks({
-        method: 'PUT',
-        body: { id: 15, shipping_cost: '   ' },
-      });
-      await handler(shippingCase.req, shippingCase.res);
-      expect(shippingCase.res._getStatusCode()).toBe(400);
+      const validCases = [
+        [{ shipping_cost: '15,90' }, { shipping_cost: 15.9 }],
+        [{ shipping_cost: '0,00' }, { shipping_cost: 0 }],
+        [{ stock: '12' }, { stock: 12 }],
+        [{ stock: 0 }, { stock: 0 }],
+      ];
+      for (const [bodyFields, expectedDomainPayload] of validCases) {
+        const valid = createMocks({
+          method: 'PUT',
+          body: { id: 15, ...bodyFields },
+        });
+        await handler(valid.req, valid.res);
+        expect(valid.res._getStatusCode()).toBe(200);
+        expect(updateProduct).toHaveBeenLastCalledWith(
+          15,
+          expectedDomainPayload,
+          { expectedModality: 'internal' }
+        );
+      }
+
+      updateProduct.mockClear();
+      const invalidCases = [
+        { stock: '' },
+        { stock: '   ' },
+        { stock: 'abc' },
+        { stock: -5 },
+        { stock: '-5' },
+        { stock: 1.5 },
+        { stock: '10abc' },
+        { shipping_cost: '' },
+        { shipping_cost: '   ' },
+        { shipping_cost: 'abc' },
+        { shipping_cost: -1 },
+        { shipping_cost: '-10,00' },
+        { shipping_cost: '19,90x' },
+      ];
+      for (const badFields of invalidCases) {
+        const badCase = createMocks({
+          method: 'PUT',
+          body: { id: 15, ...badFields },
+        });
+        await handler(badCase.req, badCase.res);
+        expect(badCase.res._getStatusCode()).toBe(400);
+      }
       expect(updateProduct).not.toHaveBeenCalled();
     });
 

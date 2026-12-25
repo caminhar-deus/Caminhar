@@ -61,7 +61,7 @@ const VARIAVEIS_DINAMICAS_PERMITIDAS = {
  * Reduções abaixo do teto são aceitas (e devem reduzir este baseline).
  */
 const BASELINE_STYLE_INLINE = {
-  'components/Admin/AdminCategories.js': 2,
+  'components/Admin/AdminCategories.js': 1,
   'components/Admin/AdminDashboard.js': 1,
   'components/Admin/AdminPosts.js': 3,
   'components/Admin/AdminRolesTab.js': 1,

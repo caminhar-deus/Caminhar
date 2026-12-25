@@ -26,6 +26,7 @@ export default {
     'lib/domain/**/*.js',
     'lib/infra/**/*.js',
     'lib/auth/**/*.js',
+    'lib/maintenance/**/*.js',
     'pages/api/admin/stats.js',
     '!**/*.test.js'
   ],

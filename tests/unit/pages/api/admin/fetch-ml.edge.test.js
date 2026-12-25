@@ -574,4 +574,287 @@ describe('API Admin - Fetch ML (Edge Cases)', () => {
     expect(resDesc._getStatusCode()).toBe(200);
     expect(resDesc._getJSONData().description).toBe('');
   });
+
+  it('deve rejeitar URLs IPv6 privadas/mapeadas, IPv4 CGNAT/privadas, domínios internos e protocolo não HTTP(S) com 400 sem executar fetch', async () => {
+    const blockedUrls = [
+      'http://[fc00::1]/?MLB123',
+      'http://[fd12::1]/?MLB123',
+      'http://[fe80::1]/?MLB123',
+      'http://[::ffff:127.0.0.1]/?MLB123',
+      'http://[::ffff:7f00:1]/?MLB123',
+      'http://172.16.0.1/?MLB123',
+      'http://192.168.1.1/?MLB123',
+      'http://100.64.0.1/?MLB123',
+      'http://0.0.0.0/?MLB123',
+      'http://servico.local/?MLB123',
+      'http://meta.internal/?MLB123',
+      'ftp://www.mercadolivre.com.br/MLB123',
+    ];
+
+    for (const url of blockedUrls) {
+      const { req, res } = createMocks({
+        method: 'POST',
+        body: { url },
+        socket: { remoteAddress: '203.0.113.110' },
+      });
+      await handler(req, res);
+      expect(res._getStatusCode()).toBe(400);
+    }
+
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it('deve ler resposta HTML via streaming (ReadableStream), decodificar entidades e cancelar stream acima de 2 MB', async () => {
+    delete process.env.ML_ACCESS_TOKEN;
+
+    const validChunks = [
+      Buffer.from('<html><head><meta property="og:title" content="Ter&ccedil;o &quot;S&atilde;o&#39; Jos&eacute;&quot; &amp; &lt;Luz&gt; : Amazon.com.br">', 'utf8'),
+      Buffer.from('</head></html>', 'utf8'),
+    ];
+    let validIdx = 0;
+    const validReader = {
+      read: jest.fn(async () => {
+        if (validIdx < validChunks.length) {
+          return { done: false, value: validChunks[validIdx++] };
+        }
+        return { done: true, value: undefined };
+      }),
+      cancel: jest.fn(async () => {}),
+      releaseLock: jest.fn(),
+    };
+
+    global.fetch.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      body: { getReader: () => validReader },
+    });
+
+    const { req: okReq, res: okRes } = createMocks({
+      method: 'POST',
+      body: { url: 'https://www.amazon.com.br/dp/B0STREAMOK' },
+      socket: { remoteAddress: '203.0.113.111' },
+    });
+    await handler(okReq, okRes);
+
+    expect(okRes._getStatusCode()).toBe(200);
+    expect(okRes._getJSONData().title).toBe('Ter&ccedil;o "S&atilde;o\' Jos&eacute;" & <Luz>');
+    expect(validReader.releaseLock).toHaveBeenCalledTimes(1);
+    expect(validReader.cancel).not.toHaveBeenCalled();
+
+    // Stream excedendo 2 MB (2 chunks de 1.1 MB)
+    const oversizedChunk = new Uint8Array(1100 * 1024);
+    let oversizedReads = 0;
+    const oversizedReader = {
+      read: jest.fn(async () => {
+        oversizedReads += 1;
+        return { done: false, value: oversizedChunk };
+      }),
+      cancel: jest.fn(async () => {}),
+      releaseLock: jest.fn(),
+    };
+
+    global.fetch.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      body: { getReader: () => oversizedReader },
+    });
+
+    const { req: bigReq, res: bigRes } = createMocks({
+      method: 'POST',
+      body: { url: 'https://www.amazon.com.br/dp/B0STREAMBIG' },
+      socket: { remoteAddress: '203.0.113.112' },
+    });
+    await handler(bigReq, bigRes);
+
+    expect(bigRes._getStatusCode()).toBe(502);
+    expect(bigRes._getJSONData().error).toContain('excedeu o limite');
+    expect(oversizedReads).toBe(2);
+    expect(oversizedReader.cancel).toHaveBeenCalledTimes(1);
+    expect(oversizedReader.releaseLock).toHaveBeenCalledTimes(1);
+  });
+
+  it('deve tratar redirects relativos válidos, excesso de saltos, location ausente e bloqueio anti-bot em redirect', async () => {
+    delete process.env.ML_ACCESS_TOKEN;
+
+    // 1) Redirect relativo válido dentro da mesma loja (fallback headers.location)
+    global.fetch
+      .mockResolvedValueOnce({
+        status: 302,
+        ok: false,
+        headers: { location: '/dp/B09G9FPHY6' },
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        text: async () => '<meta property="og:title" content="Bíblia Redirect OK : Amazon.com.br">',
+      });
+
+    const { req: reqRel, res: resRel } = createMocks({
+      method: 'POST',
+      body: { url: 'https://www.amazon.com.br/curto' },
+      socket: { remoteAddress: '203.0.113.113' },
+    });
+    await handler(reqRel, resRel);
+
+    expect(resRel._getStatusCode()).toBe(200);
+    expect(resRel._getJSONData().title).toBe('Bíblia Redirect OK');
+    expect(global.fetch).toHaveBeenNthCalledWith(
+      2,
+      'https://www.amazon.com.br/dp/B09G9FPHY6',
+      expect.objectContaining({ redirect: 'manual' })
+    );
+
+    // 2) Loop acima de MAX_REDIRECTS (4 respostas 302 consecutivas)
+    global.fetch.mockClear();
+    global.fetch
+      .mockResolvedValueOnce({ status: 302, ok: false, headers: { get: () => '/loop-1' } })
+      .mockResolvedValueOnce({ status: 302, ok: false, headers: { get: () => '/loop-2' } })
+      .mockResolvedValueOnce({ status: 302, ok: false, headers: { get: () => '/loop-3' } })
+      .mockResolvedValueOnce({ status: 302, ok: false, headers: { get: () => '/loop-4' } });
+
+    const { req: reqLoop, res: resLoop } = createMocks({
+      method: 'POST',
+      body: { url: 'https://www.amazon.com.br/loop-0' },
+      socket: { remoteAddress: '203.0.113.114' },
+    });
+    await handler(reqLoop, resLoop);
+
+    expect(resLoop._getStatusCode()).toBe(502);
+    expect(global.fetch).toHaveBeenCalledTimes(4);
+
+    // 3) Redirect 302 sem header location
+    global.fetch.mockResolvedValueOnce({
+      status: 302,
+      ok: false,
+      headers: { get: () => null },
+    });
+
+    const { req: reqNoLoc, res: resNoLoc } = createMocks({
+      method: 'POST',
+      body: { url: 'https://www.amazon.com.br/sem-location' },
+      socket: { remoteAddress: '203.0.113.115' },
+    });
+    await handler(reqNoLoc, resNoLoc);
+    expect(resNoLoc._getStatusCode()).toBe(502);
+
+    // 4) Redirect 302 para muro anti-bot do Mercado Livre -> 422
+    global.fetch.mockResolvedValueOnce({
+      status: 302,
+      ok: false,
+      headers: { get: () => 'https://www.mercadolivre.com.br/gz/account-verification?go=1' },
+    });
+
+    const { req: reqBot, res: resBot } = createMocks({
+      method: 'POST',
+      body: { url: 'https://www.mercadolivre.com.br/produto/MLB-12345' },
+      socket: { remoteAddress: '203.0.113.116' },
+    });
+    await handler(reqBot, resBot);
+
+    expect(resBot._getStatusCode()).toBe(422);
+    expect(resBot._getJSONData().error).toContain('bloqueou a leitura automática');
+  });
+
+  it('deve extrair plain_text da descrição de produto de catálogo e lidar com resposta sem plain_text', async () => {
+    process.env.ML_ACCESS_TOKEN = 'test-token-catalog';
+
+    global.fetch.mockImplementation(async (url) => {
+      if (String(url).includes('/items/MLB4400/')) return { ok: false, status: 404 };
+      if (String(url).endsWith('/items/MLB4400')) return { ok: false, status: 404 };
+      if (String(url).endsWith('/products/MLB4400')) {
+        return {
+          ok: true,
+          json: async () => ({
+            name: 'Produto Catálogo Completo',
+            buy_box_winner: { item_id: 'MLB4400REAL', price: 200 },
+            pictures: [{ url: 'https://http2.mlstatic.com/cat.jpg' }],
+          }),
+        };
+      }
+      if (String(url).endsWith('/items/MLB4400REAL/description')) {
+        return { ok: true, json: async () => ({ plain_text: 'Descrição detalhada do catálogo' }) };
+      }
+      return { ok: false };
+    });
+
+    const { req: req1, res: res1 } = createMocks({
+      method: 'POST',
+      body: { url: 'https://produto.mercadolivre.com.br/MLB-4400' },
+      socket: { remoteAddress: '203.0.113.117' },
+    });
+    await handler(req1, res1);
+
+    expect(res1._getStatusCode()).toBe(200);
+    expect(res1._getJSONData()).toEqual({
+      title: 'Produto Catálogo Completo',
+      price: 200,
+      images: 'https://http2.mlstatic.com/cat.jpg',
+      description: 'Descrição detalhada do catálogo',
+    });
+
+    global.fetch.mockImplementation(async (url) => {
+      if (String(url).endsWith('/items/MLB4401')) return { ok: false, status: 404 };
+      if (String(url).endsWith('/products/MLB4401')) {
+        return {
+          ok: true,
+          json: async () => ({
+            name: 'Produto Catálogo Sem Texto',
+            buy_box_winner: { item_id: 'MLB4401REAL', price: 120 },
+            pictures: [],
+          }),
+        };
+      }
+      if (String(url).endsWith('/items/MLB4401REAL/description')) {
+        return { ok: true, json: async () => ({}) };
+      }
+      return { ok: false };
+    });
+
+    const { req: req2, res: res2 } = createMocks({
+      method: 'POST',
+      body: { url: 'https://produto.mercadolivre.com.br/MLB-4401' },
+      socket: { remoteAddress: '203.0.113.118' },
+    });
+    await handler(req2, res2);
+
+    expect(res2._getStatusCode()).toBe(200);
+    expect(res2._getJSONData().description).toBe('');
+  });
+
+  it('deve tratar retorno nulo e falha inesperada em fetchFromHtmlStore (Amazon e Shopee)', async () => {
+    delete process.env.ML_ACCESS_TOKEN;
+
+    global.fetch.mockResolvedValueOnce({
+      ok: false,
+      status: 404,
+      text: async () => '',
+    });
+
+    const { req: reqNull, res: resNull } = createMocks({
+      method: 'POST',
+      body: { url: 'https://www.amazon.com.br/dp/B0NOTFOUND' },
+      socket: { remoteAddress: '203.0.113.119' },
+    });
+    await handler(reqNull, resNull);
+
+    expect(resNull._getStatusCode()).toBe(502);
+    expect(resNull._getJSONData().error).toContain('Não foi possível ler os dados do produto na Amazon');
+
+    global.fetch.mockRejectedValueOnce(new Error('ECONNRESET'));
+
+    const { req: reqErr, res: resErr } = createMocks({
+      method: 'POST',
+      body: { url: 'https://shopee.com.br/product/123/999' },
+      socket: { remoteAddress: '203.0.113.120' },
+    });
+    await handler(reqErr, resErr);
+
+    expect(resErr._getStatusCode()).toBe(502);
+    expect(resErr._getJSONData().error).toContain('Não foi possível ler os dados do produto na Shopee');
+    expect(logger.error).toHaveBeenCalledWith(
+      'FetchML',
+      'Falha ao ler HTML da Shopee:',
+      expect.any(Error)
+    );
+  });
 });

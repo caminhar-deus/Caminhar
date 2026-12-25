@@ -10,6 +10,16 @@ jest.mock('../../../lib/crud/crud.js', () => ({
   raw: jest.fn((val) => ({ raw: true, value: val })),
 }));
 
+jest.mock('../../../lib/infra/logger.js', () => ({
+  logger: {
+    error: jest.fn(),
+    warn: jest.fn(),
+    info: jest.fn(),
+    debug: jest.fn(),
+    success: jest.fn(),
+  },
+}));
+
 // Importações do módulo sendo testado
 import {
   getPaginatedVideos,
@@ -22,6 +32,7 @@ import {
 
 import { query, transaction } from '../../../lib/infra/db.js';
 import { createRecord, updateRecords, deleteRecords, raw } from '../../../lib/crud/crud.js';
+import { logger } from '../../../lib/infra/logger.js';
 
 describe('Domain - Vídeos (lib/domain/videos.js)', () => {
   beforeEach(() => {
@@ -124,6 +135,35 @@ describe('Domain - Vídeos (lib/domain/videos.js)', () => {
       expect(await deleteVideo(1)).toEqual({ id: 1 });
       expect(deleteRecords).toHaveBeenCalledWith('videos', { id: 1 });
     });
+
+    it('deve repassar url_youtube, descricao, thumbnail e published e omitir updated_at quando payload é vazio', async () => {
+      updateRecords
+        .mockResolvedValueOnce([{ id: 2, published: true }])
+        .mockResolvedValueOnce([{ id: 2 }]);
+
+      await updateVideo(2, {
+        url_youtube: 'https://youtu.be/abc123',
+        descricao: 'Nova descrição',
+        thumbnail: 'https://img.exemplo.com/thumb.jpg',
+        published: true,
+      });
+
+      expect(updateRecords).toHaveBeenLastCalledWith(
+        'videos',
+        {
+          url_youtube: 'https://youtu.be/abc123',
+          descricao: 'Nova descrição',
+          thumbnail: 'https://img.exemplo.com/thumb.jpg',
+          published: true,
+          updated_at: raw('CURRENT_TIMESTAMP'),
+        },
+        { id: 2 },
+        {}
+      );
+
+      await updateVideo(2, {});
+      expect(updateRecords).toHaveBeenLastCalledWith('videos', {}, { id: 2 }, {});
+    });
   });
 
   describe('reorderVideos()', () => {
@@ -143,6 +183,23 @@ describe('Domain - Vídeos (lib/domain/videos.js)', () => {
       // Garante que a query recebeu o 'client' isolado da transação
       expect(query).toHaveBeenNthCalledWith(1, 'UPDATE videos SET position = $1 WHERE id = $2', [1, 10], { client: { isFakeClient: true } });
       expect(query).toHaveBeenNthCalledWith(2, 'UPDATE videos SET position = $1 WHERE id = $2', [2, 20], { client: { isFakeClient: true } });
+    });
+
+    it('deve logar erro com ID/posição e relançar exceção em falha parcial para acionar rollback', async () => {
+      const dbFailure = new Error('Falha DB vídeo 20');
+      query
+        .mockResolvedValueOnce({ rowCount: 1 })
+        .mockRejectedValueOnce(dbFailure);
+
+      await expect(
+        reorderVideos([{ id: 10, position: 1 }, { id: 20, position: 2 }])
+      ).rejects.toThrow('Falha DB vídeo 20');
+
+      expect(logger.error).toHaveBeenCalledWith(
+        'Videos',
+        'Erro ao atualizar posição do vídeo ID 20 para posição 2:',
+        dbFailure
+      );
     });
   });
 });

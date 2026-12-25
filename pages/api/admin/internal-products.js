@@ -16,6 +16,28 @@ import { updateRecords } from '../../../lib/crud/crud.js';
 
 const SALES_PERMISSION = 'Gestão de Vendas';
 
+function parseNonNegativeIntStock(value) {
+  if (typeof value === 'number') {
+    return Number.isInteger(value) && value >= 0 ? value : null;
+  }
+  const trimmed = value.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const parsed = Number.parseInt(trimmed, 10);
+  return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null;
+}
+
+function parseCreateStock(value) {
+  if (value === undefined) return 0;
+  if (typeof value === 'string' && value.trim() === '') return 0;
+  return parseNonNegativeIntStock(value);
+}
+
+function parseCreateShippingCost(value) {
+  if (value === undefined || value === null) return 0;
+  if (typeof value === 'string' && value.trim() === '') return 0;
+  return normalizePrice(value);
+}
+
 const internalProductFieldSchemas = {
   name: z.string().trim().min(1, 'Nome do produto é obrigatório'),
   description: z.string().optional(),
@@ -37,34 +59,26 @@ const internalProductFieldSchemas = {
   stock: z
     .union([z.number(), z.string()])
     .optional()
-    .transform((value) => (value === undefined || value === '' ? 0 : Math.max(0, parseInt(value, 10) || 0))),
+    .transform(parseCreateStock)
+    .refine((value) => value !== null, 'Estoque inválido — informe um número inteiro maior ou igual a zero'),
   shipping_type: z.enum(['free', 'fixed', 'calculated']).optional(),
   shipping_cost: z
     .union([z.string(), z.number()])
     .optional()
-    .transform((value) => {
-      if (value === undefined || value === null || value === '') return 0;
-      return normalizePrice(value) ?? 0;
-    }),
+    .transform(parseCreateShippingCost)
+    .refine((value) => value !== null, 'Valor de frete inválido — use um valor como 15,90'),
   published: z.boolean().optional(),
 };
 
 const updateStockSchema = z
   .union([z.number(), z.string()])
-  .refine((value) => !(typeof value === 'string' && value.trim() === ''), {
-    message: 'Estoque inválido',
-  })
-  .transform((value) => Math.max(0, parseInt(value, 10) || 0));
+  .transform(parseNonNegativeIntStock)
+  .refine((value) => value !== null, 'Estoque inválido — informe um número inteiro maior ou igual a zero');
 
 const updateShippingCostSchema = z
   .union([z.string(), z.number()])
-  .refine((value) => !(typeof value === 'string' && value.trim() === ''), {
-    message: 'Valor de frete inválido',
-  })
-  .transform((value) => {
-    const normalized = normalizePrice(value);
-    return normalized ?? 0;
-  });
+  .transform((value) => normalizePrice(value))
+  .refine((value) => value !== null, 'Valor de frete inválido — use um valor como 15,90');
 
 const internalProductCreateSchema = z.object({
   ...internalProductFieldSchemas,

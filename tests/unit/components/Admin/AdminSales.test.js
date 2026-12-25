@@ -1822,4 +1822,68 @@ describe('Componente Front-End - AdminSales', () => {
       'modal-refund-payment-hint'
     );
   });
+
+  it('rejeita shipping_cost inválido (abc, 19,90x, -10) no formulário de Produtos Internos sem disparar requisição à API', async () => {
+    Element.prototype.scrollIntoView = jest.fn();
+
+    global.fetch.mockImplementation((url) => {
+      const urlStr = String(url);
+      if (urlStr.includes('/api/admin/orders')) {
+        return Promise.resolve({
+          ok: true,
+          headers: { get: () => 'application/json' },
+          json: async () => ({ data: [], pagination: { page: 1, limit: 1, total: 0, totalPages: 1 } }),
+        });
+      }
+      if (urlStr.includes('/api/admin/internal-products')) {
+        return Promise.resolve({
+          ok: true,
+          headers: { get: () => 'application/json' },
+          json: async () => ({ data: [], pagination: { page: 1, limit: 10, total: 0, totalPages: 1 } }),
+        });
+      }
+      return Promise.resolve({ ok: true, headers: { get: () => 'application/json' }, json: async () => ({}) });
+    });
+
+    render(<AdminSales initialSubTab="internal-products" />);
+    const newButton = await screen.findByRole('button', { name: '+ Novo Produto Interno' });
+    await waitFor(() => expect(newButton).toBeEnabled());
+    fireEvent.click(newButton);
+
+    fireEvent.change(screen.getByLabelText(/Nome do Produto \(Venda Interna\)/i), {
+      target: { value: 'Terço Teste' },
+    });
+    fireEvent.change(screen.getByLabelText(/Valor Unitário/i), {
+      target: { value: '49,90' },
+    });
+    fireEvent.change(screen.getByLabelText(/Estoque Disponível/i), {
+      target: { value: '5' },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/Cole as URLs/i), {
+      target: { value: 'https://cdn.exemplo.com/terco.jpg' },
+    });
+
+    for (const badShippingCost of ['abc', '19,90x', '-10']) {
+      toast.error.mockClear();
+      fireEvent.change(screen.getByLabelText(/Valor Base de Frete/i), {
+        target: { value: badShippingCost },
+      });
+      const form = screen.getByLabelText('Modalidade de Frete').closest('form');
+      fireEvent.submit(form);
+
+      await waitFor(() => {
+        expect(toast.error).toHaveBeenCalledWith(
+          'Dados inválidos. Verifique os campos do formulário.',
+          { id: 'toast-id' }
+        );
+      });
+    }
+
+    const mutations = global.fetch.mock.calls.filter(
+      ([url, opts]) =>
+        String(url).includes('/api/admin/internal-products') &&
+        (opts?.method === 'POST' || opts?.method === 'PUT')
+    );
+    expect(mutations).toHaveLength(0);
+  });
 });

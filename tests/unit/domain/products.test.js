@@ -33,10 +33,15 @@ describe('Domain - Produtos (lib/domain/products.js)', () => {
       expect(normalizePrice('100')).toBe(100);
       expect(normalizePrice(89.9)).toBe(89.9);
       expect(normalizePrice('  R$ 50,00  ')).toBe(50);
+      expect(normalizePrice('R$ 0,00')).toBe(0);
+      expect(normalizePrice('R$\u00a089,90')).toBe(89.9);
     });
 
     it('deve retornar null para lixo, vazio, negativo e indefinido', () => {
       expect(normalizePrice('abc')).toBeNull();
+      expect(normalizePrice('19,90x')).toBeNull();
+      expect(normalizePrice('19.90.5')).toBeNull();
+      expect(normalizePrice('-10')).toBeNull();
       expect(normalizePrice('')).toBeNull();
       expect(normalizePrice('   ')).toBeNull();
       expect(normalizePrice(null)).toBeNull();

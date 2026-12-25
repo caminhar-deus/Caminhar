@@ -352,12 +352,26 @@ describe('test-coverage.yml — gatilhos, guards e configuração do gate', () =
       expect(run).toContain('npm run lint:chars');
     });
 
-    it('mantém Audit Dependencies ativo no job lint sem depender de test-base', () => {
+    it('mantém Audit Dependencies ativo no job lint sem depender de test-base e publica npm-audit-report.json como artifact', () => {
       const step = stepDe('lint', 'Audit Dependencies');
       expect(step.run).toContain('npm audit --audit-level=high');
       expect(step.run).toContain('--json');
       expect(step.run).toContain('summarize-npm-audit.js');
       expect(step['continue-on-error']).toBe(true);
+
+      const uploadStep = stepDe('lint', 'Upload npm Audit Report');
+      expect(uploadStep.if).toBe('${{ always() }}');
+      expect(uploadStep.uses).toBe('actions/upload-artifact@v7');
+      expect(uploadStep.with).toEqual({
+        name: 'npm-audit-report',
+        path: 'npm-audit-report.json',
+        'if-no-files-found': 'ignore',
+        'retention-days': 7,
+      });
+
+      const lintSteps = wf.jobs.lint.steps.map(s => s.name);
+      expect(lintSteps.indexOf('Audit Dependencies'))
+        .toBeLessThan(lintSteps.indexOf('Upload npm Audit Report'));
     });
   });
 

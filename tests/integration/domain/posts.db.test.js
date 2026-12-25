@@ -241,4 +241,53 @@ describeIf('Posts — Integração com PostgreSQL Real', () => {
     );
     expect(parseInt(countResult.rows[0].count, 10)).toBe(2);
   });
+
+  it('mantém integridade estrutural de tags e post_tags (slug UNIQUE e ON DELETE CASCADE)', async () => {
+    const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const post = await insertTestPost({
+      title: `Post com Tag ${suffix}`,
+      slug: `post-com-tag-${suffix}`,
+    });
+
+    const tagRes = await tx.query(
+      'INSERT INTO tags (name, slug) VALUES ($1, $2) RETURNING *',
+      [`Fé ${suffix}`, `fe-${suffix}`]
+    );
+    const createdTag = tagRes.rows[0];
+    expect(createdTag.id).toEqual(expect.any(Number));
+
+    await tx.query('SAVEPOINT sp_dup_tag');
+    try {
+      await expect(
+        tx.query('INSERT INTO tags (name, slug) VALUES ($1, $2)', ['Duplicada', createdTag.slug])
+      ).rejects.toThrow();
+    } finally {
+      await tx.query('ROLLBACK TO SAVEPOINT sp_dup_tag');
+    }
+
+    await tx.query('INSERT INTO post_tags (post_id, tag_id) VALUES ($1, $2)', [
+      post.id,
+      createdTag.id,
+    ]);
+
+    const joined = await tx.query(
+      `SELECT t.slug
+       FROM tags t
+       INNER JOIN post_tags pt ON pt.tag_id = t.id
+       WHERE pt.post_id = $1`,
+      [post.id]
+    );
+    expect(joined.rows.map((r) => r.slug)).toEqual([createdTag.slug]);
+
+    await tx.query('DELETE FROM posts WHERE id = $1', [post.id]);
+
+    const remainingLinks = await tx.query(
+      'SELECT COUNT(*) FROM post_tags WHERE post_id = $1',
+      [post.id]
+    );
+    expect(parseInt(remainingLinks.rows[0].count, 10)).toBe(0);
+
+    const tagStillExists = await tx.query('SELECT id FROM tags WHERE id = $1', [createdTag.id]);
+    expect(tagStillExists.rows).toHaveLength(1);
+  });
 });

@@ -2,7 +2,7 @@
 
 ## Visão Geral
 
-A pasta `/cypress` contém os testes end-to-end (E2E) do projeto, utilizando o framework **Cypress** (`^16.7.0`). A estrutura conta com **12 arquivos de teste**, **52 cenários** distribuídos em 12 frentes/sistemas públicos e administrativos, e suporte com `fixtures/` e `support/`.
+A pasta `/cypress` contém os testes end-to-end (E2E) do projeto, utilizando o framework **Cypress** (`^16.7.0`). A estrutura conta com **12 arquivos de teste**, **53 cenários** distribuídos em 12 frentes/sistemas públicos e administrativos, e suporte com `fixtures/` e `support/`.
 
 A configuração global do Cypress está em `cypress.config.js` (na raiz do projeto), e os scripts de execução estão definidos no `package.json`.
 
@@ -24,7 +24,7 @@ cypress/
 │   ├── video.cy.js                  (4 cenários)  — Aba Vídeos (cards, busca, vazio, erro + retry)
 │   ├── navigation.cy.js             (3 cenários)  — Navegação entre páginas
 │   ├── admin_public_sync.cy.js      (2 cenários)  — Login real, CRUD de Dica e sincronismo público sem cy.intercept (5.14)
-│   └── customer_products_real.cy.js (2 cenários)  — Vitrine/filtros de Produtos e conta real do visitante sem cy.intercept (5.14)
+│   └── customer_products_real.cy.js (3 cenários)  — Vitrine/filtros de Produtos, conta real do visitante e contrato googleNonce sem cy.intercept (5.14 / 5.28)
 ├── fixtures/
 │   ├── posts.json                  (payload v1 da listagem — consumido pela home)
 │   ├── dicas.json                  (4 dicas + paginação de 2 páginas)
@@ -430,7 +430,7 @@ Testa a jornada pública de compra interna (Modalidade B — Checkout Transparen
 5. Conclusão de compra via cartão de crédito com tokenização via SDK v2 e limpeza automática dos dados sensíveis do cartão do estado do navegador (`ADR-0044`)
 6. Exibição de feedback de recusa de cartão permitindo tentar outro meio de pagamento e geração de boleto com URL normalizada (`/sandbox/payments/`, `ADR-0044`)
 
-**Observação:** Usa apenas `cy.intercept()` e seletores semânticos (`#checkout-cep`, `#payer-document`, `role="radiogroup"`), funcionando de forma isolada sem depender de registros extras no seed do `scripts/e2e-isolated.js`.
+**Observação:** Usa apenas `cy.intercept()` e seletores semânticos (`#checkout-cep`, `#payer-document`, `role="radiogroup"`), funcionando de forma isolada sem depender de registros extras no seed do `scripts/e2e-isolated.js`. Desde `24/12/2026` (`5.28`), o cenário de pagamento via cartão injeta `window.MP_DEVICE_SESSION_ID` em `onBeforeLoad` e asserta explicitamente o envio do cabeçalho `X-Meli-Session-Id` em `POST /api/checkout`.
 
 ---
 
@@ -468,14 +468,15 @@ Valida a integração real ponta a ponta entre autenticação administrativa (`/
 
 ### `/cypress/e2e/customer_products_real.cy.js`
 
-**Localização:** `cypress/e2e/customer_products_real.cy.js` — 2 cenários (91 linhas)
+**Localização:** `cypress/e2e/customer_products_real.cy.js` — 3 cenários (133 linhas)
 
 **Propósito:**
-Valida o catálogo real de `Produtos Religiosos` (modalidades `external` e `internal` semeadas por `scripts/e2e-isolated.js`) e o fluxo completo de cadastro, sessão e checkout autenticado do visitante sem `cy.intercept()`.
+Valida o catálogo real de `Produtos Religiosos` (modalidades `external` e `internal` semeadas por `scripts/e2e-isolated.js`) e o fluxo completo de cadastro, sessão, desafio `googleNonce` e checkout autenticado do visitante sem `cy.intercept()`.
 
 **Cenários:**
 1. Exibição dos produtos `Bíblia de Estudo E2E` (`Loja parceira`) e `Terço São Bento E2E` (`Venda direta`) na aba `#produtos-tab` (com asserções escopadas aos cards `[itemtype="https://schema.org/Product"]`) e aplicação dos filtros reais `#modality-filter-products` e `#category-filter-products` (aguardando habilitação após recarga)
 2. Redirecionamento de `/minha-conta` sem sessão para `/entrar`, cadastro real de novo visitante (`Criar conta`), consulta de `/minha-conta`, logout real, reautenticação (`Já tenho conta`) e abertura do checkout interno autenticado (`/checkout/<id>`) para `Terço São Bento E2E`
+3. Contrato real do desafio `GET /api/customer/auth?googleNonce=1` (`5.28`, [ADR-0063](adr/0063-google-signin-nonce-anti-replay-and-account-link-indicator.md)): cabeçalho `Cache-Control: no-store, private`, emissão do cookie `customerGoogleNonce` (`HttpOnly`, `SameSite=Strict`, `Path=/api/customer/auth`), reutilização determinística com envio explícito do cookie capturado e rotação por `&refreshNonce=1`
 
 ---
 
@@ -517,12 +518,12 @@ Valida o catálogo real de `Produtos Religiosos` (modalidades `external` e `inte
 | Métrica | Valor |
 |---------|-------|
 | Total de arquivos de teste | 12 |
-| Total de cenários (`it`) | 52 |
+| Total de cenários (`it`) | 53 |
 | Total de grupos de teste (`describe`/`context`) | 16 |
 | Total de comandos customizados | 6 |
 | Arquivos de suporte | 3 (`commands.js`, `public-home.js`, `e2e.js`) |
 | Arquivos de fixture | 5 (`posts.json`, `dicas.json`, `musicas.json`, `videos.json`, `placeholder.svg`) |
-| Total de linhas (todos os testes) | 1887 |
+| Total de linhas (todos os testes) | 1933 |
 | Diretórios de artefatos | 2 (`videos/`, `screenshots/` — gerados por execução e fora do Git) |
 
 ---
@@ -535,7 +536,7 @@ Valida o catálogo real de `Produtos Religiosos` (modalidades `external` e `inte
 - **Lint configurado:** O `eslint.config.js` já inclui o `eslint-plugin-cypress` com as regras recomendadas para arquivos `cypress/**/*.js`, e ignora `cypress/videos/**` e `cypress/screenshots/**`.
 - **Home isolada por fixtures (AH-8/AH-9):** `home.cy.js` intercepta `/api/posts` (fixture `posts.json`), `/api/settings`, `/api/dicas`, `/api/customer/auth` e `/api/placeholder-image` (fixture `placeholder.svg`), e passa a validar **conteúdo** (título vindo de settings, cards e links do fixture), o **estado de carregamento** (resposta atrasada) e o **erro de settings** (500 → aviso + título padrão). Os demais specs de fluxo (`blog`, `post`, `image_zoom`, `design`, `admin`, `customer_products`) seguem contra o banco.
 - **Listagens públicas isoladas (AH-3):** `dicas.cy.js`, `music.cy.js` e `video.cy.js` usam `cypress/support/public-home.js` (baseline da home) + `cy.intercept` das APIs de mídia. Produtos já era coberto por `customer_products_real.cy.js`; Dicas ganhou apresentação própria (o fluxo real de publicação continua em `admin_public_sync.cy.js`). A escolha de fixture em vez de seed está registrada em [ADR-0058](adr/0058-public-listings-tested-by-fixtures-not-seed.md).
-- **Paridade estática de headings sem Docker (`OCOR-2026-12-24-01`):** [`tests/unit/tests-hygiene/cypress-heading-parity.test.js`](../tests/unit/tests-hygiene/cypress-heading-parity.test.js) (`13` testes em `@jest-environment node`) verifica no Jest as `37` referências literais de headings (`35` chamadas `cy.get`/`cy.contains` + `2` constantes `CARD_TITLE`) em `10` specs de `cypress/e2e/*.cy.js` contra os componentes/páginas JSX públicos reais, impedindo deriva silenciosa de tags como `h4 → h3` mesmo quando o daemon Docker local está parado (reforçado em [`AGENTS.md`](../AGENTS.md) §7.2).
+- **Paridade estática de headings sem Docker (`OCOR-2026-12-24-01`):** [`tests/unit/tests-hygiene/cypress-heading-parity.test.js`](../tests/unit/tests-hygiene/cypress-heading-parity.test.js) (`13` testes em `@jest-environment node`) verifica no Jest as `37` referências literais de headings (`35` chamadas `cy.get`/`cy.contains` + `2` constantes `CARD_TITLE`) em `10` specs de `cypress/e2e/*.cy.js` contra os componentes/páginas JSX públicos reais, impedindo deriva silenciosa de tags como `h4 → h3` mesmo quando o daemon Docker local está parado (reforçado em [`AGENTS.md`](../AGENTS.md) §7.2). Em `24/12/2026` (`5.28`), as ampliações de `checkout.cy.js` (`X-Meli-Session-Id`) e `customer_products_real.cy.js` (`googleNonce`/`refreshNonce`) foram validadas localmente via ESLint e `cypress-heading-parity.test.js`, aguardando execução em container no CI (`.github/workflows/e2e.yml`) por daemon Docker local parado.
 - **Sem dependências de plugins:** O arquivo de configuração não registra plugins ou tarefas customizadas no `setupNodeEvents`.
 - **Sem code coverage de E2E (decisão AH-10, [ADR-0057](adr/0057-no-e2e-code-coverage-in-cypress.md)):** a cobertura continua medida só no Jest (pisos por diretório em `jest.config.js`). Instrumentar o build de produção que o E2E isolado usa exigiria `babel-plugin-istanbul`/`@cypress/code-coverage`, desligaria o SWC e mudaria o artefato testado — custo alto para duplicar o que o Jest já cobre.
 - **Pendências da suíte:** o item **AH** de [`docs/PENDENCIAS_scripts_testes.md`](PENDENCIAS_scripts_testes.md) está fechado — 3 (listagens públicas) e 4 (duplicidade `post` × `image_zoom`) resolvidos em 08/12/2026.

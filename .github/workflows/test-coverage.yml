@@ -136,6 +136,18 @@ jobs:
           node scripts/diagnostics/summarize-npm-audit.js npm-audit-report.json
         continue-on-error: true
 
+      # Persiste o JSON bruto do `npm audit` por 7 dias para consulta histórica
+      # e offline nas auditorias semanais (5.29), complementando o resumo em
+      # `$GITHUB_STEP_SUMMARY`.
+      - name: Upload npm Audit Report
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: npm-audit-report
+          path: npm-audit-report.json
+          if-no-files-found: ignore
+          retention-days: 7
+
   coverage:
     runs-on: ubuntu-latest
     # Folga maior porque é a suíte inteira com instrumentação de cobertura

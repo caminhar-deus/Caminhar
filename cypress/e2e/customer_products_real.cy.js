@@ -88,4 +88,46 @@ describe('Vitrine Pública de Produtos e Conta do Visitante (Real End-to-End, se
     cy.get('#payer-document').should('be.visible');
     cy.contains('PIX (aprovação imediata)').should('be.visible');
   });
+
+  it('emite, reutiliza e rotaciona o desafio anti-replay googleNonce via GET /api/customer/auth?googleNonce=1', () => {
+    cy.request('GET', '/api/customer/auth?googleNonce=1').then((res1) => {
+      expect(res1.status).to.eq(200);
+      expect(res1.body.authenticated).to.eq(false);
+      expect(res1.body.googleNonce).to.match(/^[a-f0-9]{64}$/);
+      expect(res1.headers['cache-control']).to.include('no-store');
+
+      const setCookies1 = [].concat(res1.headers['set-cookie'] || []);
+      const nonceSetCookie1 = setCookies1.find((c) => c.startsWith('customerGoogleNonce='));
+      expect(nonceSetCookie1).to.be.a('string');
+      expect(nonceSetCookie1).to.include('HttpOnly');
+      expect(nonceSetCookie1).to.include('SameSite=Strict');
+      expect(nonceSetCookie1).to.include('Path=/api/customer/auth');
+
+      const nonceCookiePair = nonceSetCookie1.split(';')[0];
+
+      cy.request({
+        method: 'GET',
+        url: '/api/customer/auth?googleNonce=1',
+        headers: { Cookie: nonceCookiePair },
+      }).then((res2) => {
+        expect(res2.status).to.eq(200);
+        expect(res2.body.googleNonce).to.eq(res1.body.googleNonce);
+
+        cy.request({
+          method: 'GET',
+          url: '/api/customer/auth?googleNonce=1&refreshNonce=1',
+          headers: { Cookie: nonceCookiePair },
+        }).then((res3) => {
+          expect(res3.status).to.eq(200);
+          expect(res3.body.googleNonce).to.match(/^[a-f0-9]{64}$/);
+          expect(res3.body.googleNonce).to.not.eq(res1.body.googleNonce);
+
+          const setCookies3 = [].concat(res3.headers['set-cookie'] || []);
+          const nonceSetCookie3 = setCookies3.find((c) => c.startsWith('customerGoogleNonce='));
+          expect(nonceSetCookie3).to.be.a('string');
+          expect(nonceSetCookie3.split(';')[0]).to.not.eq(nonceCookiePair);
+        });
+      });
+    });
+  });
 });

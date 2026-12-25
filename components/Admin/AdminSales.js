@@ -69,8 +69,10 @@ const internalProductSchema = z.object({
   ),
   shipping_type: z.enum(['free', 'fixed', 'calculated']).optional(),
   shipping_cost: z.preprocess(
-    (value) => (value === '' || value === undefined || value === null ? 0 : normalizePrice(value) ?? 0),
-    z.number().min(0, 'Custo de frete não pode ser negativo')
+    (value) => (value === '' || value === undefined || value === null ? 0 : normalizePrice(value)),
+    z
+      .number({ invalid_type_error: 'Valor de frete inválido — use um valor como 15,90' })
+      .min(0, 'Custo de frete não pode ser negativo')
   ),
   category: z.string().trim().max(100, 'Categoria deve ter no máximo 100 caracteres').optional(),
   published: z.boolean().optional(),

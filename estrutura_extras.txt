@@ -1116,6 +1116,8 @@ tests/integration/domain/dicas.db.test.js → lib/domain/dicas.js
 tests/integration/domain/dicas.db.test.js → tests/helpers/db-test.js
 tests/integration/domain/images.db.test.js → lib/domain/images.js
 tests/integration/domain/images.db.test.js → tests/helpers/db-test.js
+tests/integration/domain/maintenance.db.test.js → lib/maintenance/expire-orders.js
+tests/integration/domain/maintenance.db.test.js → tests/helpers/db-test.js
 tests/integration/domain/musicas.db.test.js → tests/helpers/db-test.js
 tests/integration/domain/orders.db.test.js → lib/domain/orders.js
 tests/integration/domain/orders.db.test.js → tests/helpers/db-test.js
@@ -1269,6 +1271,7 @@ tests/unit/domain/shared-pagination.test.js → tests/mocks/db-module.js
 tests/unit/domain/videos.test.js → lib/crud/crud.js
 tests/unit/domain/videos.test.js → lib/domain/videos.js
 tests/unit/domain/videos.test.js → lib/infra/db.js
+tests/unit/domain/videos.test.js → lib/infra/logger.js
 tests/unit/domain/videos.test.js → tests/mocks/db-module.js
 tests/unit/github-workflows/load-tests-workflow.test.js → scripts/diagnostics/github-actions-helper.js
 tests/unit/github-workflows/load-tests-workflow.test.js → scripts/summarize-k6-reports.js

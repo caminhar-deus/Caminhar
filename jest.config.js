@@ -34,6 +34,9 @@ export default {
     'pages/api/**/*.js',
     'pages/checkout/[id].js',
     'pages/minha-conta.js',
+    'pages/entrar.js',
+    'pages/admin.js',
+    'pages/login.js',
     'proxy.js',
     'instrumentation.js',
     'components/**/*.js',
@@ -120,6 +123,24 @@ export default {
       functions: 95,
       lines: 92,
       statements: 92
+    },
+    'pages/entrar.js': {
+      branches: 80,
+      functions: 95,
+      lines: 92,
+      statements: 92
+    },
+    'pages/admin.js': {
+      branches: 70,
+      functions: 70,
+      lines: 84,
+      statements: 84
+    },
+    'pages/login.js': {
+      branches: 88,
+      functions: 95,
+      lines: 95,
+      statements: 95
     },
     'components/Admin/': {
       branches: 82,

@@ -313,6 +313,7 @@
 │   │   │       ├── config.js.html
 │   │   │       └── index.html
 │   │   ├── pages
+│   │   │   ├── admin.js.html
 │   │   │   ├── api
 │   │   │   │   ├── admin
 │   │   │   │   │   ├── audit.js.html
@@ -366,7 +367,9 @@
 │   │   │   ├── checkout
 │   │   │   │   ├── [id].js.html
 │   │   │   │   └── index.html
+│   │   │   ├── entrar.js.html
 │   │   │   ├── index.html
+│   │   │   ├── login.js.html
 │   │   │   └── minha-conta.js.html
 │   │   ├── proxy.js.html
 │   │   └── utils
@@ -383,6 +386,7 @@
 │   │   ├── Select.js.html
 │   │   ├── TextArea.js.html
 │   │   └── index.html
+│   ├── admin.js.html
 │   ├── adminCrudHandler.js.html
 │   ├── base.css
 │   ├── block-navigation.js
@@ -497,9 +501,12 @@
 │   │       ├── icons.js.html
 │   │       ├── index.html
 │   │       └── index.js.html
+│   ├── coverage-summary.json
 │   ├── db.js.html
 │   ├── dicas.js.html
+│   ├── entrar.js.html
 │   ├── favicon.png
+│   ├── fetch-ml.js.html
 │   ├── hooks
 │   │   ├── AuthContext.js.html
 │   │   ├── AuthProvider.js.html
@@ -698,6 +705,7 @@
 │   │   │   │       ├── config.js.html
 │   │   │   │       └── index.html
 │   │   │   ├── pages
+│   │   │   │   ├── admin.js.html
 │   │   │   │   ├── api
 │   │   │   │   │   ├── admin
 │   │   │   │   │   │   ├── audit.js.html
@@ -751,7 +759,9 @@
 │   │   │   │   ├── checkout
 │   │   │   │   │   ├── [id].js.html
 │   │   │   │   │   └── index.html
+│   │   │   │   ├── entrar.js.html
 │   │   │   │   ├── index.html
+│   │   │   │   ├── login.js.html
 │   │   │   │   └── minha-conta.js.html
 │   │   │   ├── proxy.js.html
 │   │   │   └── utils
@@ -768,6 +778,7 @@
 │   │   │   ├── Select.js.html
 │   │   │   ├── TextArea.js.html
 │   │   │   └── index.html
+│   │   ├── admin.js.html
 │   │   ├── adminCrudHandler.js.html
 │   │   ├── base.css
 │   │   ├── block-navigation.js
@@ -884,7 +895,9 @@
 │   │   │       └── index.js.html
 │   │   ├── db.js.html
 │   │   ├── dicas.js.html
+│   │   ├── entrar.js.html
 │   │   ├── favicon.png
+│   │   ├── fetch-ml.js.html
 │   │   ├── hooks
 │   │   │   ├── AuthContext.js.html
 │   │   │   ├── AuthProvider.js.html
@@ -964,6 +977,7 @@
 │   │   ├── minha-conta.js.html
 │   │   ├── orders.js.html
 │   │   ├── pages
+│   │   │   ├── admin.js.html
 │   │   │   ├── api
 │   │   │   │   ├── admin
 │   │   │   │   │   ├── audit.js.html
@@ -1022,6 +1036,7 @@
 │   │   │   │   └── index.html
 │   │   │   ├── entrar.js.html
 │   │   │   ├── index.html
+│   │   │   ├── login.js.html
 │   │   │   └── minha-conta.js.html
 │   │   ├── posts.js.html
 │   │   ├── prettify.css
@@ -1105,6 +1120,7 @@
 │   ├── minha-conta.js.html
 │   ├── orders.js.html
 │   ├── pages
+│   │   ├── admin.js.html
 │   │   ├── api
 │   │   │   ├── admin
 │   │   │   │   ├── audit.js.html
@@ -1163,6 +1179,7 @@
 │   │   │   └── index.html
 │   │   ├── entrar.js.html
 │   │   ├── index.html
+│   │   ├── login.js.html
 │   │   └── minha-conta.js.html
 │   ├── posts.js.html
 │   ├── prettify.css
@@ -1989,6 +2006,7 @@
 │   │       ├── customers.db.test.js
 │   │       ├── dicas.db.test.js
 │   │       ├── images.db.test.js
+│   │       ├── maintenance.db.test.js
 │   │       ├── musicas.db.test.js
 │   │       ├── orders.db.test.js
 │   │       ├── permissions.db.test.js
@@ -2300,4 +2318,4 @@
     ├── reorder.js
     └── resolve-next.js
 
-317 directories, 1984 files
+317 directories, 2002 files

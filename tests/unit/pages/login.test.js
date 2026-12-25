@@ -127,4 +127,63 @@ describe('pages/login.js — Avisos de sessão encerrada e registro de atividade
       '#login-senha'
     );
   });
+
+  it('valida campos no blur, alterna visibilidade da senha e trata HTTP 429, 500, erro de rede e reason em array', async () => {
+    useRouter.mockReturnValue({
+      query: { reason: ['expired'] },
+      push: mockPush,
+      replace: jest.fn(),
+    });
+
+    render(<LoginPage />);
+
+    // reason em array deve exibir aviso de sessão expirada
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Sua sessão expirou. Entre novamente para continuar.'
+    );
+
+    // Validação individual no onBlur
+    const userInput = screen.getByLabelText('Usuário');
+    const passInput = screen.getByLabelText('Senha');
+    fireEvent.blur(userInput);
+    fireEvent.blur(passInput);
+    expect(screen.getByText('Informe seu nome de usuário.')).toBeInTheDocument();
+    expect(screen.getByText('Informe sua senha.')).toBeInTheDocument();
+
+    // Alternar mostrar/ocultar senha mantendo valor e aria-pressed
+    fireEvent.change(passInput, { target: { value: 'MinhaSenha123' } });
+    const toggleBtn = screen.getByRole('button', { name: 'Mostrar senha' });
+    fireEvent.mouseDown(toggleBtn);
+    fireEvent.click(toggleBtn);
+    expect(passInput).toHaveAttribute('type', 'text');
+    expect(toggleBtn).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(toggleBtn);
+    expect(passInput).toHaveAttribute('type', 'password');
+    expect(toggleBtn).toHaveAttribute('aria-pressed', 'false');
+
+    // Submits com erro 429, 500 e falha de rede
+    fireEvent.change(userInput, { target: { value: 'admin' } });
+    fetchMock
+      .mockResolvedValueOnce({ ok: false, status: 429, json: async () => ({}) })
+      .mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({}) })
+      .mockRejectedValueOnce(new Error('Network down'));
+
+    const submitBtn = screen.getByRole('button', { name: /^Entrar$/i });
+
+    fireEvent.click(submitBtn);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Muitas tentativas. Aguarde um minuto e tente de novo.'
+    );
+
+    fireEvent.click(submitBtn);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não foi possível entrar. Tente de novo em instantes.'
+    );
+
+    fireEvent.click(submitBtn);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Sem conexão. Verifique sua internet e tente de novo.'
+    );
+    expect(mockPush).not.toHaveBeenCalled();
+  });
 });

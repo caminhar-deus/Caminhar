@@ -2336,4 +2336,147 @@ describe('Página de Checkout do Visitante (pages/checkout/[id].js)', () => {
       expect(mockReplace).toHaveBeenCalledWith('/entrar?next=%2Fcheckout%2F5');
     });
   });
+
+  it('cobre idempotência de security.js, MP_DEVICE_SESSION_ID inválido, extractCheckoutErrorMessage, frete desconhecido, reset de debit_card, fallback prepaid_card com CNPJ e mínimos por modalidade', async () => {
+    process.env.NEXT_PUBLIC_MP_PUBLIC_KEY = 'APP_USR-edge-branches-key';
+    process.env.NEXT_PUBLIC_MP_ENABLE_DEBIT_CARD = 'true';
+
+    // Pré-insere <script data-mp-security="v2"> para cobrir retorno antecipado idempotente
+    const preExistingSec = document.createElement('script');
+    preExistingSec.dataset.mpSecurity = 'v2';
+    document.head.appendChild(preExistingSec);
+
+    // MP_DEVICE_SESSION_ID fora da whitelist deve ser ignorado no header
+    window.MP_DEVICE_SESSION_ID = 'invalido com espaco!';
+
+    let pmCallCount = 0;
+    const mockGetPaymentMethods = jest.fn().mockImplementation(async () => {
+      pmCallCount += 1;
+      if (pmCallCount === 1) {
+        return { results: [] };
+      }
+      return {
+        results: [{ id: 'elo', name: 'Elo', payment_type_id: 'prepaid_card', issuer: { id: 99 } }],
+      };
+    });
+    const mockCreateCardToken = jest
+      .fn()
+      .mockRejectedValueOnce(null)
+      .mockRejectedValueOnce('Erro string simples')
+      .mockRejectedValueOnce([{ code: '999', description: 'Cartão bloqueado pelo emissor' }])
+      .mockRejectedValueOnce([{ code: '999', message: 'Falha MP genérica' }])
+      .mockRejectedValueOnce([{ code: '999' }])
+      .mockRejectedValueOnce({})
+      .mockResolvedValueOnce({ id: 'tok_prepaid_cnpj_ok' });
+
+    window.MercadoPago = jest.fn().mockImplementation(() => ({
+      getPaymentMethods: mockGetPaymentMethods,
+      getInstallments: jest.fn().mockResolvedValue([]),
+      createCardToken: mockCreateCardToken,
+    }));
+
+    let lastCheckoutPostHeaders = null;
+    let lastCheckoutPostBody = null;
+    setupCheckoutFetch({
+      product: {
+        ...defaultProduct,
+        price: 10,
+        shipping_type: 'express',
+        shipping_cost: 25,
+        formatted_price: 'R$ 10,00',
+      },
+      onPost: async (body, options) => {
+        lastCheckoutPostBody = body;
+        lastCheckoutPostHeaders = options.headers;
+        return {
+          ok: true,
+          status: 201,
+          json: async () => ({
+            order: {
+              id: 610,
+              product_name: 'Terço de Madeira',
+              quantity: 1,
+              formatted_total_amount: 'R$ 10,00',
+              payment_method: 'debit_card',
+              payment_status: 'approved',
+              order_status: 'paid',
+            },
+          }),
+        };
+      },
+    });
+
+    const { rerender, unmount } = render(<CheckoutPage />);
+    expect(await screen.findByText('Terço de Madeira')).toBeInTheDocument();
+
+    // Idempotência do script de segurança e fallback de frete desconhecido ('Grátis')
+    expect(document.querySelectorAll('script[data-mp-security="v2"]')).toHaveLength(1);
+    expect(screen.getByText('Grátis')).toBeInTheDocument();
+
+    // Seleciona débito e dispara efeito de BIN retornando [] (detectedCardMethod permanece null)
+    fireEvent.click(screen.getByRole('radio', { name: /Cartão de débito/i }));
+    fillCardFields({ doc: '11222333000181', number: '5031433225206379' });
+    await waitFor(() => expect(mockGetPaymentMethods).toHaveBeenCalledTimes(1));
+
+    // Re-render com debit_card desabilitado: limpa campos sensíveis e volta para PIX
+    process.env.NEXT_PUBLIC_MP_ENABLE_DEBIT_CARD = 'false';
+    rerender(<CheckoutPage />);
+    expect(screen.getByRole('radio', { name: /PIX/i })).toHaveAttribute('aria-checked', 'true');
+
+    // Reabilita débito, preenche e exercita 6 variantes de extractCheckoutErrorMessage + fallback prepaid_card + CNPJ
+    process.env.NEXT_PUBLIC_MP_ENABLE_DEBIT_CARD = 'true';
+    rerender(<CheckoutPage />);
+    fireEvent.click(screen.getByRole('radio', { name: /Cartão de débito/i }));
+    fillCardFields({ doc: '11222333000181', number: '5031433225206379' });
+
+    const expectedErrorPatterns = [
+      /Falha de comunicação ao processar o pagamento/i,
+      /Erro string simples/i,
+      /Cartão bloqueado pelo emissor/i,
+      /Falha MP genérica/i,
+      /Os dados do cartão foram recusados/i,
+      /Falha de comunicação ao processar o pagamento/i,
+    ];
+    for (const pattern of expectedErrorPatterns) {
+      fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent(pattern);
+    }
+
+    // 7ª tentativa: createCardToken resolve -> POST /api/checkout com prepaid_card e sem X-Meli-Session-Id inválido
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+    expect(await screen.findByText('Pedido #610 confirmado e pago!')).toBeInTheDocument();
+    expect(lastCheckoutPostHeaders['X-Meli-Session-Id']).toBeUndefined();
+    expect(lastCheckoutPostBody.paymentDetails.paymentMethodId).toBe('elo');
+    expect(lastCheckoutPostBody.paymentDetails.paymentTypeId).toBe('prepaid_card');
+    expect(mockCreateCardToken).toHaveBeenLastCalledWith(
+      expect.objectContaining({ identificationType: 'CNPJ', identificationNumber: '11222333000181' })
+    );
+    unmount();
+
+    // Produto com R$ 1,00 -> valida mensagens de mínimo para Boleto (R$ 3,50) e Cartão de Débito (R$ 0,50)
+    setupCheckoutFetch({
+      product: { ...defaultProduct, price: 1, formatted_price: 'R$ 1,00' },
+    });
+    const viewLowTicket = render(<CheckoutPage />);
+    expect(await screen.findByText('Terço de Madeira')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/CPF ou CNPJ do titular/i), { target: { value: '19119119100' } });
+    fireEvent.click(screen.getByRole('radio', { name: /Boleto bancário/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /inferior ao mínimo exigido pelo Mercado Pago para Boleto Bancário/i
+    );
+    viewLowTicket.unmount();
+
+    setupCheckoutFetch({
+      product: { ...defaultProduct, price: 0.01, formatted_price: 'R$ 0,01' },
+    });
+    render(<CheckoutPage />);
+    expect(await screen.findByText('Terço de Madeira')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/CPF ou CNPJ do titular/i), { target: { value: '19119119100' } });
+    fireEvent.click(screen.getByRole('radio', { name: /Cartão de débito/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /inferior ao mínimo exigido pelo Mercado Pago para Cartão de Débito/i
+    );
+  });
 });
