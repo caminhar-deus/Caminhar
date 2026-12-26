@@ -591,7 +591,7 @@ describeIf('Pedidos e Webhooks (orders) — Integração com PostgreSQL Real', (
     );
   });
 
-  it('claimOrderForRefund, releaseOrderRefundClaim, filtro unificado de boleto, updateAdminOrder e expireAbandonedOrders funcionam contra o schema real', async () => {
+  it('claimOrderForRefund, releaseOrderRefundClaim, updateAdminOrder e expireAbandonedOrders funcionam contra o schema real', async () => {
     const customer = await insertTestCustomer();
     const product = await insertTestProduct({ stock: 10 });
 
@@ -636,17 +636,6 @@ describeIf('Pedidos e Webhooks (orders) — Integração com PostgreSQL Real', (
     expect(refunded.stock_restored).toBe(true);
     expect(refunded.payment_payload.needs_manual_refund).toBe(false);
     expect(refunded.payment_payload.refund_in_progress).toBe(false);
-
-    // Filtro unificado de boleto agrupa ticket/boleto/bolbradesco
-    const boletoBradesco = await createInternalOrder({
-      customerId: customer.id,
-      productId: product.id,
-      quantity: 1,
-      deliveryAddress: { cep: '01001-000' },
-      paymentMethod: 'bolbradesco',
-    });
-    const boletoFiltered = await getAdminOrders({ paymentMethod: 'boleto' });
-    expect(boletoFiltered.data.some((row) => row.id === boletoBradesco.id)).toBe(true);
 
     // Pedido abandonado expirado + pedido já pago no MP promovido em vez de cancelado
     const expiredCandidate = await createInternalOrder({
@@ -709,6 +698,88 @@ describeIf('Pedidos e Webhooks (orders) — Integração com PostgreSQL Real', (
     const stockAfter = await tx.query('SELECT stock FROM products WHERE id = $1', [product.id]);
     // 10 iniciais - 2 (paidOrder devolvido +2) - 3 (expired devolvido +3) - 1 (reconciliado pago) = 9
     expect(stockAfter.rows[0].stock).toBe(9);
+  });
+
+  it('filtro unificado de boleto em getAdminOrders (ticket, boleto, bolbradesco) e lookup de chargeback por mp_transaction_id funcionam contra o schema real', async () => {
+    const customer = await insertTestCustomer();
+    const uniqueName = `Produto Boleto Chargeback ${Date.now()}`;
+    const product = await insertTestProduct({ name: uniqueName, stock: 10 });
+
+    const ticketOrder = await createInternalOrder({
+      customerId: customer.id,
+      productId: product.id,
+      quantity: 1,
+      deliveryAddress: { cep: '01001-000' },
+      paymentMethod: 'ticket',
+    });
+    const boletoOrder = await createInternalOrder({
+      customerId: customer.id,
+      productId: product.id,
+      quantity: 1,
+      deliveryAddress: { cep: '01001-000' },
+      paymentMethod: 'boleto',
+    });
+    const bolbradescoOrder = await createInternalOrder({
+      customerId: customer.id,
+      productId: product.id,
+      quantity: 1,
+      deliveryAddress: { cep: '01001-000' },
+      paymentMethod: 'bolbradesco',
+    });
+    const pixOrder = await createInternalOrder({
+      customerId: customer.id,
+      productId: product.id,
+      quantity: 1,
+      deliveryAddress: { cep: '01001-000' },
+      paymentMethod: 'pix',
+    });
+
+    const expectedBoletoIds = [ticketOrder.id, boletoOrder.id, bolbradescoOrder.id].sort((a, b) => a - b);
+    for (const filterValue of ['ticket', 'boleto', 'bolbradesco']) {
+      const filtered = await getAdminOrders({
+        page: 1,
+        limit: 10,
+        search: uniqueName,
+        paymentMethod: filterValue,
+      });
+      expect(filtered.pagination.total).toBe(3);
+      expect(filtered.data.map((row) => row.id).sort((a, b) => a - b)).toEqual(expectedBoletoIds);
+      expect(filtered.data.some((row) => row.id === pixOrder.id)).toBe(false);
+    }
+
+    // Lookup de chargeback por mp_transaction_id contra mp_payload TEXT real no PostgreSQL
+    const pixMpId = `ORD-DB-CHG-${Date.now()}`;
+    const txId = `PAY-DB-TX-${Date.now()}`;
+    await attachOrderPaymentInfo(pixOrder.id, {
+      mpPaymentId: pixMpId,
+      paymentStatus: 'approved',
+      paymentPayload: { status_detail: 'accredited', mp_transaction_id: txId },
+    });
+
+    const stockBeforeChargeback = await tx.query('SELECT stock FROM products WHERE id = $1', [product.id]);
+    expect(stockBeforeChargeback.rows[0].stock).toBe(6);
+
+    const chargebackRes = await processMercadoPagoWebhookEvent({
+      eventId: `evt-db-chargeback-${Date.now()}`,
+      eventType: 'chargebacks',
+      mpPaymentId: `CHG-DB-${Date.now()}`,
+      mpTransactionId: txId,
+      paymentStatus: 'charged_back',
+      paymentPayload: { status_detail: 'charged_back', chargeback_id: 'CHG-DB-1' },
+    });
+
+    expect(chargebackRes.duplicate).toBe(false);
+    expect(chargebackRes.stockChanged).toBe(true);
+    expect(chargebackRes.order).not.toBeNull();
+    expect(chargebackRes.order.id).toBe(pixOrder.id);
+    expect(chargebackRes.order.mp_payment_id).toBe(pixMpId);
+    expect(chargebackRes.order.payment_status).toBe('charged_back');
+    expect(chargebackRes.order.order_status).toBe('cancelled');
+    expect(chargebackRes.order.stock_restored).toBe(true);
+    expect(chargebackRes.order.cancelled_at).toBeTruthy();
+
+    const stockAfterChargeback = await tx.query('SELECT stock FROM products WHERE id = $1', [product.id]);
+    expect(stockAfterChargeback.rows[0].stock).toBe(7);
   });
 
   it('mantém pedido e estoque intactos quando a transação local de expiração falha e conclui no retry (savepoint)', async () => {

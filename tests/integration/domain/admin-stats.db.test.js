@@ -148,7 +148,7 @@ describeIf('Estatísticas Admin (/api/admin/stats) — Integração com PostgreS
       [`Dica Pub ${suffix}`, `Dica Draft ${suffix}`]
     );
 
-    // 7. orders (4 pedidos cobrindo os filtros de payment_method e order_status)
+    // 7. orders (6 pedidos cobrindo os filtros de payment_method, incluindo ticket/boleto/bolbradesco, e order_status)
     const { rows: customerRows } = await tx.query(
       `INSERT INTO customers (name, email) VALUES ($1, $2) RETURNING id`,
       [`Cliente Stats ${suffix}`, `stats.${suffix}@example.com`]
@@ -161,7 +161,8 @@ describeIf('Estatísticas Admin (/api/admin/stats) — Integração com PostgreS
         ($1, 'Bíblia', 90.00, 1, 90.00, 'Rua A, 10', 'credit_card', 'in_process', 'preparing'),
         ($1, 'Vela', 25.00, 1, 25.00, 'Rua A, 10', 'debit_card', 'approved', 'shipped'),
         ($1, 'Livro', 60.00, 1, 60.00, 'Rua A, 10', 'bolbradesco', 'pending', 'awaiting_payment'),
-        ($1, 'Novena', 30.00, 1, 30.00, 'Rua A, 10', 'boleto', 'pending', 'awaiting_payment')`,
+        ($1, 'Novena', 30.00, 1, 30.00, 'Rua A, 10', 'boleto', 'pending', 'awaiting_payment'),
+        ($1, 'Escapulário', 20.00, 1, 20.00, 'Rua A, 10', 'ticket', 'cancelled', 'cancelled')`,
       [customerId]
     );
 
@@ -196,14 +197,15 @@ describeIf('Estatísticas Admin (/api/admin/stats) — Integração com PostgreS
     expect(after.dicasPublished - before.dicasPublished).toBe(1);
     expect(after.dicasDraft - before.dicasDraft).toBe(1);
 
-    expect(after.sales - before.sales).toBe(5);
+    expect(after.sales - before.sales).toBe(6);
     expect(after.salesPaymentPix - before.salesPaymentPix).toBe(1);
     expect(after.salesPaymentCreditCard - before.salesPaymentCreditCard).toBe(1);
     expect(after.salesPaymentDebitCard - before.salesPaymentDebitCard).toBe(1);
-    expect(after.salesPaymentTicket - before.salesPaymentTicket).toBe(2);
+    expect(after.salesPaymentTicket - before.salesPaymentTicket).toBe(3);
     expect(after.salesOrderPaid - before.salesOrderPaid).toBe(1);
     expect(after.salesOrderPreparing - before.salesOrderPreparing).toBe(1);
     expect(after.salesOrderShipped - before.salesOrderShipped).toBe(1);
-    expect(after.salesOrderAwaitingPayment - before.salesOrderAwaitingPayment).toBe(1);
+    expect(after.salesOrderAwaitingPayment - before.salesOrderAwaitingPayment).toBe(2);
+    expect(after.salesOrderCancelled - before.salesOrderCancelled).toBe(1);
   });
 });
