@@ -10,7 +10,7 @@ e duas faixas do `MASTER.md`. As citações desta versão conferem no código de
 A fonte da verdade normativa é `design-system/MASTER.md` (`MASTER.md:36` tokens de
 foco, `:39-46` nota normativa, `:130` declaração do botão, `:50-52` proibição do
 texto terciário, `:202-205` anti-padrões de foco, `:213-215` checklist). O contrato
-concreto são os tokens de `pages/styles/variables.css` (`:95-97` bg/text,
+concreto são os tokens de `pages/styles/variables.css` (`:91-97` bg/texto,
 `:112-113` foco) e os componentes em `components/UI/`.
 
 ## P1 — o foco do `Button` ESTÁ conforme

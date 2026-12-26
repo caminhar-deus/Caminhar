@@ -1,6 +1,6 @@
 # Página pública inicial (home) — spec de implementação (override do MASTER)
 
-> Última atualização: 2026-12-26 (estado desabilitado real por família: botões/ações `opacity: var(--opacity-50)`; campos `--color-bg-secondary`+`--color-text-tertiary`; abas `--color-text-tertiary`+`opacity: var(--opacity-60)`; todos `cursor: not-allowed` — divergência de opacidade das abas registrada; tokens órfãos `--color-disabled-*` removidos de `variables.css`). Anterior: 2026-12-23 (Ciclo 4 / DS-11, DS-12, PR-11: WAI-ARIA ContentTabs, `resolveRovingIndex`, `h2→h3` Testimonials, `type="button"`/SVG decorativo ProductCard).
+> Última atualização: 2026-12-26 (estado desabilitado real por família: botões/ações `opacity: var(--opacity-50)`; campos `--color-bg-secondary`+`--color-text-tertiary`; abas `--color-text-tertiary`+`opacity: var(--opacity-60)`; paginação `.pageButtonDisabled` com `--opacity-60` registrada como variante; todos `cursor: not-allowed` — divergências de opacidade registradas, sem uniformizar CSS; tokens órfãos `--color-disabled-*` removidos de `variables.css`). Anterior: 2026-12-23 (Ciclo 4 / DS-11, DS-12, PR-11: WAI-ARIA ContentTabs, `resolveRovingIndex`, `h2→h3` Testimonials, `type="button"`/SVG decorativo ProductCard).
 > Override de `design-system/MASTER.md`. Tudo aqui vence o MASTER; o que não for mencionado segue o MASTER. Stack: Next.js Pages Router + React + CSS Modules + variáveis CSS (sem Tailwind). Idioma da interface: pt-BR. Tokens: sempre a variável, nunca hex.
 
 > Escopo: a página única com abas (`pages/index.js` + `components/Features/ContentTabs`). Esta spec cobre os 6 itens definidos no `docs/PLANO_ACAO_SITE_PUBLICO.md` (F1.3, F1.4, F1.6, F2.3 + decisões de design) e não toca lógica de negócio nem o painel administrativo.
@@ -124,7 +124,7 @@
 - Acessibilidade: o elemento `.pageInfo` recebe `aria-live="polite"` e `aria-atomic="true"` (decisão D4) — `<span className={styles.pageInfo} aria-live="polite" aria-atomic="true">…</span>` — vale para as três abas.
 - "Anterior" desabilitado na página 1; "Próxima" desabilitada na última página.
 - Contador: `Página {currentPage} de {totalPages}` + `(Z produto{Z≠1?'s':''})` em `--color-text-secondary` (`7,17:1` AA sobre `--color-bg-secondary`), `--font-size-xs`.
-- Durante troca de página (`pageLoading`): ambos os botões `disabled`, `opacity: var(--opacity-50)`, `cursor: not-allowed`.
+- Durante troca de página (`pageLoading`) ou nas extremidades da paginação: botões `disabled` com a classe `.pageButtonDisabled` (`Pagination.module.css:41-48`), que aplica `--color-bg-secondary`, `--color-text-tertiary`, `--color-border-light`, `opacity: var(--opacity-60)`, `cursor: not-allowed` e `pointer-events: none` (variante registrada; botões desabilitados genéricos usam `opacity: var(--opacity-50)`, sem uniformizar CSS).
 
 ### 4.2 Quando existe só 1 página
 - **Esconder** a paginação (não renderizar) quando `totalPages <= 1`, coerente com Músicas/Vídeos. (Alternativa de manter no DOM com `visibility: hidden` foi descartada em favor da consistência entre abas.)
@@ -200,7 +200,7 @@
 - Produtos — selos discretos no cartão (`--border-radius-full`, `--font-size-xs`, `semibold`): `"Loja parceira"` (fundo `--color-bg-tertiary`, texto `--color-text-secondary`, borda `--color-border-light`) na Modalidade A; `"Venda direta"` (fundo `--color-success-50`, texto `--color-success-800`, borda `--color-success-200`) na Modalidade B.
 - Produtos — botões do cartão (`--font-size-sm`, `semibold`, `min-height: 44px`, `--border-radius-lg`):
   - Modalidade A (link externo; exceção de cor de marca externa autorizada pelo `MASTER.md` §7 exclusivamente para a ação direta ao serviço externo, com contraste WCAG AA ≥ 4,5:1 verificado): **"Link para Mercado Livre"** (`#ffe600` + `--color-text-primary`, 14,15:1), **"Link para Shopee"** (`#c53316` + `--color-text-inverse`, 5,21:1) ou **"Link para Amazon"** (`#ff9900` + `--color-text-primary`, 8,37:1), em nova aba, com ícone SVG `externalLink`.
-  - Modalidade B (venda interna): botão primário **"Comprar"** (`--color-primary-600`, texto `--color-text-inverse`) ou botão desabilitado **"Esgotado"** (`--color-bg-tertiary`, texto `--color-text-tertiary`, borda `--color-border-light`) quando `stock <= 0`.
+  - Modalidade B (venda interna): botão primário **"Comprar"** (`--color-primary-600`, texto `--color-text-inverse`) ou botão desabilitado **"Esgotado"** (`--color-bg-tertiary`, texto `--color-text-tertiary`, borda `--color-border-light`, `cursor: not-allowed`) quando `stock <= 0`.
 - Produtos — label do seletor: "Ordenar por:"; aria-label do select: "Ordenar produtos"; id: `sort-select-products`.
 - Produtos — opções: "Padrão", "Posicionados", "Mais antigos", "Menor preço", "Maior preço" (expõe "Posicionados" desde 2026-10-21).
 - Produtos — contador: "Mostrando X de Y produto(s)" / "X resultado(s) para \"termo\"".

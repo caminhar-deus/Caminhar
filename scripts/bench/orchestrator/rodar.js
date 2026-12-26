@@ -12,7 +12,7 @@
  *
  * Uso:
  *   npm run bench:orch:rodar
- *   npm run bench:orch:rodar -- --modelo opencode/deepseek-v4.1-flash-free --repeticoes 3
+ *   npm run bench:orch:rodar -- --modelo opencode/muse-ember-1.1-free --repeticoes 3
  *   npm run bench:orch:rodar -- --turno 2
  *   npm run bench:orch:rodar -- --dry-run
  *

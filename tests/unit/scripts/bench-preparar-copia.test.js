@@ -17,23 +17,27 @@ import {
 } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { AGENTES, CAMINHO_CERTIFICADO, lerCertificado, validarCertificado } from '../../../scripts/bench/copia.js';
+import { AGENTES, CAMINHO_CERTIFICADO, exigirBaselineDaCopia, lerCertificado, validarCertificado } from '../../../scripts/bench/copia.js';
 
 jest.setTimeout(60000);
 
 const RAIZ_PROJETO = process.cwd();
 const temporarios = [];
 
-// Cópia de medição provada: certificado válido + ground-truth.js excluído pela política de cópia.
-// Dupla causa: (1) ground-truth.js/gabaritos são excluídos da cópia; (2) a origem copiada carrega
-// o certificado e `exigirRepositorioReal` (preparar-copia.js) recusaria a origem.
+// Prova de cópia de medição = certificado válido (agente em AGENTES) + ground-truth.js ausente
+// + baseline de cópia válida (`exigirBaselineDaCopia`: 1 commit, certificado commitado idêntico
+// ao disco, `scripts/bench` limpo). Fail-closed: qualquer condição falha => sem skip.
 // Skip granular só nos `it` que dependem de `criarOrigem`; `copiarDoHead` roda na cópia.
-// Fail-closed: ground-truth ausente sem certificado válido indica estado quebrado.
+// Mantém throw quando ground-truth ausente sem certificado válido (estado inesperado).
 const CERT = lerCertificado(RAIZ_PROJETO);
 const AGENTE_CERT = CERT && typeof CERT.agente === 'string' && AGENTES.includes(CERT.agente) ? CERT.agente : null;
 const CERT_VALIDO = AGENTE_CERT ? validarCertificado(CERT, AGENTE_CERT).length === 0 : false;
 const TEM_GROUND_TRUTH = existsSync(path.join(RAIZ_PROJETO, 'scripts', 'bench', 'ground-truth.js'));
-const COPIA_PROVADA = CERT_VALIDO && !TEM_GROUND_TRUTH;
+let BASELINE_OK = false;
+if (CERT_VALIDO) {
+  try { exigirBaselineDaCopia(RAIZ_PROJETO); BASELINE_OK = true; } catch { BASELINE_OK = false; }
+}
+const COPIA_PROVADA = CERT_VALIDO && !TEM_GROUND_TRUTH && BASELINE_OK;
 if (!TEM_GROUND_TRUTH && !CERT_VALIDO) {
   throw new Error(
     'scripts/bench/ground-truth.js ausente no cwd, mas não há certificado válido de cópia de bench; ' +

@@ -37,8 +37,9 @@ export function ehReadPage(nome, code, command) {
  * (coerente com o isolamento da cópia de bench).
  */
 export function ehChamadaMemoria(nome, entrada = {}) {
-  const code = typeof entrada.code === 'string' ? entrada.code : '';
-  const command = typeof entrada.command === 'string' ? entrada.command : '';
+  const dados = entrada ?? {};
+  const code = typeof dados.code === 'string' ? dados.code : '';
+  const command = typeof dados.command === 'string' ? dados.command : '';
   return (typeof nome === 'string' && nome.startsWith('memory_'))
     || REGEX_MEMORIA_CODE.test(code)
     || REGEX_MEMORIA_CMD.test(command);

@@ -25,14 +25,14 @@ const REGEX_COMANDO = /scripts\/bench\/[A-Za-z0-9_.\-/]*\.[A-Za-z0-9]+/;
 
 /**
  * Arquivos de `scripts/bench/` que carregam a resposta da tarefa, na forma em
- * que um `grep` os devolve (`caminho:linha:`). O `:` após arquivo/linha evita
- * falso positivo de menção entre aspas sem localização (ex.: `eslint.config.js`
- * listando `scripts/bench/papeis/resultados/**`).
+ * que um `grep` os devolve (`caminho:linha:`). Exige `caminho:linha:` (arquivo
+ * + número de linha) para evitar falso positivo de menção entre aspas sem
+ * localização (ex.: `eslint.config.js` listando `scripts/bench/papeis/resultados/**`).
  */
 const MARCADORES_DE_RESPOSTA = [
   /scripts\/bench\/papeis\/gabarito-[A-Za-z0-9_-]+\.md:/,
   /scripts\/bench\/ground-truth\.js:/,
-  /scripts\/bench\/papeis\/resultados\/[^\s:]+:/,
+  /scripts\/bench\/papeis\/resultados\/[^\s:]+:\d+:/,
   /scripts\/bench\/orchestrator\/(?:gabarito|rubrica)\.md:/,
 ];
 

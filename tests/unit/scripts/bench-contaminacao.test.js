@@ -120,6 +120,10 @@ describe('contaminada', () => {
       tool('read', { filePath: 'eslint.config.js' }, "    ignores: ['node_modules/**', 'scripts/bench/papeis/resultados/**'],"),
     ]));
     expect(contaminada(tools)).toBe(false);
+    const semLinha = extrairTools(ndjson([
+      tool('grep', { pattern: 'foo', path: '.' }, 'scripts/bench/papeis/resultados/x.ndjson: (sem linha)'),
+    ]));
+    expect(contaminada(semLinha)).toBe(false);
   });
 
   it('não marca citação de ground-truth.js em comentário sem ":" de localização', () => {

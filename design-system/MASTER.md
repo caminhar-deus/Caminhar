@@ -34,7 +34,7 @@ Efeitos especiais (grain, cursor customizado, parallax) são **não-autorizados*
 | Sucesso | `--color-success-500` (texto escuro `--color-success-800`) | `#10b981` (`#065f46`) |
 | Aviso / info | `--color-warning-500` / `--color-info-500` | `#f59e0b` / `#3b82f6` |
 | Foco (anel duplo, norma §7) | `outline: 2px solid var(--color-focus-primary)` + `box-shadow: var(--color-focus-ring)` | `#2563eb` / `#bfdbfe` |
-| Desabilitado (componente inativo; texto desabilitado não é informação) | Botões/ações: `opacity: var(--opacity-50)` + `cursor: not-allowed` (`Button.module.css`). Campos: `background-color: var(--color-bg-secondary)` + `color: var(--color-text-tertiary)` + `cursor: not-allowed` (`Input/TextArea/Select`). Abas: `color: var(--color-text-tertiary)` + `opacity: var(--opacity-60)` + `cursor: not-allowed` (`ContentTabs`/admin tabs; divergência `--opacity-60` vs `--opacity-50` registrada, sem uniformizar). | — |
+| Desabilitado (componente inativo; texto desabilitado não é informação) | 3 famílias canônicas: botões/ações `opacity: var(--opacity-50)` + `cursor: not-allowed` (`Button.module.css`, botões CRUD/admin); campos `background-color: var(--color-bg-secondary)` + `color: var(--color-text-tertiary)` + `cursor: not-allowed` (`Input`/`TextArea`/`Select`; `.optionDisabled` em `Select.module.css` só cor+cursor); abas `color: var(--color-text-tertiary)` + `opacity: var(--opacity-60)` + `cursor: not-allowed` (`ContentTabs`/admin tabs). Variantes/exceções registradas sem uniformizar CSS: `.pageButtonDisabled` (`Pagination.module.css`: cores de campos + `--opacity-60` + `pointer-events: none`), `.soldOutButton` (`ProductCard.module.css`, override `home.md` §7: `--color-bg-tertiary` + `--color-text-tertiary` + `--color-border-light` + `cursor: not-allowed`), `.externalFetchButton:disabled`/`.uploadLabelDisabled`/`.toggleLabelDisabled` (`form.module.css`: `--opacity-60` + `cursor: not-allowed`). Divergência `--opacity-60` vs `--opacity-50` mantida. | — |
 
 Nota normativa de foco: `--color-focus-ring` sozinho tem contraste de 1,36:1 sobre
 `#fafafa` e **não** serve como único indicador (WCAG 2.2 SC 1.4.11 exige ≥ 3:1 para
@@ -143,7 +143,7 @@ seletores de ordenação das três abas públicas (Produtos, Músicas, Vídeos) 
   azul sobre vermelho); a regra combinada desmembra-se — sem foco, o inválido segue
   só com borda + halo, sem `outline`. O `outline: none` da base do input é permitido
   porque cada `:focus` repõe o indicador. Erro com `.errorMessage` 12px em `--color-error-500` ligada por `aria-describedby`;
-  desabilitado em `--color-bg-secondary`.
+  desabilitado (`Input.module.css`) em `--color-bg-secondary` + `--color-text-tertiary` + `cursor: not-allowed` (família completa no §2).
 - **Cartão**: fundo `--color-bg-primary`, raio `--border-radius-xl` (12px), sombra
   `--shadow-card` / `--shadow-md`, padding 24 mobile / 32–40 desktop; quando interativo (`hoverable`), elevação suave `translateY(-3px)` + `--shadow-cardHover` (sob `prefers-reduced-motion: no-preference`). O `.content` do `BaseCard`
   é `display: flex; flex-direction: column` com `flex: 1`, para que qualquer

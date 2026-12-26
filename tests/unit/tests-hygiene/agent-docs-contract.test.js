@@ -4,20 +4,27 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it, expect } from '@jest/globals';
 import { permissionsList } from '../../../lib/domain/permissions.js';
-import { AGENTES, deveExcluirDaCopia, lerCertificado, validarCertificado } from '../../../scripts/bench/copia.js';
+import { AGENTES, deveExcluirDaCopia, exigirBaselineDaCopia, lerCertificado, validarCertificado } from '../../../scripts/bench/copia.js';
 
 const ROOT_DIR = process.cwd();
 const READ_FILE_FORMATTED_LIMIT = 46080;
 const MAX_ARCH_LINE_LENGTH = 850;
 const MAX_AGENTS_OWN_LINES = 105;
 
-// Cópia de medição provada: certificado válido com agente conhecido. Só nesse modo
-// `findBrokenRelativeLinks` ignora destinos excluídos pela política da cópia (item 10
-// do plano 26/12/2026). Certificado ausente/inválido/agente inválido => sem filtro (fail-closed).
+// Prova de cópia de medição = certificado válido com agente em `AGENTES` + ausência de
+// `ground-truth.js` + baseline de cópia (`exigirBaselineDaCopia`: 1 commit, certificado
+// commitado idêntico ao disco, `scripts/bench` limpo); certificado ausente/inválido ou
+// qualquer condição falha ⇒ sem filtro (fail-closed). No repositório real nenhum filtro é
+// aplicado. Só nesse modo `findBrokenRelativeLinks` ignora destinos excluídos pela cópia.
 const CERT = lerCertificado(ROOT_DIR);
 const AGENTE_CERT = CERT && typeof CERT.agente === 'string' && AGENTES.includes(CERT.agente) ? CERT.agente : null;
 const CERT_VALIDO = AGENTE_CERT ? validarCertificado(CERT, AGENTE_CERT).length === 0 : false;
-const COPIA_PROVADA = CERT_VALIDO;
+const TEM_GROUND_TRUTH = fs.existsSync(path.join(ROOT_DIR, 'scripts', 'bench', 'ground-truth.js'));
+let BASELINE_OK = false;
+if (CERT_VALIDO) {
+  try { exigirBaselineDaCopia(ROOT_DIR); BASELINE_OK = true; } catch { BASELINE_OK = false; }
+}
+const COPIA_PROVADA = CERT_VALIDO && !TEM_GROUND_TRUTH && BASELINE_OK;
 
 function readRepoFile(relPath) {
   return fs.readFileSync(path.join(ROOT_DIR, relPath), 'utf8');

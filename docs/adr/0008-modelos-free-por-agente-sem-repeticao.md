@@ -2900,20 +2900,15 @@ se pagou.
   conferência do orchestrator; **não** usa a semântica `contaminante` (que só marca `memory_read_page`
   da página da resposta). Limitação herdada e documentada: alias/desestruturação não detectados.
 - **Marcador de saída de resultados (contaminação):** `/scripts/bench/papeis/resultados/` passou a
-  exigir `arquivo:linha:` (`[^\s:]+:`), evitando falso positivo em menções sem localização (ex.:
+  exigir `arquivo:linha:` (`[^\s:]+:\d+:`), evitando falso positivo em menções sem localização (ex.:
   `eslint.config.js` listando `scripts/bench/papeis/resultados/**`).
-- **Defaults de repetição:** `orchestrator/rodar.js` e `papeis/rodar.js` passam a default `1`
-  (smoke/triagem). Para veredito/mediana a rubrica/LEIA-ME exigem `--repeticoes 3` explícito.
+- **Defaults de repetição:** `orchestrator/rodar.js` mudou de `3` para `1`; `papeis/rodar.js` já era `1` no pai (`5da08543`) — unificados em `1` (smoke/triagem). Para veredito/mediana a rubrica/LEIA-ME exigem `--repeticoes 3` explícito.
 - **Defaults de modelos (candidatos vivos, não espelho do preset):** `orchestrator/rodar.js` usa o
   par do ADR-0068 (`muse-ember-1.1-free` + `hy4-flash-free`); `papeis/rodar.js` expurga ids mortos
   dos candidatos por ids vivos do catálogo (designer `deepseek-v4.1`+`mimo-v2.6`, fixer
   `iceman`+`mimo-v2.6`, explorer `hy4-flash`+`muse-ember`, oracle `big-pickle`+`deepseek-v4.1`),
   mantendo a semântica de "candidatos a medir" (re-medir antes de promover).
-- **Testes em cópia de medição:** `bench-preparar-copia.test.js` faz skip granular só quando há
-  certificado válido (`lerCertificado`/`validarCertificado`) **e** ausência de `ground-truth.js`;
-  falta de `ground-truth.js` sem certificado válido falha (fail-closed). `agent-docs-contract.test.js`
-  filtra em `findBrokenRelativeLinks` apenas links cujo destino relativo cai em `deveExcluirDaCopia`
-  quando há certificado válido com `cert.agente` em `AGENTES`; caso contrário sem filtro (fail-closed).
+- **Testes em cópia de medição:** prova de cópia = certificado válido (`lerCertificado`/`validarCertificado`, agente em `AGENTES`) + `ground-truth.js` ausente + `exigirBaselineDaCopia` (`copia.js`) válido (1 commit, certificado commitado idêntico ao disco, `scripts/bench` limpo). `bench-preparar-copia.test.js` e `agent-docs-contract.test.js` aplicam essa prova completa (fail-closed: qualquer condição falha ⇒ sem skip/filtro); `bench-preparar-copia` mantém skip granular só nos 4 `it` sensíveis a `ground-truth.js` e `copiarDoHead` roda como `it` comum.
 - **Tokens desabilitados (design/instrumento):** `--color-disabled-*` e `--alpha-disabled` (órfãos)
   removidos de `variables.css`; contrato documentado pelo comportamento real por família (botões
   `opacity: var(--opacity-50)`, campos `--color-bg-secondary`+`--color-text-tertiary`, abas
