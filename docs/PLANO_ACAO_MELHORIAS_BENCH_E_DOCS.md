@@ -1,6 +1,6 @@
 # Plano de Ação — melhorias do bench FREE e dos documentos de arquitetura
 
-**Status:** executado e validado em 26/12/2026 (commits `a7b5cd41`, `a716bd95`, `86ed19ad` e `ef4b51e2`; §6/§7 preenchidas em `86ed19ad` e atualizadas neste registro final; ressalvas de precisão documental da revisão final fechadas em `ef4b51e2`). Pendência única: limpeza destrutiva de `default/bench` só com confirmação explícita do dono (Item 4 entregue apenas como documentação).
+**Status:** executado e validado em 26/12/2026 (commits `a7b5cd41`, `a716bd95`, `86ed19ad` e `ef4b51e2`; §6/§7 preenchidas em `86ed19ad` e atualizadas neste registro final; ressalvas de precisão documental da revisão final fechadas em `ef4b51e2`). Limpeza destrutiva de `default/bench` executada em 26/12/2026 após preview e confirmação explícita do dono (`ai-memory purge-project --workspace default --project bench --confirm`: 363 páginas, 235 sessões, 11.934 observações, 228 handoffs, 363 embeddings; 0 workstreams/runs; `pessoal/caminhar` intacto; sem `--compact`).
 **Origem:** auditoria dos modelos FREE por agente (`docs/adr/0068-free-model-audit-per-agent-and-recommended-matrix.md`),
 a matriz aplicada em `5da08543` e a revisão da stack/testes de 26/12/2026 — 7 itens de melhoria consolidados
 (3 de documentação/ADR/design tokens, 2 de isolamento/detector do bench, 2 de runners/docs do bench).
@@ -221,7 +221,11 @@ mudança visual e corrigir o contrato documentado pelo comportamento real dos co
     `validarCertificado`, agente em `AGENTES`) + `ground-truth.js` ausente + `exigirBaselineDaCopia` válido
     (1 commit, certificado commitado idêntico ao disco, `scripts/bench` limpo), fail-closed nos demais casos.
   - Item 8: `scripts/bench/orchestrator/LEIA-ME.md` ganhou a subseção "Limpeza do projeto `default/bench`" (preview
-    sem `--confirm` → aprovação explícita → `--confirm`); **nenhuma** limpeza destrutiva foi executada.
+    sem `--confirm` → aprovação explícita → `--confirm`). Execução posterior (26/12/2026) com confirmação explícita do
+    dono: preview sem `--confirm` mostrou `default/bench` com 363 páginas, 235 sessões, 11.934 observações, 228 handoffs
+    e 363 embeddings (0 workstreams/runs) e `ai-memory purge-project --workspace default --project bench --confirm`
+    (v3.8.2) apagou esse alvo exato (exit 0); `pessoal/caminhar` permaneceu intacto (514 páginas) e `default/bench` saiu
+    do `list-projects`. Exclusão lógica, sem `--compact` (bytes no banco até reescrita; não é apagamento forense).
   - Itens 11–13: `repeticoes` default `1` nos dois runners (`orchestrator/rodar.js` mudou de 3; `papeis/rodar.js` já
     era 1) com `--repeticoes 3` explícito para veredito/mediana; `PADRAO_MODELOS` do orchestrator no par do ADR-0068
     (`muse-ember-1.1-free` + `hy4-flash-free`); candidatos vivos do catálogo em `papeis/rodar.js`
@@ -259,14 +263,16 @@ mudança visual e corrigir o contrato documentado pelo comportamento real dos co
 
 ## 7. Avaliação (depois de executar)
 
-- **Escopo:** os 14 itens do §2 foram executados e conferidos no código/docs; nenhuma mudança de lógica de negócio, nenhum
-  comando destrutivo. A limpeza de `default/bench` permanece **só documentada** (exige confirmação explícita do dono).
+- **Escopo:** os 14 itens do §2 foram executados e conferidos no código/docs; nenhuma mudança de lógica de negócio.
+  A limpeza de `default/bench` foi executada depois da entrega, com preview e **confirmação explícita do dono** (§6);
+  nenhuma outra rotina destrutiva foi executada.
 - **Achados das revisões do `@oracle`:** os 8 achados de `a7b5cd41` foram endereçados em `a716bd95` (1 ARQUITETURA_SITE_PRIVADO alinhada; 2 prova de cópia endurecida com `exigirBaselineDaCopia`/ausência de `ground-truth.js`; 3 variantes registradas no MASTER/home; 4 `ADR-0008` corrigido; 5 regex restrita a `:\d+:` com teste negativo; 6 exemplo do runner atualizado; 7 `memoria.js` tolera `null`; 8 citação do gabarito corrigida para `:91-97`); `86ed19ad` preencheu §6/§7; as 6 ressalvas de precisão documental da revisão final (este plano, `CHANGELOG.md:14`, `ADR-0008:835`, `home.md:138` §4.4) foram fechadas em `ef4b51e2`.
 - **Verificação em cópia:** as cópias pós-`a716bd95` e as cópias finais pós-`ef4b51e2` confirmam skip granular (4 `it`) e filtro de links só com a prova completa (2 suítes / 4 skipped + 9 passed em cada); no repo real nenhum filtro é aplicado e a suíte inteira passa.
 - **Riscos residuais (registrados, não bloqueantes):** divergência `--opacity-60` vs `--opacity-50` mantida por decisão
   (sem uniformizar CSS); limitação documentada de alias/desestruturação no critério `consultou`; os outros 8
   `--alpha-*` órfãos ficam fora do escopo; candidatos de papéis são ponto de partida a re-medir antes de qualquer
-  promoção; a limpeza de `default/bench` depende de aprovação humana e preview.
+  promoção; a limpeza executada de `default/bench` foi exclusão lógica (bytes só saem com `--compact`, não solicitado;
+  não é apagamento forense).
 - **Gates §7 do `AGENTS.md`:** lint, `lint:chars`, testes (foco + suíte completa), `knip`, `build`, `git diff --check`,
   contrato de docs e `models:check` verdes no estado final; Cypress dispensado (nenhuma mudança visual computada —
   remoção de tokens sem consumidor); sem push, logo sem evidências pós-CI a anexar.
