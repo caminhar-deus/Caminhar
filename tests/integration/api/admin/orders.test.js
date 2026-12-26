@@ -16,9 +16,10 @@ jest.mock('../../../../lib/cache/cache.js', () => ({
 }));
 
 jest.mock('../../../../lib/domain/orders.js', () => ({
+  claimOrderForRefund: jest.fn(),
   expireAbandonedOrders: jest.fn(),
-  getAdminOrderById: jest.fn(),
   getAdminOrders: jest.fn(),
+  releaseOrderRefundClaim: jest.fn().mockResolvedValue({}),
   updateAdminOrder: jest.fn(),
 }));
 
@@ -62,8 +63,9 @@ import { query } from '../../../../lib/infra/db.js';
 import { checkRateLimit, invalidateCache } from '../../../../lib/cache/cache.js';
 import { getAuthToken, verifyToken } from '../../../../lib/auth/auth.js';
 import {
-  getAdminOrderById,
+  claimOrderForRefund,
   getAdminOrders,
+  releaseOrderRefundClaim,
   updateAdminOrder,
 } from '../../../../lib/domain/orders.js';
 import { runExpireAbandonedOrders } from '../../../../lib/maintenance/expire-orders.js';
@@ -206,6 +208,24 @@ describe('API Admin - Gestão de Vendas / Pedidos (/api/admin/orders)', () => {
           orderStatus: 'preparing',
           paymentMethod: 'pix',
         })
+      );
+    });
+
+    it('deve aceitar paymentMethod=boleto no GET sem rejeitar como enum inválido', async () => {
+      getAdminOrders.mockResolvedValueOnce({
+        data: [],
+        pagination: { page: 1, limit: 20, total: 0, totalPages: 1 },
+      });
+
+      const { req, res } = createMocks({
+        method: 'GET',
+        query: { paymentMethod: 'boleto' },
+      });
+
+      await handler(req, res);
+      expect(res._getStatusCode()).toBe(200);
+      expect(getAdminOrders).toHaveBeenCalledWith(
+        expect.objectContaining({ paymentMethod: 'boleto' })
       );
     });
 
@@ -427,7 +447,7 @@ describe('API Admin - Gestão de Vendas / Pedidos (/api/admin/orders)', () => {
 
     it('deve processar estorno via Mercado Pago quando refund_payment=true e validar pré-condições', async () => {
       // 404 se pedido não existe
-      getAdminOrderById.mockResolvedValueOnce(null);
+      claimOrderForRefund.mockResolvedValueOnce({ ok: false, reason: 'NOT_FOUND', order: null });
       const { req: req404, res: res404 } = createMocks({
         method: 'PUT',
         body: { id: 999, order_status: 'cancelled', refund_payment: true },
@@ -436,10 +456,10 @@ describe('API Admin - Gestão de Vendas / Pedidos (/api/admin/orders)', () => {
       expect(res404._getStatusCode()).toBe(404);
 
       // 409 se já estornado
-      getAdminOrderById.mockResolvedValueOnce({
-        id: 21,
-        payment_status: 'refunded',
-        mp_payment_id: 'ORD21',
+      claimOrderForRefund.mockResolvedValueOnce({
+        ok: false,
+        reason: 'ALREADY_REFUNDED',
+        order: { id: 21, payment_status: 'refunded', mp_payment_id: 'ORD21' },
       });
       const { req: req409, res: res409 } = createMocks({
         method: 'PUT',
@@ -448,11 +468,25 @@ describe('API Admin - Gestão de Vendas / Pedidos (/api/admin/orders)', () => {
       await handler(req409, res409);
       expect(res409._getStatusCode()).toBe(409);
 
+      // 409 se outro estorno já estiver em andamento (lock atômico)
+      claimOrderForRefund.mockResolvedValueOnce({
+        ok: false,
+        reason: 'REFUND_IN_PROGRESS',
+        order: { id: 210, payment_status: 'approved', mp_payment_id: 'ORD210' },
+      });
+      const { req: reqInProg, res: resInProg } = createMocks({
+        method: 'PUT',
+        body: { id: 210, order_status: 'cancelled', refund_payment: true },
+      });
+      await handler(reqInProg, resInProg);
+      expect(resInProg._getStatusCode()).toBe(409);
+      expect(refundMercadoPagoOrder).not.toHaveBeenCalled();
+
       // 400 se pagamento não aprovado ou sem mp_payment_id
-      getAdminOrderById.mockResolvedValueOnce({
-        id: 22,
-        payment_status: 'pending',
-        mp_payment_id: 'ORD22',
+      claimOrderForRefund.mockResolvedValueOnce({
+        ok: false,
+        reason: 'NOT_APPROVED',
+        order: { id: 22, payment_status: 'pending', mp_payment_id: 'ORD22' },
       });
       const { req: reqPending, res: resPending } = createMocks({
         method: 'PUT',
@@ -461,10 +495,10 @@ describe('API Admin - Gestão de Vendas / Pedidos (/api/admin/orders)', () => {
       await handler(reqPending, resPending);
       expect(resPending._getStatusCode()).toBe(400);
 
-      getAdminOrderById.mockResolvedValueOnce({
-        id: 23,
-        payment_status: 'approved',
-        mp_payment_id: '',
+      claimOrderForRefund.mockResolvedValueOnce({
+        ok: false,
+        reason: 'MISSING_MP_PAYMENT_ID',
+        order: { id: 23, payment_status: 'approved', mp_payment_id: '' },
       });
       const { req: reqNoMpId, res: resNoMpId } = createMocks({
         method: 'PUT',
@@ -473,11 +507,11 @@ describe('API Admin - Gestão de Vendas / Pedidos (/api/admin/orders)', () => {
       await handler(reqNoMpId, resNoMpId);
       expect(resNoMpId._getStatusCode()).toBe(400);
 
-      // Falha do gateway MP (422) não altera banco nem registra auditoria de sucesso
-      getAdminOrderById.mockResolvedValueOnce({
-        id: 24,
-        payment_status: 'approved',
-        mp_payment_id: 'ORD24',
+      // Falha do gateway MP (422) libera o claim e não altera pedido nem registra auditoria de sucesso
+      claimOrderForRefund.mockResolvedValueOnce({
+        ok: true,
+        reason: null,
+        order: { id: 24, payment_status: 'approved', mp_payment_id: 'ORD24' },
       });
       const gatewayErr = new Error('MP_REFUND_REJECTED');
       gatewayErr.status = 422;
@@ -492,16 +526,17 @@ describe('API Admin - Gestão de Vendas / Pedidos (/api/admin/orders)', () => {
         });
         await handler(reqFail, resFail);
         expect(resFail._getStatusCode()).toBe(422);
+        expect(releaseOrderRefundClaim).toHaveBeenCalledWith(24, { errorMessage: 'MP_REFUND_REJECTED' });
         expect(updateAdminOrder).not.toHaveBeenCalled();
       } finally {
         errSpy.mockRestore();
       }
 
-      // Status inesperado do gateway (ex.: 401) não vira 401 no painel: resposta 502
-      getAdminOrderById.mockResolvedValueOnce({
-        id: 26,
-        payment_status: 'approved',
-        mp_payment_id: 'ORD26',
+      // Status inesperado do gateway (ex.: 401) não vira 401 no painel: resposta 502 + release claim
+      claimOrderForRefund.mockResolvedValueOnce({
+        ok: true,
+        reason: null,
+        order: { id: 26, payment_status: 'approved', mp_payment_id: 'ORD26' },
       });
       const rogueErr = new Error('MP_REFUND_UNAUTHORIZED');
       rogueErr.status = 401;
@@ -517,16 +552,45 @@ describe('API Admin - Gestão de Vendas / Pedidos (/api/admin/orders)', () => {
         await handler(reqRogue, resRogue);
         expect(resRogue._getStatusCode()).toBe(502);
         expect(resRogue._getJSONData().error).toBe('Bad Gateway');
+        expect(releaseOrderRefundClaim).toHaveBeenCalledWith(26, {
+          errorMessage: 'MP_REFUND_UNAUTHORIZED',
+        });
         expect(updateAdminOrder).not.toHaveBeenCalled();
       } finally {
         rogueSpy.mockRestore();
       }
 
+      // Status 429 do gateway propaga Retry-After e libera claim
+      claimOrderForRefund.mockResolvedValueOnce({
+        ok: true,
+        reason: null,
+        order: { id: 27, payment_status: 'approved', mp_payment_id: 'ORD27' },
+      });
+      const rlErr = new Error('MP_REFUND_RATE_LIMITED');
+      rlErr.status = 429;
+      rlErr.retryAfterSeconds = 12;
+      refundMercadoPagoOrder.mockRejectedValueOnce(rlErr);
+      const rlSpy = filterConsoleError(['Falha ao estornar pedido #27 no Mercado Pago']);
+      try {
+        const { req: reqRl, res: resRl } = createMocks({
+          method: 'PUT',
+          body: { id: 27, order_status: 'cancelled', refund_payment: true },
+        });
+        await handler(reqRl, resRl);
+        expect(resRl._getStatusCode()).toBe(429);
+        expect(resRl._getHeaders()['retry-after']).toBe('12');
+        expect(releaseOrderRefundClaim).toHaveBeenCalledWith(27, {
+          errorMessage: 'MP_REFUND_RATE_LIMITED',
+        });
+      } finally {
+        rlSpy.mockRestore();
+      }
+
       // Estorno com sucesso
-      getAdminOrderById.mockResolvedValueOnce({
-        id: 25,
-        payment_status: 'approved',
-        mp_payment_id: 'ORD25',
+      claimOrderForRefund.mockResolvedValueOnce({
+        ok: true,
+        reason: null,
+        order: { id: 25, payment_status: 'approved', mp_payment_id: 'ORD25' },
       });
       refundMercadoPagoOrder.mockResolvedValueOnce({
         mpOrderId: 'ORD25',
@@ -746,10 +810,10 @@ describe('API Admin - Gestão de Vendas / Pedidos (/api/admin/orders)', () => {
           [409, 'Conflict'],
           [503, 'Service Unavailable'],
         ]) {
-          getAdminOrderById.mockResolvedValueOnce({
-            id: 40,
-            payment_status: 'approved',
-            mp_payment_id: 'ORD40',
+          claimOrderForRefund.mockResolvedValueOnce({
+            ok: true,
+            reason: null,
+            order: { id: 40, payment_status: 'approved', mp_payment_id: 'ORD40' },
           });
           const mpErr = new Error(`MP_${status}`);
           mpErr.status = status;
@@ -764,10 +828,10 @@ describe('API Admin - Gestão de Vendas / Pedidos (/api/admin/orders)', () => {
         }
 
         // PUT: estorno sucedido mas updateAdminOrder retorna null -> 404
-        getAdminOrderById.mockResolvedValueOnce({
-          id: 41,
-          payment_status: 'approved',
-          mp_payment_id: 'ORD41',
+        claimOrderForRefund.mockResolvedValueOnce({
+          ok: true,
+          reason: null,
+          order: { id: 41, payment_status: 'approved', mp_payment_id: 'ORD41' },
         });
         refundMercadoPagoOrder.mockResolvedValueOnce({
           refundMode: 'live',

@@ -240,5 +240,8 @@ describe('API de Estatísticas (/api/admin/stats)', () => {
     expect(stats.salesOrderShipped).toBe(1);
     expect(stats.salesOrderDelivered).toBe(2);
     expect(stats.salesOrderCancelled).toBe(3);
+
+    const ordersQueryCall = query.mock.calls.find(([sql]) => String(sql).includes('FROM orders'));
+    expect(ordersQueryCall?.[0]).toContain("payment_method IN ('ticket', 'boleto', 'bolbradesco')");
   });
 });

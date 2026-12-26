@@ -24,6 +24,7 @@ export default async function handler(req, res) {
 
     const ip = getClientIP(req);
     if (await checkRateLimit(ip, 'api:customer:orders', 60, 60000)) {
+      res.setHeader('Retry-After', '60');
       return res.status(429).json({
         error: 'Too Many Requests',
         message: 'Muitas consultas em sequência. Aguarde um instante e tente novamente.',

@@ -102,6 +102,7 @@ scripts/backup.js → scripts/utils/constants.js
 scripts/backup.js → scripts/utils/date-format.js
 scripts/bench/arvore.js → scripts/bench/runner-comum.js
 scripts/bench/ground-truth.js → scripts/bench/citacoes.js
+scripts/bench/orchestrator/conferencia.js → scripts/bench/memoria.js
 scripts/bench/orchestrator/conferir.js → scripts/bench/citacoes.js
 scripts/bench/orchestrator/conferir.js → scripts/bench/orchestrator/conferencia.js
 scripts/bench/orchestrator/pontuar.js → scripts/bench/ground-truth.js
@@ -111,6 +112,7 @@ scripts/bench/papeis/conferir-fixer.js → scripts/bench/arvore.js
 scripts/bench/papeis/conferir-fixer.js → scripts/bench/papeis/regressao-s1.js
 scripts/bench/papeis/conferir.js → scripts/bench/citacoes.js
 scripts/bench/papeis/conferir.js → scripts/bench/papeis/contaminacao.js
+scripts/bench/papeis/contaminacao.js → scripts/bench/memoria.js
 scripts/bench/papeis/rodar.js → scripts/bench/arvore.js
 scripts/bench/papeis/rodar.js → scripts/bench/copia.js
 scripts/bench/papeis/rodar.js → scripts/bench/runner-comum.js

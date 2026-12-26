@@ -5,8 +5,9 @@ import { INVALID_PAGINATION_MESSAGE, INVALID_PARAMS_MESSAGE, parsePositiveInt } 
 import { checkRateLimit, invalidateCache } from '../../../lib/cache/cache.js';
 import { logActivity } from '../../../lib/domain/audit.js';
 import {
-  getAdminOrderById,
+  claimOrderForRefund,
   getAdminOrders,
+  releaseOrderRefundClaim,
   updateAdminOrder,
 } from '../../../lib/domain/orders.js';
 import { runExpireAbandonedOrders } from '../../../lib/maintenance/expire-orders.js';
@@ -37,7 +38,7 @@ const PAYMENT_STATUS_VALUES = [
   'charged_back',
 ];
 
-const PAYMENT_METHOD_VALUES = ['pix', 'debit_card', 'credit_card', 'ticket', 'bolbradesco'];
+const PAYMENT_METHOD_VALUES = ['pix', 'debit_card', 'credit_card', 'ticket', 'boleto', 'bolbradesco'];
 
 const updateOrderSchema = z.object({
   id: z.preprocess(
@@ -62,6 +63,7 @@ async function handleGet(req, res) {
 
   const isGetRateLimited = await checkRateLimit(ip, 'api:admin:orders:get', 60, 60000);
   if (isGetRateLimited) {
+    res.setHeader('Retry-After', '60');
     return res.status(429).json({
       error: 'Too Many Requests',
       message: 'Muitas consultas em sequência. Aguarde um instante e tente novamente.',
@@ -216,40 +218,56 @@ async function handlePut(req, res) {
   const { id, order_status, tracking_code, refund_payment } = validation.data;
 
   if (refund_payment === true) {
-    const existing = await getAdminOrderById(id);
-    if (!existing) {
-      return res.status(404).json({ error: 'Not Found', message: 'Pedido não encontrado.' });
-    }
-    if (existing.payment_status === 'refunded') {
-      return res.status(409).json({
-        error: 'Conflict',
-        message: 'Este pedido já foi estornado anteriormente.',
-      });
-    }
-    if (existing.payment_status !== 'approved') {
+    const claim = await claimOrderForRefund(id, { claimedBy: user.username });
+    if (!claim?.ok) {
+      const reason = claim?.reason;
+      if (reason === 'NOT_FOUND') {
+        return res.status(404).json({ error: 'Not Found', message: 'Pedido não encontrado.' });
+      }
+      if (reason === 'ALREADY_REFUNDED') {
+        return res.status(409).json({
+          error: 'Conflict',
+          message: 'Este pedido já foi estornado anteriormente.',
+        });
+      }
+      if (reason === 'REFUND_IN_PROGRESS') {
+        return res.status(409).json({
+          error: 'Conflict',
+          message: 'Estorno deste pedido já está em andamento. Aguarde alguns instantes e tente novamente.',
+        });
+      }
+      if (reason === 'MISSING_MP_PAYMENT_ID') {
+        return res.status(400).json({
+          error: 'Bad Request',
+          message:
+            'Pedido sem identificador de transação no Mercado Pago. Realize o estorno manualmente no painel do gateway.',
+        });
+      }
       return res.status(400).json({
         error: 'Bad Request',
         message: 'Somente pedidos com pagamento aprovado podem ser estornados via Mercado Pago.',
       });
     }
-    if (!existing.mp_payment_id) {
-      return res.status(400).json({
-        error: 'Bad Request',
-        message:
-          'Pedido sem identificador de transação no Mercado Pago. Realize o estorno manualmente no painel do gateway.',
-      });
+
+    const existing = claim.order;
+    if (!existing) {
+      return res.status(404).json({ error: 'Not Found', message: 'Pedido não encontrado.' });
     }
 
     let refund;
     try {
       refund = await refundMercadoPagoOrder(existing.mp_payment_id, { orderId: id });
     } catch (err) {
+      await releaseOrderRefundClaim(id, { errorMessage: err.code || err.message }).catch(() => {});
       logger.error('AdminOrders', `Falha ao estornar pedido #${id} no Mercado Pago: ${err.code || err.message}`);
       const rawStatus = Number(err.status || err.statusCode);
       // Sem passthrough cru: um status inesperado (ex.: 401/403) faria o painel
       // tratar a falha do gateway como sessão expirada e deslogar o admin.
-      const allowedStatuses = new Set([400, 409, 422, 502, 503]);
+      const allowedStatuses = new Set([400, 409, 422, 429, 502, 503]);
       const status = allowedStatuses.has(rawStatus) ? rawStatus : 502;
+      if (status === 429 && err.retryAfterSeconds) {
+        res.setHeader('Retry-After', String(err.retryAfterSeconds));
+      }
       const errorName =
         status === 400
           ? 'Bad Request'
@@ -257,9 +275,11 @@ async function handlePut(req, res) {
             ? 'Conflict'
             : status === 422
               ? 'Unprocessable Entity'
-              : status === 503
-                ? 'Service Unavailable'
-                : 'Bad Gateway';
+              : status === 429
+                ? 'Too Many Requests'
+                : status === 503
+                  ? 'Service Unavailable'
+                  : 'Bad Gateway';
       return res.status(status).json({
         error: errorName,
         message: err.userMessage || 'Não foi possível processar o estorno no Mercado Pago.',

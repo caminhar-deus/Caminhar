@@ -635,6 +635,7 @@ pages/api/webhooks/mercadopago.js → lib/cache/cache.js
 pages/api/webhooks/mercadopago.js → lib/domain/orders.js
 pages/api/webhooks/mercadopago.js → lib/infra/logger.js
 pages/api/webhooks/mercadopago.js → lib/payment/mercadopago.js
+pages/api/webhooks/mercadopago.js → lib/payment/payment-status-messages.js
 pages/blog/[slug].js → components/UI/index.js
 pages/blog/[slug].js → lib/cache/cache.js
 pages/blog/[slug].js → lib/domain/settings.js
@@ -678,6 +679,7 @@ pages/minha-conta.js → utils/customerSessionRefresh.js
 pages/minha-conta.js → utils/format-order-date.js
 scripts/bench/arvore.js → scripts/bench/runner-comum.js
 scripts/bench/ground-truth.js → scripts/bench/citacoes.js
+scripts/bench/orchestrator/conferencia.js → scripts/bench/memoria.js
 scripts/bench/orchestrator/conferir.js → scripts/bench/citacoes.js
 scripts/bench/orchestrator/conferir.js → scripts/bench/orchestrator/conferencia.js
 scripts/bench/orchestrator/pontuar.js → scripts/bench/ground-truth.js
@@ -687,6 +689,7 @@ scripts/bench/papeis/conferir-fixer.js → scripts/bench/arvore.js
 scripts/bench/papeis/conferir-fixer.js → scripts/bench/papeis/regressao-s1.js
 scripts/bench/papeis/conferir.js → scripts/bench/citacoes.js
 scripts/bench/papeis/conferir.js → scripts/bench/papeis/contaminacao.js
+scripts/bench/papeis/contaminacao.js → scripts/bench/memoria.js
 scripts/bench/papeis/rodar.js → scripts/bench/arvore.js
 scripts/bench/papeis/rodar.js → scripts/bench/copia.js
 scripts/bench/papeis/rodar.js → scripts/bench/runner-comum.js
@@ -1363,6 +1366,7 @@ tests/unit/lib/infra/logger.test.js → lib/infra/logger.js
 tests/unit/lib/infra/redis.test.js → lib/infra/redis.js
 tests/unit/lib/maintenance/order-expiration-scheduler.test.js → lib/infra/logger.js
 tests/unit/lib/maintenance/order-expiration-scheduler.test.js → lib/maintenance/order-expiration-scheduler.js
+tests/unit/lib/payment/mercadopago.test.js → lib/infra/logger.js
 tests/unit/lib/payment/mercadopago.test.js → lib/payment/mercadopago.js
 tests/unit/lib/payment/payment-status-messages.test.js → lib/payment/payment-status-messages.js
 tests/unit/lib/payment/reconcile-orders.test.js → lib/cache/cache.js
@@ -1524,6 +1528,7 @@ tests/unit/scripts/verify-mp-webhook.test.js → scripts/maintenance/verify-mp-w
 tests/unit/scripts/warm-routes-policy.test.js → scripts/warm-routes-policy.js
 tests/unit/settings.cache.test.js → tests/mocks/db-module.js
 tests/unit/tests-hygiene/agent-docs-contract.test.js → lib/domain/permissions.js
+tests/unit/tests-hygiene/agent-docs-contract.test.js → scripts/bench/copia.js
 tests/unit/tests-hygiene/rate-limit-keys.test.js → lib/api/rate-limit-keys.js
 tests/unit/utils/adminSession.test.js → utils/adminSession.js
 tests/unit/utils/csvExport.test.js → utils/csvExport.js

@@ -7,9 +7,11 @@ import { AppIcon } from '@/components/UI/icons';
 import { resolveOrderDateTime } from '@/utils/format-order-date';
 import { refreshCustomerSession } from '@/utils/customerSessionRefresh';
 import {
+  TRANSIENT_PAYMENT_STATUSES,
   formatGatewayPaymentDetail,
   getPaymentFeedback,
   normalizeMercadoPagoTicketUrl,
+  sanitizeExternalHttpsUrl,
 } from '../lib/payment/payment-status-messages.js';
 import styles from './styles/CustomerPages.module.css';
 
@@ -417,6 +419,30 @@ export default function MinhaContaPage() {
                       )}
                     </div>
                   )}
+
+                  {TRANSIENT_PAYMENT_STATUSES.has(order.payment_status) &&
+                    payload.status_detail === 'pending_challenge' && (() => {
+                      const safeThreeDsUrl = sanitizeExternalHttpsUrl(payload.three_ds_url);
+                      return (
+                        <div className={styles.pixBox}>
+                          <strong>Verificação de Segurança 3DS pendente:</strong>
+                          <p className={styles.mt4}>
+                            Este pagamento aguarda a conclusão da autenticação 3DS junto ao banco emissor.
+                          </p>
+                          {safeThreeDsUrl && (
+                            <a
+                              href={safeThreeDsUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className={styles.actionLink}
+                            >
+                              <AppIcon name="externalLink" size={16} />
+                              Concluir verificação 3DS
+                            </a>
+                          )}
+                        </div>
+                      );
+                    })()}
                 </article>
               );
             })}

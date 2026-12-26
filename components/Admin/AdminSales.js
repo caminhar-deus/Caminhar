@@ -924,6 +924,15 @@ export default function AdminSales({ readOnly = false, initialSubTab = 'orders' 
                       envio deste pedido e confirme a devolução antes de despachar.
                     </div>
                   )}
+                  {selectedOrder.payment_payload?.needs_manual_reconciliation && (
+                    <div className={salesStyles.modalWarningBox} role="alert">
+                      <strong>Atenção: conciliação manual necessária.</strong> Este pedido venceu sem
+                      identificador de transação do Mercado Pago registrado localmente. Consulte o painel do
+                      Mercado Pago usando{' '}
+                      <code>external_reference: #{selectedOrder.id}</code> antes de liberar estoque ou
+                      despachar.
+                    </div>
+                  )}
                 </div>
 
                 <div className={salesStyles.modalFieldGroup}>

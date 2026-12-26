@@ -1,9 +1,12 @@
 import { createHmac } from 'crypto';
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
+import { logger } from '../../../../lib/infra/logger.js';
 import {
   buildMercadoPagoWebhookManifest,
   createMercadoPagoPayment,
+  fetchMercadoPagoChargebackDetails,
   fetchMercadoPagoPaymentDetails,
+  isValidMercadoPagoOrderId,
   mapMercadoPagoStatus,
   cancelMercadoPagoOrder,
   refundMercadoPagoOrder,
@@ -442,31 +445,50 @@ describe('Integração Mercado Pago — lib/payment/mercadopago.js', () => {
       }),
     };
 
+    const ticketOrder = {
+      ...sampleOrder,
+      delivery_address: {
+        cep: '01310-100',
+        street: 'Av Paulista',
+        number: '100',
+        neighborhood: 'Bela Vista',
+        city: 'São Paulo',
+        state: 'SP',
+      },
+    };
+    const ticketPaymentDetails = { payerDocument: '19119119100' };
+
     it('repete a criação do boleto uma vez com nova chave de idempotência e devolve o boleto', async () => {
       process.env.MP_ACCESS_TOKEN = 'test-token-mp';
+      const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
       const mockFetch = jest
         .fn()
         .mockResolvedValueOnce(transientFailure)
         .mockResolvedValueOnce(boletoSuccess);
       global.fetch = mockFetch;
 
-      const res = await createMercadoPagoPayment({
-        order: sampleOrder,
-        customer: sampleCustomer,
-        paymentMethod: 'ticket',
-      });
+      try {
+        const res = await createMercadoPagoPayment({
+          order: ticketOrder,
+          customer: sampleCustomer,
+          paymentMethod: 'ticket',
+          paymentDetails: ticketPaymentDetails,
+        });
 
-      expect(mockFetch).toHaveBeenCalledTimes(2);
-      expect(mockFetch.mock.calls[0][1].headers['X-Idempotency-Key']).toBe('caminhar-order-55');
-      expect(mockFetch.mock.calls[1][1].headers['X-Idempotency-Key']).toBe(
-        'caminhar-order-55-r1'
-      );
-      expect(res.mpPaymentId).toBe('ORDTST_RETRY_OK');
-      expect(res.paymentStatus).toBe('pending');
-      expect(res.paymentPayload.ticket_url).toBe('https://mp.com/boleto-retry');
-      expect(res.paymentPayload.digitable_line).toBe(
-        '23793380296060111590410006333305116540000002579'
-      );
+        expect(mockFetch).toHaveBeenCalledTimes(2);
+        expect(mockFetch.mock.calls[0][1].headers['X-Idempotency-Key']).toBe('caminhar-order-55');
+        expect(mockFetch.mock.calls[1][1].headers['X-Idempotency-Key']).toBe(
+          'caminhar-order-55-r1'
+        );
+        expect(res.mpPaymentId).toBe('ORDTST_RETRY_OK');
+        expect(res.paymentStatus).toBe('pending');
+        expect(res.paymentPayload.ticket_url).toBe('https://mp.com/boleto-retry');
+        expect(res.paymentPayload.digitable_line).toBe(
+          '23793380296060111590410006333305116540000002579'
+        );
+      } finally {
+        warnSpy.mockRestore();
+      }
     });
 
     it('repete a criação do PIX uma vez quando o gateway responde failed/processing_error', async () => {
@@ -510,19 +532,25 @@ describe('Integração Mercado Pago — lib/payment/mercadopago.js', () => {
 
     it('devolve rejected com status_detail preservado quando a repetição também falha', async () => {
       process.env.MP_ACCESS_TOKEN = 'test-token-mp';
+      const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
       const mockFetch = jest.fn().mockResolvedValue(transientFailure);
       global.fetch = mockFetch;
 
-      const res = await createMercadoPagoPayment({
-        order: sampleOrder,
-        customer: sampleCustomer,
-        paymentMethod: 'ticket',
-      });
+      try {
+        const res = await createMercadoPagoPayment({
+          order: ticketOrder,
+          customer: sampleCustomer,
+          paymentMethod: 'ticket',
+          paymentDetails: ticketPaymentDetails,
+        });
 
-      expect(mockFetch).toHaveBeenCalledTimes(2);
-      expect(res.paymentStatus).toBe('rejected');
-      expect(res.paymentPayload.status_detail).toBe('processing_error');
-      expect(res.paymentPayload.mp_order_status).toBe('failed');
+        expect(mockFetch).toHaveBeenCalledTimes(2);
+        expect(res.paymentStatus).toBe('rejected');
+        expect(res.paymentPayload.status_detail).toBe('processing_error');
+        expect(res.paymentPayload.mp_order_status).toBe('failed');
+      } finally {
+        warnSpy.mockRestore();
+      }
     });
 
     it('não repete quando o gateway responde HTTP 402 (recusa síncrona) com processing_error', async () => {
@@ -553,9 +581,10 @@ describe('Integração Mercado Pago — lib/payment/mercadopago.js', () => {
       global.fetch = mockFetch;
 
       const res = await createMercadoPagoPayment({
-        order: sampleOrder,
+        order: ticketOrder,
         customer: sampleCustomer,
         paymentMethod: 'ticket',
+        paymentDetails: ticketPaymentDetails,
       });
 
       expect(mockFetch).toHaveBeenCalledTimes(1);
@@ -675,16 +704,33 @@ describe('Integração Mercado Pago — lib/payment/mercadopago.js', () => {
       await expect(fetchMercadoPagoPaymentDetails('123')).rejects.toThrow('MP_NOT_CONFIGURED');
     });
 
-    it('lança MP_API_ERROR quando a API responde com erro HTTP', async () => {
+    it('lança MP_API_ERROR quando a API responde com erro HTTP preservando statusCode e Retry-After', async () => {
       process.env.MP_ACCESS_TOKEN = 'test-token-mp';
-      global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 503 });
-      await expect(fetchMercadoPagoPaymentDetails('123')).rejects.toThrow('MP_API_ERROR');
+      global.fetch = jest.fn().mockResolvedValueOnce({
+        ok: false,
+        status: 429,
+        headers: new Headers({ 'Retry-After': '17' }),
+      });
+      await expect(fetchMercadoPagoPaymentDetails('123')).rejects.toMatchObject({
+        status: 429,
+        statusCode: 429,
+        retryAfterSeconds: 17,
+      });
+
+      global.fetch = jest.fn().mockResolvedValueOnce({ ok: false, status: 503 });
+      await expect(fetchMercadoPagoPaymentDetails('123')).rejects.toMatchObject({
+        status: 503,
+        statusCode: 503,
+      });
     });
 
-    it('lança MP_API_ERROR em falha de rede ou timeout', async () => {
+    it('lança MP_API_ERROR em falha de rede ou timeout preservando statusCode 502', async () => {
       process.env.MP_ACCESS_TOKEN = 'test-token-mp';
       global.fetch = jest.fn().mockRejectedValue(new Error('network down'));
-      await expect(fetchMercadoPagoPaymentDetails('123')).rejects.toThrow('MP_API_ERROR');
+      await expect(fetchMercadoPagoPaymentDetails('123')).rejects.toMatchObject({
+        status: 502,
+        statusCode: 502,
+      });
     });
 
     it('lança MP_INVALID_RESPONSE quando a resposta não traz status', async () => {
@@ -706,6 +752,126 @@ describe('Integração Mercado Pago — lib/payment/mercadopago.js', () => {
         status: 400,
       });
       expect(global.fetch).not.toHaveBeenCalled();
+      expect(isValidMercadoPagoOrderId('ORDTST01')).toBe(true);
+      expect(isValidMercadoPagoOrderId('../bad')).toBe(false);
+    });
+
+    it('extrai threeDsUrl HTTPS segura e ignora URL 3DS insegura em createMercadoPagoPayment e fetchMercadoPagoPaymentDetails', async () => {
+      process.env.MP_ACCESS_TOKEN = 'test-token-mp';
+      expect(mapMercadoPagoStatus('action_required', 'pending_challenge')).toBe('in_process');
+
+      global.fetch = jest.fn().mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          id: 'ORD_3DS_1',
+          status: 'action_required',
+          status_detail: 'pending_challenge',
+          transactions: {
+            payments: [
+              {
+                id: 'PAY_3DS_1',
+                status: 'action_required',
+                status_detail: 'pending_challenge',
+                three_ds_info: {
+                  external_resource_url: 'https://acs.banco.com.br/challenge?id=1',
+                  creq: 'creq-token-abc',
+                },
+                payment_method: { id: 'visa', type: 'credit_card', installments: 3 },
+              },
+            ],
+          },
+        }),
+      });
+
+      const created3ds = await createMercadoPagoPayment({
+        order: sampleOrder,
+        customer: sampleCustomer,
+        paymentMethod: 'credit_card',
+        paymentDetails: { token: 'tok_3ds', paymentMethodId: 'visa', installments: 3 },
+      });
+      expect(created3ds.paymentStatus).toBe('in_process');
+      expect(created3ds.paymentPayload.installments).toBe(3);
+      expect(created3ds.paymentPayload.three_ds_url).toBe('https://acs.banco.com.br/challenge?id=1');
+      expect(created3ds.paymentPayload.three_ds_creq).toBe('creq-token-abc');
+
+      global.fetch = jest.fn().mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          id: 'ORD_3DS_BAD',
+          status: 'action_required',
+          transactions: {
+            payments: [
+              {
+                id: 'PAY_3DS_BAD',
+                status: 'action_required',
+                status_detail: 'pending_challenge',
+                three_ds_info: { external_resource_url: 'javascript:alert(1)' },
+              },
+            ],
+          },
+        }),
+      });
+      const lookupBad3ds = await fetchMercadoPagoPaymentDetails('ORD_3DS_BAD');
+      expect(lookupBad3ds.paymentStatus).toBe('in_process');
+      expect(lookupBad3ds.threeDsUrl).toBeUndefined();
+    });
+  });
+
+  describe('fetchMercadoPagoChargebackDetails()', () => {
+    it('consulta /v1/chargebacks/{id}, trata erros HTTP/rede/ID inválido e normaliza campos', async () => {
+      delete process.env.MP_ACCESS_TOKEN;
+      await expect(fetchMercadoPagoChargebackDetails('CB_1')).rejects.toThrow('MP_NOT_CONFIGURED');
+
+      process.env.MP_ACCESS_TOKEN = 'test-token-mp';
+      global.fetch = jest.fn();
+      await expect(fetchMercadoPagoChargebackDetails('../bad')).rejects.toMatchObject({
+        code: 'MP_INVALID_PAYMENT_ID',
+        statusCode: 400,
+      });
+      expect(global.fetch).not.toHaveBeenCalled();
+
+      global.fetch = jest.fn().mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          id: '900123',
+          order_id: 'ORDTST_CB_9',
+          payments: [{ id: 'PAY_CB_9' }],
+          external_reference: '99',
+          status: 'in_process',
+          coverage_applied: false,
+          documentation_required: true,
+        }),
+      });
+
+      const cb = await fetchMercadoPagoChargebackDetails('900123');
+      expect(cb).toEqual({
+        chargebackId: '900123',
+        orderId: 'ORDTST_CB_9',
+        paymentIds: ['PAY_CB_9'],
+        externalReference: '99',
+        rawStatus: 'in_process',
+        statusDetail: 'charged_back',
+        documentationRequired: true,
+        coverageApplied: false,
+      });
+
+      global.fetch = jest.fn().mockResolvedValueOnce({
+        ok: false,
+        status: 429,
+        headers: new Headers({ 'Retry-After': '11' }),
+      });
+      await expect(fetchMercadoPagoChargebackDetails('900123')).rejects.toMatchObject({
+        statusCode: 429,
+        retryAfterSeconds: 11,
+      });
+
+      global.fetch = jest.fn().mockRejectedValueOnce(new Error('timeout'));
+      await expect(fetchMercadoPagoChargebackDetails('900123')).rejects.toMatchObject({
+        statusCode: 502,
+      });
+
+      global.fetch = jest.fn().mockResolvedValueOnce({ ok: true, json: async () => null });
+      await expect(fetchMercadoPagoChargebackDetails('900123')).rejects.toThrow('MP_INVALID_RESPONSE');
     });
   });
 
@@ -1005,7 +1171,22 @@ describe('Integração Mercado Pago — lib/payment/mercadopago.js', () => {
         text: async () => JSON.stringify({ cause: [{ code: 'invalid_transaction_amount' }] }),
       });
       await expect(
-        createMercadoPagoPayment({ order: sampleOrder, customer: sampleCustomer, paymentMethod: 'ticket' })
+        createMercadoPagoPayment({
+          order: {
+            ...sampleOrder,
+            delivery_address: {
+              cep: '01310-100',
+              street: 'Av Paulista',
+              number: '100',
+              neighborhood: 'Bela Vista',
+              city: 'São Paulo',
+              state: 'SP',
+            },
+          },
+          customer: sampleCustomer,
+          paymentMethod: 'ticket',
+          paymentDetails: { payerDocument: '19119119100' },
+        })
       ).rejects.toMatchObject({
         statusCode: 422,
         mpCauseCode: 'invalid_transaction_amount',
@@ -1611,6 +1792,126 @@ describe('Integração Mercado Pago — lib/payment/mercadopago.js', () => {
           nowSeconds: 1700000005,
         })
       ).toBe(false);
+    });
+
+    it('valida pagador obrigatório (e-mail, nome real sem placeholder, CPF/CNPJ mod 11 e endereço completo no boleto)', async () => {
+      process.env.MP_ACCESS_TOKEN = 'test-token-mp';
+      const warnSpy = jest.spyOn(logger, 'warn').mockImplementation(() => {});
+      const mockFetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          id: 'ORD_PAYER_OK',
+          status: 'action_required',
+          transactions: { payments: [{ id: 'PAY_P1', status: 'action_required' }] },
+        }),
+      });
+      global.fetch = mockFetch;
+
+      const completeAddress = {
+        cep: '01310-100',
+        street: 'Av Paulista',
+        number: '100',
+        neighborhood: 'Bela Vista',
+        city: 'São Paulo',
+        state: 'SP',
+      };
+
+      try {
+        // Sem e-mail válido -> 400 MP_INVALID_PAYER_DATA sem chamar gateway
+        await expect(
+          createMercadoPagoPayment({
+            order: sampleOrder,
+            customer: { id: 1, name: 'Maria Silva', email: '' },
+            paymentMethod: 'pix',
+          })
+        ).rejects.toMatchObject({ code: 'MP_INVALID_PAYER_DATA', statusCode: 400 });
+
+        // Boleto sem nome -> 400
+        await expect(
+          createMercadoPagoPayment({
+            order: { ...sampleOrder, delivery_address: completeAddress },
+            customer: { id: 1, name: '   ', email: 'maria@exemplo.com' },
+            paymentMethod: 'ticket',
+            paymentDetails: { payerDocument: '19119119100' },
+          })
+        ).rejects.toMatchObject({ code: 'MP_INVALID_PAYER_DATA', statusCode: 400 });
+
+        // Boleto sem CPF/CNPJ válido (dígitos repetidos) -> 400
+        await expect(
+          createMercadoPagoPayment({
+            order: { ...sampleOrder, delivery_address: completeAddress },
+            customer: sampleCustomer,
+            paymentMethod: 'ticket',
+            paymentDetails: { payerDocument: '11111111111' },
+          })
+        ).rejects.toMatchObject({ code: 'MP_INVALID_PAYER_DATA', statusCode: 400 });
+
+        // Boleto com endereço incompleto (CEP com 7 dígitos ou UF inválida) -> 400
+        await expect(
+          createMercadoPagoPayment({
+            order: { ...sampleOrder, delivery_address: { ...completeAddress, cep: '01310-10' } },
+            customer: sampleCustomer,
+            paymentMethod: 'ticket',
+            paymentDetails: { payerDocument: '19119119100' },
+          })
+        ).rejects.toMatchObject({ code: 'MP_INVALID_PAYER_DATA', statusCode: 400 });
+
+        await expect(
+          createMercadoPagoPayment({
+            order: { ...sampleOrder, delivery_address: { ...completeAddress, state: 'XX' } },
+            customer: sampleCustomer,
+            paymentMethod: 'ticket',
+            paymentDetails: { payerDocument: '19119119100' },
+          })
+        ).rejects.toMatchObject({ code: 'MP_INVALID_PAYER_DATA', statusCode: 400 });
+
+        expect(mockFetch).not.toHaveBeenCalled();
+
+        // PIX com nome vazio omite first_name/last_name (sem 'Cliente'/'Caminhar') e CPF inválido não vai
+        await createMercadoPagoPayment({
+          order: sampleOrder,
+          customer: { id: 2, name: '', email: 'semnome@exemplo.com' },
+          paymentMethod: 'pix',
+          paymentDetails: { payerDocument: '12345678900' },
+        });
+        const pixBody = JSON.parse(mockFetch.mock.calls[0][1].body);
+        expect(pixBody.payer.first_name).toBeUndefined();
+        expect(pixBody.payer.last_name).toBeUndefined();
+        expect(pixBody.payer.identification).toBeUndefined();
+
+        // Nome com 1 palavra usa nome real sem 'Caminhar' e normaliza espaços extras
+        await createMercadoPagoPayment({
+          order: sampleOrder,
+          customer: { id: 3, name: '   José   ', email: 'jose@exemplo.com' },
+          paymentMethod: 'pix',
+        });
+        const singleNameBody = JSON.parse(mockFetch.mock.calls[1][1].body);
+        expect(singleNameBody.payer.first_name).toBe('José');
+        expect(singleNameBody.payer.last_name).toBe('José');
+        expect(warnSpy).toHaveBeenCalled();
+
+        await createMercadoPagoPayment({
+          order: sampleOrder,
+          customer: { id: 4, name: '  Ana   Clara   Souza  ', email: 'ana@exemplo.com' },
+          paymentMethod: 'pix',
+        });
+        const spacedNameBody = JSON.parse(mockFetch.mock.calls[2][1].body);
+        expect(spacedNameBody.payer.first_name).toBe('Ana');
+        expect(spacedNameBody.payer.last_name).toBe('Clara Souza');
+
+        // Fallback de nome via cardHolderName quando customer.name tem apenas 1 palavra
+        await createMercadoPagoPayment({
+          order: sampleOrder,
+          customer: { id: 5, name: 'João', email: 'joao@exemplo.com' },
+          paymentMethod: 'credit_card',
+          paymentDetails: { token: 'tok_1', paymentMethodId: 'visa', cardHolderName: 'João Pedro Lima' },
+        });
+        const holderBody = JSON.parse(mockFetch.mock.calls[3][1].body);
+        expect(holderBody.payer.first_name).toBe('João');
+        expect(holderBody.payer.last_name).toBe('Pedro Lima');
+      } finally {
+        warnSpy.mockRestore();
+      }
     });
   });
 });

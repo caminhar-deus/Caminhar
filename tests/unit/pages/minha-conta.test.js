@@ -1405,4 +1405,67 @@ describe('Página Minha Conta do Visitante (pages/minha-conta.js)', () => {
     });
     expect(mockPush).not.toHaveBeenCalled();
   });
+
+  it('REC-MP-05/REQ-MP-10: exibe bloco 3DS em pending_challenge com URL HTTPS segura e oculta URL não-HTTPS', async () => {
+    fetchMock.mockImplementation(async (url) => {
+      const urlStr = String(url);
+      if (urlStr.includes('/api/customer/auth')) {
+        return {
+          ok: true,
+          json: async () => ({
+            authenticated: true,
+            customer: { id: 10, name: 'Ana Silva', email: 'ana@exemplo.com' },
+          }),
+        };
+      }
+      if (urlStr.includes('/api/customer/orders')) {
+        return {
+          ok: true,
+          json: async () => ({
+            orders: [
+              {
+                id: 81,
+                product_name: 'Terço 3DS Seguro',
+                quantity: 1,
+                total_amount: 120,
+                formatted_total_amount: 'R$ 120,00',
+                payment_method: 'credit_card',
+                payment_status: 'in_process',
+                order_status: 'awaiting_payment',
+                created_at: '2026-12-26T10:00:00Z',
+                payment_payload: {
+                  status_detail: 'pending_challenge',
+                  three_ds_url: 'https://acs.banco.exemplo.com/challenge?id=81',
+                },
+              },
+              {
+                id: 82,
+                product_name: 'Terço 3DS Inseguro',
+                quantity: 1,
+                total_amount: 120,
+                formatted_total_amount: 'R$ 120,00',
+                payment_method: 'credit_card',
+                payment_status: 'in_process',
+                order_status: 'awaiting_payment',
+                created_at: '2026-12-26T10:05:00Z',
+                payment_payload: {
+                  status_detail: 'pending_challenge',
+                  three_ds_url: 'javascript:alert(1)',
+                },
+              },
+            ],
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({}) };
+    });
+
+    render(<MinhaContaPage />);
+
+    expect(await screen.findByText('Pedido #81')).toBeInTheDocument();
+    expect(screen.getAllByText(/Verificação de Segurança 3DS pendente:/i)).toHaveLength(2);
+    const links = screen.getAllByRole('link', { name: /Concluir verificação 3DS/i });
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAttribute('href', 'https://acs.banco.exemplo.com/challenge?id=81');
+  });
 });

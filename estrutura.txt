@@ -531,6 +531,7 @@ pages/api/webhooks/mercadopago.js → lib/cache/cache.js
 pages/api/webhooks/mercadopago.js → lib/domain/orders.js
 pages/api/webhooks/mercadopago.js → lib/infra/logger.js
 pages/api/webhooks/mercadopago.js → lib/payment/mercadopago.js
+pages/api/webhooks/mercadopago.js → lib/payment/payment-status-messages.js
 pages/blog/[slug].js → components/UI/index.js
 pages/blog/[slug].js → lib/cache/cache.js
 pages/blog/[slug].js → lib/domain/settings.js
@@ -1113,6 +1114,7 @@ tests/unit/lib/infra/logger.test.js → lib/infra/logger.js
 tests/unit/lib/infra/redis.test.js → lib/infra/redis.js
 tests/unit/lib/maintenance/order-expiration-scheduler.test.js → lib/infra/logger.js
 tests/unit/lib/maintenance/order-expiration-scheduler.test.js → lib/maintenance/order-expiration-scheduler.js
+tests/unit/lib/payment/mercadopago.test.js → lib/infra/logger.js
 tests/unit/lib/payment/mercadopago.test.js → lib/payment/mercadopago.js
 tests/unit/lib/payment/payment-status-messages.test.js → lib/payment/payment-status-messages.js
 tests/unit/lib/payment/reconcile-orders.test.js → lib/cache/cache.js

@@ -36,6 +36,8 @@ export function validateMercadoPagoEnv(env = process.env) {
       'Credenciais sandbox (TEST-) configuradas com NODE_ENV=production; substitua por credenciais de produção (APP_USR-) para operar com live_mode: true.'
     );
   }
+  // Nota: na Orders API do Mercado Pago, credenciais de vendedor de teste também usam prefixo APP_USR-;
+  // a confirmação de ambiente produtivo fica a cargo do `npm run mp:preflight -- --confirm-live-credentials`.
 
   const hasServerDebitFlag =
     env.MP_ENABLE_DEBIT_CARD !== undefined && String(env.MP_ENABLE_DEBIT_CARD).trim() !== '';

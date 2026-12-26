@@ -16,6 +16,7 @@ jest.mock('../../../../lib/payment/mercadopago.js', () => {
     ...actual,
     verifyMercadoPagoWebhookSignature: jest.fn(),
     fetchMercadoPagoPaymentDetails: jest.fn(),
+    fetchMercadoPagoChargebackDetails: jest.fn(),
   };
 });
 
@@ -23,6 +24,7 @@ import handler from '../../../../pages/api/webhooks/mercadopago.js';
 import { checkRateLimit, invalidateCache } from '../../../../lib/cache/cache.js';
 import { processMercadoPagoWebhookEvent } from '../../../../lib/domain/orders.js';
 import {
+  fetchMercadoPagoChargebackDetails,
   fetchMercadoPagoPaymentDetails,
   verifyMercadoPagoWebhookSignature,
 } from '../../../../lib/payment/mercadopago.js';
@@ -536,11 +538,12 @@ describe('API Webhook Mercado Pago (/api/webhooks/mercadopago)', () => {
     expect(invalidateCache).not.toHaveBeenCalled();
   });
 
-  it('deve retornar 429 quando rate limit do webhook for excedido', async () => {
+  it('deve retornar 429 com header Retry-After quando rate limit do webhook for excedido', async () => {
     checkRateLimit.mockResolvedValueOnce(true);
     const { req, res } = signedPaymentRequest();
     await handler(req, res);
     expect(res._getStatusCode()).toBe(429);
+    expect(res.getHeader('Retry-After')).toBe('60');
     expect(verifyMercadoPagoWebhookSignature).not.toHaveBeenCalled();
   });
 
@@ -723,7 +726,7 @@ describe('API Webhook Mercado Pago (/api/webhooks/mercadopago)', () => {
     expect(inReviewReq.res._getStatusCode()).toBe(200);
     expect(processMercadoPagoWebhookEvent).toHaveBeenCalledWith(
       expect.objectContaining({
-        eventId: 'order_ORDTST_REVIEW_91_in_process',
+        eventId: 'order_ORDTST_REVIEW_91_in_process_in_review',
         mpPaymentId: 'ORDTST_REVIEW_91',
         paymentStatus: 'in_process',
       })
@@ -776,5 +779,268 @@ describe('API Webhook Mercado Pago (/api/webhooks/mercadopago)', () => {
         paymentStatus: 'approved',
       })
     );
+  });
+
+  it('retorna 400 (não 502) em MP_INVALID_PAYMENT_ID/dataId malformado e propaga Retry-After do gateway', async () => {
+    process.env.NODE_ENV = 'production';
+    verifyMercadoPagoWebhookSignature.mockReturnValue(true);
+
+    // 1) dataId malformado rejeitado na entrada após assinatura
+    const malformed = createMocks({
+      method: 'POST',
+      query: { 'data.id': '../bad-id' },
+      body: { type: 'order', data: { id: '../bad-id' } },
+    });
+    await handler(malformed.req, malformed.res);
+    expect(malformed.res._getStatusCode()).toBe(400);
+    expect(fetchMercadoPagoPaymentDetails).not.toHaveBeenCalled();
+
+    // 2) MP_INVALID_PAYMENT_ID lançado pelo lookup -> 400
+    const badIdErr = new Error('MP_INVALID_PAYMENT_ID');
+    badIdErr.code = 'MP_INVALID_PAYMENT_ID';
+    badIdErr.statusCode = 400;
+    fetchMercadoPagoPaymentDetails.mockRejectedValueOnce(badIdErr);
+    const badLookup = signedPaymentRequest({
+      type: 'order',
+      data: { id: 'ORD_BAD_LOOKUP' },
+    });
+    await handler(badLookup.req, badLookup.res);
+    expect(badLookup.res._getStatusCode()).toBe(400);
+    expect(processMercadoPagoWebhookEvent).not.toHaveBeenCalled();
+
+    // 3) Gateway 429 propaga Retry-After na resposta 502
+    const retryErr = new Error('MP_API_ERROR: 429');
+    retryErr.statusCode = 429;
+    retryErr.retryAfterSeconds = 19;
+    fetchMercadoPagoPaymentDetails.mockRejectedValueOnce(retryErr);
+    const rateErrReq = signedPaymentRequest({
+      type: 'order',
+      data: { id: 'ORD_429_LOOKUP' },
+    });
+    await handler(rateErrReq.req, rateErrReq.res);
+    expect(rateErrReq.res._getStatusCode()).toBe(502);
+    expect(rateErrReq.res.getHeader('Retry-After')).toBe('19');
+  });
+
+  it('inclui status_detail na chave idempotente para estados transitórios permitindo transição 3DS e processa topic_chargebacks_wh', async () => {
+    process.env.NODE_ENV = 'production';
+    verifyMercadoPagoWebhookSignature.mockReturnValue(true);
+    processMercadoPagoWebhookEvent.mockResolvedValue({
+      duplicate: false,
+      order: { id: 77 },
+      stockChanged: false,
+    });
+
+    // Transição in_process: pending_challenge -> pending_review_manual gera eventIds distintos
+    fetchMercadoPagoPaymentDetails
+      .mockResolvedValueOnce({
+        paymentStatus: 'in_process',
+        mpOrderStatus: 'action_required',
+        statusDetail: 'pending_challenge',
+        externalReference: '77',
+        transactionId: 'PAY_77',
+        threeDsUrl: 'https://acs.banco.com.br/3ds',
+      })
+      .mockResolvedValueOnce({
+        paymentStatus: 'in_process',
+        mpOrderStatus: 'in_review',
+        statusDetail: 'pending_review_manual',
+        externalReference: '77',
+        transactionId: 'PAY_77',
+      });
+
+    const req3ds = signedPaymentRequest({
+      type: 'order',
+      action: 'order.updated',
+      data: { id: 'ORDTST_3DS_77' },
+    });
+    await handler(req3ds.req, req3ds.res);
+    expect(req3ds.res._getStatusCode()).toBe(200);
+    expect(processMercadoPagoWebhookEvent).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        eventId: 'order_ORDTST_3DS_77_in_process_pending_challenge',
+        paymentStatus: 'in_process',
+        paymentPayload: expect.objectContaining({
+          three_ds_url: 'https://acs.banco.com.br/3ds',
+        }),
+      })
+    );
+
+    const reqReview = signedPaymentRequest({
+      type: 'order',
+      action: 'order.updated',
+      data: { id: 'ORDTST_3DS_77' },
+    });
+    await handler(reqReview.req, reqReview.res);
+    expect(reqReview.res._getStatusCode()).toBe(200);
+    expect(processMercadoPagoWebhookEvent).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        eventId: 'order_ORDTST_3DS_77_in_process_pending_review_manual',
+        paymentStatus: 'in_process',
+      })
+    );
+
+    // Chargeback em produção via topic_chargebacks_wh -> consulta /v1/chargebacks/{id} + Order
+    fetchMercadoPagoChargebackDetails.mockResolvedValueOnce({
+      chargebackId: 'CB_7701',
+      orderId: 'ORDTST_3DS_77',
+      paymentIds: ['PAY_77'],
+      externalReference: '77',
+      rawStatus: 'charged_back',
+      statusDetail: 'charged_back',
+    });
+    fetchMercadoPagoPaymentDetails.mockResolvedValueOnce({
+      paymentStatus: 'charged_back',
+      mpOrderStatus: 'charged_back',
+      statusDetail: 'charged_back',
+      externalReference: '77',
+      transactionId: 'PAY_77',
+    });
+
+    const cbReq = createMocks({
+      method: 'POST',
+      headers: {
+        'x-signature': `ts=${Math.floor(Date.now() / 1000)},v1=validhash`,
+        'x-request-id': 'req-cb-7701',
+      },
+      query: { 'data.id': 'CB_7701', topic: 'chargebacks' },
+      body: {
+        type: 'topic_chargebacks_wh',
+        action: 'chargebacks.updated',
+        data: { id: 'CB_7701' },
+      },
+    });
+    await handler(cbReq.req, cbReq.res);
+
+    expect(cbReq.res._getStatusCode()).toBe(200);
+    expect(fetchMercadoPagoChargebackDetails).toHaveBeenCalledWith('CB_7701');
+    expect(processMercadoPagoWebhookEvent).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        eventId: 'chargeback_CB_7701_charged_back_charged_back',
+        mpPaymentId: 'ORDTST_3DS_77',
+        mpTransactionId: 'PAY_77',
+        externalReference: '77',
+        paymentStatus: 'charged_back',
+        paymentPayload: expect.objectContaining({
+          chargeback_id: 'CB_7701',
+        }),
+      })
+    );
+  });
+
+  it('cobre ramos de chargeback em sandbox/fallback, consulta complementar refunded/falha e erros 400/429/503 do lookup de chargeback', async () => {
+    verifyMercadoPagoWebhookSignature.mockReturnValue(true);
+    processMercadoPagoWebhookEvent.mockResolvedValue({
+      duplicate: false,
+      order: { id: 88 },
+      stockChanged: false,
+    });
+
+    // 1) Sandbox com chargeback explícito no corpo (hasExplicitNonProdChargeback)
+    process.env.NODE_ENV = 'test';
+    const sandboxCbReq = createMocks({
+      method: 'POST',
+      headers: { 'x-signature': `ts=${Math.floor(Date.now() / 1000)},v1=validhash` },
+      query: { 'data.id': 'CB_SB_1', topic: 'chargebacks' },
+      body: {
+        type: 'chargebacks',
+        data: { id: 'CB_SB_1', order_id: 'ORD_SB_88', payment_id: 'PAY_SB_88', status: 'refunded' },
+      },
+    });
+    await handler(sandboxCbReq.req, sandboxCbReq.res);
+    expect(sandboxCbReq.res._getStatusCode()).toBe(200);
+    expect(processMercadoPagoWebhookEvent).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        mpPaymentId: 'ORD_SB_88',
+        mpTransactionId: 'PAY_SB_88',
+        paymentStatus: 'refunded',
+      })
+    );
+
+    // 2) Fallback offline de chargeback sem token e sem campos extras no corpo
+    const offlineCbReq = createMocks({
+      method: 'POST',
+      headers: { 'x-signature': `ts=${Math.floor(Date.now() / 1000)},v1=validhash` },
+      query: { 'data.id': 'CB_OFF_2', type: 'topic_chargebacks_wh' },
+      body: { type: 'topic_chargebacks_wh', data: { id: 'CB_OFF_2' } },
+    });
+    await handler(offlineCbReq.req, offlineCbReq.res);
+    expect(offlineCbReq.res._getStatusCode()).toBe(200);
+    expect(processMercadoPagoWebhookEvent).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        mpPaymentId: 'CB_OFF_2',
+        paymentStatus: 'charged_back',
+      })
+    );
+
+    // 3) Produção: chargeback onde consulta complementar por paymentId retorna refunded
+    process.env.NODE_ENV = 'production';
+    fetchMercadoPagoChargebackDetails.mockResolvedValueOnce({
+      chargebackId: 'CB_REF_3',
+      orderId: null,
+      paymentIds: ['PAY_REF_3'],
+      externalReference: null,
+      rawStatus: 'in_mediation',
+      statusDetail: 'in_mediation',
+    });
+    fetchMercadoPagoPaymentDetails.mockResolvedValueOnce({
+      paymentStatus: 'refunded',
+      mpOrderStatus: 'refunded',
+      statusDetail: 'refunded',
+      externalReference: '88',
+    });
+    const cbRefReq = signedPaymentRequest({ type: 'topic_chargebacks_wh', data: { id: 'CB_REF_3' } });
+    await handler(cbRefReq.req, cbRefReq.res);
+    expect(cbRefReq.res._getStatusCode()).toBe(200);
+    expect(fetchMercadoPagoPaymentDetails).toHaveBeenCalledWith('PAY_REF_3');
+    expect(processMercadoPagoWebhookEvent).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        paymentStatus: 'refunded',
+        externalReference: '88',
+      })
+    );
+
+    // 4) Produção: falha na consulta complementar de Order não aborta o processamento do chargeback
+    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      fetchMercadoPagoChargebackDetails.mockResolvedValueOnce({
+        chargebackId: 'CB_COMP_ERR_4',
+        orderId: 'ORD_COMP_ERR',
+        paymentIds: [],
+        externalReference: '88',
+        rawStatus: 'charged_back',
+        statusDetail: 'charged_back',
+      });
+      fetchMercadoPagoPaymentDetails.mockRejectedValueOnce(new Error('timeout order lookup'));
+      const cbCompErrReq = signedPaymentRequest({ type: 'chargebacks', data: { id: 'CB_COMP_ERR_4' } });
+      await handler(cbCompErrReq.req, cbCompErrReq.res);
+      expect(cbCompErrReq.res._getStatusCode()).toBe(200);
+      expect(warnSpy).toHaveBeenCalled();
+    } finally {
+      warnSpy.mockRestore();
+    }
+
+    // 5) Erros de fetchMercadoPagoChargebackDetails -> 400 / 502+Retry-After / 503
+    const badCbIdErr = new Error('MP_INVALID_PAYMENT_ID');
+    badCbIdErr.code = 'MP_INVALID_PAYMENT_ID';
+    fetchMercadoPagoChargebackDetails.mockRejectedValueOnce(badCbIdErr);
+    const badCbReq = signedPaymentRequest({ type: 'chargebacks', data: { id: 'CB_BAD_5' } });
+    await handler(badCbReq.req, badCbReq.res);
+    expect(badCbReq.res._getStatusCode()).toBe(400);
+
+    const rlCbErr = new Error('MP_API_ERROR: 429');
+    rlCbErr.retryAfterSeconds = 25;
+    fetchMercadoPagoChargebackDetails.mockRejectedValueOnce(rlCbErr);
+    const rlCbReq = signedPaymentRequest({ type: 'chargebacks', data: { id: 'CB_429_6' } });
+    await handler(rlCbReq.req, rlCbReq.res);
+    expect(rlCbReq.res._getStatusCode()).toBe(502);
+    expect(rlCbReq.res.getHeader('Retry-After')).toBe('25');
+
+    fetchMercadoPagoChargebackDetails.mockRejectedValueOnce(new Error('MP_NOT_CONFIGURED'));
+    const noCfgReq = signedPaymentRequest({ type: 'chargebacks', data: { id: 'CB_NOCFG_7' } });
+    await handler(noCfgReq.req, noCfgReq.res);
+    expect(noCfgReq.res._getStatusCode()).toBe(503);
   });
 });

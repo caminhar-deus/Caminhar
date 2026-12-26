@@ -19,6 +19,7 @@ export function parsePreflightArgs(argv = []) {
     webhookUrl: '',
     strict: false,
     json: false,
+    confirmLiveCredentials: false,
   };
 
   for (const token of argv) {
@@ -26,6 +27,8 @@ export function parsePreflightArgs(argv = []) {
       args.strict = true;
     } else if (token === '--json') {
       args.json = true;
+    } else if (token === '--confirm-live-credentials') {
+      args.confirmLiveCredentials = true;
     } else if (token.startsWith('--webhook-url=')) {
       args.webhookUrl = token.slice('--webhook-url='.length).trim();
     }
@@ -150,6 +153,7 @@ export function runWebhookSignatureSelfTest(configuredValue = '') {
 export function evaluateMercadoPagoProductionReadiness({
   env = process.env,
   webhookUrl = '',
+  confirmLiveCredentials = false,
 } = {}) {
   const errors = [];
   const warnings = [];
@@ -192,6 +196,12 @@ export function evaluateMercadoPagoProductionReadiness({
     status: missingKeys.length === 0 ? 'ok' : 'fail',
   });
 
+  const envLiveConfirmed = ['true', '1', 'yes'].includes(
+    String(env.MP_LIVE_MODE_CONFIRMED || '').trim().toLowerCase()
+  );
+  const liveCredentialsConfirmed = Boolean(confirmLiveCredentials || envLiveConfirmed);
+  const hasBothMpKeys = Boolean(mpAccessToken && mpPublicKey);
+
   const usesSandboxCredentials =
     mpAccessToken.startsWith('TEST-') || mpPublicKey.startsWith('TEST-');
   if (usesSandboxCredentials) {
@@ -215,13 +225,35 @@ export function evaluateMercadoPagoProductionReadiness({
       'Credenciais do Mercado Pago com prefixo inválido: use APP_USR- em produção (ou TEST- apenas em sandbox).'
     );
   }
+
+  const credentialsFormatOk =
+    hasBothMpKeys &&
+    !usesSandboxCredentials &&
+    !hasMixedCredentialPrefixes &&
+    !hasInvalidCredentialPrefix;
+  let credEnvironmentStatus = 'fail';
+  let credEnvironmentLabel =
+    'Credenciais do Mercado Pago ausentes, em sandbox TEST- ou com prefixo inválido';
+
+  if (credentialsFormatOk) {
+    if (liveCredentialsConfirmed) {
+      credEnvironmentStatus = 'ok';
+      credEnvironmentLabel =
+        'Credenciais APP_USR- com confirmação explícita de conta produtiva (live_mode: true)';
+    } else {
+      credEnvironmentStatus = 'warn';
+      credEnvironmentLabel =
+        'Credenciais APP_USR- sem confirmação de ambiente produtivo (Orders API usa APP_USR- também em sandbox)';
+      warnings.push(
+        'Prefixo APP_USR- é compartilhado entre sandbox (vendedor de teste) e produção na Orders API e não comprova live_mode: true isoladamente. Confirme no Painel do Mercado Pago que as credenciais pertencem à conta produtiva real e informe --confirm-live-credentials (ou MP_LIVE_MODE_CONFIRMED=true).'
+      );
+    }
+  }
+
   checks.push({
     id: 'mp_credential_environment',
-    label: 'Credenciais do Mercado Pago no ambiente de produção (APP_USR-, sem mistura TEST-/APP_USR-)',
-    status:
-      usesSandboxCredentials || hasMixedCredentialPrefixes || hasInvalidCredentialPrefix
-        ? 'fail'
-        : 'ok',
+    label: credEnvironmentLabel,
+    status: credEnvironmentStatus,
   });
 
   const jwtSecret = String(env.JWT_SECRET || '').trim();
@@ -351,7 +383,7 @@ export function evaluateMercadoPagoProductionReadiness({
   });
 
   const manualChecklist = [
-    'Painel Mercado Pago (Produção / live_mode: true): confirmar tipo da aplicação como Checkout Transparente via Orders API (Checkout API, não Checkout Pro), credenciais APP_USR- da conta vendedora real e cadastrar URL HTTPS de Webhook para /api/webhooks/mercadopago com tópicos orders e chargebacks.',
+    'Painel Mercado Pago (Produção / live_mode: true): confirmar tipo da aplicação como Checkout Transparente via Orders API (Checkout API, não Checkout Pro), credenciais APP_USR- da conta vendedora real e cadastrar URL HTTPS de Webhook para /api/webhooks/mercadopago com tópicos orders e chargebacks (order e topic_chargebacks_wh).',
     'Copiar a assinatura secreta oficial gerada no painel MP para MP_WEBHOOK_SECRET no servidor de produção.',
     'Validar comercialmente se Cartão de Débito direto está habilitado para a conta recebedora; se não estiver, definir MP_ENABLE_DEBIT_CARD=false e NEXT_PUBLIC_MP_ENABLE_DEBIT_CARD=false antes do build.',
     'Subir build HTTPS, validar /entrar (COOP + Google OAuth) e realizar 1 compra controlada via PIX (R$ 0,50-R$ 1,00) e 1 via cartão confirmando webhook HTTP 200, baixa de estoque e visualização em /minha-conta e /admin.',
@@ -361,6 +393,7 @@ export function evaluateMercadoPagoProductionReadiness({
   return {
     ready: errors.length === 0,
     nodeEnv,
+    liveCredentialsConfirmed: Boolean(credentialsFormatOk && liveCredentialsConfirmed),
     debitCardEnabled: serverDebit && clientDebit,
     webhookUrlChecked: webhookValidation.url,
     hmacSelfTest,
@@ -379,6 +412,7 @@ export function formatPreflightReport(report) {
     '=== Preflight de Virada para Produção HTTPS — Mercado Pago (live_mode: true) ===',
     `Pronto para produção (bloqueadores): ${report.ready ? 'SIM (0 bloqueadores)' : `NÃO (${report.errors.length} bloqueador(es))`}`,
     `NODE_ENV avaliado:                   ${report.nodeEnv || 'indefinido'}`,
+    `Confirmação de credenciais live:     ${report.liveCredentialsConfirmed ? 'CONFIRMADA' : 'NÃO CONFIRMADA (APP_USR- pode ser sandbox)'}`,
     `Modalidade debit_card:               ${report.debitCardEnabled ? 'HABILITADA' : 'DESABILITADA'}`,
     `URL de Webhook verificada:           ${report.webhookUrlChecked || '(não informada)'}`,
     `Autoteste HMAC-SHA256 v2:            ${report.hmacSelfTest.ok ? 'APROVADO' : 'FALHOU'} (${report.hmacSelfTest.usedConfiguredKey ? 'segredo configurado — valor omitido' : 'chave efêmera de diagnóstico'})`,
@@ -415,6 +449,7 @@ async function main() {
   const report = evaluateMercadoPagoProductionReadiness({
     env: process.env,
     webhookUrl: args.webhookUrl,
+    confirmLiveCredentials: args.confirmLiveCredentials,
   });
 
   if (args.json) {
@@ -423,7 +458,8 @@ async function main() {
     console.log(formatPreflightReport(report));
   }
 
-  const strictBlocked = args.strict && (!report.ready || report.nodeEnv !== 'production');
+  const strictBlocked =
+    args.strict && (!report.ready || report.nodeEnv !== 'production' || !report.liveCredentialsConfirmed);
   process.exitCode = strictBlocked || (!args.strict && !report.ready) ? 1 : 0;
 }
 

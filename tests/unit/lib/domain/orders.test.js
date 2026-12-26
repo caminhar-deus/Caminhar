@@ -16,7 +16,8 @@ import {
   expireAbandonedOrders,
   getCustomerOrders,
   getCustomerOrderById,
-  getAdminOrderById,
+  claimOrderForRefund,
+  releaseOrderRefundClaim,
   getAdminOrders,
   updateAdminOrder,
   syncOrderPaymentStatus,
@@ -418,6 +419,16 @@ describe('Domínio de Pedidos Internos — lib/domain/orders.js', () => {
       const result = await getAdminOrders();
       expect(result.pagination.total).toBe(1);
       expect(result.data[0].delivery_address).toEqual({});
+
+      query.mockReset();
+      query
+        .mockResolvedValueOnce({ rows: [{ count: '2' }] })
+        .mockResolvedValueOnce({ rows: [] });
+      await getAdminOrders({ paymentMethod: 'boleto' });
+      expect(query).toHaveBeenCalledWith(
+        expect.stringContaining('o.payment_method = ANY($1::text[])'),
+        [['ticket', 'boleto', 'bolbradesco']]
+      );
       expect(result.data[0].payment_payload).toBeNull();
     });
   });
@@ -1315,29 +1326,157 @@ describe('Domínio de Pedidos Internos — lib/domain/orders.js', () => {
         orderNotFound: true,
         stockChanged: false,
       });
+
+      // Fallback por mpTransactionId quando mp_payment_id difere e não há externalReference
+      query.mockReset();
+      query
+        .mockResolvedValueOnce({ rows: [] }) // WHERE mp_payment_id
+        .mockResolvedValueOnce({
+          rows: [
+            {
+              id: 21,
+              product_id: 19,
+              quantity: 1,
+              unit_price: '50.00',
+              shipping_cost: '0.00',
+              total_amount: '50.00',
+              payment_status: 'approved',
+              order_status: 'paid',
+              stock_restored: false,
+              mp_payment_id: 'ORD_ORIG_21',
+              mp_payload: JSON.stringify({ mp_transaction_id: 'PAY_TX_21' }),
+            },
+          ],
+        })
+        .mockResolvedValueOnce({ rows: [{ id: 2 }] }) // INSERT event
+        .mockResolvedValueOnce({ rows: [] }) // restore stock
+        .mockResolvedValueOnce({
+          rows: [
+            {
+              id: 21,
+              unit_price: '50.00',
+              shipping_cost: '0.00',
+              total_amount: '50.00',
+              payment_status: 'charged_back',
+              order_status: 'cancelled',
+              stock_restored: true,
+              mp_payment_id: 'ORD_ORIG_21',
+            },
+          ],
+        });
+
+      const cbTxRes = await processMercadoPagoWebhookEvent({
+        eventId: 'chargeback_CB21_charged_back',
+        eventType: 'topic_chargebacks_wh',
+        mpPaymentId: 'CB21',
+        mpTransactionId: 'PAY_TX_21',
+        paymentStatus: 'charged_back',
+        paymentPayload: { chargeback_id: 'CB21' },
+      });
+
+      expect(cbTxRes.duplicate).toBe(false);
+      expect(cbTxRes.stockChanged).toBe(true);
+      expect(cbTxRes.order.payment_status).toBe('charged_back');
     });
   });
 
-  describe('getAdminOrderById(), estorno em updateAdminOrder() e expireAbandonedOrders()', () => {
-    it('getAdminOrderById retorna pedido formatado ou null', async () => {
+  describe('claimOrderForRefund(), releaseOrderRefundClaim(), estorno em updateAdminOrder() e expireAbandonedOrders()', () => {
+    it('claimOrderForRefund e releaseOrderRefundClaim garantem lock lógico atômico com TTL de 120s e pré-condições', async () => {
+      query.mockResolvedValueOnce({ rows: [] });
+      await expect(claimOrderForRefund(999)).resolves.toEqual({
+        ok: false,
+        reason: 'NOT_FOUND',
+        order: null,
+      });
+
       query.mockResolvedValueOnce({
-        rows: [
-          {
-            id: 40,
+        rows: [{ id: 41, unit_price: '10', shipping_cost: '0', total_amount: '10', payment_status: 'refunded', mp_payment_id: 'ORD41' }],
+      });
+      await expect(claimOrderForRefund(41)).resolves.toMatchObject({ ok: false, reason: 'ALREADY_REFUNDED' });
+
+      query.mockResolvedValueOnce({
+        rows: [{ id: 42, unit_price: '10', shipping_cost: '0', total_amount: '10', payment_status: 'pending', mp_payment_id: 'ORD42' }],
+      });
+      await expect(claimOrderForRefund(42)).resolves.toMatchObject({ ok: false, reason: 'NOT_APPROVED' });
+
+      query.mockResolvedValueOnce({
+        rows: [{ id: 43, unit_price: '10', shipping_cost: '0', total_amount: '10', payment_status: 'approved', mp_payment_id: null }],
+      });
+      await expect(claimOrderForRefund(43)).resolves.toMatchObject({ ok: false, reason: 'MISSING_MP_PAYMENT_ID' });
+
+      const nowMs = Date.parse('2026-12-26T12:00:00Z');
+      query.mockResolvedValueOnce({
+        rows: [{
+          id: 44,
+          unit_price: '10',
+          shipping_cost: '0',
+          total_amount: '10',
+          payment_status: 'approved',
+          mp_payment_id: 'ORD44',
+          mp_payload: JSON.stringify({ refund_in_progress: true, refund_claimed_at: '2026-12-26T11:59:30Z' }),
+        }],
+      });
+      await expect(claimOrderForRefund(44, { nowMs })).resolves.toMatchObject({
+        ok: false,
+        reason: 'REFUND_IN_PROGRESS',
+      });
+
+      // Lock expirado (>120s) permite novo claim
+      query
+        .mockResolvedValueOnce({
+          rows: [{
+            id: 45,
             unit_price: '25.00',
             shipping_cost: '5.00',
             total_amount: '30.00',
-            customer_name: 'Maria',
-            mp_payment_id: 'ORD_40',
-          },
-        ],
-      });
-      const found = await getAdminOrderById(40);
-      expect(found.id).toBe(40);
-      expect(found.total_amount).toBe(30);
+            payment_status: 'approved',
+            mp_payment_id: 'ORD45',
+            mp_payload: JSON.stringify({ refund_in_progress: true, refund_claimed_at: '2026-12-26T11:50:00Z' }),
+          }],
+        })
+        .mockResolvedValueOnce({
+          rows: [{
+            id: 45,
+            unit_price: '25.00',
+            shipping_cost: '5.00',
+            total_amount: '30.00',
+            payment_status: 'approved',
+            mp_payment_id: 'ORD45',
+            mp_payload: JSON.stringify({ refund_in_progress: true, refund_claimed_by: 'admin' }),
+          }],
+        });
+      const claimed = await claimOrderForRefund(45, { claimedBy: 'admin', nowMs });
+      expect(claimed.ok).toBe(true);
+      expect(claimed.order.payment_payload.refund_in_progress).toBe(true);
 
+      // releaseOrderRefundClaim em pedido inexistente e existente
       query.mockResolvedValueOnce({ rows: [] });
-      await expect(getAdminOrderById(999)).resolves.toBeNull();
+      await expect(releaseOrderRefundClaim(999)).resolves.toBeNull();
+
+      query
+        .mockResolvedValueOnce({
+          rows: [{
+            id: 45,
+            unit_price: '25.00',
+            shipping_cost: '5.00',
+            total_amount: '30.00',
+            mp_payload: JSON.stringify({ refund_in_progress: true, refund_claimed_by: 'admin' }),
+          }],
+        })
+        .mockResolvedValueOnce({
+          rows: [{
+            id: 45,
+            unit_price: '25.00',
+            shipping_cost: '5.00',
+            total_amount: '30.00',
+            mp_payload: JSON.stringify({ refund_in_progress: false, last_refund_error: 'MP_502' }),
+          }],
+        });
+      const released = await releaseOrderRefundClaim(45, { errorMessage: 'MP_502' });
+      expect(released.payment_payload).toMatchObject({
+        refund_in_progress: false,
+        last_refund_error: 'MP_502',
+      });
     });
 
     it('updateAdminOrder consolida estorno via API (payment_status=refunded, devolve estoque e limpa needs_manual_refund) e sinaliza estorno manual quando cancelado sem API', async () => {
@@ -1794,6 +1933,51 @@ describe('Domínio de Pedidos Internos — lib/domain/orders.js', () => {
       });
       expect(noStatus).toMatchObject({ errorCount: 1, expiredCount: 0 });
       expect(noStatus.errors[0]).toMatchObject({ orderId: 205 });
+
+      query.mockReset();
+
+      // 5) Pedido órfão vencido sem mp_payment_id com gateway ativo falha fechado e marca conciliação manual
+      const orphanOrder = {
+        ...base,
+        id: 206,
+        payment_method: 'pix',
+        payment_status: 'pending',
+        mp_payment_id: null,
+        created_at: '2026-11-24T10:00:00Z',
+      };
+      const errorSpy = jest.spyOn(logger, 'error').mockImplementation(() => {});
+      try {
+        query
+          .mockResolvedValueOnce({ rows: [orphanOrder] })
+          .mockResolvedValueOnce({ rows: [] });
+        const orphanResult = await expireAbandonedOrders({
+          now,
+          reconcilePayment: async () => ({ paymentStatus: 'pending' }),
+        });
+        expect(orphanResult).toMatchObject({ expiredCount: 0, errorCount: 1 });
+        expect(orphanResult.errors[0]).toMatchObject({
+          orderId: 206,
+          stage: 'missing_mp_payment_id',
+        });
+        expect(errorSpy).toHaveBeenCalledWith(
+          'Orders',
+          expect.stringContaining('conciliação manual')
+        );
+        const orphanUpdate = query.mock.calls.find(([sql]) =>
+          String(sql).includes('UPDATE orders SET mp_payload = $2 WHERE id = $1')
+        );
+        expect(orphanUpdate).toBeDefined();
+        const savedPayload = JSON.parse(orphanUpdate[1][1]);
+        expect(savedPayload).toMatchObject({
+          orphan_missing_mp_payment_id: true,
+          needs_manual_reconciliation: true,
+        });
+        expect(
+          query.mock.calls.some(([sql]) => String(sql).includes('SET stock = stock + $1'))
+        ).toBe(false);
+      } finally {
+        errorSpy.mockRestore();
+      }
     });
 
     it('sinaliza atenção logística quando estorno/contestação chega com pedido já em separação', async () => {

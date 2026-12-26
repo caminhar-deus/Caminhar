@@ -46,7 +46,7 @@ async function handleGet(req, res) {
       COUNT(*) FILTER (WHERE payment_method = 'pix') AS payment_pix,
       COUNT(*) FILTER (WHERE payment_method = 'credit_card') AS payment_credit_card,
       COUNT(*) FILTER (WHERE payment_method = 'debit_card') AS payment_debit_card,
-      COUNT(*) FILTER (WHERE payment_method IN ('ticket', 'bolbradesco')) AS payment_ticket,
+      COUNT(*) FILTER (WHERE payment_method IN ('ticket', 'boleto', 'bolbradesco')) AS payment_ticket,
       COUNT(*) FILTER (WHERE order_status = 'awaiting_payment') AS order_awaiting_payment,
       COUNT(*) FILTER (WHERE order_status = 'paid') AS order_paid,
       COUNT(*) FILTER (WHERE order_status = 'preparing') AS order_preparing,

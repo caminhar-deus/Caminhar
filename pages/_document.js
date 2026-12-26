@@ -57,13 +57,13 @@ export default function Document() {
           httpEquiv="Content-Security-Policy" 
           content="
             default-src 'self';
-            script-src 'self' 'unsafe-eval' 'unsafe-inline' https://www.youtube.com https://open.spotify.com https://sdk.mercadopago.com https://*.mercadopago.com https://*.mercadolibre.com https://http2.mlstatic.com https://accounts.google.com/gsi/client;
+            script-src 'self' 'unsafe-eval' 'unsafe-inline' https://www.youtube.com https://open.spotify.com https://sdk.mercadopago.com https://*.mercadopago.com https://*.mercadopago.com.br https://*.mercadolibre.com https://http2.mlstatic.com https://accounts.google.com/gsi/client;
             style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style;
             font-src 'self' https://fonts.gstatic.com;
             img-src 'self' data: https: blob: https://img.youtube.com https://i.scdn.co https://*.googleusercontent.com;
             media-src 'self' https: blob:;
             connect-src 'self' https: https://accounts.google.com/gsi/;
-            frame-src 'self' https://www.youtube.com https://open.spotify.com https://*.youtube.com https://*.mercadopago.com https://*.mercadolibre.com https://accounts.google.com/gsi/;
+            frame-src 'self' https://www.youtube.com https://open.spotify.com https://*.youtube.com https://*.mercadopago.com https://*.mercadopago.com.br https://*.mercadolibre.com https://*.mlstatic.com https://accounts.google.com/gsi/;
             object-src 'none';
             base-uri 'self';
             form-action 'self';
@@ -81,7 +81,6 @@ export default function Document() {
             gyroscope=(self),
             magnetometer=(),
             microphone=(),
-            payment=(),
             usb=()
           "
         />

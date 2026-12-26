@@ -1,12 +1,14 @@
 import { describe, it, expect } from '@jest/globals';
 import {
   TRANSIENT_PAYMENT_STATUSES,
+  VALID_BR_STATES,
   formatGatewayPaymentDetail,
   getPaymentFeedback,
   formatCpfCnpj,
   isDebitCardEnabled,
   isValidCpfCnpjDigits,
   normalizeMercadoPagoTicketUrl,
+  sanitizeExternalHttpsUrl,
 } from '../../../../lib/payment/payment-status-messages.js';
 
 describe('payment-status-messages — feedback e validação de documento', () => {
@@ -360,5 +362,23 @@ describe('payment-status-messages — feedback e validação de documento', () =
       expect(boletoPending.tone).toBe('info');
       expect(boletoPending.title).toBe('Boleto gerado para o Pedido #15');
     }
+  });
+
+  it('expõe VALID_BR_STATES com 27 UFs e sanitizeExternalHttpsUrl bloqueia protocolos inseguros', () => {
+    expect(VALID_BR_STATES.size).toBe(27);
+    expect(VALID_BR_STATES.has('SP')).toBe(true);
+    expect(VALID_BR_STATES.has('XX')).toBe(false);
+
+    expect(sanitizeExternalHttpsUrl('https://acs.banco.com.br/3ds?id=1')).toBe(
+      'https://acs.banco.com.br/3ds?id=1'
+    );
+    expect(sanitizeExternalHttpsUrl('  https://mp.com/challenge  ')).toBe(
+      'https://mp.com/challenge'
+    );
+    expect(sanitizeExternalHttpsUrl('http://insecure.test/3ds')).toBeNull();
+    expect(sanitizeExternalHttpsUrl('javascript:alert(1)')).toBeNull();
+    expect(sanitizeExternalHttpsUrl('data:text/html,hi')).toBeNull();
+    expect(sanitizeExternalHttpsUrl('')).toBeNull();
+    expect(sanitizeExternalHttpsUrl(null)).toBeNull();
   });
 });

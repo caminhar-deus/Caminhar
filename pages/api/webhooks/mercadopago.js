@@ -2,12 +2,21 @@ import { checkRateLimit, invalidateCache } from '../../../lib/cache/cache.js';
 import { getClientIP } from '../../../lib/api/helpers.js';
 import { processMercadoPagoWebhookEvent } from '../../../lib/domain/orders.js';
 import {
+  fetchMercadoPagoChargebackDetails,
   fetchMercadoPagoPaymentDetails,
+  isValidMercadoPagoOrderId,
   mapMercadoPagoStatus,
   selectPrimaryOrderPayment,
   verifyMercadoPagoWebhookSignature,
 } from '../../../lib/payment/mercadopago.js';
+import { TRANSIENT_PAYMENT_STATUSES } from '../../../lib/payment/payment-status-messages.js';
 import { logger } from '../../../lib/infra/logger.js';
+
+const DETAIL_KEY_STATUSES = new Set([
+  ...TRANSIENT_PAYMENT_STATUSES,
+  'refunded',
+  'charged_back',
+]);
 
 function readSingleQueryValue(value) {
   if (value === undefined) return { value: '', isInvalid: false };
@@ -30,6 +39,7 @@ export default async function handler(req, res) {
     const ip = getClientIP(req);
     const isRateLimited = await checkRateLimit(ip, 'api:webhooks:mercadopago', 120, 60000);
     if (isRateLimited) {
+      res.setHeader('Retry-After', '60');
       return res.status(429).json({
         error: 'Too Many Requests',
         message: 'Muitas notificações em sequência. Tente novamente em instantes.',
@@ -44,7 +54,9 @@ export default async function handler(req, res) {
 
     const queryDataId = readSingleQueryValue(req.query?.['data.id']);
     const queryLegacyId = readSingleQueryValue(req.query?.id);
-    if (queryDataId.isInvalid || queryLegacyId.isInvalid) {
+    const queryTopic = readSingleQueryValue(req.query?.topic);
+    const queryType = readSingleQueryValue(req.query?.type);
+    if (queryDataId.isInvalid || queryLegacyId.isInvalid || queryTopic.isInvalid || queryType.isInvalid) {
       return res.status(400).json({ error: 'Bad Request', message: 'Identificador de notificação inválido' });
     }
 
@@ -75,7 +87,9 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'Bad Request', message: 'Identificador de notificação divergente' });
     }
     const dataId = signedDataId;
-    const eventType = body?.type || body?.action || 'payment';
+    const action = typeof body?.action === 'string' ? body.action.trim() : '';
+    const bodyType = typeof body?.type === 'string' ? body.type.trim() : '';
+    const eventType = bodyType || action || queryType.value || queryTopic.value || 'payment';
 
     const signatureHeader = req.headers?.['x-signature'] || '';
     const requestIdHeader = req.headers?.['x-request-id'] || '';
@@ -95,17 +109,30 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'Bad Request', message: 'Identificador de pagamento ausente' });
     }
 
-    // Eventos de Orders API (`type: 'order'` / `action: 'order.*'`) e legado (`payment`)
-    // são validados na fonte oficial; tópicos alheios (ex.: `merchant_order`) são apenas confirmados.
-    const action = typeof body?.action === 'string' ? body.action : '';
-    const bodyType = typeof body?.type === 'string' ? body.type : '';
+    if (!isValidMercadoPagoOrderId(dataId)) {
+      return res.status(400).json({ error: 'Bad Request', message: 'Identificador de pagamento inválido' });
+    }
+
+    // Eventos de Orders API (`order`), legado (`payment`) e contestação (`chargebacks` /
+    // `topic_chargebacks_wh`) são validados na fonte oficial; tópicos alheios (`merchant_order`)
+    // são apenas confirmados.
+    const normalizedTopic = (bodyType || queryType.value || queryTopic.value || '').toLowerCase();
+    const normalizedAction = action.toLowerCase();
+    const isChargebackEvent =
+      normalizedTopic === 'chargebacks' ||
+      normalizedTopic === 'topic_chargebacks_wh' ||
+      normalizedTopic === 'chargeback' ||
+      normalizedAction.startsWith('chargeback');
     const isOrderEvent =
-      bodyType === 'order' ||
-      action.startsWith('order') ||
-      (!bodyType && !action && /^ORD/i.test(String(dataId)));
+      !isChargebackEvent &&
+      (normalizedTopic === 'order' ||
+        normalizedAction.startsWith('order') ||
+        (!normalizedTopic && !normalizedAction && /^ORD/i.test(String(dataId))));
     const isPaymentEvent =
       isOrderEvent ||
-      ((!bodyType || bodyType === 'payment') && (!action || action.startsWith('payment')));
+      isChargebackEvent ||
+      ((!normalizedTopic || normalizedTopic === 'payment') &&
+        (!normalizedAction || normalizedAction.startsWith('payment')));
     if (!isPaymentEvent) {
       return res.status(200).json({ received: true, ignored: true });
     }
@@ -127,9 +154,91 @@ export default async function handler(req, res) {
     let statusDetail = '';
     let resolvedOrderStatus = null;
     let resolvedTxId = null;
+    let resolvedChargebackId = null;
+    let resolvedThreeDsUrl = null;
+    let resolvedThreeDsCreq = null;
     let externalReference = null;
+    let targetMpPaymentId = String(dataId);
 
-    if (!isProduction && bodyStatus) {
+    if (isChargebackEvent) {
+      const hasExplicitNonProdChargeback =
+        !isProduction &&
+        Boolean(bodyStatus || body?.data?.payment_id || body?.data?.order_id || bodyExternalRef);
+      if (hasExplicitNonProdChargeback) {
+        const mapped = bodyStatus ? mapMercadoPagoStatus(bodyStatus, bodyStatusDetail) : 'charged_back';
+        paymentStatus =
+          mapped === 'refunded' || mapped === 'charged_back' ? mapped : 'charged_back';
+        statusDetail = bodyStatusDetail || 'charged_back';
+        resolvedChargebackId = String(dataId);
+        targetMpPaymentId = String(body?.data?.order_id || body?.data?.payment_id || dataId);
+        resolvedTxId = body?.data?.payment_id ? String(body.data.payment_id) : bodyTxId;
+        resolvedOrderStatus = bodyOrderStatus;
+        externalReference = bodyExternalRef;
+      } else if (isProduction || process.env.MP_ACCESS_TOKEN) {
+        try {
+          const cbDetails = await fetchMercadoPagoChargebackDetails(String(dataId));
+          resolvedChargebackId = cbDetails.chargebackId;
+          paymentStatus = 'charged_back';
+          statusDetail = cbDetails.statusDetail || 'charged_back';
+          externalReference = cbDetails.externalReference || null;
+          resolvedTxId = cbDetails.paymentIds[0] || null;
+          targetMpPaymentId = cbDetails.orderId || resolvedTxId || String(dataId);
+
+          if (cbDetails.orderId || resolvedTxId) {
+            try {
+              const orderDetails = cbDetails.orderId
+                ? await fetchMercadoPagoPaymentDetails(cbDetails.orderId, { eventType: 'order' })
+                : await fetchMercadoPagoPaymentDetails(resolvedTxId);
+              if (orderDetails.externalReference) {
+                externalReference = orderDetails.externalReference;
+              }
+              if (orderDetails.mpOrderStatus) {
+                resolvedOrderStatus = orderDetails.mpOrderStatus;
+              }
+              if (orderDetails.paymentStatus === 'refunded') {
+                paymentStatus = 'refunded';
+              }
+            } catch (complementErr) {
+              logger.warn(
+                'MPWebhook',
+                `Chargeback ${String(dataId)} confirmado, mas consulta complementar de Order falhou:`,
+                complementErr?.message || complementErr
+              );
+            }
+          }
+        } catch (lookupError) {
+          const isBadId =
+            lookupError?.code === 'MP_INVALID_PAYMENT_ID' || lookupError?.statusCode === 400;
+          if (isBadId) {
+            return res.status(400).json({
+              error: 'Bad Request',
+              message: 'Identificador de contestação inválido',
+            });
+          }
+          if (lookupError?.retryAfterSeconds) {
+            res.setHeader('Retry-After', String(lookupError.retryAfterSeconds));
+          }
+          const notConfigured = lookupError?.message?.startsWith('MP_NOT_CONFIGURED');
+          logger.error(
+            'MPWebhook',
+            'Não foi possível confirmar o chargeback no Mercado Pago:',
+            lookupError
+          );
+          return res.status(notConfigured ? 503 : 502).json({
+            error: notConfigured ? 'Service Unavailable' : 'Bad Gateway',
+            message:
+              'Não foi possível confirmar a contestação; o Mercado Pago tentará reenviar o evento',
+          });
+        }
+      } else {
+        paymentStatus = 'charged_back';
+        statusDetail = bodyStatusDetail || 'charged_back';
+        resolvedChargebackId = String(dataId);
+        externalReference = bodyExternalRef;
+        resolvedOrderStatus = bodyOrderStatus;
+        resolvedTxId = bodyTxId;
+      }
+    } else if (!isProduction && bodyStatus) {
       paymentStatus = mapMercadoPagoStatus(bodyStatus, bodyStatusDetail);
       statusDetail = bodyStatusDetail;
       resolvedOrderStatus = bodyOrderStatus;
@@ -145,7 +254,20 @@ export default async function handler(req, res) {
         statusDetail = apiDetails.statusDetail || '';
         resolvedOrderStatus = apiDetails.mpOrderStatus || null;
         resolvedTxId = apiDetails.transactionId || null;
+        resolvedThreeDsUrl = apiDetails.threeDsUrl || null;
+        resolvedThreeDsCreq = apiDetails.threeDsCreq || null;
       } catch (lookupError) {
+        const isBadId =
+          lookupError?.code === 'MP_INVALID_PAYMENT_ID' || lookupError?.statusCode === 400;
+        if (isBadId) {
+          return res.status(400).json({
+            error: 'Bad Request',
+            message: 'Identificador de pagamento inválido',
+          });
+        }
+        if (lookupError?.retryAfterSeconds) {
+          res.setHeader('Retry-After', String(lookupError.retryAfterSeconds));
+        }
         const notConfigured = lookupError?.message?.startsWith('MP_NOT_CONFIGURED');
         logger.error('MPWebhook', 'Não foi possível confirmar o status do pagamento no Mercado Pago:', lookupError);
         return res.status(notConfigured ? 503 : 502).json({
@@ -162,17 +284,26 @@ export default async function handler(req, res) {
     }
 
     // Chave idempotente composta apenas de dados autenticados/classificados e estáveis:
-    // `body.id` não faz parte do manifesto HMAC v2 e não pode conduzir deduplicação.
-    // `body.action`/`body.type` também não integram o manifesto HMAC v2 e não podem variar
-    // o eventId, pois isso criaria novas linhas em `payment_webhook_events` e um lookup
-    // outbound extra apenas por alterar `action`.
-    const canonicalEventType = isOrderEvent ? 'order' : 'payment';
-    const eventId = `${canonicalEventType}_${dataId}_${paymentStatus}`;
+    // `body.id` e `body.action`/`body.type` não integram o manifesto HMAC v2.
+    // Para estados transitórios/disputa/estorno, preserva o `status_detail` vindo da
+    // API oficial na chave para não descartar atualizações relevantes (ex.: 3DS / chargeback).
+    const canonicalEventType = isChargebackEvent ? 'chargeback' : isOrderEvent ? 'order' : 'payment';
+    const normalizedDetailKey = DETAIL_KEY_STATUSES.has(paymentStatus)
+      ? String(statusDetail || '')
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9_-]/g, '')
+          .slice(0, 64)
+      : '';
+    const eventId = normalizedDetailKey
+      ? `${canonicalEventType}_${dataId}_${paymentStatus}_${normalizedDetailKey}`
+      : `${canonicalEventType}_${dataId}_${paymentStatus}`;
 
     const result = await processMercadoPagoWebhookEvent({
       eventId: String(eventId),
       eventType: String(eventType),
-      mpPaymentId: String(dataId),
+      mpPaymentId: targetMpPaymentId,
+      ...(isChargebackEvent && resolvedTxId ? { mpTransactionId: resolvedTxId } : {}),
       ...(externalReference ? { externalReference } : {}),
       paymentStatus,
       paymentPayload: {
@@ -182,6 +313,9 @@ export default async function handler(req, res) {
         ...(statusDetail ? { status_detail: String(statusDetail) } : {}),
         ...(resolvedOrderStatus ? { mp_order_status: resolvedOrderStatus } : {}),
         ...(resolvedTxId ? { mp_transaction_id: resolvedTxId } : {}),
+        ...(resolvedChargebackId ? { chargeback_id: resolvedChargebackId } : {}),
+        ...(resolvedThreeDsUrl ? { three_ds_url: resolvedThreeDsUrl } : {}),
+        ...(resolvedThreeDsCreq ? { three_ds_creq: resolvedThreeDsCreq } : {}),
         webhook_received_at: new Date().toISOString(),
       },
     });

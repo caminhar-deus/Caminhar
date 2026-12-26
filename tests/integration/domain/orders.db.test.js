@@ -21,7 +21,8 @@ import {
   expireAbandonedOrders,
   getCustomerOrders,
   getCustomerOrderById,
-  getAdminOrderById,
+  claimOrderForRefund,
+  releaseOrderRefundClaim,
   getAdminOrders,
   updateAdminOrder,
   syncOrderPaymentStatus,
@@ -590,7 +591,7 @@ describeIf('Pedidos e Webhooks (orders) — Integração com PostgreSQL Real', (
     );
   });
 
-  it('getAdminOrderById, updateAdminOrder (com estorno/needs_manual_refund) e expireAbandonedOrders funcionam contra o schema real', async () => {
+  it('claimOrderForRefund, releaseOrderRefundClaim, filtro unificado de boleto, updateAdminOrder e expireAbandonedOrders funcionam contra o schema real', async () => {
     const customer = await insertTestCustomer();
     const product = await insertTestProduct({ stock: 10 });
 
@@ -607,9 +608,19 @@ describeIf('Pedidos e Webhooks (orders) — Integração com PostgreSQL Real', (
       paymentPayload: { status_detail: 'accredited', needs_manual_refund: true },
     });
 
-    const fetched = await getAdminOrderById(paidOrder.id);
-    expect(fetched.id).toBe(paidOrder.id);
-    expect(fetched.customer_email).toBe(customer.email);
+    const firstClaim = await claimOrderForRefund(paidOrder.id, { claimedBy: 'admin' });
+    expect(firstClaim.ok).toBe(true);
+    expect(firstClaim.order.payment_payload.refund_in_progress).toBe(true);
+
+    const concurrentClaim = await claimOrderForRefund(paidOrder.id, { claimedBy: 'admin2' });
+    expect(concurrentClaim).toMatchObject({ ok: false, reason: 'REFUND_IN_PROGRESS' });
+
+    const released = await releaseOrderRefundClaim(paidOrder.id, { errorMessage: 'MP_TEMP_ERR' });
+    expect(released.payment_payload.refund_in_progress).toBe(false);
+    expect(released.payment_payload.last_refund_error).toBe('MP_TEMP_ERR');
+
+    const reClaim = await claimOrderForRefund(paidOrder.id, { claimedBy: 'admin' });
+    expect(reClaim.ok).toBe(true);
 
     const refunded = await updateAdminOrder(paidOrder.id, {
       orderStatus: 'cancelled',
@@ -624,6 +635,18 @@ describeIf('Pedidos e Webhooks (orders) — Integração com PostgreSQL Real', (
     expect(refunded.order_status).toBe('cancelled');
     expect(refunded.stock_restored).toBe(true);
     expect(refunded.payment_payload.needs_manual_refund).toBe(false);
+    expect(refunded.payment_payload.refund_in_progress).toBe(false);
+
+    // Filtro unificado de boleto agrupa ticket/boleto/bolbradesco
+    const boletoBradesco = await createInternalOrder({
+      customerId: customer.id,
+      productId: product.id,
+      quantity: 1,
+      deliveryAddress: { cep: '01001-000' },
+      paymentMethod: 'bolbradesco',
+    });
+    const boletoFiltered = await getAdminOrders({ paymentMethod: 'boleto' });
+    expect(boletoFiltered.data.some((row) => row.id === boletoBradesco.id)).toBe(true);
 
     // Pedido abandonado expirado + pedido já pago no MP promovido em vez de cancelado
     const expiredCandidate = await createInternalOrder({
@@ -921,5 +944,61 @@ describeIf('Pedidos e Webhooks (orders) — Integração com PostgreSQL Real', (
 
     const stockAfterReplay = await tx.query('SELECT stock FROM products WHERE id = $1', [product.id]);
     expect(Number(stockAfterReplay.rows[0].stock)).toBe(5);
+  });
+
+  it('REC-MP-04: bloqueia expiração automática (fail-closed) e grava needs_manual_reconciliation em pedido órfão sem mp_payment_id com gateway ativo', async () => {
+    const customer = await insertTestCustomer();
+    const product = await insertTestProduct({ stock: 4 });
+    const errSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+    try {
+      const orphanOrder = await createInternalOrder({
+        customerId: customer.id,
+        productId: product.id,
+        quantity: 1,
+        deliveryAddress: { cep: '01001-000' },
+        paymentMethod: 'pix',
+      });
+
+      await tx.query(
+        "UPDATE orders SET created_at = NOW() - INTERVAL '3 days' WHERE id = $1",
+        [orphanOrder.id]
+      );
+
+      const summary = await expireAbandonedOrders({
+        now: new Date(),
+        reconcilePayment: async () => ({ paymentStatus: 'pending' }),
+      });
+
+      expect(summary).toMatchObject({
+        expiredCount: 0,
+        errorCount: 1,
+      });
+      expect(summary.errors).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            orderId: orphanOrder.id,
+            stage: 'missing_mp_payment_id',
+          }),
+        ])
+      );
+
+      const checkOrder = await tx.query(
+        'SELECT order_status, stock_restored, mp_payload FROM orders WHERE id = $1',
+        [orphanOrder.id]
+      );
+      expect(checkOrder.rows[0].order_status).toBe('awaiting_payment');
+      expect(checkOrder.rows[0].stock_restored).toBe(false);
+      const parsedPayload = JSON.parse(checkOrder.rows[0].mp_payload);
+      expect(parsedPayload).toMatchObject({
+        orphan_missing_mp_payment_id: true,
+        needs_manual_reconciliation: true,
+      });
+
+      const stockAfterOrphan = await tx.query('SELECT stock FROM products WHERE id = $1', [product.id]);
+      expect(Number(stockAfterOrphan.rows[0].stock)).toBe(3);
+    } finally {
+      errSpy.mockRestore();
+    }
   });
 });

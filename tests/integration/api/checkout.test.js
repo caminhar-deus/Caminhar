@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { jest, describe, it, expect, beforeEach } from '@jest/globals';
 import { createMocks } from 'node-mocks-http';
 
@@ -682,6 +683,24 @@ describe('API Checkout (/api/checkout)', () => {
       expect(JSON.parse(minRes._getData()).message).toMatch(/abaixo do mínimo/i);
     });
 
+    const expectedAddressFingerprint = (addr, productId = 25, quantity = 1, paymentMethod = 'pix', installments = 1) => {
+      const normalized = {
+        cep: String(addr?.cep || addr?.zipCode || '').replace(/\D/g, ''),
+        street: String(addr?.street || '').trim().toLowerCase(),
+        number: String(addr?.number || '').trim().toLowerCase(),
+        complement: String(addr?.complement || '').trim().toLowerCase(),
+        neighborhood: String(addr?.neighborhood || '').trim().toLowerCase(),
+        city: String(addr?.city || '').trim().toLowerCase(),
+        state: String(addr?.state || '').trim().toUpperCase(),
+      };
+      const addrHash = createHash('sha256')
+        .update(JSON.stringify(normalized))
+        .digest('hex')
+        .slice(0, 16);
+      const inst = paymentMethod === 'credit_card' ? Math.max(1, Number(installments) || 1) : 1;
+      return `${productId}:${quantity}:${paymentMethod}:${addrHash}:${inst}`;
+    };
+
     it('deve respeitar X-Idempotency-Key (rejeitar formato inválido, reutilizar resultado sem recriar pedido e recusar divergência 409)', async () => {
       getAuthenticatedCustomer.mockReturnValue({ customerId: 8 });
       getCustomerById.mockResolvedValue({ id: 8, name: 'Carlos', email: 'carlos@test.com' });
@@ -699,7 +718,7 @@ describe('API Checkout (/api/checkout)', () => {
       const cachedOrder = { id: 777, total_amount: 100, payment_status: 'pending' };
       getOrSetCache.mockResolvedValueOnce({
         order: cachedOrder,
-        fingerprint: '25:1:pix',
+        fingerprint: expectedAddressFingerprint(validAddress, 25, 1, 'pix'),
       });
       const { req: hitReq, res: hitRes } = createMocks({
         method: 'POST',
@@ -714,7 +733,7 @@ describe('API Checkout (/api/checkout)', () => {
       // Reuso da mesma chave com parâmetros diferentes -> 409 Conflict
       getOrSetCache.mockResolvedValueOnce({
         order: cachedOrder,
-        fingerprint: '25:1:pix',
+        fingerprint: expectedAddressFingerprint(validAddress, 25, 1, 'pix'),
       });
       const { req: conflictReq, res: conflictRes } = createMocks({
         method: 'POST',
@@ -723,6 +742,24 @@ describe('API Checkout (/api/checkout)', () => {
       });
       await handler(conflictReq, conflictRes);
       expect(conflictRes._getStatusCode()).toBe(409);
+
+      // Reuso com mesmo produto/quantidade/meio, mas endereço diferente -> 409 Conflict
+      getOrSetCache.mockResolvedValueOnce({
+        order: cachedOrder,
+        fingerprint: expectedAddressFingerprint(validAddress, 25, 1, 'pix'),
+      });
+      const { req: addrConflictReq, res: addrConflictRes } = createMocks({
+        method: 'POST',
+        headers: { 'x-idempotency-key': 'chk_idem_key_123456' },
+        body: {
+          productId: 25,
+          quantity: 1,
+          deliveryAddress: { ...validAddress, number: '200' },
+          paymentMethod: 'pix',
+        },
+      });
+      await handler(addrConflictReq, addrConflictRes);
+      expect(addrConflictRes._getStatusCode()).toBe(409);
     });
 
     it('deve recuperar o pedido pela chave persistida no PostgreSQL quando o cache não tem a chave', async () => {
@@ -733,6 +770,7 @@ describe('API Checkout (/api/checkout)', () => {
         product_id: 25,
         quantity: 1,
         payment_method: 'pix',
+        delivery_address: validAddress,
         total_amount: 100,
         order_status: 'paid',
         mp_payment_id: 'ORD888',
@@ -752,14 +790,15 @@ describe('API Checkout (/api/checkout)', () => {
       expect(createMercadoPagoPayment).not.toHaveBeenCalled();
     });
 
-    it('deve recusar 409 quando a chave persistida foi usada com parâmetros diferentes', async () => {
+    it('deve recusar 409 quando a chave persistida foi usada com parâmetros, endereço ou parcelas diferentes', async () => {
       getAuthenticatedCustomer.mockReturnValue({ customerId: 8 });
-      getCustomerById.mockResolvedValueOnce({ id: 8, name: 'Carlos', email: 'carlos@test.com' });
+      getCustomerById.mockResolvedValue({ id: 8, name: 'Carlos', email: 'carlos@test.com' });
       findOrderByIdempotencyKey.mockResolvedValueOnce({
         id: 888,
         product_id: 25,
         quantity: 1,
         payment_method: 'pix',
+        delivery_address: validAddress,
         total_amount: 100,
       });
 
@@ -773,6 +812,53 @@ describe('API Checkout (/api/checkout)', () => {
 
       expect(res._getStatusCode()).toBe(409);
       expect(createInternalOrder).not.toHaveBeenCalled();
+
+      // Divergência de endereço na chave persistida
+      findOrderByIdempotencyKey.mockResolvedValueOnce({
+        id: 888,
+        product_id: 25,
+        quantity: 1,
+        payment_method: 'pix',
+        delivery_address: validAddress,
+        total_amount: 100,
+      });
+      const { req: reqAddr, res: resAddr } = createMocks({
+        method: 'POST',
+        headers: { 'x-idempotency-key': 'chk_persisted_addr_123' },
+        body: {
+          productId: 25,
+          quantity: 1,
+          deliveryAddress: { ...validAddress, cep: '04538-132' },
+          paymentMethod: 'pix',
+        },
+      });
+      await handler(reqAddr, resAddr);
+      expect(resAddr._getStatusCode()).toBe(409);
+
+      // Divergência de parcelas no credit_card com chave persistida
+      findOrderByIdempotencyKey.mockResolvedValueOnce({
+        id: 889,
+        product_id: 25,
+        quantity: 1,
+        payment_method: 'credit_card',
+        delivery_address: validAddress,
+        payment_payload: { installments: 3 },
+        total_amount: 100,
+        mp_payment_id: 'ORD889',
+      });
+      const { req: reqInst, res: resInst } = createMocks({
+        method: 'POST',
+        headers: { 'x-idempotency-key': 'chk_persisted_inst_123' },
+        body: {
+          productId: 25,
+          quantity: 1,
+          deliveryAddress: validAddress,
+          paymentMethod: 'credit_card',
+          paymentDetails: { token: 'tok_inst_123456', installments: 6 },
+        },
+      });
+      await handler(reqInst, resInst);
+      expect(resInst._getStatusCode()).toBe(409);
     });
 
     it('deve tratar corrida de idempotência devolvida por createInternalOrder sem cobrar de novo', async () => {
@@ -784,6 +870,7 @@ describe('API Checkout (/api/checkout)', () => {
         product_id: 25,
         quantity: 1,
         payment_method: 'pix',
+        delivery_address: validAddress,
         total_amount: 100,
         idempotencyReplay: true,
       });
@@ -1206,6 +1293,226 @@ describe('API Checkout (/api/checkout)', () => {
         errSpy.mockRestore();
         if (prevDebit === undefined) delete process.env.MP_ENABLE_DEBIT_CARD;
         else process.env.MP_ENABLE_DEBIT_CARD = prevDebit;
+      }
+    });
+    it('rejeita CEP com menos/mais de 8 dígitos e UF fora da lista brasileira com 400', async () => {
+      getAuthenticatedCustomer.mockReturnValue({ customerId: 8 });
+      getCustomerById.mockResolvedValue({ id: 8, name: 'Carlos', email: 'carlos@test.com' });
+
+      const badCep = createMocks({
+        method: 'POST',
+        body: {
+          productId: 25,
+          quantity: 1,
+          deliveryAddress: { ...validAddress, cep: '1234-567' },
+          paymentMethod: 'pix',
+        },
+      });
+      await handler(badCep.req, badCep.res);
+      expect(badCep.res._getStatusCode()).toBe(400);
+      expect(JSON.parse(badCep.res._getData()).message).toMatch(/CEP válido com 8 dígitos/i);
+
+      const badUf = createMocks({
+        method: 'POST',
+        body: {
+          productId: 25,
+          quantity: 1,
+          deliveryAddress: { ...validAddress, state: 'XX' },
+          paymentMethod: 'pix',
+        },
+      });
+      await handler(badUf.req, badUf.res);
+      expect(badUf.res._getStatusCode()).toBe(400);
+      expect(JSON.parse(badUf.res._getData()).message).toMatch(/UF brasileira válida/i);
+      expect(createInternalOrder).not.toHaveBeenCalled();
+    });
+
+    it('rejeita cartão incompatível crédito/débito com 400 (mesmo sem installments) e permite prepaid_card no débito', async () => {
+      const prevToken = process.env.MP_ACCESS_TOKEN;
+      const prevDebit = process.env.MP_ENABLE_DEBIT_CARD;
+      process.env.MP_ACCESS_TOKEN = 'APP_USR-compat-test';
+      process.env.MP_ENABLE_DEBIT_CARD = 'true';
+
+      try {
+        getAuthenticatedCustomer.mockReturnValue({ customerId: 8 });
+        getCustomerById.mockResolvedValue({ id: 8, name: 'Carlos', email: 'carlos@test.com' });
+
+        // debit_card + credit_card SEM enviar installments -> 400
+        const { req: debCredReq, res: debCredRes } = createMocks({
+          method: 'POST',
+          body: {
+            productId: 25,
+            quantity: 1,
+            deliveryAddress: validAddress,
+            paymentMethod: 'debit_card',
+            paymentDetails: {
+              payerDocument: '19119119100',
+              cardHolderName: 'Carlos Oliveira',
+              token: 'tok_compat_123456',
+              paymentMethodId: 'visa',
+              paymentTypeId: 'credit_card',
+            },
+          },
+        });
+        await handler(debCredReq, debCredRes);
+        expect(debCredRes._getStatusCode()).toBe(400);
+        expect(JSON.parse(debCredRes._getData()).message).toMatch(/incompatível/i);
+
+        // credit_card + debit_card -> 400
+        const { req: credDebReq, res: credDebRes } = createMocks({
+          method: 'POST',
+          body: {
+            productId: 25,
+            quantity: 1,
+            deliveryAddress: validAddress,
+            paymentMethod: 'credit_card',
+            paymentDetails: {
+              payerDocument: '19119119100',
+              cardHolderName: 'Carlos Oliveira',
+              token: 'tok_compat_654321',
+              paymentMethodId: 'debvisa',
+              paymentTypeId: 'debit_card',
+              installments: 2,
+            },
+          },
+        });
+        await handler(credDebReq, credDebRes);
+        expect(credDebRes._getStatusCode()).toBe(400);
+        expect(createInternalOrder).not.toHaveBeenCalled();
+
+        // debit_card + prepaid_card continua permitido
+        createInternalOrder.mockResolvedValueOnce({
+          id: 910,
+          customer_id: 8,
+          product_id: 25,
+          product_name: 'Terço',
+          total_amount: 100,
+        });
+        createMercadoPagoPayment.mockResolvedValueOnce({
+          mpPaymentId: 'ORD_PREPAID_910',
+          paymentStatus: 'approved',
+          paymentPayload: { status_detail: 'accredited' },
+        });
+        attachOrderPaymentInfo.mockResolvedValueOnce({
+          id: 910,
+          total_amount: 100,
+          payment_status: 'approved',
+          order_status: 'paid',
+          mp_payment_id: 'ORD_PREPAID_910',
+        });
+
+        const { req: prepaidReq, res: prepaidRes } = createMocks({
+          method: 'POST',
+          body: {
+            productId: 25,
+            quantity: 1,
+            deliveryAddress: validAddress,
+            paymentMethod: 'debit_card',
+            paymentDetails: {
+              payerDocument: '19119119100',
+              cardHolderName: 'Carlos Oliveira',
+              token: 'tok_prepaid_123456',
+              paymentMethodId: 'elo',
+              paymentTypeId: 'prepaid_card',
+            },
+          },
+        });
+        await handler(prepaidReq, prepaidRes);
+        expect(prepaidRes._getStatusCode()).toBe(201);
+      } finally {
+        if (prevToken === undefined) delete process.env.MP_ACCESS_TOKEN;
+        else process.env.MP_ACCESS_TOKEN = prevToken;
+        if (prevDebit === undefined) delete process.env.MP_ENABLE_DEBIT_CARD;
+        else process.env.MP_ENABLE_DEBIT_CARD = prevDebit;
+      }
+    });
+
+    it('normaliza delivery_address e payment_payload serializados como JSON string ou corrompidos no fingerprint de replay', async () => {
+      const prevToken = process.env.MP_ACCESS_TOKEN;
+      process.env.MP_ACCESS_TOKEN = 'APP_USR-fp-json-test';
+      try {
+        getAuthenticatedCustomer.mockReturnValue({ customerId: 8 });
+        getCustomerById.mockResolvedValue({ id: 8, name: 'Carlos', email: 'carlos@test.com' });
+
+        // 1) Replay persistido com strings JSON válidas coincide com a nova tentativa -> 201
+        findOrderByIdempotencyKey.mockResolvedValueOnce({
+          id: 920,
+          product_id: 25,
+          quantity: 1,
+          payment_method: 'credit_card',
+          delivery_address: JSON.stringify(validAddress),
+          payment_payload: JSON.stringify({ installments: 3 }),
+          total_amount: 100,
+          order_status: 'paid',
+          mp_payment_id: 'ORD_920',
+        });
+        const okJsonReplay = createMocks({
+          method: 'POST',
+          headers: { 'x-idempotency-key': 'chk_json_str_ok_123' },
+          body: {
+            productId: 25,
+            quantity: 1,
+            deliveryAddress: validAddress,
+            paymentMethod: 'credit_card',
+            paymentDetails: { token: 'tok_json_123', paymentMethodId: 'visa', installments: 3 },
+          },
+        });
+        await handler(okJsonReplay.req, okJsonReplay.res);
+        expect(okJsonReplay.res._getStatusCode()).toBe(201);
+
+        // 2) Replay persistido com JSON inválido em delivery_address e payment_payload diverge com segurança -> 409
+        findOrderByIdempotencyKey.mockResolvedValueOnce({
+          id: 921,
+          product_id: 25,
+          quantity: 1,
+          payment_method: 'credit_card',
+          delivery_address: '{json_invalido',
+          payment_payload: '{json_invalido',
+          total_amount: 100,
+          order_status: 'paid',
+          mp_payment_id: 'ORD_921',
+        });
+        const badJsonReplay = createMocks({
+          method: 'POST',
+          headers: { 'x-idempotency-key': 'chk_json_str_bad_123' },
+          body: {
+            productId: 25,
+            quantity: 1,
+            deliveryAddress: validAddress,
+            paymentMethod: 'credit_card',
+            paymentDetails: { token: 'tok_json_456', paymentMethodId: 'visa', installments: 3 },
+          },
+        });
+        await handler(badJsonReplay.req, badJsonReplay.res);
+        expect(badJsonReplay.res._getStatusCode()).toBe(409);
+
+        // 3) Replay persistido com delivery_address primitivo (não-objeto) diverge com segurança -> 409
+        findOrderByIdempotencyKey.mockResolvedValueOnce({
+          id: 922,
+          product_id: 25,
+          quantity: 1,
+          payment_method: 'pix',
+          delivery_address: 'null',
+          payment_payload: null,
+          total_amount: 100,
+          order_status: 'paid',
+          mp_payment_id: 'ORD_922',
+        });
+        const nullAddrReplay = createMocks({
+          method: 'POST',
+          headers: { 'x-idempotency-key': 'chk_json_null_123' },
+          body: {
+            productId: 25,
+            quantity: 1,
+            deliveryAddress: validAddress,
+            paymentMethod: 'pix',
+          },
+        });
+        await handler(nullAddrReplay.req, nullAddrReplay.res);
+        expect(nullAddrReplay.res._getStatusCode()).toBe(409);
+      } finally {
+        if (prevToken === undefined) delete process.env.MP_ACCESS_TOKEN;
+        else process.env.MP_ACCESS_TOKEN = prevToken;
       }
     });
   });

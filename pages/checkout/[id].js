@@ -12,10 +12,29 @@ import {
   isDebitCardEnabled,
   isValidCpfCnpjDigits,
   normalizeMercadoPagoTicketUrl,
+  sanitizeExternalHttpsUrl,
 } from '../../lib/payment/payment-status-messages.js';
 import { resolveRovingIndex } from '../../utils/keyboardNavigation';
 import { refreshCustomerSession } from '../../utils/customerSessionRefresh';
 import styles from '../styles/CustomerPages.module.css';
+
+const LOCAL_FALLBACK_INSTALLMENTS = [
+  { installments: 1, recommended_message: '1x sem juros' },
+  { installments: 2, recommended_message: '2x sem juros' },
+  { installments: 3, recommended_message: '3x sem juros' },
+];
+
+const SDK_DEFAULT_INSTALLMENTS = [{ installments: 1, recommended_message: '1x à vista' }];
+
+function isIncompatibleCardType(selectedMethod, detectedType) {
+  const normalizedSelected = String(selectedMethod || '').trim().toLowerCase();
+  const normalizedDetected = String(detectedType || '').trim().toLowerCase();
+  if (!normalizedDetected) return false;
+  return (
+    (normalizedSelected === 'debit_card' && normalizedDetected === 'credit_card') ||
+    (normalizedSelected === 'credit_card' && normalizedDetected === 'debit_card')
+  );
+}
 
 function getMpPublicKey() {
   return process.env.NEXT_PUBLIC_MP_PUBLIC_KEY || '';
@@ -294,11 +313,9 @@ export default function CheckoutPage() {
   const [cardSecurityCode, setCardSecurityCode] = useState('');
   const [installments, setInstallments] = useState('1');
   const [detectedCardMethod, setDetectedCardMethod] = useState(null);
-  const [installmentOptions, setInstallmentOptions] = useState([
-    { installments: 1, recommended_message: '1x sem juros' },
-    { installments: 2, recommended_message: '2x sem juros' },
-    { installments: 3, recommended_message: '3x sem juros' },
-  ]);
+  const [installmentOptions, setInstallmentOptions] = useState(() =>
+    getMpPublicKey() ? SDK_DEFAULT_INSTALLMENTS : LOCAL_FALLBACK_INSTALLMENTS
+  );
   const [copiedField, setCopiedField] = useState('');
 
   const debitCardEnabled = isDebitCardEnabled(process.env.NEXT_PUBLIC_MP_ENABLE_DEBIT_CARD);
@@ -332,6 +349,10 @@ export default function CheckoutPage() {
     setCardExpiry('');
     setCardSecurityCode('');
     setDetectedCardMethod(null);
+    setInstallments('1');
+    setInstallmentOptions(
+      getMpPublicKey() ? SDK_DEFAULT_INSTALLMENTS : LOCAL_FALLBACK_INSTALLMENTS
+    );
   }, []);
 
   useEffect(() => {
@@ -507,10 +528,16 @@ export default function CheckoutPage() {
     const mpPublicKey = getMpPublicKey();
     if (!isCard || !mpPublicKey || !cardBin) {
       setDetectedCardMethod(null);
+      setInstallments('1');
+      setInstallmentOptions(
+        mpPublicKey ? SDK_DEFAULT_INSTALLMENTS : LOCAL_FALLBACK_INSTALLMENTS
+      );
       return undefined;
     }
 
     let active = true;
+    setInstallments('1');
+    setInstallmentOptions(SDK_DEFAULT_INSTALLMENTS);
 
     async function detectBinDetails() {
       try {
@@ -549,11 +576,15 @@ export default function CheckoutPage() {
             });
             const costs = instResult?.[0]?.payer_costs;
             if (active && Array.isArray(costs) && costs.length > 0) {
-              setInstallmentOptions(
-                costs.slice(0, 12).map((c) => ({
-                  installments: c.installments,
-                  recommended_message: c.recommended_message || `${c.installments}x`,
-                }))
+              const mapped = costs.slice(0, 12).map((c) => ({
+                installments: c.installments,
+                recommended_message: c.recommended_message || `${c.installments}x`,
+              }));
+              setInstallmentOptions(mapped);
+              setInstallments((prev) =>
+                mapped.some((o) => String(o.installments) === String(prev))
+                  ? prev
+                  : String(mapped[0].installments)
               );
             }
           } catch {
@@ -684,6 +715,15 @@ export default function CheckoutPage() {
             methodId = chosen.id;
             paymentTypeId = chosen.payment_type_id || null;
             issuerId = chosen.issuer?.id || null;
+          }
+
+          if (isIncompatibleCardType(paymentMethod, paymentTypeId)) {
+            setValidationError(
+              'Este cartão pertence a outra modalidade (crédito/débito). Selecione a opção correspondente antes de continuar.',
+              'card-number'
+            );
+            setSubmitting(false);
+            return;
           }
 
           const tokenData = await tokenizeCardWithMercadoPago(mp, mpPublicKey, {
@@ -1015,6 +1055,34 @@ export default function CheckoutPage() {
                     </div>
                   </div>
                 )}
+
+              {TRANSIENT_PAYMENT_STATUSES.has(completedOrder.payment_status) &&
+                completedOrder.payment_payload?.status_detail === 'pending_challenge' && (() => {
+                  const safeThreeDsUrl = sanitizeExternalHttpsUrl(
+                    completedOrder.payment_payload?.three_ds_url
+                  );
+                  return (
+                    <div className={styles.pixBox}>
+                      <h2 className={styles.sectionTitle}>Verificação de Segurança 3DS</h2>
+                      <p className={styles.pageSubtitle}>
+                        Seu banco solicitou a conclusão da autenticação 3DS para confirmar este pagamento.
+                      </p>
+                      {safeThreeDsUrl && (
+                        <div className={styles.actionRow}>
+                          <a
+                            href={safeThreeDsUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={styles.actionLink}
+                          >
+                            <AppIcon name="externalLink" size={16} />
+                            Concluir verificação 3DS no banco
+                          </a>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
 
               {statusCheckMessage && (
                 <div className={`${styles.alertInfo} ${styles.mt4}`} role="status">

@@ -304,4 +304,40 @@ describe('reconcilePendingOrders() — lib/payment/reconcile-orders.js', () => {
     expect(r1.syncedCount).toBe(0);
     expect(r2.syncedCount).toBe(0);
   });
+
+  it('propaga threeDsUrl e threeDsCreq para paymentPayload ao sincronizar pending_challenge', async () => {
+    const order = {
+      id: 502,
+      payment_status: 'pending',
+      order_status: 'awaiting_payment',
+      mp_payment_id: 'ORD_3DS_502',
+      payment_payload: { status_detail: 'waiting_transfer', mp_order_status: 'action_required' },
+    };
+
+    fetchMercadoPagoPaymentDetails.mockResolvedValueOnce({
+      paymentStatus: 'in_process',
+      mpOrderStatus: 'action_required',
+      statusDetail: 'pending_challenge',
+      threeDsUrl: 'https://acs.banco.exemplo.com/challenge',
+      threeDsCreq: 'creq_abc_123',
+    });
+    syncOrderPaymentStatus.mockResolvedValueOnce({
+      ...order,
+      payment_status: 'in_process',
+    });
+
+    const result = await reconcilePendingOrders([order], { maxOrders: 1, force: true });
+
+    expect(result.syncedCount).toBe(1);
+    expect(syncOrderPaymentStatus).toHaveBeenCalledWith(
+      502,
+      expect.objectContaining({
+        paymentPayload: expect.objectContaining({
+          status_detail: 'pending_challenge',
+          three_ds_url: 'https://acs.banco.exemplo.com/challenge',
+          three_ds_creq: 'creq_abc_123',
+        }),
+      })
+    );
+  });
 });

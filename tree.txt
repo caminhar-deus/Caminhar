@@ -388,6 +388,12 @@
 │   │   └── index.html
 │   ├── admin.js.html
 │   ├── adminCrudHandler.js.html
+│   ├── api
+│   │   ├── checkout.js.html
+│   │   ├── index.html
+│   │   └── webhooks
+│   │       ├── index.html
+│   │       └── mercadopago.js.html
 │   ├── base.css
 │   ├── block-navigation.js
 │   ├── checkout.js.html
@@ -780,6 +786,12 @@
 │   │   │   └── index.html
 │   │   ├── admin.js.html
 │   │   ├── adminCrudHandler.js.html
+│   │   ├── api
+│   │   │   ├── checkout.js.html
+│   │   │   ├── index.html
+│   │   │   └── webhooks
+│   │   │       ├── index.html
+│   │   │       └── mercadopago.js.html
 │   │   ├── base.css
 │   │   ├── block-navigation.js
 │   │   ├── checkout.js.html
@@ -1297,6 +1309,7 @@
 │   ├── PLANO_ACAO_BENCH_NEXT_16.5.md
 │   ├── PLANO_ACAO_COBERTURA_DB_POOL_ERROR.md
 │   ├── PLANO_ACAO_MCP_OPENCODE_CONSOLE.md
+│   ├── PLANO_ACAO_MELHORIAS_BENCH_E_DOCS.md
 │   ├── PLANO_ACAO_MP_BOLETO_PROCESSING_ERROR.md
 │   ├── PLANO_ACAO_MP_CANCELAMENTO_IDEMPOTENCIA.md
 │   ├── PLANO_ACAO_P3_FILTRO_CONSOLE.md
@@ -1381,6 +1394,8 @@
 │   │   ├── 0065-method-aware-mercadopago-rejection-messages.md
 │   │   ├── 0066-mercadopago-orders-api-mcp-alignment-and-antifraud-enrichment.md
 │   │   ├── 0067-keep-global-nosniff-despite-next-dev-client-middleware-manifest-warning.md
+│   │   ├── 0068-free-model-audit-per-agent-and-recommended-matrix.md
+│   │   ├── 0069-mercadopago-partial-compliance-hardening-chargebacks-3ds-and-atomic-refund.md
 │   │   ├── README.md
 │   │   └── template.md
 │   ├── ai-memory-error.md
@@ -1648,6 +1663,7 @@
 │   │   ├── citacoes.js
 │   │   ├── copia.js
 │   │   ├── ground-truth.js
+│   │   ├── memoria.js
 │   │   ├── orchestrator
 │   │   │   ├── LEIA-ME.md
 │   │   │   ├── conferencia.js
@@ -2318,4 +2334,4 @@
     ├── reorder.js
     └── resolve-next.js
 
-317 directories, 2002 files
+321 directories, 2014 files

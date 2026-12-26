@@ -970,6 +970,7 @@ describe('Componente Front-End - AdminSales', () => {
               needs_manual_refund: true,
               manual_refund_reason: 'admin_cancelled_without_api_refund',
               logistics_attention_required: true,
+              needs_manual_reconciliation: true,
             },
           },
         ],
@@ -985,6 +986,8 @@ describe('Componente Front-End - AdminSales', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Gerenciar' }));
     expect(screen.getByText(/cancelado neste painel sem acionar o estorno automático/i)).toBeInTheDocument();
     expect(screen.getByText(/Atenção logística/i)).toBeInTheDocument();
+    expect(screen.getByText(/Atenção: conciliação manual necessária\./i)).toBeInTheDocument();
+    expect(screen.getByText(/external_reference: #78/i)).toBeInTheDocument();
     expect(screen.queryByText(/aprovado tardiamente/i)).not.toBeInTheDocument();
   });
 

@@ -50,9 +50,18 @@ describe('Documento HTML base — CSP para Google Identity Services (pages/_docu
     const directives = parseCspDirectives(cspMeta.props.content);
 
     expect(directives['script-src']).toContain('https://accounts.google.com/gsi/client');
+    expect(directives['script-src']).toContain('https://*.mercadopago.com.br');
     expect(directives['style-src']).toContain('https://accounts.google.com/gsi/style');
     expect(directives['frame-src']).toContain('https://accounts.google.com/gsi/');
+    expect(directives['frame-src']).toContain('https://*.mercadopago.com.br');
+    expect(directives['frame-src']).toContain('https://*.mlstatic.com');
     expect(directives['connect-src']).toContain('https://accounts.google.com/gsi/');
+
+    const permissionsMeta = elements.find(
+      (el) => el.type === 'meta' && el.props?.httpEquiv === 'Permissions-Policy'
+    );
+    expect(permissionsMeta).toBeDefined();
+    expect(permissionsMeta.props.content).not.toContain('payment=()');
 
     const referrerMeta = elements.find(
       (el) => el.type === 'meta' && el.props?.name === 'referrer'

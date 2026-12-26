@@ -8,13 +8,19 @@ import {
 } from '../../../scripts/maintenance/check-mp-production-readiness.js';
 
 describe('scripts/maintenance/check-mp-production-readiness.js', () => {
-  it('parsePreflightArgs interpreta flags --webhook-url, --strict e --json', () => {
+  it('parsePreflightArgs interpreta flags --webhook-url, --strict, --json e --confirm-live-credentials', () => {
     expect(
-      parsePreflightArgs(['--webhook-url=https://loja.exemplo.com.br/api/webhooks/mercadopago', '--strict', '--json'])
+      parsePreflightArgs([
+        '--webhook-url=https://loja.exemplo.com.br/api/webhooks/mercadopago',
+        '--strict',
+        '--json',
+        '--confirm-live-credentials',
+      ])
     ).toEqual({
       webhookUrl: 'https://loja.exemplo.com.br/api/webhooks/mercadopago',
       strict: true,
       json: true,
+      confirmLiveCredentials: true,
     });
   });
 
@@ -74,6 +80,7 @@ describe('scripts/maintenance/check-mp-production-readiness.js', () => {
         MP_ACCESS_TOKEN: tokenVal,
         NEXT_PUBLIC_MP_PUBLIC_KEY: 'APP_USR-public-live-123',
         MP_WEBHOOK_SECRET: secretVal,
+        MP_LIVE_MODE_CONFIRMED: 'true',
         SITE_URL: 'https://caminhar.com.br',
         TRUST_PROXY: '1',
         UPSTASH_REDIS_REST_URL: 'https://redis.upstash.io',
@@ -87,6 +94,7 @@ describe('scripts/maintenance/check-mp-production-readiness.js', () => {
     });
 
     expect(reportReady.ready).toBe(true);
+    expect(reportReady.liveCredentialsConfirmed).toBe(true);
     expect(reportReady.errors).toEqual([]);
     expect(reportReady.warnings).toEqual([]);
     expect(reportReady.debitCardEnabled).toBe(false);
@@ -98,6 +106,7 @@ describe('scripts/maintenance/check-mp-production-readiness.js', () => {
     const textReport = formatPreflightReport(reportReady);
     expect(textReport).not.toContain(secretVal);
     expect(textReport).not.toContain(tokenVal);
+    expect(textReport).toContain('CONFIRMADA');
     expect(textReport).toContain('Checklist Manual Obrigatório');
 
     const reportBlocked = evaluateMercadoPagoProductionReadiness({
@@ -198,6 +207,24 @@ describe('scripts/maintenance/check-mp-production-readiness.js', () => {
       env: baseValidEnv,
     });
     expect(reportReadyAligned.ready).toBe(true);
+    expect(reportReadyAligned.liveCredentialsConfirmed).toBe(false);
+    const alignedChecks = Object.fromEntries(reportReadyAligned.checks.map((c) => [c.id, c.status]));
+    expect(alignedChecks.mp_credential_environment).toBe('warn');
+    expect(reportReadyAligned.warnings).toEqual(
+      expect.arrayContaining([expect.stringMatching(/Prefixo APP_USR- é compartilhado entre sandbox/i)])
+    );
+
+    const reportConfirmedFlag = evaluateMercadoPagoProductionReadiness({
+      env: baseValidEnv,
+      confirmLiveCredentials: true,
+    });
+    expect(reportConfirmedFlag.ready).toBe(true);
+    expect(reportConfirmedFlag.liveCredentialsConfirmed).toBe(true);
+    expect(reportConfirmedFlag.warnings).toEqual([]);
+    expect(
+      Object.fromEntries(reportConfirmedFlag.checks.map((c) => [c.id, c.status]))
+        .mp_credential_environment
+    ).toBe('ok');
   });
 
   it('o checklist manual menciona expiração automática via instrumentation.js/ADR-0062 e não menciona cron externo', () => {
@@ -233,6 +260,7 @@ describe('scripts/maintenance/check-mp-production-readiness.js', () => {
         MP_ACCESS_TOKEN: '',
         NEXT_PUBLIC_MP_PUBLIC_KEY: '',
         MP_WEBHOOK_SECRET: '',
+        MP_LIVE_MODE_CONFIRMED: '',
         MP_STATEMENT_DESCRIPTOR: '',
         MP_ENABLE_DEBIT_CARD: '',
         NEXT_PUBLIC_MP_ENABLE_DEBIT_CARD: '',
@@ -253,7 +281,7 @@ describe('scripts/maintenance/check-mp-production-readiness.js', () => {
     expect(checksById).toEqual({
       node_env: 'ok',
       mp_credentials_present: 'fail',
-      mp_credential_environment: 'ok',
+      mp_credential_environment: 'fail',
       runtime_env: 'ok',
       allowed_origins: 'warn',
       webhook_https_url: 'ok',

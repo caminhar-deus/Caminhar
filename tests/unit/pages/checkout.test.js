@@ -2479,4 +2479,137 @@ describe('Página de Checkout do Visitante (pages/checkout/[id].js)', () => {
       /inferior ao mínimo exigido pelo Mercado Pago para Cartão de Débito/i
     );
   });
+
+  it('REC-MP-05/REQ-MP-10: reseta parcelas ao trocar BIN, bloqueia modalidade incompatível antes de tokenizar e exibe card 3DS com link HTTPS seguro', async () => {
+    process.env.NEXT_PUBLIC_MP_PUBLIC_KEY = 'APP_USR-phase5-ui-test';
+    process.env.NEXT_PUBLIC_MP_ENABLE_DEBIT_CARD = 'true';
+
+    const mockGetPaymentMethods = jest.fn().mockImplementation(async ({ bin }) => {
+      if (bin === '411111') {
+        return { results: [{ id: 'visa', name: 'Visa', payment_type_id: 'credit_card', issuer: { id: 1 } }] };
+      }
+      if (bin === '550000') {
+        return { results: [{ id: 'master', name: 'Mastercard', payment_type_id: 'credit_card', issuer: { id: 2 } }] };
+      }
+      return { results: [{ id: 'deb_only_credit', name: 'Visa', payment_type_id: 'credit_card', issuer: { id: 3 } }] };
+    });
+
+    const mockGetInstallments = jest.fn().mockImplementation(async ({ bin }) => {
+      if (bin === '411111') {
+        return [
+          {
+            payer_costs: [
+              { installments: 1, recommended_message: '1x de R$ 49,90' },
+              { installments: 2, recommended_message: '2x de R$ 24,95' },
+              { installments: 3, recommended_message: '3x de R$ 16,63' },
+            ],
+          },
+        ];
+      }
+      return [];
+    });
+
+    const mockCreateCardToken = jest.fn().mockResolvedValue({ id: 'tok_phase5_3ds' });
+
+    window.MercadoPago = jest.fn().mockImplementation(() => ({
+      getPaymentMethods: mockGetPaymentMethods,
+      getInstallments: mockGetInstallments,
+      createCardToken: mockCreateCardToken,
+    }));
+
+    let postCalls = 0;
+    setupCheckoutFetch({
+      onPost: async () => {
+        postCalls += 1;
+        return {
+          ok: true,
+          status: 201,
+          json: async () => ({
+            order: {
+              id: 710,
+              product_name: 'Terço de Madeira',
+              quantity: 1,
+              formatted_total_amount: 'R$ 49,90',
+              payment_method: 'credit_card',
+              payment_status: 'in_process',
+              order_status: 'awaiting_payment',
+              payment_payload: {
+                status_detail: 'pending_challenge',
+                three_ds_url:
+                  postCalls === 1
+                    ? 'https://acs.banco.exemplo.com/3ds?tx=710'
+                    : 'javascript:alert(1)',
+              },
+            },
+          }),
+        };
+      },
+    });
+
+    const { unmount } = render(<CheckoutPage />);
+    expect(await screen.findByText('Terço de Madeira')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('radio', { name: /Cartão de crédito/i }));
+    fillCardFields({ number: '4111111111111111' });
+
+    const installmentsSelect = screen.getByLabelText(/Parcelas/i);
+    await waitFor(() => {
+      expect(installmentsSelect.options).toHaveLength(3);
+    });
+    fireEvent.change(installmentsSelect, { target: { value: '3' } });
+    expect(installmentsSelect.value).toBe('3');
+
+    // Troca para BIN cujo getInstallments retorna vazio -> reseta para 1x à vista
+    fireEvent.change(screen.getByLabelText(/Número do cartão/i), {
+      target: { value: '5500001111111111' },
+    });
+    await waitFor(() => {
+      expect(mockGetInstallments).toHaveBeenCalledWith(
+        expect.objectContaining({ bin: '550000' })
+      );
+    });
+    await waitFor(() => {
+      expect(installmentsSelect.value).toBe('1');
+      expect(installmentsSelect.options).toHaveLength(1);
+    });
+
+    // Débito com BIN identificado exclusivamente como credit_card -> bloqueia antes de tokenizar ou chamar API
+    fireEvent.click(screen.getByRole('radio', { name: /Cartão de débito/i }));
+    fillCardFields({ number: '4111111111111111' });
+    await waitFor(() => {
+      expect(screen.getByText(/Bandeira identificada:/i)).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /outra modalidade \(crédito\/débito\)/i
+    );
+    expect(mockCreateCardToken).not.toHaveBeenCalled();
+    expect(postCalls).toBe(0);
+
+    // Crédito válido -> exibe card 3DS com link HTTPS
+    fireEvent.click(screen.getByRole('radio', { name: /Cartão de crédito/i }));
+    fillCardFields({ number: '4111111111111111' });
+    await waitFor(() => {
+      expect(screen.getByLabelText(/Parcelas/i).options).toHaveLength(3);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+    expect(await screen.findByRole('heading', { name: 'Verificação de Segurança 3DS' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Concluir verificação 3DS no banco/i })).toHaveAttribute(
+      'href',
+      'https://acs.banco.exemplo.com/3ds?tx=710'
+    );
+    unmount();
+
+    // URL não-HTTPS (javascript:) é suprimida no card 3DS
+    render(<CheckoutPage />);
+    expect(await screen.findByText('Terço de Madeira')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: /Cartão de crédito/i }));
+    fillCardFields({ number: '4111111111111111' });
+    await waitFor(() => {
+      expect(screen.getByLabelText(/Parcelas/i).options).toHaveLength(3);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+    expect(await screen.findByRole('heading', { name: 'Verificação de Segurança 3DS' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Concluir verificação 3DS no banco/i })).not.toBeInTheDocument();
+  });
 });
