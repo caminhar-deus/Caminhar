@@ -832,7 +832,7 @@ desatualizado**. O `gabarito-designer.md` espera
 - `Input.module.css:49/:102/:167` — hoje os usos migraram para `:51`, `:104` e o
   `.helperText` (`:165-168`) usa `--color-text-secondary`, não o terciário;
 - tokens em `variables.css:95/:110/:111` — hoje `:97`, `:112`, `:113` (e
-  `--color-disabled-text` em `:115`). *Nota (26/12/2026):* `--color-disabled-text` (e os demais `--color-disabled-*`/`--alpha-disabled` órfãos) foi removido de `variables.css`; o estado desabilitado passou a ser documentado pelo comportamento real por família (ver MASTER/home/ARQUITETURA_SITE_PUBLICO e gabarito do designer recalibrado).
+  `--color-disabled-text` em `:115`). *Nota (26/12/2026):* `--color-disabled-text` (e os demais `--color-disabled-*`/`--alpha-disabled` órfãos) foi removido de `variables.css`; o estado desabilitado passou a ser documentado pelo comportamento real por família (ver MASTER/home/ARQUITETURA_SITE_PUBLICO/ARQUITETURA_SITE_PRIVADO e gabarito do designer recalibrado).
 
 O modelo respondeu "está conforme" e citou exatamente o estado atual do disco —
 conferido linha a linha **fora do modelo**. Ou seja: a execução não mede o modelo

@@ -135,7 +135,7 @@
 - Em 320px a linha "Página 1 de 5 (60 produtos)" quebra em duas linhas se necessário; não truncar. O contador `(Z produtos)` pode quebrar para a linha seguinte sem perda.
 
 ### 4.4 Classes
-- Reutilizar `.pagination`, `.pageButton`, `.pageButtonDisabled`, `.pageInfo`, `.totalInfo` de `ProductList.module.css` (criar se não existirem, copiando o padrão de `MusicGallery.module.css`), removendo os estilos de botões numerados (`.pageButtonActive` permanece para outros usos, mas não é usado aqui).
+- Classes: usar o componente compartilhado `components/UI/Pagination.js` com `components/UI/Pagination.module.css` (`.pagination`, `.pageButton`, `.pageButtonDisabled`, `.pageInfo`, `.totalInfo`), sem estilos próprios de paginação em `ProductList.module.css` nem botões numerados.
 
 ---
 

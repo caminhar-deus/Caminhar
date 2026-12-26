@@ -1,6 +1,6 @@
 # Plano de Ação — melhorias do bench FREE e dos documentos de arquitetura
 
-**Status:** executado e validado em 26/12/2026 (commits `a7b5cd41` e `a716bd95`; §6/§7 preenchidas). Pendência única: limpeza destrutiva de `default/bench` só com confirmação explícita do dono (Item 4 entregue apenas como documentação).
+**Status:** executado e validado em 26/12/2026 (commits `a7b5cd41`, `a716bd95` e `86ed19ad`; §6/§7 preenchidas em `86ed19ad`; ressalvas de precisão documental da revisão final tratadas nos commits de fechamento). Pendência única: limpeza destrutiva de `default/bench` só com confirmação explícita do dono (Item 4 entregue apenas como documentação).
 **Origem:** auditoria dos modelos FREE por agente (`docs/adr/0068-free-model-audit-per-agent-and-recommended-matrix.md`),
 a matriz aplicada em `5da08543` e a revisão da stack/testes de 26/12/2026 — 7 itens de melhoria consolidados
 (3 de documentação/ADR/design tokens, 2 de isolamento/detector do bench, 2 de runners/docs do bench).
@@ -89,6 +89,7 @@ mudança visual e corrigir o contrato documentado pelo comportamento real dos co
     (`copia.js:131-139`). Certificado ausente/inválido ou agente inválido ⇒ sem filtro (fail-closed: link
     quebrado real continua falhando). Todas as demais asserções (tamanho, linhas longas, §6, `homeSpec`)
     ficam intactas; no repo real o comportamento não muda.
+    **Nota pós-revisão do `@oracle`:** a prova de cópia implementada é mais forte que a versão inicial deste plano — inclui `ground-truth.js` ausente + `exigirBaselineDaCopia` válido além do certificado válido (ver §6).
 11. `scripts/bench/orchestrator/rodar.js:72` e `scripts/bench/papeis/rodar.js:100` — default de `repeticoes` = `1`
     nos dois runners (decisão adotada: `-n 3` explícito e obrigatório para veredito/mediana). Documentar:
     `LEIA-ME.md:19` ("uma execução" por padrão; `-n 3` para mediana), tabela de `LEIA-ME.md:39-44` ganha
@@ -215,7 +216,7 @@ mudança visual e corrigir o contrato documentado pelo comportamento real dos co
     (`.pageButtonDisabled`, `.soldOutButton`, `form.module.css`) registradas sem uniformizar CSS.
   - Itens 3–7 e 10: módulo puro `scripts/bench/memoria.js` (`ehChamadaMemoria`, tolerante a `entrada` nula);
     `contaminacao.js` e `conferencia.js` compartilham o critério `consultou` (CLI/Code Mode/`memory_*`); marcador de
-    `resultados/` exige `arquivo:linha:\d+:` (`[^\s:]+:\d+:`); `bench-preparar-copia.test.js` e
+    `resultados/` exige `arquivo:linha:` (`[^\s:]+:\d+:`); `bench-preparar-copia.test.js` e
     `agent-docs-contract.test.js` só pulam/filtram em cópia provada = certificado válido (`lerCertificado`/
     `validarCertificado`, agente em `AGENTES`) + `ground-truth.js` ausente + `exigirBaselineDaCopia` válido
     (1 commit, certificado commitado idêntico ao disco, `scripts/bench` limpo), fail-closed nos demais casos.
@@ -250,10 +251,7 @@ mudança visual e corrigir o contrato documentado pelo comportamento real dos co
 
 - **Escopo:** os 14 itens do §2 foram executados e conferidos no código/docs; nenhuma mudança de lógica de negócio, nenhum
   comando destrutivo. A limpeza de `default/bench` permanece **só documentada** (exige confirmação explícita do dono).
-- **Achados da revisão do `@oracle`:** 8/8 endereçados em `a716bd95` (1 ARQUITETURA_SITE_PRIVADO alinhada; 2 prova de
-  cópia endurecida com `exigirBaselineDaCopia`/ausência de `ground-truth.js`; 3 variantes registradas no MASTER/home;
-  4 `ADR-0008` corrigido; 5 regex restrita a `:\d+:` com teste negativo; 6 exemplo do runner atualizado e §6/§7
-  preenchidas; 7 `memoria.js` tolera `null`; 8 citação do gabarito corrigida para `:91-97`).
+- **Achados da revisão do `@oracle`:** os 8 achados de `a7b5cd41` foram endereçados em `a716bd95` (1 ARQUITETURA_SITE_PRIVADO alinhada; 2 prova de cópia endurecida com `exigirBaselineDaCopia`/ausência de `ground-truth.js`; 3 variantes registradas no MASTER/home; 4 `ADR-0008` corrigido; 5 regex restrita a `:\d+:` com teste negativo; 6 exemplo do runner atualizado; 7 `memoria.js` tolera `null`; 8 citação do gabarito corrigida para `:91-97`); `86ed19ad` preencheu §6/§7; as 6 ressalvas de precisão documental da revisão final (este plano, CHANGELOG, ADR-0008, `home.md:138` §4.4) foram fechadas nos commits de fechamento.
 - **Verificação em cópia:** as duas cópias novas pós-`a716bd95` confirmam skip granular (4 `it`) e filtro de links só com
   a prova completa; no repo real nenhum filtro é aplicado e a suíte inteira passa.
 - **Riscos residuais (registrados, não bloqueantes):** divergência `--opacity-60` vs `--opacity-50` mantida por decisão
