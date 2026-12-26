@@ -59,7 +59,13 @@
   // usam para treinar, e o deepseek divide a cota do orchestrator. Custo: o hy4 também é o
   // `explorer` — o título é ~1 chamada pequena por sessão. Não é papel, então não fere a regra
   // de não repetir id entre primários. Ver ADR-0008 §"03/12/2026 (tarde)".
-  "model": "opencode/deepseek-v4.1-flash-free",
+  // 26/12/2026 (ADR-0068): matriz por agente aplicada após autorização do dono — `orchestrator`
+  // `muse-ember-1.1-free` + reserva `hy4-flash-free`, `oracle` `big-pickle`, `designer`
+  // `deepseek-v4.1-flash-free`, `explorer` `hy4-flash-free` e `fixer` `iceman-free` mantidos.
+  // O `model` da sessão segue o primário do `orchestrator` (ADR-0008, 04/11), então muda para
+  // `opencode/muse-ember-1.1-free`; `small_model` segue `opencode/hy4-flash-free`. Ver ADR-0008
+  // §"26/12/2026".
+  "model": "opencode/muse-ember-1.1-free",
   "small_model": "opencode/hy4-flash-free",
   // Para voltar ao Ollama local: comente as 2 linhas acima e descomente as 2 abaixo.
   // "model": "ollama/qwen3-coder:30b",

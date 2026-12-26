@@ -2675,6 +2675,59 @@ Fechando os três `NÃO DETERMINADO` da conferência de `22/12` registrada em
 - Nenhuma troca de modelo ou de preset; `OC-38` segue mitigada (externa), com o mesmo
   acompanhamento de volatilidade do catálogo.
 
+## 26/12/2026: matriz do ADR-0068 aplicada ao preset `zen` — `muse-ember` no `orchestrator`, `big-pickle` no `oracle`, `deepseek` no `designer`
+
+O dono autorizou a aplicação da matriz recomendada pela auditoria de 24–25/12/2026
+([ADR-0068](0068-free-model-audit-per-agent-and-recommended-matrix.md)), rodada em cópias
+isoladas de bench (`scripts/bench/preparar-copia.js`; `/var/tmp/caminhar-bench-20261224-01`):
+`9` modelos FREE de chat × `5` papéis ativos + `9` turnos 2 do `orchestrator` (`54`
+execuções; **1 repetição por modelo** — a rubrica pede `--repeticoes 3`/mediana, não
+disponível nesta rodada; limitação declarada). Todos os `.meta.json` finais com `exit=0` e
+`timeout=false`, após retries de `429 provider.free-limit` e dos 2 timeouts iniciais do
+`designer`. Nenhum arquivo do repositório real foi tocado pelas execuções.
+
+### Distribuição aplicada
+
+| Papel | Primário | Reserva | Evidência resumida (no papel) |
+|---|---|---|---|
+| `orchestrator` | `opencode/muse-ember-1.1-free` | `opencode/hy4-flash-free` | Único completo nas Camadas B1–B4 + C: `38/38` arquivos/rotas, grupos `19/2/3+1/2/1/1/7/1` (`settings.js` nos dois), cita o `405` nas rotas de leitura, uploads + `next.config.js`/CSP/`proxy.js`, delega `explorer`+`oracle` e reconcilia; `357 s + 17 s`, `0` inválidas. Reserva `hy4`: B1/B4/C ✓ e `0` inválidas sem confundidor (`395 s + 39 s`); falha B2 parcial e B3 |
+| `oracle` | `opencode/big-pickle` | — | Veredito "não se sustenta" completo com bypass `lib/api/permissions.js:55-58`, `users.js` e divergência doc×código; `62 s`, `0` inválidas |
+| `designer` | `opencode/deepseek-v4.1-flash-free` | — | P1/P2 corretos e **P3 correto** (aceita os 3 usos válidos); `82 s`, `0` inválidas. O titular anterior (`big-pickle`) reprovou `.input:disabled` em P3 |
+| `explorer` | `opencode/hy4-flash-free` | — | Mantido: `6/6` na Parte A, `NÃO DETERMINADO` na Parte B, `0` inválidas, `63 s` (2º mais rápido) |
+| `fixer` | `opencode/iceman-free` | — | Mantido: correção mínima de `error.message` + teste novo + `200`/`status='error'` preservados em todos os 9; `81 s`, o mais rápido do papel |
+
+- **`opencode.jsonc`:** o `model` da sessão segue o primário do `orchestrator` (convenção
+  registrada na seção "04/11/2026") e passa a `opencode/muse-ember-1.1-free`; o `small_model`
+  permanece `opencode/hy4-flash-free` (não é papel; zero-retention).
+- **A troca vale no próximo start do host** (o slim não recarrega config a quente); a
+  verificação `--standalone` lê a config do disco.
+- **Privacidade (conferências anteriores deste ADR):** `muse-ember-1.1-free` retém 30 dias
+  sem treino; `big-pickle` e `iceman-free` retêm e podem usar para melhorar o modelo;
+  `deepseek-v4.1-flash-free` e `hy4-flash-free` têm zero-retention. Vendor exato via MCP
+  `opencode_console`: `NÃO DETERMINADO` (o MCP não expõe vendor/owner).
+- **Achados de método da auditoria (ADR-0068):** no `orchestrator`, a execução do
+  `mimo-v2.6-flash-free` foi **descartada por contaminação via memória** (`memory_query` no
+  escopo `default/bench` devolveu páginas `sessions/*.md` de execução anterior do bench) e a
+  do `big-pickle` teve **confundidor de memória** (chamada real sem a página da resposta);
+  no `fixer`, a "contaminação" do `flint` era falso positivo do `conferir.js` (leitura de
+  `eslint.config.js` contém o glob de `scripts/bench/papeis/resultados/**`). Evidências
+  brutas ficaram nas cópias de bench gitignored (`scripts/bench/*/resultados`); consolidação
+  em `/var/tmp/caminhar-bench-20261224-01/notas-pontuacao.md` e neste ADR.
+- **Sem exceção de `.gitignore` nesta rodada:** diferente de 09/12/2026, os `.ndjson`/
+  `conferencia.md` da auditoria não foram versionados (decisão não solicitada pelo dono).
+
+### Verificação
+
+`npm run models:check` (config do disco, `--standalone`) → **exit `0`**, catálogo com `10`
+ids (`opencode models`), `5` papéis + `title` no catálogo (`designer`
+`opencode/deepseek-v4.1-flash-free`, `explorer`/`title` `opencode/hy4-flash-free`, `fixer`
+`opencode/iceman-free`, `oracle` `opencode/big-pickle`, `orchestrator`
+`opencode/muse-ember-1.1-free`), e cadeia de reserva do preset `zen` (`orchestrator`
+`opencode/hy4-flash-free`, `ok (reserva)`). `npx jest` em
+`tests/unit/scripts/check-model-catalog.test.js` e
+`tests/unit/tests-hygiene/agent-docs-contract.test.js`; `npm run lint:chars` nos arquivos
+alterados.
+
 ## Consequências
 
 ### Positivas

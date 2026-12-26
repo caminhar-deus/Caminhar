@@ -160,6 +160,17 @@
     //                formidable (upload-image.js:59) aborta o parse e o cliente recebe 500
     //                (:127-129), não 400, e que a branch :83-86 é inalcançável; achou também o mock
     //                de teste que fabricou a confiança (tests/integration/api/upload-image.test.js:148,168).
+    // MATRIZ DO ADR-0068 (auditoria de 24–25/12/2026; autorizada pelo dono e aplicada em
+    // 26/12/2026 — ver ADR-0008 §"26/12/2026"): `9` modelos FREE de chat × `5` papéis em
+    // cópias de bench (1 repetição/modelo, 54 execuções). `orchestrator` → `muse-ember-1.1-free` + reserva `hy4-flash-free`
+    // (único completo em B1–B4 + Camada C: 38/38, grupos completos, `405` nas rotas de leitura,
+    // uploads + `next.config.js`/`proxy.js`, delega explorer+oracle e reconcilia; 357 s + 17 s;
+    // reserva hy4 com B1/B4/C e 0 inválidas, sem confundidor, 395 s + 39 s). `oracle` →
+    // `big-pickle` (completo com `permissions.js:55-58` e divergência doc×código, 62 s).
+    // `designer` → `deepseek-v4.1-flash-free` (P3 correto, 82 s; `big-pickle` reprovava
+    // `.input:disabled`). `explorer` → `hy4` e `fixer` → `iceman` mantidos (63 s e 81 s).
+    // `small_model` segue `hy4`; o `model` da sessão em `opencode.jsonc` segue o primário do
+    // `orchestrator`. Os modelos FREE podem sair do catálogo: conferir `npm run models:check`.
     "zen": {
       // ORCHESTRATOR — 07/11/2026 (revisão de catálogo): a bateria dos três estreantes nos 5
       // papéis não deu motivo para trocar o primário. O deepseek repetiu Camada B 8/8 no papel
@@ -245,7 +256,7 @@
       // O `flint` (6/8, 265 s) foi preterido pela cota frágil (3 quedas em 11/11). Reserva só
       // entra em erro de failover — `provider.no-route` não aciona a cadeia. Ver ADR-0008
       // §"23/11/2026".
-      "orchestrator": { "model": ["opencode/deepseek-v4.1-flash-free", "opencode/nemotron-3.5-super-vl-free"] },
+      "orchestrator": { "model": ["opencode/muse-ember-1.1-free", "opencode/hy4-flash-free"] },
       // ORACLE — 11/11/2026 (bateria 12×5): sai o flint, entra o minimax-m3.1-flash-free. Os dois
       // fizeram 6/6 no S8, mas o flint levou 334 s (o mais lento do grupo) e morreu por cota
       // (`provider.free-limit`, 429) TRÊS vezes no mesmo dia — a premissa de 04/11 ("nunca caiu
@@ -297,7 +308,7 @@
       // ocorre em failover classificado, e `provider.no-route` não é failover). O `muse` tem limite
       // diário próprio, só existe em certas regiões e retém 30 dias SEM treino (Console, lido em
       // 10/12/2026). Ver ADR-0008 §"09/12/2026".
-      "oracle":       { "model": "opencode/muse-ember-1.1-free",
+      "oracle":       { "model": "opencode/big-pickle",
                         // Skill do Front-End-Checklist para a revisão (obrigatória no fluxo: oracle revisa sem editar):
                         "skills_add": ["frontend-checklist-global"]
                       },
@@ -393,7 +404,7 @@
       // --color-text-tertiary, os 4 usos no Input) foram acertados por beam-free,
       // minimax, longcat e deepseek. O beam-free segue: é o único com DUAS medições neste
       // papel (16/10 e hoje) e é o mais curto — menos Tokens, menos cota.
-      "designer":     { "model": "opencode/big-pickle", "skills_add": ["ui-ux-pro-max"] },
+      "designer":     { "model": "opencode/deepseek-v4.1-flash-free", "skills_add": ["ui-ux-pro-max"] },
       // FIXER — 11/11/2026 (bateria 12×5): o iceman fica. 4/4 de novo (114 s) — correção na
       // produção, teste novo falha no original regredido, passa no corrigido, suíte inteira
       // verde. É um dos dois únicos do grupo 4/4 que rodaram a suíte COMPLETA e relataram as 2

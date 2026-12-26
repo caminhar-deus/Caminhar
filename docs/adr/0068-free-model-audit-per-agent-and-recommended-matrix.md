@@ -55,3 +55,7 @@ A escolha de cada papel segue a evidência medida naquele papel, sem extrapolar 
 ## Revisão
 
 Reavaliar quando: (1) o dono autorizar a troca do preset (recomenda-se rodada com `--repeticoes 3` antes de consolidar a troca); (2) o catálogo FREE mudar (entrada/saída de modelos ou `deprecated`); (3) âncoras do código mudarem e o gabarito do bench for recalibrado; ou (4) o `ai-memory` passar a escopar corretamente as cópias de bench (removendo o confundidor/contaminação de memória).
+
+## Aplicação (26/12/2026)
+
+O dono autorizou a aplicação da matriz em 26/12/2026, e ela foi aplicada em [`.opencode/oh-my-opencode-slim.json`](../../.opencode/oh-my-opencode-slim.json): `orchestrator` → `muse-ember-1.1-free` + reserva `hy4-flash-free`; `oracle` → `big-pickle`; `designer` → `deepseek-v4.1-flash-free`; `explorer` (`hy4-flash-free`) e `fixer` (`iceman-free`) mantidos. Em [`opencode.jsonc`](../../opencode.jsonc), o `model` da sessão (que segue o primário do `orchestrator`) passou a `opencode/muse-ember-1.1-free` e o `small_model` permaneceu `opencode/hy4-flash-free`. A troca vale no próximo start do host; evidência e verificação em [ADR-0008](0008-modelos-free-por-agente-sem-repeticao.md) §"26/12/2026" e no `CHANGELOG.md`. A recomendação de rodada com `--repeticoes 3` antes da consolidação permanece registrada como limitação conhecida (foi aplicada com 1 repetição por modelo, conforme a evidência disponível).
