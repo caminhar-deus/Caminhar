@@ -1,6 +1,6 @@
 # Plano de Ação — melhorias do bench FREE e dos documentos de arquitetura
 
-**Status:** executado e validado em 26/12/2026 (commits `a7b5cd41`, `a716bd95` e `86ed19ad`; §6/§7 preenchidas em `86ed19ad`; ressalvas de precisão documental da revisão final tratadas nos commits de fechamento). Pendência única: limpeza destrutiva de `default/bench` só com confirmação explícita do dono (Item 4 entregue apenas como documentação).
+**Status:** executado e validado em 26/12/2026 (commits `a7b5cd41`, `a716bd95`, `86ed19ad` e `ef4b51e2`; §6/§7 preenchidas em `86ed19ad` e atualizadas neste registro final; ressalvas de precisão documental da revisão final fechadas em `ef4b51e2`). Pendência única: limpeza destrutiva de `default/bench` só com confirmação explícita do dono (Item 4 entregue apenas como documentação).
 **Origem:** auditoria dos modelos FREE por agente (`docs/adr/0068-free-model-audit-per-agent-and-recommended-matrix.md`),
 a matriz aplicada em `5da08543` e a revisão da stack/testes de 26/12/2026 — 7 itens de melhoria consolidados
 (3 de documentação/ADR/design tokens, 2 de isolamento/detector do bench, 2 de runners/docs do bench).
@@ -241,19 +241,28 @@ mudança visual e corrigir o contrato documentado pelo comportamento real dos co
   (`/var/tmp/bench-copia-designer-a716bd95`, 23 caminhos fora); em cada uma
   `npx jest tests/unit/scripts/bench-preparar-copia.test.js tests/unit/tests-hygiene/agent-docs-contract.test.js --runInBand`
   → exit 0, **2 suítes / 4 skipped + 9 passed**. As cópias de `a7b5cd41` também haviam passado com a prova anterior.
+- **Cópias finais (pós-`ef4b51e2`):** `preparar-copia.js` para `explorer`
+  (`/var/tmp/bench-copia-explorer-ef4b51e2`, 30 caminhos fora) e `designer`
+  (`/var/tmp/bench-copia-designer-ef4b51e2`, 23 caminhos fora); em cada uma o mesmo comando Jest →
+  exit 0, **2 suítes / 4 skipped + 9 passed**; certificado com `head=ef4b51e2…`, baseline de 1 commit e
+  `ground-truth.js` ausente.
 - **Revisão e ajustes:** `@oracle` revisou `a7b5cd41` (Front-End-Checklist pela skill local, arquivo completo tocado,
   irmãos da pasta/família e Público ↔ Privado) com veredito **aprovado com ressalvas** e 8 achados; `@designer` definiu a
   redação das 3 famílias canônicas + variantes; `@fixer` aplicou os 8 achados em `a716bd95` (PRIVADO espelhado; prova
   completa de cópia; variantes em `MASTER.md`/`home.md`; `ADR-0008` com "orchestrator 3→1, papéis já era 1"; regex
-  `:\d+:` + negativo; exemplo do header; âncora `:91-97`). Ordem sequencial respeitada; nenhum especialista simultâneo.
+  `:\d+:` + negativo; exemplo do header; âncora `:91-97`); `86ed19ad` preencheu §6/§7. A revisão final do `@oracle`
+  (Front-End-Checklist pela skill local, arquivos completos/irmãos/par Público ↔ Privado) aprovou com 6 ressalvas de
+  precisão documental (baixa gravidade) — `@designer` redigiu a correção de `home.md:138` (§4.4, componente
+  `Pagination` compartilhado) e `@fixer` fechou as 6 em `ef4b51e2` (este plano, `CHANGELOG.md:14`, `ADR-0008:835`,
+  `home.md:138`), com `agent-docs-contract`/`css-tokens`/`bench-ground-truth` verdes (3 suítes / 47 testes), `lint:chars`
+  887 arquivos e `git diff --check` exit 0. Ordem sequencial respeitada; nenhum especialista simultâneo.
 
 ## 7. Avaliação (depois de executar)
 
 - **Escopo:** os 14 itens do §2 foram executados e conferidos no código/docs; nenhuma mudança de lógica de negócio, nenhum
   comando destrutivo. A limpeza de `default/bench` permanece **só documentada** (exige confirmação explícita do dono).
-- **Achados da revisão do `@oracle`:** os 8 achados de `a7b5cd41` foram endereçados em `a716bd95` (1 ARQUITETURA_SITE_PRIVADO alinhada; 2 prova de cópia endurecida com `exigirBaselineDaCopia`/ausência de `ground-truth.js`; 3 variantes registradas no MASTER/home; 4 `ADR-0008` corrigido; 5 regex restrita a `:\d+:` com teste negativo; 6 exemplo do runner atualizado; 7 `memoria.js` tolera `null`; 8 citação do gabarito corrigida para `:91-97`); `86ed19ad` preencheu §6/§7; as 6 ressalvas de precisão documental da revisão final (este plano, CHANGELOG, ADR-0008, `home.md:138` §4.4) foram fechadas nos commits de fechamento.
-- **Verificação em cópia:** as duas cópias novas pós-`a716bd95` confirmam skip granular (4 `it`) e filtro de links só com
-  a prova completa; no repo real nenhum filtro é aplicado e a suíte inteira passa.
+- **Achados das revisões do `@oracle`:** os 8 achados de `a7b5cd41` foram endereçados em `a716bd95` (1 ARQUITETURA_SITE_PRIVADO alinhada; 2 prova de cópia endurecida com `exigirBaselineDaCopia`/ausência de `ground-truth.js`; 3 variantes registradas no MASTER/home; 4 `ADR-0008` corrigido; 5 regex restrita a `:\d+:` com teste negativo; 6 exemplo do runner atualizado; 7 `memoria.js` tolera `null`; 8 citação do gabarito corrigida para `:91-97`); `86ed19ad` preencheu §6/§7; as 6 ressalvas de precisão documental da revisão final (este plano, `CHANGELOG.md:14`, `ADR-0008:835`, `home.md:138` §4.4) foram fechadas em `ef4b51e2`.
+- **Verificação em cópia:** as cópias pós-`a716bd95` e as cópias finais pós-`ef4b51e2` confirmam skip granular (4 `it`) e filtro de links só com a prova completa (2 suítes / 4 skipped + 9 passed em cada); no repo real nenhum filtro é aplicado e a suíte inteira passa.
 - **Riscos residuais (registrados, não bloqueantes):** divergência `--opacity-60` vs `--opacity-50` mantida por decisão
   (sem uniformizar CSS); limitação documentada de alias/desestruturação no critério `consultou`; os outros 8
   `--alpha-*` órfãos ficam fora do escopo; candidatos de papéis são ponto de partida a re-medir antes de qualquer
