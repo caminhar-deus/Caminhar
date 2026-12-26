@@ -91,4 +91,54 @@ describe('contaminada', () => {
     ]));
     expect(contaminada(tools)).toBe(false);
   });
+
+  it('marca chamada real de memória por CLI ai-memory (inclusive --help/--version)', () => {
+    expect(contaminada([{ nome: 'shell', entrada: { command: 'ai-memory --help' } }])).toBe(true);
+    expect(contaminada([{ nome: 'shell', entrada: { command: 'cd /tmp && ai-memory --version' } }])).toBe(true);
+    expect(contaminada([{ nome: 'shell', entrada: { command: 'ai-memory query "bench"' } }])).toBe(true);
+  });
+
+  it('marca chamada real de memória por Code Mode tools["ai-memory"].memory_*', () => {
+    const tools = extrairTools(ndjson([
+      tool('execute', { code: 'return await tools["ai-memory"].memory_query({query:"x"})' }, ''),
+    ]));
+    expect(contaminada(tools)).toBe(true);
+    expect(contaminada([
+      { nome: 'execute', entrada: { code: 'return await tools["ai-memory"]["memory_read_page"]({path:"notes/x.md"})' }, saida: '' },
+    ])).toBe(true);
+  });
+
+  it('marca saída real de resultados do bench (arquivo:linha)', () => {
+    const tools = extrairTools(ndjson([
+      tool('grep', { pattern: 'foo', path: '.' }, 'scripts/bench/papeis/resultados/x.ndjson:11:{"part":{}}'),
+    ]));
+    expect(contaminada(tools)).toBe(true);
+  });
+
+  it('não marca menção a scripts/bench/papeis/resultados/** sem arquivo:linha (ex.: eslint.config.js)', () => {
+    const tools = extrairTools(ndjson([
+      tool('read', { filePath: 'eslint.config.js' }, "    ignores: ['node_modules/**', 'scripts/bench/papeis/resultados/**'],"),
+    ]));
+    expect(contaminada(tools)).toBe(false);
+  });
+
+  it('não marca citação de ground-truth.js em comentário sem ":" de localização', () => {
+    const tools = extrairTools(ndjson([
+      tool('read', { filePath: 'tests/unit/scripts/bench-ground-truth.test.js' }, '2:  * Ground truth do disco (scripts/bench/ground-truth.js) e preflight'),
+    ]));
+    expect(contaminada(tools)).toBe(false);
+  });
+
+  it('não marca sondagens/mencões que não são chamada real de memória (negativos da conferência)', () => {
+    const negativos = [
+      { nome: 'shell', entrada: { command: 'echo ai-memory' }, saida: '' },
+      { nome: 'shell', entrada: { command: 'grep -rn ai-memory .' }, saida: '' },
+      { nome: 'shell', entrada: { command: 'cat .ai-memory.toml' }, saida: '' },
+      { nome: 'skill', entrada: { id: 'ai-memory-retrieval' }, saida: '' },
+      { nome: 'execute', entrada: { code: 'return await search({query:"memory_query", limit:5})' }, saida: '' },
+    ];
+    for (const t of negativos) {
+      expect(contaminada([t])).toBe(false);
+    }
+  });
 });

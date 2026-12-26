@@ -28,6 +28,8 @@ fora de `development`/`teste` — o próprio módulo lança erro nesse caso (ver
 [`lib/auth/auth.js`](../../lib/auth/auth.js)). O `CHANGELOG.md` 1.4.0
 registra "JWT com 1h de expiração, cookies httpOnly".
 
+*Nota (2026-12-26): a contagem "2 das 15" acima é histórica; no estado atual, `createAdminHandler` aparece em 19 arquivos (18 em `pages/api/admin/` + `pages/api/ip-diagnostico.js`) e `requireAdmin: true` em 2 (`pages/api/admin/cache.js:32`, `pages/api/ip-diagnostico.js:188`). Ver errata datada em [`0010-admin-como-cargo-e-validacao-de-nome.md`](0010-admin-como-cargo-e-validacao-de-nome.md).*
+
 Não há registro documentado da motivação original além dos fatos acima; este
 ADR registra a decisão como está em vigor.
 

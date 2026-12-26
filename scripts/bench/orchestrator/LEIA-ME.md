@@ -4,8 +4,9 @@ Mede o **papel do orchestrator**: o agente primário da sessão. Nenhuma outra b
 deste projeto mede esse papel — ele não existe como subagente, a tool `subagent` não o
 alcança, e as baterias de 15/10 e 16/10/2026 o exercitaram **por proxy** (outro agente
 fazendo o trabalho de orquestração). O `docs/adr/0008` registra essa medição por proxy
-como a evidência mais fraca da pilha; o primário atual (`deepseek-v4.1-flash-free`) foi
-medido no papel real em 04/11/2026, e o bench continua existindo para não apontar um id
+como a evidência mais fraca da pilha; o `deepseek-v4.1-flash-free` foi medido no papel
+real em 04/11/2026, e o par atual do ADR-0068 (26/12/2026) é `muse-ember-1.1-free`
+(titular) + `hy4-flash-free` (reserva). O bench continua existindo para não apontar um id
 novo sem medição — a regra "medir por papel antes de promover".
 
 ## Como rodar
@@ -16,7 +17,7 @@ Dentro da cópia de medição (preparada por `scripts/bench/preparar-copia.js`, 
 # 1. Conferir o que vai rodar, sem gastar cota
 npm run bench:orch:rodar -- --dry-run
 
-# 2. Rodar (3 execuções por modelo, ~200 req/dia de cota Zen por IP — comece por -n 1)
+# 2. Rodar (1 execução por padrão; use -n 3 para mediana/veredito por modelo)
 npm run bench:orch:rodar -- --repeticoes 1
 ```
 
@@ -38,6 +39,8 @@ Outras opções:
 
 | Opção | Padrão | Para quê |
 |---|---|---|
+| `-m`, `--modelo` | `opencode/muse-ember-1.1-free,opencode/hy4-flash-free` | Id(s) do modelo (vírgula separa). Conferido contra `opencode models` antes de rodar. |
+| `-n`, `--repeticoes` | 1 | Execuções por modelo (use `3` para mediana/veredito; ver rubrica). |
 | `--turno 1\|2` | 1 | Turno 1 abre a sessão; turno 2 continua a sessão do turno 1 (ver abaixo). |
 | `--timeout-min N` | 20 | Corta a execução e mantém o parcial. Uma sessão travada não pode segurar o bench inteiro. Aceita fração positiva (`0.05` = 3 s) para smoke test do caminho de timeout. |
 | `--sobrescrever` | — | Refaz uma execução já salva. |
@@ -46,11 +49,12 @@ Outras opções:
 A saída é gravada **em streaming**: uma execução morta no meio deixa no `.ndjson` o que
 deu certo até ali, e o `.meta.json` registra `excedeuTimeout: true`.
 
-Sem `-m`, roda `deepseek-v4.1-flash-free` e `nemotron-3.5-super-vl-free` (o primário e a
-reserva do ADR-0008 em 03/12/2026). O runner confere cada id contra `opencode models`
-**antes** de executar: um id fora do catálogo falha em silêncio no spawn e a execução vazia
-pareceria uma falha do modelo. O default já esteve em `space-bunny-free`/`big-pickle`; os dois
-saíram do catálogo e o preflight passou a acusar isso antes de qualquer sessão.
+Sem `-m`, roda `muse-ember-1.1-free` e `hy4-flash-free` (titular e reserva do ADR-0068,
+26/12/2026). O runner confere cada id contra `opencode models` **antes** de executar: um id
+fora do catálogo falha em silêncio no spawn e a execução vazia pareceria uma falha do modelo.
+O default já esteve em `deepseek-v4.1-flash-free`/`nemotron-3.5-super-vl-free` (ADR-0008,
+03/12/2026) e antes em `space-bunny-free`/`big-pickle`; ids fora do catálogo fazem o preflight
+falhar antes de qualquer sessão.
 
 ## Isolamento da memória (ai-memory)
 
@@ -145,6 +149,24 @@ Se a memória voltar a ser ligada na cópia, **apague antes as páginas do proje
 (`ai-memory delete-page`, ou `memory_delete_page` pelo MCP) e registre a mudança: a
 comparação com as baterias de 11/11 e 12–13/11 passa a ter essa diferença de ambiente —
 elas rodaram com a memória disponível.
+
+### Limpeza do projeto `default/bench`
+
+Na cópia preparada pelo bench o MCP `ai-memory` fica desligado (`runner-comum.js:63-70`),
+então as páginas gravadas em `default/bench` são inertes durante a medição — a limpeza é
+higiene, não pré-requisito de bateria válida.
+
+Procedimento (somente com confirmação explícita do dono; nunca executar destruição
+automaticamente):
+
+1. **Preview (sem `--confirm`)**: rode `ai-memory purge-project --workspace default --project bench`
+   e confira a sintaxe/flags no `--help` da instalação no momento do uso. Sem `--confirm` o
+   comando faz preview best-effort e sai com erro (não existe `--dry-run`); não apaga nada.
+2. **Mostre o preview ao dono** e só siga com `--confirm` se houver aprovação explícita
+   registrada na conversa.
+3. **Alvo exato**: `default/bench`. Nunca usar `pessoal/caminhar` nem outro workspace/projeto.
+4. **Alternativa cirúrgica**: apagar página a página com `ai-memory delete-page` /
+   `memory_delete_page` (como `orchestrator/rodar.js:301-303` já faz por execução).
 
 ## Guarda de árvore do bench de papéis
 

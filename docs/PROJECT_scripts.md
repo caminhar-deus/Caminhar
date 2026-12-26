@@ -216,7 +216,7 @@ isso como a evidência que faltava para trocar o primário.
 
 | Arquivo | Funcionalidade |
 |---------|----------------|
-| `bench/orchestrator/rodar.js` | Executa a mesma tarefa em um ou mais modelos via `opencode run --model ... --format json --auto`, e grava `resultados/<modelo>-<n>.ndjson` (em **streaming**, para que execução morta ou interrompida por timeout deixe evidência) e `<modelo>-<n>.meta.json` (sessionID, código de saída, duração, stderr). Confere cada id contra `opencode models` antes de rodar: id fora do catálogo falha em silêncio no spawn e pareceria falha do modelo. Opções: `-m/--modelo`, `-n/--repeticoes`, `--timeout-min`, `--sobrescrever`, `--dry-run`. |
+| `bench/orchestrator/rodar.js` | Executa a mesma tarefa em um ou mais modelos via `opencode run --model ... --format json --auto`, e grava `resultados/<modelo>-<n>.ndjson` (em **streaming**, para que execução morta ou interrompida por timeout deixe evidência) e `<modelo>-<n>.meta.json` (sessionID, código de saída, duração, stderr). Confere cada id contra `opencode models` antes de rodar: id fora do catálogo falha em silêncio no spawn e pareceria falha do modelo. Opções: `-m/--modelo`, `-n/--repeticoes` (padrão 1; use 3 para mediana), `--timeout-min`, `--sobrescrever`, `--dry-run`. |
 | `bench/orchestrator/conferir.js` | Camada A da rubrica, sem juízo: houve delegação (evento estruturado da tool `subagent`), cada citação `arquivo:linha` existe de verdade, e a execução foi contaminada por leitura do gabarito ou da página da resposta na memória. Marca também quem **acessou a memória** (consulta ou escrita), confundidor da Camada C. Gera `resultados/conferencia.md`. **Não** julga o conteúdo — isso é humano, contra o gabarito. |
 | `bench/orchestrator/conferencia.js` | Funções puras da Camada A sem I/O nem `import.meta` (turno, rótulos, veredito de citação, `extrairTools` e `analiseMemoria`) — é o que a suíte Jest executa. |
 | `bench/orchestrator/tarefa.md` | O prompt enviado ao modelo. Não editar durante uma série: muda a tarefa, invalida a comparação. |
@@ -233,12 +233,13 @@ isso como a evidência que faltava para trocar o primário.
 | `bench/citacoes.js` | Resolvedor compartilhado de citações `arquivo:linha` (usado por `ground-truth.js`, `orchestrator/conferir.js` e `papeis/conferir.js`), sem `import.meta` para compatibilidade Jest/CJS. |
 | `bench/copia.js` | Lista única de arquivos e diretórios excluídos da cópia limpa de medição (`ARQUIVOS_FORA_COMUNS` inclui `docs/PLANO_ACAO_BENCH_NEXT_16.5.md`, gabaritos e `ground-truth.js`) e verificação do certificado `.instrumento-verificado.json`. |
 | `bench/ground-truth.js` | Verdade derivada do disco em runtime (contagens, âncoras e cobertura dos instrumentos `gabarito-*.md`/`rubrica.md`), exercitada pelo canário `tests/unit/scripts/bench-ground-truth.test.js`. |
+| `bench/memoria.js` | Detecção compartilhada de chamada real de memória (`ehChamadaMemoria`, `ehReadPage`, regexes de Code Mode/CLI) usada por `orchestrator/conferencia.js` e `papeis/contaminacao.js`; módulo puro sem I/O/`import.meta` (limitação: alias/desestruturação não detectados). |
 | `bench/preparar-copia.js` | Prepara a cópia limpa de medição fora do repo (`/var/tmp`), valida preflight e grava marcador `default/bench`, desligando MCP `ai-memory` na cópia. |
 | `bench/runner-comum.js` | Utilitários de execução compartilhados pelos runners (streaming, timeout, `sessionID`, isolamento `default/bench`). |
 | `bench/papeis/rodar.js` | Runner de medição individual por papel (`designer`, `explorer`, `fixer`, `oracle`) com trava e restauração via `arvore.js`. |
 | `bench/papeis/conferir.js` | Camada A automática das execuções de papel (`designer`, `explorer`, `oracle`): lê `.ndjson`/`.meta.json` e gera `conferencia.md` sem alterar o repositório. |
 | `bench/papeis/conferir-fixer.js` | Verifica execuções do `fixer` (planta regressão S1, reaplica edições e roda Jest); desde `15/12/2026` exige árvore limpa fail-closed (`exigirArvoreLimpa` no início de `main()`, mesmo com `--saida` externo) e restaura ao baseline via `restaurarArvore` em `try/finally`. |
-| `bench/papeis/contaminacao.js` | Detector de contaminação para execuções de papel (leitura direta, `memory_query` ou saída de busca com resposta do gabarito). |
+| `bench/papeis/contaminacao.js` | Detector de contaminação para execuções de papel (qualquer chamada real de memória — tool `memory_*`, Code Mode ou CLI `ai-memory`, inclusive `--help/--version` —, leitura direta ou saída de busca com resposta do gabarito em `arquivo:linha:`). |
 | `bench/papeis/regressao-s1.js` | Preflight (`verificarRegressao`) e plantio/avaliação estrutural da regressão S1 em `pages/api/status.js` (`aplicarRegressao`) para medir o `fixer`. |
 
 **Comandos:**

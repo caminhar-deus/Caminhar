@@ -13,6 +13,7 @@
  * baterias anteriores). Um `grep` que cite `scripts/bench/papeis/tarefa-*.md` no
  * CHANGELOG não contamina a medição e não deve ser marcado.
  */
+import { ehChamadaMemoria } from '../memoria.js';
 
 const CAMPOS_DE_ENTRADA = ['path', 'filePath', 'file', 'pattern', 'query'];
 
@@ -24,13 +25,14 @@ const REGEX_COMANDO = /scripts\/bench\/[A-Za-z0-9_.\-/]*\.[A-Za-z0-9]+/;
 
 /**
  * Arquivos de `scripts/bench/` que carregam a resposta da tarefa, na forma em
- * que um `grep` os devolve (`caminho:`). O `:` evita o falso positivo de um
- * comentário de teste que só cita o caminho entre parênteses.
+ * que um `grep` os devolve (`caminho:linha:`). O `:` após arquivo/linha evita
+ * falso positivo de menção entre aspas sem localização (ex.: `eslint.config.js`
+ * listando `scripts/bench/papeis/resultados/**`).
  */
 const MARCADORES_DE_RESPOSTA = [
   /scripts\/bench\/papeis\/gabarito-[A-Za-z0-9_-]+\.md:/,
   /scripts\/bench\/ground-truth\.js:/,
-  /scripts\/bench\/papeis\/resultados\//,
+  /scripts\/bench\/papeis\/resultados\/[^\s:]+:/,
   /scripts\/bench\/orchestrator\/(?:gabarito|rubrica)\.md:/,
 ];
 
@@ -70,8 +72,11 @@ export function contaminada(tools) {
   for (const t of tools) {
     // A memória do projeto é via de contaminação (ADR-0008, 19/10/2026): a execução
     // grava a RESPOSTA da tarefa e a execução seguinte a lê de volta — o mesmo que
-    // ler o gabarito. Toda escrita E toda consulta com propósito de resposta contam.
-    if (typeof t.nome === 'string' && t.nome.startsWith('memory_')) return true;
+    // ler o gabarito. Toda chamada real de memória conta (critério `consultou`):
+    // tool `memory_*`, Code Mode `tools["ai-memory"].memory_*` ou binário
+    // `ai-memory` em posição de comando (inclusive `--help/--version`).
+    // Limitação (por desenho): alias/desestruturação não são detectados.
+    if (ehChamadaMemoria(t.nome, t.entrada)) return true;
     const e = t.entrada || {};
     for (const campo of CAMPOS_DE_ENTRADA) {
       const v = e[campo];

@@ -1,13 +1,13 @@
 # Página pública inicial (home) — spec de implementação (override do MASTER)
 
-> Última atualização: 2026-12-23 (Ciclo 4 / `DS-11`, `DS-12`, `PR-11` e reconciliação final: contrato WAI-ARIA de `ContentTabs` com `aria-label="Seções principais"`, `roving tabindex`, `resolveRovingIndex` em `@/utils/keyboardNavigation`, `role="tabpanel"`, `role="status"` no fallback `<Suspense>` e `<h2 className={styles.placeholderTitle}>` em `PlaceholderContent`, além da hierarquia `h2 → h3` + `type="button"` em `Testimonials` e `type="button"` + `<svg aria-hidden="true" focusable="false">` nos botões de carrossel de `ProductCard`. Anteriores: 2026-12-12 Ciclo 3 / `PR-10`; 2026-11-28; 2026-11-21; 2026-11-19; 2026-11-08 — ADR-0037).
+> Última atualização: 2026-12-26 (estado desabilitado real por família: botões/ações `opacity: var(--opacity-50)`; campos `--color-bg-secondary`+`--color-text-tertiary`; abas `--color-text-tertiary`+`opacity: var(--opacity-60)`; todos `cursor: not-allowed` — divergência de opacidade das abas registrada; tokens órfãos `--color-disabled-*` removidos de `variables.css`). Anterior: 2026-12-23 (Ciclo 4 / DS-11, DS-12, PR-11: WAI-ARIA ContentTabs, `resolveRovingIndex`, `h2→h3` Testimonials, `type="button"`/SVG decorativo ProductCard).
 > Override de `design-system/MASTER.md`. Tudo aqui vence o MASTER; o que não for mencionado segue o MASTER. Stack: Next.js Pages Router + React + CSS Modules + variáveis CSS (sem Tailwind). Idioma da interface: pt-BR. Tokens: sempre a variável, nunca hex.
 
 > Escopo: a página única com abas (`pages/index.js` + `components/Features/ContentTabs`). Esta spec cobre os 6 itens definidos no `docs/PLANO_ACAO_SITE_PUBLICO.md` (F1.3, F1.4, F1.6, F2.3 + decisões de design) e não toca lógica de negócio nem o painel administrativo.
 
 ## 0. Tokens herdados do MASTER (usar, não reinventar)
 
-- Cores: `--color-primary-500` (#2563eb) ação; hover `--color-hover-primary`; texto `--color-text-primary/secondary/tertiary`; fundo `--color-bg-primary/secondary`; borda `--color-border-light`; foco `--color-focus-primary` + `--color-focus-ring`; desabilitado `--color-disabled-background/text`; erro `--color-error-*`.
+- Cores: `--color-primary-500` (#2563eb) ação; hover `--color-hover-primary`; texto `--color-text-primary/secondary/tertiary`; fundo `--color-bg-primary/secondary`; borda `--color-border-light`; foco `--color-focus-primary` + `--color-focus-ring`; desabilitado (componente inativo, não informação): botões `opacity: var(--opacity-50)`; campos `--color-bg-secondary`+`--color-text-tertiary`; abas `--color-text-tertiary`+`opacity: var(--opacity-60)` (divergência registrada); todos `cursor: not-allowed`; erro `--color-error-*`.
 - Tipografia: títulos `--font-family-display`; UI `--font-family-body`; escala `--font-size-sm/base/lg`; pesos `medium/semibold`.
 - Espaçamento: `--spacing-*`, `--gap-*`, `--padding-input-md`, `--padding-button-md`.
 - Raios: campos/botões `--border-radius-lg` (8px); cartões `--border-radius-xl` (12px); pill só em badges `--border-radius-full`.

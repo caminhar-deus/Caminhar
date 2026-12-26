@@ -17,12 +17,30 @@ import {
 } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { CAMINHO_CERTIFICADO } from '../../../scripts/bench/copia.js';
+import { AGENTES, CAMINHO_CERTIFICADO, lerCertificado, validarCertificado } from '../../../scripts/bench/copia.js';
 
 jest.setTimeout(60000);
 
 const RAIZ_PROJETO = process.cwd();
 const temporarios = [];
+
+// Cópia de medição provada: certificado válido + ground-truth.js excluído pela política de cópia.
+// Dupla causa: (1) ground-truth.js/gabaritos são excluídos da cópia; (2) a origem copiada carrega
+// o certificado e `exigirRepositorioReal` (preparar-copia.js) recusaria a origem.
+// Skip granular só nos `it` que dependem de `criarOrigem`; `copiarDoHead` roda na cópia.
+// Fail-closed: ground-truth ausente sem certificado válido indica estado quebrado.
+const CERT = lerCertificado(RAIZ_PROJETO);
+const AGENTE_CERT = CERT && typeof CERT.agente === 'string' && AGENTES.includes(CERT.agente) ? CERT.agente : null;
+const CERT_VALIDO = AGENTE_CERT ? validarCertificado(CERT, AGENTE_CERT).length === 0 : false;
+const TEM_GROUND_TRUTH = existsSync(path.join(RAIZ_PROJETO, 'scripts', 'bench', 'ground-truth.js'));
+const COPIA_PROVADA = CERT_VALIDO && !TEM_GROUND_TRUTH;
+if (!TEM_GROUND_TRUTH && !CERT_VALIDO) {
+  throw new Error(
+    'scripts/bench/ground-truth.js ausente no cwd, mas não há certificado válido de cópia de bench; ' +
+    'estado inesperado (fail-closed).'
+  );
+}
+const itOrigem = COPIA_PROVADA ? it.skip : it;
 
 afterAll(() => {
   for (const dir of temporarios) rmSync(dir, { recursive: true, force: true });
@@ -126,7 +144,7 @@ function preparar(origem, agente, destino) {
 }
 
 describe('preparar-copia.js', () => {
-  it('copia sem a resposta, sem histórico e com a memória desligada', () => {
+  itOrigem('copia sem a resposta, sem histórico e com a memória desligada', () => {
     const origem = criarOrigem('designer');
     const destino = path.join(mkdtempSync(path.join(os.tmpdir(), 'bench-destino-')), 'copia');
     temporarios.push(path.dirname(destino));
@@ -180,7 +198,7 @@ describe('preparar-copia.js', () => {
     expect(git(destino, 'status', '--porcelain').trim()).toBe('');
   });
 
-  it('no fixer, planta a regressão do S1 no baseline', () => {
+  itOrigem('no fixer, planta a regressão do S1 no baseline', () => {
     const origem = criarOrigem('fixer');
     const destino = path.join(mkdtempSync(path.join(os.tmpdir(), 'bench-destino-')), 'copia');
     temporarios.push(path.dirname(destino));
@@ -195,7 +213,7 @@ describe('preparar-copia.js', () => {
     expect(git(destino, 'show', 'HEAD:pages/api/status.js')).toMatch(/details\.error = error\.message;/);
   });
 
-  it('recusa destino existente e não sobrescreve', () => {
+  itOrigem('recusa destino existente e não sobrescreve', () => {
     const origem = criarOrigem('designer');
     const destino = mkdtempSync(path.join(os.tmpdir(), 'bench-destino-'));
     temporarios.push(destino);
@@ -227,7 +245,7 @@ describe('preparar-copia.js', () => {
     expect(readFileSync(path.join(destino, 'pages', 'api', 'status.js'), 'utf8')).not.toBe('conteudo-B\n');
   });
 
-  it('recusa quando o instrumento divergiu do disco', () => {
+  itOrigem('recusa quando o instrumento divergiu do disco', () => {
     const origem = criarOrigem('designer');
     // Muda o gabarito sem mudar o código: a citação deixa de resolver.
     const gabarito = path.join(origem, 'scripts', 'bench', 'papeis', 'gabarito-designer.md');

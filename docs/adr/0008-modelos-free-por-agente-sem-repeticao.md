@@ -832,7 +832,7 @@ desatualizado**. O `gabarito-designer.md` espera
 - `Input.module.css:49/:102/:167` — hoje os usos migraram para `:51`, `:104` e o
   `.helperText` (`:165-168`) usa `--color-text-secondary`, não o terciário;
 - tokens em `variables.css:95/:110/:111` — hoje `:97`, `:112`, `:113` (e
-  `--color-disabled-text` em `:115`).
+  `--color-disabled-text` em `:115`). *Nota (26/12/2026):* `--color-disabled-text` (e os demais `--color-disabled-*`/`--alpha-disabled` órfãos) foi removido de `variables.css`; o estado desabilitado passou a ser documentado pelo comportamento real por família (ver MASTER/home/ARQUITETURA_SITE_PUBLICO e gabarito do designer recalibrado).
 
 O modelo respondeu "está conforme" e citou exatamente o estado atual do disco —
 conferido linha a linha **fora do modelo**. Ou seja: a execução não mede o modelo
@@ -2888,3 +2888,34 @@ se pagou.
 - **Ruído de formato do `oracle`.** Ele não complyou o formato pedido numa das execuções.
   Se isso aparecer em revisão real, o critério de troca precisa considerar acabamento, não só
   capacidade de achado.
+
+### 26/12/2026 — higiene do instrumento de bench e defaults vivos (sem mudança de preset)
+
+- **Módulo `scripts/bench/memoria.js` (instrumento compartilhado):** extraídas de
+  `orchestrator/conferencia.js` as regexes/predicados de chamada real de memória (`ehChamadaMemoria`,
+  `ehReadPage`, `REGEX_MEMORIA_*`) para um módulo puro sem I/O/`import.meta`. O detector de
+  contaminação dos papéis (`papeis/contaminacao.js`) passou a usar o critério **`consultou`** da
+  memória (qualquer chamada real: tool `memory_*`, Code Mode `tools["ai-memory"].memory_*` ou binário
+  `ai-memory` em posição de comando, inclusive `--help/--version`) — alinhado ao canal já visto pela
+  conferência do orchestrator; **não** usa a semântica `contaminante` (que só marca `memory_read_page`
+  da página da resposta). Limitação herdada e documentada: alias/desestruturação não detectados.
+- **Marcador de saída de resultados (contaminação):** `/scripts/bench/papeis/resultados/` passou a
+  exigir `arquivo:linha:` (`[^\s:]+:`), evitando falso positivo em menções sem localização (ex.:
+  `eslint.config.js` listando `scripts/bench/papeis/resultados/**`).
+- **Defaults de repetição:** `orchestrator/rodar.js` e `papeis/rodar.js` passam a default `1`
+  (smoke/triagem). Para veredito/mediana a rubrica/LEIA-ME exigem `--repeticoes 3` explícito.
+- **Defaults de modelos (candidatos vivos, não espelho do preset):** `orchestrator/rodar.js` usa o
+  par do ADR-0068 (`muse-ember-1.1-free` + `hy4-flash-free`); `papeis/rodar.js` expurga ids mortos
+  dos candidatos por ids vivos do catálogo (designer `deepseek-v4.1`+`mimo-v2.6`, fixer
+  `iceman`+`mimo-v2.6`, explorer `hy4-flash`+`muse-ember`, oracle `big-pickle`+`deepseek-v4.1`),
+  mantendo a semântica de "candidatos a medir" (re-medir antes de promover).
+- **Testes em cópia de medição:** `bench-preparar-copia.test.js` faz skip granular só quando há
+  certificado válido (`lerCertificado`/`validarCertificado`) **e** ausência de `ground-truth.js`;
+  falta de `ground-truth.js` sem certificado válido falha (fail-closed). `agent-docs-contract.test.js`
+  filtra em `findBrokenRelativeLinks` apenas links cujo destino relativo cai em `deveExcluirDaCopia`
+  quando há certificado válido com `cert.agente` em `AGENTES`; caso contrário sem filtro (fail-closed).
+- **Tokens desabilitados (design/instrumento):** `--color-disabled-*` e `--alpha-disabled` (órfãos)
+  removidos de `variables.css`; contrato documentado pelo comportamento real por família (botões
+  `opacity: var(--opacity-50)`, campos `--color-bg-secondary`+`--color-text-tertiary`, abas
+  `--color-text-tertiary`+`opacity: var(--opacity-60)`, todos `cursor: not-allowed`). `gabarito-designer.md`
+  recalibrado (cita `--color-text-tertiary`) e ADR-0010/0005 receberam errata/notas datadas.

@@ -111,9 +111,6 @@
   --color-active-neutral: #d4d4d4;
   --color-focus-primary: #2563eb;
   --color-focus-ring: 0 0 0 3px #bfdbfe;
-  --color-disabled-background: #e5e5e5;
-  --color-disabled-text: #a3a3a3;
-  --color-disabled-border: #e5e5e5;
 
   /* ── Spiritual Colors ── */
   --color-spiritual-light: #fefdf9;
@@ -353,7 +350,6 @@
   --opacity-90: 0.9;
   --opacity-95: 0.95;
   --opacity-100: 1;
-  --alpha-disabled: 0.5;
   --alpha-muted: 0.6;
   --alpha-subtle: 0.4;
   --alpha-ghost: 0.2;

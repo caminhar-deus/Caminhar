@@ -5,6 +5,7 @@
  * `conferir.js` usa `import.meta`, que o Jest/Babel-CJS não transpila, então o
  * que precisa de teste vive aqui — sem I/O, sem `import.meta` e sem ler disco.
  */
+import { ehChamadaMemoria, ehReadPage } from '../memoria.js';
 
 /**
  * Turno da execução pelo nome do arquivo.
@@ -109,23 +110,6 @@ export function avaliarCitacao(alvo, linhas, { escritos = [], sufixos = [], porN
 
 const PAGINA_DA_RESPOSTA = /notes\/auditoria-auth-pages-api/;
 
-// tools["ai-memory"].memory_* (ponto) ou tools["ai-memory"]["memory_*"] (colchetes no método),
-// com aspas simples/duplas e `?.` opcional entre `]` e o método.
-const REGEX_MEMORIA_CODE = /tools\s*\[\s*["']ai-memory["']\s*\]\s*(?:\?\.\s*(?:memory_[A-Za-z0-9_]+|\[\s*["']memory_[A-Za-z0-9_]+["']\s*\])|\.\s*memory_[A-Za-z0-9_]+|\[\s*["']memory_[A-Za-z0-9_]+["']\s*\])/;
-
-// Invocação do binário ai-memory em posição de comando: início ou após &&, ;, |,
-// com caminho opcional antes do nome.
-const REGEX_MEMORIA_CMD = /(?:^|&&|;|\|)\s*(?:[^\s;|&]*\/)?ai-memory(?:\s|$)/m;
-
-function ehReadPage(nome, code, command) {
-  if (nome === 'memory_read_page') return true;
-  const readCode = /tools\s*\[\s*["']ai-memory["']\s*\]\s*(?:\?\.\s*(?:memory_read_page\b|\[\s*["']memory_read_page["']\s*\])|\.\s*memory_read_page\b|\[\s*["']memory_read_page["']\s*\])/;
-  if (readCode.test(code)) return true;
-  if (/(?:^|&&|;|\|)\s*(?:[^\s;|&]*\/)?ai-memory\s+.*\bmemory_read_page\b/m.test(command)) return true;
-  if (/(?:^|&&|;|\|)\s*(?:[^\s;|&]*\/)?ai-memory\s+read[-_]page\b/m.test(command)) return true;
-  return false;
-}
-
 /**
  * Extrai as tool calls de um `.ndjson` do OpenCode.
  *
@@ -203,10 +187,7 @@ export function analiseMemoria(tools) {
     const saida = typeof t.saida === 'string' ? t.saida : '';
     const nome = t.nome;
 
-    const eMemoria = (typeof nome === 'string' && nome.startsWith('memory_'))
-      || REGEX_MEMORIA_CODE.test(code)
-      || REGEX_MEMORIA_CMD.test(command);
-    if (!eMemoria) continue;
+    if (!ehChamadaMemoria(nome, entrada)) continue;
     consultou = true;
 
     const caminhoArg = typeof entrada.path === 'string' ? entrada.path : '';

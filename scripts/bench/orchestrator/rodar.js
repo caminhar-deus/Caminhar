@@ -43,7 +43,8 @@ const DIR = path.join(RAIZ, 'scripts', 'bench', 'orchestrator');
 const SAIDA = path.join(DIR, 'resultados');
 const ARQ_TAREFA = path.join(DIR, 'tarefa.md');
 
-const PADRAO_MODELOS = ['opencode/deepseek-v4.1-flash-free', 'opencode/nemotron-3.5-super-vl-free'];
+// Par atual (ADR-0068, 26/12/2026): titular + reserva do orchestrator.
+const PADRAO_MODELOS = ['opencode/muse-ember-1.1-free', 'opencode/hy4-flash-free'];
 const TIMEOUT_PADRAO_MIN = 20;
 
 // A tool `subagent` é assíncrono neste host: ela ignora `background` e sempre devolve
@@ -69,7 +70,7 @@ const PROMPT_SEGUNDO_TURNO = [
 function parseArgs(argv) {
   const opts = {
     modelos: [...PADRAO_MODELOS],
-    repeticoes: 3,
+    repeticoes: 1,
     timeoutMin: TIMEOUT_PADRAO_MIN,
     turno: 1,
     sobrescrever: false,

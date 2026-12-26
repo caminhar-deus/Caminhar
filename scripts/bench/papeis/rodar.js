@@ -19,9 +19,9 @@
  * `fixer` é sobre editar e testar. Tarefas diferentes, gabaritos diferentes.
  *
  * Uso:
- *   node scripts/bench/papeis/rodar.js --agente designer --modelo opencode/seaglass-alpha-free
+ *   node scripts/bench/papeis/rodar.js --agente designer --modelo opencode/deepseek-v4.1-flash-free
  *   node scripts/bench/papeis/rodar.js --agente fixer --modelo opencode/mimo-v2.6-flash-free
- *   node scripts/bench/papeis/rodar.js --agente oracle --modelo opencode/flint-40b-free
+ *   node scripts/bench/papeis/rodar.js --agente oracle --modelo opencode/big-pickle
  *   node scripts/bench/papeis/rodar.js --agente oracle --dry-run
  *
  * Antes de qualquer spawn (inclusive `opencode models`), o runner confere a cópia:
@@ -72,25 +72,21 @@ const TAREFAS = {
 };
 
 const PADRAO_MODELOS = {
-  // designer: candidatos medidos em 30/11/2026 (seaglass 0 erros em 334 s; mimo 0 erros em
-  // 330 s e o único que fecha o `.helperText`). O incumbent é o `big-pickle` (0 erros em 53 s),
-  // que fica fora da lista de candidatos — esta lista é de candidatos a medir, não espelho do
-  // preset.
-  designer: ['opencode/seaglass-alpha-free', 'opencode/mimo-v2.6-flash-free'],
-  fixer: ['opencode/mimo-v2.6-flash-free'],
-  // explorer: candidatos da bateria do papel de 22/10/2026 (longcat-2.5-preview-free saiu do
-  // catálogo). O deepseek venceu aquela rodada (0 erros verificáveis), mas desde 04/11 é
-  // primário do orchestrator; o preset do explorer usa pulse-alpha-free (ADR-0008). Esta lista
-  // é de candidatos a medir, não espelho do preset. `flint-40b-free` saiu do catálogo (09/12) e
-  // `muse-ember-1.1-free` estreou no papel em 46 s com 6/6 âncoras — candidato vivo. Ids
-  // conferidos com `opencode models` — fora do catálogo, o spawn falha em silêncio.
-  explorer: ['opencode/deepseek-v4.1-flash-free', 'opencode/muse-ember-1.1-free'],
-  // oracle: papel novo (22/10/2026) — triagem de achado de auditoria com fundamento em
-  // decisão de projeto (tarefa-oracle.md + gabarito-oracle.md). `flint-40b-free` saiu do
-  // catálogo (09/12) e o incumbent é o `muse-ember-1.1-free` (3/3 em 50 s); restam como
-  // candidatos o `subq-savant-1.4-free` (3/3 em 135 s) e o `seaglass-alpha-free` (3/3 em
-  // 731 s). `tinsel-alpha-free` responde 410 `ModelDeprecated` mesmo listado no Console.
-  oracle: ['opencode/subq-savant-1.4-free', 'opencode/seaglass-alpha-free'],
+  // designer: candidatos a medir (ids vivos), não espelho do preset. Re-medir antes de promover.
+  // Histórico (30/11/2026): seaglass/mimo medidos (seaglass saiu do catálogo; mimo segue vivo).
+  // Ponto de partida vivo (ADR-0068, 26/12/2026): deepseek (titular) + mimo.
+  designer: ['opencode/deepseek-v4.1-flash-free', 'opencode/mimo-v2.6-flash-free'],
+  // fixer: candidatos a medir (ids vivos), não espelho do preset. Re-medir antes de promover.
+  // Ponto de partida vivo (ADR-0068, 26/12/2026): iceman (titular) + mimo.
+  fixer: ['opencode/iceman-free', 'opencode/mimo-v2.6-flash-free'],
+  // explorer: candidatos a medir (ids vivos), não espelho do preset. Re-medir antes de promover.
+  // Histórico (22/10/2026): deepseek venceu a bateria antiga; muse-ember estreou 6/6 em 46 s (09/12).
+  // Ponto de partida vivo (ADR-0068, 26/12/2026): hy4-flash (titular) + muse-ember.
+  explorer: ['opencode/hy4-flash-free', 'opencode/muse-ember-1.1-free'],
+  // oracle: candidatos a medir (ids vivos), não espelho do preset. Re-medir antes de promover.
+  // Histórico (22/10/2026): papel novo; subq-savant/seaglass/flint/tinsel saíram do catálogo ou falharam.
+  // Ponto de partida vivo (ADR-0068, 26/12/2026): big-pickle (titular) + deepseek.
+  oracle: ['opencode/big-pickle', 'opencode/deepseek-v4.1-flash-free'],
 };
 
 function parseArgs(argv) {

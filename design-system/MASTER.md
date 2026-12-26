@@ -1,6 +1,6 @@
 # Caminhar — Design System (MASTER)
 
-> Última atualização: 2026-11-19 (overrides para `/entrar`, `/minha-conta` e `/checkout/[id]` em `design-system/pages/customer.md` e especificação de `Gestão de Vendas` em `design-system/pages/admin.md`; tokens em `Home`, `ProductCard` e `AdminSales` alinhados a `variables.css`. Anterior: 2026-11-08 — ADR-0037 e 2026-11-07 — ADR-0036).
+> Última atualização: 2026-12-26 (contrato de estado desabilitado recalibrado pelo comportamento real por família — botões/campos/abas — em `variables.css` e componentes; tokens órfãos `--color-disabled-*`/`--alpha-disabled` removidos). Anterior: 2026-11-19 (overrides `/entrar`, `/minha-conta`, `/checkout/[id]` e `Gestão de Vendas`; tokens `Home`/`ProductCard`/`AdminSales` alinhados).
 > Fonte de verdade global de UI/UX do projeto. Gerado com a skill `ui-ux-pro-max`
 > (`--design-system`: estilo **Minimalism & Swiss**, par editorial **Newsreader + Roboto**,
 > buscas de `ux` para autenticação acessível e validação com resumo de erros) e
@@ -34,7 +34,7 @@ Efeitos especiais (grain, cursor customizado, parallax) são **não-autorizados*
 | Sucesso | `--color-success-500` (texto escuro `--color-success-800`) | `#10b981` (`#065f46`) |
 | Aviso / info | `--color-warning-500` / `--color-info-500` | `#f59e0b` / `#3b82f6` |
 | Foco (anel duplo, norma §7) | `outline: 2px solid var(--color-focus-primary)` + `box-shadow: var(--color-focus-ring)` | `#2563eb` / `#bfdbfe` |
-| Desabilitado | `--color-disabled-background` / `--color-disabled-text` | `#e5e5e5` / `#a3a3a3` |
+| Desabilitado (componente inativo; texto desabilitado não é informação) | Botões/ações: `opacity: var(--opacity-50)` + `cursor: not-allowed` (`Button.module.css`). Campos: `background-color: var(--color-bg-secondary)` + `color: var(--color-text-tertiary)` + `cursor: not-allowed` (`Input/TextArea/Select`). Abas: `color: var(--color-text-tertiary)` + `opacity: var(--opacity-60)` + `cursor: not-allowed` (`ContentTabs`/admin tabs; divergência `--opacity-60` vs `--opacity-50` registrada, sem uniformizar). | — |
 
 Nota normativa de foco: `--color-focus-ring` sozinho tem contraste de 1,36:1 sobre
 `#fafafa` e **não** serve como único indicador (WCAG 2.2 SC 1.4.11 exige ≥ 3:1 para

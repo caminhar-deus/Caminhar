@@ -4,11 +4,20 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it, expect } from '@jest/globals';
 import { permissionsList } from '../../../lib/domain/permissions.js';
+import { AGENTES, deveExcluirDaCopia, lerCertificado, validarCertificado } from '../../../scripts/bench/copia.js';
 
 const ROOT_DIR = process.cwd();
 const READ_FILE_FORMATTED_LIMIT = 46080;
 const MAX_ARCH_LINE_LENGTH = 850;
 const MAX_AGENTS_OWN_LINES = 105;
+
+// Cópia de medição provada: certificado válido com agente conhecido. Só nesse modo
+// `findBrokenRelativeLinks` ignora destinos excluídos pela política da cópia (item 10
+// do plano 26/12/2026). Certificado ausente/inválido/agente inválido => sem filtro (fail-closed).
+const CERT = lerCertificado(ROOT_DIR);
+const AGENTE_CERT = CERT && typeof CERT.agente === 'string' && AGENTES.includes(CERT.agente) ? CERT.agente : null;
+const CERT_VALIDO = AGENTE_CERT ? validarCertificado(CERT, AGENTE_CERT).length === 0 : false;
+const COPIA_PROVADA = CERT_VALIDO;
 
 function readRepoFile(relPath) {
   return fs.readFileSync(path.join(ROOT_DIR, relPath), 'utf8');
@@ -37,6 +46,13 @@ function findBrokenRelativeLinks(relPath, text) {
     if (!rawTarget || /^(https?:|mailto:|conversation:|file:)/.test(rawTarget)) continue;
     const resolved = path.resolve(dir, rawTarget);
     if (!fs.existsSync(resolved)) {
+      // Em cópia de medição provada (certificado válido), ignora só links cujo destino
+      // relativo foi excluído pela política da cópia para este papel. Fail-closed: sem
+      // certificado válido/agente inválido, nenhum filtro é aplicado.
+      if (COPIA_PROVADA && AGENTE_CERT) {
+        const relativo = path.relative(ROOT_DIR, resolved).split(path.sep).join('/');
+        if (!relativo.startsWith('..') && deveExcluirDaCopia(relativo, AGENTE_CERT)) continue;
+      }
       broken.push({ rawTarget, resolved });
     }
   }

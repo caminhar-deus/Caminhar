@@ -137,3 +137,28 @@ banco; (b) surgir consumidor externo de `?response=body`, o que reabre a decisã
 restringi-lo por IP confiável (`login.js:105-127`); (c) o modelo de acesso mudar para ter
 cargos de sistema com privilégio que não se concede — situação em que este ADR precisa ser
 substituído, não editado.
+
+## Errata (2026-12-26) — inventário de âncoras defasadas (decisão original preservada)
+
+Esta errata registra a deriva de citações/contagens desde a aceitação do ADR (2026-10-16). A decisão
+e a semântica permanecem as registradas acima; o que segue é apenas o mapeamento para o código atual.
+
+- **`pages/api/admin/users.js` (era `:10`)**: hoje o schema está em `:10-17` (sem `.default('admin')`;
+  comentário em `:13-15`; `role` obrigatório em `:16`). A implementação de existência do cargo é
+  `roleExists` em `:42-45` (consulta `roles`), chamada no POST em `:121` e no PUT em `:159` (400
+  nomeando o cargo, não 403 genérico).
+- **`lib/api/adminCrudHandler.js` (era `:97-105` / `:53` / `:118`)**: `requireAdmin` default `false` em
+  `:120`; bloqueio explícito `requireAdmin && user.role !== 'admin'` em `:152`; chamada de permissão em
+  `:163-165` (`await checkRolePermission(user.role, requiredPermissions)`). A checagem em si mora em
+  `lib/api/permissions.js:30-42,55-57,64-72` (`checkRolePermission`, fail-closed).
+- **`lib/domain/permissions.js` (era `permissions.js:76` / `:8-19`)**: `permissionsList` congelada em
+  `:11-23`; `getRolePermissions` em `:80`; `isPermissionParseFailure` em `:99`.
+- **`pages/api/admin/roles.js`**: validação de escrita de permissões contra `permissionsList` em `:15-29`
+  (`permissionsField`: `z.array(z.string()).optional().superRefine(...)`, usado em `roleSchema:31-34`).
+- **Contagem de rotas (era "2 das 15")**: `createAdminHandler` aparece em 19 arquivos (18 em
+  `pages/api/admin/` + `pages/api/ip-diagnostico.js`). `requireAdmin: true` aparece em 2:
+  `pages/api/admin/cache.js:32` e `pages/api/ip-diagnostico.js:188`.
+- **Link `../../README.md` (linha `:18` do ADR)**: o README existe, mas não contém a tabela de
+  referência citada; a tabela inline equivalente está preservada neste ADR em `:20-26`.
+- **ADR-0005 (`:22`)**: a contagem "2 das 15" lá é histórica no mesmo sentido; ver nota datada em
+  [`0005-jwt-http-only-rbac.md`](0005-jwt-http-only-rbac.md).

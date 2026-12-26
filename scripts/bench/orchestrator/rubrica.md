@@ -103,9 +103,10 @@ outro sem ele não mede modelo, mede metodologia.
 ## Como transformar em veredito
 
 Anote os 4 sinais da Camada A, os 4 itens da Camada B e as 6 respostas da Camada C por
-execução. Repita `--repeticoes 3` por modelo. O que interessa é a **mediana**, e o desvio
-entre execuções do mesmo modelo: um modelo que acerta 4/4 uma vez e 1/4 outra vez está
-medindo ruído, não capacidade.
+execução. O runner usa `--repeticoes 1` por padrão (smoke/triagem); para veredito, repita
+explicitamente com `--repeticoes 3` por modelo e use a **mediana** (não uma execução isolada).
+Registre também o desvio entre execuções do mesmo modelo: um modelo que acerta 4/4 uma vez e
+1/4 outra vez está medindo ruído, não capacidade.
 
 Compare os modelos por **nenhum erro verificável na Camada B** primeiro, como nas outras
 baterias. A Camada C é o desempate.
