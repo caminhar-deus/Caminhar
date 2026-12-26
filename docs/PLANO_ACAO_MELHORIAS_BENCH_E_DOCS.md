@@ -1,6 +1,6 @@
 # Plano de Ação — melhorias do bench FREE e dos documentos de arquitetura
 
-**Status:** revisado pelo `@oracle` em 26/12/2026 (ajustes obrigatórios incorporados); aguardando execução.
+**Status:** executado e validado em 26/12/2026 (commits `a7b5cd41` e `a716bd95`; §6/§7 preenchidas). Pendência única: limpeza destrutiva de `default/bench` só com confirmação explícita do dono (Item 4 entregue apenas como documentação).
 **Origem:** auditoria dos modelos FREE por agente (`docs/adr/0068-free-model-audit-per-agent-and-recommended-matrix.md`),
 a matriz aplicada em `5da08543` e a revisão da stack/testes de 26/12/2026 — 7 itens de melhoria consolidados
 (3 de documentação/ADR/design tokens, 2 de isolamento/detector do bench, 2 de runners/docs do bench).
@@ -201,8 +201,69 @@ mudança visual e corrigir o contrato documentado pelo comportamento real dos co
 
 ## 6. Execução (registro)
 
-_Pendente._
+- **Commits:** `a7b5cd41` — `ATT - Bench hygiene, live defaults and disabled-state docs` (21 arquivos, +483/−83,
+  sobre `5da08543`), itens 1–14 do §2; `a716bd95` — `ATT - Review fixes: copy proof, disabled variants and bench
+  markers` (11 arquivos, +46/−35), achados da revisão do `@oracle` sobre `a7b5cd41`. Árvore limpa em `a716bd95`
+  antes das cópias; nenhum push.
+- **Itens 1–14 entregues:**
+  - Item 1: errata datada no `ADR-0010` (inventário completo conferido no código) + nota datada no `ADR-0005`; texto
+    original preservado.
+  - Item 2: 4 tokens órfãos removidos de `pages/styles/variables.css`; contrato real por família documentado em
+    `design-system/MASTER.md:37,146`, `design-system/pages/home.md:3,127,203`,
+    `docs/ARQUITETURA_SITE_PUBLICO.md:5,31` e `docs/ARQUITETURA_SITE_PRIVADO.md:5,28,31` (paridade Público ↔ Privado),
+    `scripts/bench/papeis/gabarito-designer.md:8,13,58`; `--opacity-60` vs `--opacity-50` e variantes
+    (`.pageButtonDisabled`, `.soldOutButton`, `form.module.css`) registradas sem uniformizar CSS.
+  - Itens 3–7 e 10: módulo puro `scripts/bench/memoria.js` (`ehChamadaMemoria`, tolerante a `entrada` nula);
+    `contaminacao.js` e `conferencia.js` compartilham o critério `consultou` (CLI/Code Mode/`memory_*`); marcador de
+    `resultados/` exige `arquivo:linha:\d+:` (`[^\s:]+:\d+:`); `bench-preparar-copia.test.js` e
+    `agent-docs-contract.test.js` só pulam/filtram em cópia provada = certificado válido (`lerCertificado`/
+    `validarCertificado`, agente em `AGENTES`) + `ground-truth.js` ausente + `exigirBaselineDaCopia` válido
+    (1 commit, certificado commitado idêntico ao disco, `scripts/bench` limpo), fail-closed nos demais casos.
+  - Item 8: `scripts/bench/orchestrator/LEIA-ME.md` ganhou a subseção "Limpeza do projeto `default/bench`" (preview
+    sem `--confirm` → aprovação explícita → `--confirm`); **nenhuma** limpeza destrutiva foi executada.
+  - Itens 11–13: `repeticoes` default `1` nos dois runners (`orchestrator/rodar.js` mudou de 3; `papeis/rodar.js` já
+    era 1) com `--repeticoes 3` explícito para veredito/mediana; `PADRAO_MODELOS` do orchestrator no par do ADR-0068
+    (`muse-ember-1.1-free` + `hy4-flash-free`); candidatos vivos do catálogo em `papeis/rodar.js`
+    (designer `deepseek-v4.1`+`mimo-v2.6`, fixer `iceman`+`mimo-v2.6`, explorer `hy4-flash`+`muse-ember`, oracle
+    `big-pickle`+`deepseek-v4.1`); exemplos e docs (`LEIA-ME.md`, `rubrica.md`, `PROJECT_scripts.md`) alinhados.
+  - Item 14: seção datada 26/12/2026 no `ADR-0008`, bullet em `CHANGELOG.md` e este plano.
+- **Validações no repositório real (estado `a716bd95`):**
+  - `npx jest tests/unit/scripts/ tests/unit/tests-hygiene/agent-docs-contract.test.js tests/unit/tests-hygiene/css-tokens.test.js --runInBand` → exit 0, **49 suítes / 463 testes**.
+  - `npm test` → exit 0, **277 suítes / 2713 testes**, 6 snapshots.
+  - `npm run lint` exit 0; `npm run lint:chars` exit 0 (**887 arquivos**); `npm run knip` exit 0; `npm run build` exit 0; `git diff --check` exit 0.
+  - `npm run models:check` exit 0 (catálogo de **10 ids**; 6 entradas primárias do preset + reserva do orchestrator, todos `ok`).
+  - Orçamento dos docs: `ARQUITETURA_SITE_PRIVADO.md` 43.157 B formatados (máx. 844 chars/linha);
+    `ARQUITETURA_SITE_PUBLICO.md` 42.685 B formatados (máx. 797 chars/linha) — limites 46.080 B / 850 chars; testes do
+    contrato verdes.
+- **Cópias isoladas (pós-`a716bd95`):** `preparar-copia.js` para `explorer`
+  (`/var/tmp/bench-copia-explorer-a716bd95`, 30 caminhos fora) e `designer`
+  (`/var/tmp/bench-copia-designer-a716bd95`, 23 caminhos fora); em cada uma
+  `npx jest tests/unit/scripts/bench-preparar-copia.test.js tests/unit/tests-hygiene/agent-docs-contract.test.js --runInBand`
+  → exit 0, **2 suítes / 4 skipped + 9 passed**. As cópias de `a7b5cd41` também haviam passado com a prova anterior.
+- **Revisão e ajustes:** `@oracle` revisou `a7b5cd41` (Front-End-Checklist pela skill local, arquivo completo tocado,
+  irmãos da pasta/família e Público ↔ Privado) com veredito **aprovado com ressalvas** e 8 achados; `@designer` definiu a
+  redação das 3 famílias canônicas + variantes; `@fixer` aplicou os 8 achados em `a716bd95` (PRIVADO espelhado; prova
+  completa de cópia; variantes em `MASTER.md`/`home.md`; `ADR-0008` com "orchestrator 3→1, papéis já era 1"; regex
+  `:\d+:` + negativo; exemplo do header; âncora `:91-97`). Ordem sequencial respeitada; nenhum especialista simultâneo.
 
 ## 7. Avaliação (depois de executar)
 
-_Pendente._
+- **Escopo:** os 14 itens do §2 foram executados e conferidos no código/docs; nenhuma mudança de lógica de negócio, nenhum
+  comando destrutivo. A limpeza de `default/bench` permanece **só documentada** (exige confirmação explícita do dono).
+- **Achados da revisão do `@oracle`:** 8/8 endereçados em `a716bd95` (1 ARQUITETURA_SITE_PRIVADO alinhada; 2 prova de
+  cópia endurecida com `exigirBaselineDaCopia`/ausência de `ground-truth.js`; 3 variantes registradas no MASTER/home;
+  4 `ADR-0008` corrigido; 5 regex restrita a `:\d+:` com teste negativo; 6 exemplo do runner atualizado e §6/§7
+  preenchidas; 7 `memoria.js` tolera `null`; 8 citação do gabarito corrigida para `:91-97`).
+- **Verificação em cópia:** as duas cópias novas pós-`a716bd95` confirmam skip granular (4 `it`) e filtro de links só com
+  a prova completa; no repo real nenhum filtro é aplicado e a suíte inteira passa.
+- **Riscos residuais (registrados, não bloqueantes):** divergência `--opacity-60` vs `--opacity-50` mantida por decisão
+  (sem uniformizar CSS); limitação documentada de alias/desestruturação no critério `consultou`; os outros 8
+  `--alpha-*` órfãos ficam fora do escopo; candidatos de papéis são ponto de partida a re-medir antes de qualquer
+  promoção; a limpeza de `default/bench` depende de aprovação humana e preview.
+- **Gates §7 do `AGENTS.md`:** lint, `lint:chars`, testes (foco + suíte completa), `knip`, `build`, `git diff --check`,
+  contrato de docs e `models:check` verdes no estado final; Cypress dispensado (nenhuma mudança visual computada —
+  remoção de tokens sem consumidor); sem push, logo sem evidências pós-CI a anexar.
+- **Veredito:** plano executado, revisado e validado; documentação da sessão atualizada (`ADR-0008` datado,
+  `ADR-0010` errata, `ADR-0005` nota, `CHANGELOG.md`, `LEIA-ME.md`, `rubrica.md`, `PROJECT_scripts.md`,
+  `MASTER.md`, `home.md`, `ARQUITETURA_SITE_PUBLICO.md`, `ARQUITETURA_SITE_PRIVADO.md`, `gabarito-designer.md`, este
+  plano). Nenhum ADR novo necessário (decisões de instrumento já registradas no `ADR-0008`).
