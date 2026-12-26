@@ -21,6 +21,16 @@ import salesStyles from './styles/AdminSales.module.css';
 
 const SALES_SUBTABS = ['orders', 'internal-products'];
 
+const FINANCIAL_MISMATCH_REASON_LABELS = {
+  external_reference_mismatch: 'referência externa divergente',
+  currency_mismatch: 'moeda diferente de BRL',
+  total_amount_invalid: 'valor total inválido no gateway',
+  total_amount_mismatch: 'valor total divergente do pedido',
+  paid_amount_invalid: 'valor pago inválido no gateway',
+  paid_amount_below_expected: 'valor pago menor que o valor do pedido',
+  paid_amount_mismatch: 'valor pago divergente do valor do pedido',
+};
+
 function ShippingTypeSelect({ name, label, value, onChange, hint }) {
   const hintId = hint ? `${name}-hint` : undefined;
   return (
@@ -924,14 +934,31 @@ export default function AdminSales({ readOnly = false, initialSubTab = 'orders' 
                       envio deste pedido e confirme a devolução antes de despachar.
                     </div>
                   )}
-                  {selectedOrder.payment_payload?.needs_manual_reconciliation && (
+                  {selectedOrder.payment_payload?.financial_mismatch ? (
                     <div className={salesStyles.modalWarningBox} role="alert">
-                      <strong>Atenção: conciliação manual necessária.</strong> Este pedido venceu sem
-                      identificador de transação do Mercado Pago registrado localmente. Consulte o painel do
-                      Mercado Pago usando{' '}
-                      <code>external_reference: #{selectedOrder.id}</code> antes de liberar estoque ou
-                      despachar.
+                      <strong>Atenção: divergência financeira detectada.</strong> A confirmação
+                      automática deste pagamento foi bloqueada para proteger o estoque e a
+                      conciliação
+                      {Array.isArray(selectedOrder.payment_payload?.financial_mismatch_reasons) &&
+                      selectedOrder.payment_payload.financial_mismatch_reasons.length > 0
+                        ? ` (${selectedOrder.payment_payload.financial_mismatch_reasons
+                            .map((reason) => FINANCIAL_MISMATCH_REASON_LABELS[reason] || reason)
+                            .join(', ')})`
+                        : ''}
+                      . Confira o pagamento no painel do Mercado Pago usando{' '}
+                      <code>external_reference: #{selectedOrder.id}</code> antes de aprovar,
+                      estornar ou despachar.
                     </div>
+                  ) : (
+                    selectedOrder.payment_payload?.needs_manual_reconciliation && (
+                      <div className={salesStyles.modalWarningBox} role="alert">
+                        <strong>Atenção: conciliação manual necessária.</strong> Este pedido venceu sem
+                        identificador de transação do Mercado Pago registrado localmente. Consulte o painel do
+                        Mercado Pago usando{' '}
+                        <code>external_reference: #{selectedOrder.id}</code> antes de liberar estoque ou
+                        despachar.
+                      </div>
+                    )
                   )}
                 </div>
 

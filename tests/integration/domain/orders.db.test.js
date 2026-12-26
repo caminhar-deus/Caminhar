@@ -1072,4 +1072,89 @@ describeIf('Pedidos e Webhooks (orders) — Integração com PostgreSQL Real', (
       errSpy.mockRestore();
     }
   });
+
+  it('REQ-MP-09 e REQ-MP-11: createInternalOrder propaga metadados do produto e guarda financeira bloqueia promoção para paid em divergência no PostgreSQL real', async () => {
+    const customer = await insertTestCustomer();
+    const product = await insertTestProduct({
+      name: 'Bíblia Pastoral Luxo',
+      description: 'Edição ilustrada com zíper',
+      category: 'Livros Católicos',
+      image_url: 'https://cdn.caminhar.org/biblia-luxo.webp',
+      price: '80.00',
+      stock: 6,
+      shipping_type: 'fixed',
+      shipping_cost: '20.00',
+    });
+    const errSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+    try {
+      const order = await createInternalOrder({
+        customerId: customer.id,
+        productId: product.id,
+        quantity: 1,
+        deliveryAddress: { cep: '01310-100' },
+        paymentMethod: 'pix',
+      });
+
+      expect(order).toMatchObject({
+        total_amount: 100,
+        product_category: 'Livros Católicos',
+        product_description: 'Edição ilustrada com zíper',
+        product_image_url: 'https://cdn.caminhar.org/biblia-luxo.webp',
+      });
+
+      const mpId = `ORD-DB-FIN-${Date.now()}`;
+      // 1) attachOrderPaymentInfo bloqueia aprovação síncrona com valor divergente (10 vs 100)
+      const syncBlocked = await attachOrderPaymentInfo(order.id, {
+        mpPaymentId: mpId,
+        paymentStatus: 'approved',
+        externalReference: String(order.id),
+        totalAmount: 10,
+        paidAmount: 10,
+        currencyId: 'BRL',
+      });
+      expect(syncBlocked.payment_status).toBe('pending');
+      expect(syncBlocked.order_status).toBe('awaiting_payment');
+      expect(syncBlocked.paid_at).toBeNull();
+      expect(syncBlocked.payment_payload.financial_mismatch).toBe(true);
+      expect(syncBlocked.payment_payload.needs_manual_reconciliation).toBe(true);
+
+      // 2) processMercadoPagoWebhookEvent bloqueia moeda diferente de BRL e external_reference divergente
+      const webhookBlocked = await processMercadoPagoWebhookEvent({
+        eventId: `evt-db-fin-bad-${Date.now()}`,
+        eventType: 'order',
+        mpPaymentId: mpId,
+        externalReference: '99999999',
+        totalAmount: 100,
+        paidAmount: 100,
+        currencyId: 'USD',
+        paymentStatus: 'approved',
+      });
+      expect(webhookBlocked.financialMismatch).toBe(true);
+      expect(webhookBlocked.order.order_status).toBe('awaiting_payment');
+      expect(webhookBlocked.order.payment_payload.financial_mismatch_reasons).toEqual([
+        'external_reference_mismatch',
+        'currency_mismatch',
+      ]);
+
+      // 3) syncOrderPaymentStatus aprova legitimamente quando valor, moeda BRL e external_reference coincidem
+      const approved = await syncOrderPaymentStatus(order.id, {
+        mpPaymentId: mpId,
+        externalReference: String(order.id),
+        totalAmount: 100,
+        paidAmount: 100,
+        currencyId: 'BRL',
+        paymentStatus: 'approved',
+      });
+      expect(approved.payment_status).toBe('approved');
+      expect(approved.order_status).toBe('paid');
+      expect(approved.paid_at).toBeTruthy();
+      expect(approved.payment_payload.financial_mismatch).toBe(false);
+      expect(approved.payment_payload.needs_manual_reconciliation).toBe(false);
+      expect(approved.payment_payload.verified_total_amount).toBe(100);
+      expect(approved.payment_payload.verified_currency_id).toBe('BRL');
+    } finally {
+      errSpy.mockRestore();
+    }
+  });
 });

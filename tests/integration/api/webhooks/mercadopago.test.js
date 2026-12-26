@@ -1043,4 +1043,87 @@ describe('API Webhook Mercado Pago (/api/webhooks/mercadopago)', () => {
     await handler(noCfgReq.req, noCfgReq.res);
     expect(noCfgReq.res._getStatusCode()).toBe(503);
   });
+
+  it('encaminha totalAmount, paidAmount e currencyId em produção/sandbox e retorna financialMismatch sem invalidar cache', async () => {
+    verifyMercadoPagoWebhookSignature.mockReturnValue(true);
+
+    // 1) Produção: encaminha metadados financeiros de fetchMercadoPagoPaymentDetails e expõe financialMismatch=true
+    process.env.NODE_ENV = 'production';
+    fetchMercadoPagoPaymentDetails.mockResolvedValueOnce({
+      paymentStatus: 'approved',
+      mpOrderStatus: 'processed',
+      statusDetail: 'accredited',
+      externalReference: '101',
+      transactionId: 'PAY_FIN_101',
+      totalAmount: 10,
+      paidAmount: 10,
+      currencyId: 'USD',
+    });
+    processMercadoPagoWebhookEvent.mockResolvedValueOnce({
+      duplicate: false,
+      order: { id: 101, order_status: 'awaiting_payment' },
+      stockChanged: false,
+      financialMismatch: true,
+    });
+
+    const prodFinReq = signedPaymentRequest({
+      type: 'order',
+      action: 'order.processed',
+      data: { id: 'ORD_FIN_101' },
+    });
+    await handler(prodFinReq.req, prodFinReq.res);
+
+    expect(prodFinReq.res._getStatusCode()).toBe(200);
+    expect(JSON.parse(prodFinReq.res._getData())).toEqual({
+      received: true,
+      duplicate: false,
+      orderId: 101,
+      financialMismatch: true,
+    });
+    expect(processMercadoPagoWebhookEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        mpPaymentId: 'ORD_FIN_101',
+        externalReference: '101',
+        totalAmount: 10,
+        paidAmount: 10,
+        currencyId: 'USD',
+        paymentStatus: 'approved',
+      })
+    );
+    expect(invalidateCache).not.toHaveBeenCalled();
+
+    // 2) Sandbox: extrai total_amount, total_paid_amount e currency_id explícitos do body.data
+    process.env.NODE_ENV = 'test';
+    processMercadoPagoWebhookEvent.mockResolvedValueOnce({
+      duplicate: false,
+      order: { id: 102, order_status: 'paid' },
+      stockChanged: false,
+    });
+
+    const sbFinReq = signedPaymentRequest({
+      type: 'order',
+      action: 'order.processed',
+      data: {
+        id: 'ORD_FIN_102',
+        external_reference: '102',
+        status: 'processed',
+        total_amount: '75.50',
+        total_paid_amount: '75.50',
+        currency_id: 'BRL',
+      },
+    });
+    await handler(sbFinReq.req, sbFinReq.res);
+
+    expect(sbFinReq.res._getStatusCode()).toBe(200);
+    expect(processMercadoPagoWebhookEvent).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        mpPaymentId: 'ORD_FIN_102',
+        externalReference: '102',
+        totalAmount: 75.5,
+        paidAmount: 75.5,
+        currencyId: 'BRL',
+        paymentStatus: 'approved',
+      })
+    );
+  });
 });

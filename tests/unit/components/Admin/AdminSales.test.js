@@ -1889,4 +1889,48 @@ describe('Componente Front-End - AdminSales', () => {
     );
     expect(mutations).toHaveLength(0);
   });
+
+  it('exibe alerta dedicado de divergência financeira no modal com motivos traduzidos e external_reference', async () => {
+    global.fetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        data: [
+          {
+            id: 95,
+            customer_name: 'José Conciliação',
+            customer_email: 'jose@exemplo.com',
+            product_name: 'Bíblia Pastoral',
+            quantity: 1,
+            formatted_total_amount: 'R$ 100,00',
+            formatted_shipping_cost: 'R$ 0,00',
+            mp_payment_id: 'ORD_FIN_95',
+            payment_method: 'pix',
+            payment_status: 'pending',
+            order_status: 'awaiting_payment',
+            tracking_code: '',
+            created_at: '2026-12-26T12:00:00Z',
+            payment_payload: {
+              financial_mismatch: true,
+              financial_mismatch_reasons: ['currency_mismatch', 'paid_amount_below_expected'],
+              needs_manual_reconciliation: true,
+              reconciliation_reason: 'financial_integrity_mismatch',
+            },
+          },
+        ],
+        pagination: { totalPages: 1, total: 1 },
+      }),
+    });
+
+    render(<AdminSales />);
+    await waitFor(() => {
+      expect(screen.getByText('José Conciliação')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Gerenciar' }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/divergência financeira detectada/i);
+    expect(screen.getByRole('alert')).toHaveTextContent(/moeda diferente de BRL/i);
+    expect(screen.getByRole('alert')).toHaveTextContent(/valor pago menor que o valor do pedido/i);
+    expect(screen.getByRole('alert')).toHaveTextContent(/external_reference: #95/i);
+    expect(screen.queryByText(/venceu sem identificador de transação/i)).not.toBeInTheDocument();
+  });
 });

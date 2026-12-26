@@ -1396,6 +1396,7 @@
 │   │   ├── 0067-keep-global-nosniff-despite-next-dev-client-middleware-manifest-warning.md
 │   │   ├── 0068-free-model-audit-per-agent-and-recommended-matrix.md
 │   │   ├── 0069-mercadopago-partial-compliance-hardening-chargebacks-3ds-and-atomic-refund.md
+│   │   ├── 0070-mercadopago-financial-integrity-and-orders-items-contract.md
 │   │   ├── README.md
 │   │   └── template.md
 │   ├── ai-memory-error.md
@@ -2334,4 +2335,4 @@
     ├── reorder.js
     └── resolve-next.js
 
-321 directories, 2014 files
+321 directories, 2015 files

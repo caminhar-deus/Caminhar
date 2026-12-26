@@ -23,6 +23,7 @@ import {
   syncOrderPaymentStatus,
   processMercadoPagoWebhookEvent,
 } from '../../../../lib/domain/orders.js';
+import { createMercadoPagoPayment } from '../../../../lib/payment/mercadopago.js';
 
 describe('Domínio de Pedidos Internos — lib/domain/orders.js', () => {
   beforeEach(() => {
@@ -2556,6 +2557,462 @@ describe('Domínio de Pedidos Internos — lib/domain/orders.js', () => {
       });
       expect(lateInReview.order.payment_status).toBe('approved');
       expect(lateInReview.order.order_status).toBe('paid');
+    });
+
+    it('REQ-MP-11 (seam real): createInternalOrder propaga metadados reais do produto para createMercadoPagoPayment sem cair em others', async () => {
+      const originalToken = process.env.MP_ACCESS_TOKEN;
+      const originalFetch = global.fetch;
+      process.env.MP_ACCESS_TOKEN = 'test-token-seam';
+
+      const mockFetch = jest.fn().mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          id: 'ORDTST_SEAM_701',
+          status: 'action_required',
+          transactions: {
+            payments: [{ id: 'PAY_SEAM_701', status: 'action_required', status_detail: 'waiting_transfer' }],
+          },
+        }),
+      });
+      global.fetch = mockFetch;
+
+      try {
+        query
+          .mockResolvedValueOnce({
+            rows: [
+              {
+                id: 31,
+                name: 'Bíblia de Estudo',
+                description: 'Edição completa com notas pastorais',
+                category: 'Livros Católicos',
+                image_url: 'https://cdn.caminhar.org/biblia-capa.webp\nhttps://cdn.caminhar.org/biblia-verso.webp',
+                price: '45.00',
+                modality: 'internal',
+                stock: 8,
+                shipping_type: 'fixed',
+                shipping_cost: '15.00',
+                published: true,
+              },
+            ],
+          })
+          .mockResolvedValueOnce({ rows: [] })
+          .mockResolvedValueOnce({
+            // Espelha literalmente `INSERT INTO orders ... RETURNING *` (sem colunas de produto)
+            rows: [
+              {
+                id: 701,
+                customer_id: 9,
+                product_id: 31,
+                product_name: 'Bíblia de Estudo',
+                unit_price: '45.00',
+                quantity: 2,
+                shipping_type: 'fixed',
+                shipping_cost: '15.00',
+                total_amount: '105.00',
+                shipping_address: '{"cep":"01310-100","street":"Av Paulista","number":"100","neighborhood":"Bela Vista","city":"São Paulo","state":"SP"}',
+                payment_method: 'pix',
+                payment_status: 'pending',
+                order_status: 'awaiting_payment',
+                stock_restored: false,
+              },
+            ],
+          });
+
+        const createdOrder = await createInternalOrder({
+          customerId: 9,
+          productId: 31,
+          quantity: 2,
+          deliveryAddress: {
+            cep: '01310-100',
+            street: 'Av Paulista',
+            number: '100',
+            neighborhood: 'Bela Vista',
+            city: 'São Paulo',
+            state: 'SP',
+          },
+          paymentMethod: 'pix',
+        });
+
+        expect(createdOrder).toMatchObject({
+          id: 701,
+          product_category: 'Livros Católicos',
+          product_description: 'Edição completa com notas pastorais',
+          product_image_url:
+            'https://cdn.caminhar.org/biblia-capa.webp\nhttps://cdn.caminhar.org/biblia-verso.webp',
+        });
+
+        await createMercadoPagoPayment({
+          order: createdOrder,
+          customer: { id: 9, name: 'Maria Aparecida', email: 'maria@exemplo.com' },
+          paymentMethod: 'pix',
+        });
+
+        const sentBody = JSON.parse(mockFetch.mock.calls[0][1].body);
+        expect(sentBody.total_amount).toBe('105.00');
+        expect(sentBody.notification_url).toBeUndefined();
+        expect(sentBody.items).toEqual([
+          {
+            external_code: '31',
+            title: 'Bíblia de Estudo',
+            description: 'Edição completa com notas pastorais',
+            category_id: 'livros_catolicos',
+            quantity: 2,
+            unit_price: '45.00',
+            picture_url: 'https://cdn.caminhar.org/biblia-capa.webp',
+          },
+          {
+            external_code: 'shipping-701',
+            title: 'Frete',
+            description: 'Frete fixo de entrega',
+            category_id: 'shipping',
+            quantity: 1,
+            unit_price: '15.00',
+          },
+        ]);
+        const itemSum = sentBody.items.reduce(
+          (acc, item) => acc + item.quantity * Number(item.unit_price),
+          0
+        );
+        expect(Number(itemSum.toFixed(2))).toBe(105);
+      } finally {
+        if (originalToken === undefined) delete process.env.MP_ACCESS_TOKEN;
+        else process.env.MP_ACCESS_TOKEN = originalToken;
+        global.fetch = originalFetch;
+      }
+    });
+
+    it('REQ-MP-09: bloqueia promoção para paid em divergência de valor, moeda ≠ BRL ou external_reference (fail-closed) e aprova dentro de ±R$ 0,01 ou juros no crédito', async () => {
+      const errSpy = jest.spyOn(logger, 'error').mockImplementation(() => {});
+      try {
+        // 1) Aprovação legítima dentro da tolerância de ±R$ 0,01 em BRL com externalReference coincidente
+        query
+          .mockResolvedValueOnce({
+            rows: [
+              {
+                id: 710,
+                product_id: 5,
+                quantity: 1,
+                unit_price: '100.00',
+                shipping_cost: '0.00',
+                total_amount: '100.00',
+                payment_method: 'pix',
+                payment_status: 'pending',
+                order_status: 'awaiting_payment',
+                stock_restored: false,
+                mp_payment_id: 'ORD_710',
+                mp_payload: JSON.stringify({
+                  financial_mismatch: true,
+                  needs_manual_reconciliation: true,
+                  reconciliation_reason: 'financial_integrity_mismatch',
+                }),
+              },
+            ],
+          })
+          .mockResolvedValueOnce({ rows: [{ id: 71001 }] })
+          .mockResolvedValueOnce({
+            rows: [
+              {
+                id: 710,
+                product_id: 5,
+                unit_price: '100.00',
+                shipping_cost: '0.00',
+                total_amount: '100.00',
+                payment_method: 'pix',
+                payment_status: 'approved',
+                order_status: 'paid',
+                stock_restored: false,
+                mp_payload: JSON.stringify({
+                  verified_total_amount: 100.01,
+                  verified_paid_amount: 99.99,
+                  verified_currency_id: 'BRL',
+                  financial_mismatch: false,
+                  needs_manual_reconciliation: false,
+                }),
+              },
+            ],
+          });
+
+        const withinTolerance = await processMercadoPagoWebhookEvent({
+          eventId: 'evt_ok_tol_710',
+          mpPaymentId: 'ORD_710',
+          externalReference: '710',
+          totalAmount: 100.01,
+          paidAmount: 99.99,
+          currencyId: 'brl',
+          paymentStatus: 'approved',
+        });
+        expect(withinTolerance.financialMismatch).toBeUndefined();
+        expect(withinTolerance.order.payment_status).toBe('approved');
+        expect(withinTolerance.order.order_status).toBe('paid');
+
+        // 2) Cartão de crédito com juros de parcelamento (totalAmount bate, paidAmount > expected) -> permitido
+        query.mockReset();
+        query
+          .mockResolvedValueOnce({
+            rows: [
+              {
+                id: 711,
+                product_id: 5,
+                quantity: 1,
+                unit_price: '100.00',
+                shipping_cost: '0.00',
+                total_amount: '100.00',
+                payment_method: 'credit_card',
+                payment_status: 'pending',
+                order_status: 'awaiting_payment',
+                stock_restored: false,
+                mp_payment_id: 'ORD_711',
+              },
+            ],
+          })
+          .mockResolvedValueOnce({
+            rows: [
+              {
+                id: 711,
+                unit_price: '100.00',
+                shipping_cost: '0.00',
+                total_amount: '100.00',
+                payment_method: 'credit_card',
+                payment_status: 'approved',
+                order_status: 'paid',
+                stock_restored: false,
+              },
+            ],
+          });
+        const cardInterest = await syncOrderPaymentStatus(711, {
+          mpPaymentId: 'ORD_711',
+          externalReference: '711',
+          totalAmount: 100,
+          paidAmount: 108.5,
+          currencyId: 'BRL',
+          paymentStatus: 'approved',
+        });
+        expect(cardInterest.order_status).toBe('paid');
+
+        // 3) Bloqueios fail-closed: valor menor, PIX com paidAmount acima, moeda != BRL, externalReference divergente e NaN
+        const mismatchScenarios = [
+          {
+            id: 712,
+            method: 'pix',
+            params: { externalReference: '712', totalAmount: 90, paidAmount: 90, currencyId: 'BRL' },
+            expectedReasons: ['total_amount_mismatch', 'paid_amount_below_expected'],
+          },
+          {
+            id: 713,
+            method: 'pix',
+            params: { externalReference: '713', totalAmount: 100, paidAmount: 105, currencyId: 'BRL' },
+            expectedReasons: ['paid_amount_mismatch'],
+          },
+          {
+            id: 714,
+            method: 'pix',
+            params: { externalReference: '714', totalAmount: 100, paidAmount: 100, currencyId: 'USD' },
+            expectedReasons: ['currency_mismatch'],
+          },
+          {
+            id: 715,
+            method: 'pix',
+            params: { externalReference: '9999', totalAmount: 100, paidAmount: 100, currencyId: 'BRL' },
+            expectedReasons: ['external_reference_mismatch'],
+          },
+          {
+            id: 716,
+            method: 'pix',
+            params: { externalReference: '716', totalAmount: Number.NaN, paidAmount: 0, currencyId: 'BRL' },
+            expectedReasons: ['total_amount_invalid', 'paid_amount_below_expected'],
+          },
+        ];
+
+        for (const scenario of mismatchScenarios) {
+          query.mockReset();
+          query
+            .mockResolvedValueOnce({
+              rows: [
+                {
+                  id: scenario.id,
+                  product_id: 5,
+                  quantity: 1,
+                  unit_price: '100.00',
+                  shipping_cost: '0.00',
+                  total_amount: '100.00',
+                  payment_method: scenario.method,
+                  payment_status: 'pending',
+                  order_status: 'awaiting_payment',
+                  stock_restored: false,
+                  mp_payment_id: `ORD_${scenario.id}`,
+                },
+              ],
+            })
+            .mockResolvedValueOnce({ rows: [{ id: 1 }] })
+            .mockResolvedValueOnce({
+              rows: [
+                {
+                  id: scenario.id,
+                  unit_price: '100.00',
+                  shipping_cost: '0.00',
+                  total_amount: '100.00',
+                  payment_method: scenario.method,
+                  payment_status: 'pending',
+                  order_status: 'awaiting_payment',
+                  stock_restored: false,
+                  mp_payment_id: `ORD_${scenario.id}`,
+                  mp_payload: JSON.stringify({
+                    financial_mismatch: true,
+                    financial_mismatch_reasons: scenario.expectedReasons,
+                    needs_manual_reconciliation: true,
+                  }),
+                },
+              ],
+            });
+
+          const res = await processMercadoPagoWebhookEvent({
+            eventId: `evt_mismatch_${scenario.id}`,
+            mpPaymentId: `ORD_${scenario.id}`,
+            paymentStatus: 'approved',
+            ...scenario.params,
+          });
+          expect(res.financialMismatch).toBe(true);
+          expect(res.stockChanged).toBe(false);
+          expect(res.order.order_status).toBe('awaiting_payment');
+          expect(res.order.payment_status).toBe('pending');
+          const updateCall = query.mock.calls.find(([sql]) => /UPDATE orders/i.test(sql));
+          expect(updateCall[0]).toMatch(/SET mp_payload = \$1/i);
+          expect(updateCall[0]).not.toMatch(/order_status/i);
+          const persistedPayload = JSON.parse(updateCall[1][0]);
+          expect(persistedPayload.financial_mismatch).toBe(true);
+          expect(persistedPayload.needs_manual_reconciliation).toBe(true);
+          expect(persistedPayload.financial_mismatch_reasons).toEqual(scenario.expectedReasons);
+        }
+
+        // 4) attachOrderPaymentInfo também bloqueia aprovação síncrona com divergência financeira
+        query.mockReset();
+        query
+          .mockResolvedValueOnce({
+            rows: [
+              {
+                id: 717,
+                product_id: 5,
+                quantity: 1,
+                unit_price: '100.00',
+                shipping_cost: '0.00',
+                total_amount: '100.00',
+                payment_method: 'credit_card',
+                payment_status: 'pending',
+                order_status: 'awaiting_payment',
+                stock_restored: false,
+              },
+            ],
+          })
+          .mockResolvedValueOnce({
+            rows: [
+              {
+                id: 717,
+                unit_price: '100.00',
+                shipping_cost: '0.00',
+                total_amount: '100.00',
+                payment_method: 'credit_card',
+                payment_status: 'pending',
+                order_status: 'awaiting_payment',
+                stock_restored: false,
+                mp_payment_id: 'ORD_717',
+                mp_payload: JSON.stringify({
+                  financial_mismatch: true,
+                  needs_manual_reconciliation: true,
+                }),
+              },
+            ],
+          });
+
+        const blockedSyncAttach = await attachOrderPaymentInfo(717, {
+          mpPaymentId: 'ORD_717',
+          paymentStatus: 'approved',
+          externalReference: '717',
+          totalAmount: 10,
+          paidAmount: 10,
+          currencyId: 'BRL',
+        });
+        expect(blockedSyncAttach.payment_status).toBe('pending');
+        expect(blockedSyncAttach.order_status).toBe('awaiting_payment');
+        expect(blockedSyncAttach.payment_payload.financial_mismatch).toBe(true);
+
+        // 5) expireAbandonedOrders não conta divergência financeira em reconciledToPaidCount
+        query.mockReset();
+        query
+          .mockResolvedValueOnce({
+            rows: [
+              {
+                id: 718,
+                product_id: 5,
+                quantity: 1,
+                payment_method: 'pix',
+                payment_status: 'pending',
+                order_status: 'awaiting_payment',
+                stock_restored: false,
+                mp_payment_id: 'ORD_718',
+                mp_payload: JSON.stringify({ date_of_expiration: '2026-01-01T00:00:00Z' }),
+                created_at: '2026-01-01T00:00:00Z',
+              },
+            ],
+          })
+          .mockResolvedValueOnce({
+            rows: [
+              {
+                id: 718,
+                product_id: 5,
+                quantity: 1,
+                unit_price: '100.00',
+                shipping_cost: '0.00',
+                total_amount: '100.00',
+                payment_method: 'pix',
+                payment_status: 'pending',
+                order_status: 'awaiting_payment',
+                stock_restored: false,
+                mp_payment_id: 'ORD_718',
+              },
+            ],
+          })
+          .mockResolvedValueOnce({
+            rows: [
+              {
+                id: 718,
+                unit_price: '100.00',
+                shipping_cost: '0.00',
+                total_amount: '100.00',
+                payment_method: 'pix',
+                payment_status: 'pending',
+                order_status: 'awaiting_payment',
+                stock_restored: false,
+                mp_payment_id: 'ORD_718',
+                mp_payload: JSON.stringify({
+                  financial_mismatch: true,
+                  needs_manual_reconciliation: true,
+                }),
+              },
+            ],
+          });
+
+        const expSummary = await expireAbandonedOrders({
+          now: new Date('2026-12-26T12:00:00Z'),
+          reconcilePayment: async () => ({
+            paymentStatus: 'approved',
+            externalReference: '718',
+            totalAmount: 50,
+            paidAmount: 50,
+            currencyId: 'BRL',
+          }),
+        });
+        expect(expSummary.reconciledToPaidCount).toBe(0);
+        expect(expSummary.errorCount).toBe(1);
+        expect(expSummary.errors).toEqual([
+          expect.objectContaining({
+            orderId: 718,
+            stage: 'financial_mismatch',
+          }),
+        ]);
+        expect(errSpy).toHaveBeenCalled();
+      } finally {
+        errSpy.mockRestore();
+      }
     });
   });
 });

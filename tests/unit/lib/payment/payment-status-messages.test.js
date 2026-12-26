@@ -381,4 +381,21 @@ describe('payment-status-messages — feedback e validação de documento', () =
     expect(sanitizeExternalHttpsUrl('')).toBeNull();
     expect(sanitizeExternalHttpsUrl(null)).toBeNull();
   });
+
+  it('exibe orientação clara em verificação quando o pagamento possui financial_mismatch', () => {
+    const mismatchFb = getPaymentFeedback({
+      id: 42,
+      payment_status: 'pending',
+      payment_method: 'pix',
+      payment_payload: {
+        financial_mismatch: true,
+        needs_manual_reconciliation: true,
+      },
+    });
+    expect(mismatchFb).toEqual({
+      tone: 'warning',
+      title: 'Pedido #42 em verificação',
+      description: expect.stringMatching(/divergência na confirmação automática do pagamento/i),
+    });
+  });
 });

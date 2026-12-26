@@ -1357,6 +1357,7 @@ tests/unit/lib/domain/dicas.test.js → tests/mocks/db-module.js
 tests/unit/lib/domain/orders.test.js → lib/domain/orders.js
 tests/unit/lib/domain/orders.test.js → lib/infra/db.js
 tests/unit/lib/domain/orders.test.js → lib/infra/logger.js
+tests/unit/lib/domain/orders.test.js → lib/payment/mercadopago.js
 tests/unit/lib/domain/permissions.test.js → lib/domain/permissions.js
 tests/unit/lib/domain/products.test.js → lib/crud/crud.js
 tests/unit/lib/domain/products.test.js → lib/domain/products.js

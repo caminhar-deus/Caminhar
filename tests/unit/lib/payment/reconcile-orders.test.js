@@ -116,6 +116,7 @@ describe('reconcilePendingOrders() — lib/payment/reconcile-orders.js', () => {
     expect(syncOrderPaymentStatus).toHaveBeenCalledWith(20, {
       mpPaymentId: 'ORDTST01M7CT3ZAZKHHJXSER0A1GCTAR',
       paymentStatus: 'approved',
+      externalReference: '20',
       paymentPayload: expect.objectContaining({
         status_detail: 'accredited',
         mp_order_status: 'processed',
@@ -339,5 +340,53 @@ describe('reconcilePendingOrders() — lib/payment/reconcile-orders.js', () => {
         }),
       })
     );
+  });
+
+  it('encaminha totalAmount, paidAmount e currencyId para syncOrderPaymentStatus e mantém syncedCount=0 quando bloqueado por financial_mismatch', async () => {
+    const order = {
+      id: 503,
+      payment_status: 'pending',
+      order_status: 'awaiting_payment',
+      mp_payment_id: 'ORD_FIN_503',
+      payment_payload: { status_detail: 'waiting_transfer', mp_order_status: 'action_required' },
+    };
+
+    fetchMercadoPagoPaymentDetails.mockResolvedValueOnce({
+      paymentStatus: 'approved',
+      mpOrderStatus: 'processed',
+      statusDetail: 'accredited',
+      externalReference: '503',
+      totalAmount: 10,
+      paidAmount: 10,
+      currencyId: 'USD',
+    });
+
+    // Quando syncOrderPaymentStatus bloqueia a promoção por divergência financeira,
+    // devolve o pedido ainda em pending/awaiting_payment com financial_mismatch=true.
+    syncOrderPaymentStatus.mockResolvedValueOnce({
+      ...order,
+      payment_status: 'pending',
+      order_status: 'awaiting_payment',
+      payment_payload: {
+        ...order.payment_payload,
+        financial_mismatch: true,
+        needs_manual_reconciliation: true,
+      },
+    });
+
+    const result = await reconcilePendingOrders([order], { maxOrders: 1, force: true });
+
+    expect(syncOrderPaymentStatus).toHaveBeenCalledWith(
+      503,
+      expect.objectContaining({
+        externalReference: '503',
+        totalAmount: 10,
+        paidAmount: 10,
+        currencyId: 'USD',
+      })
+    );
+    expect(result.syncedCount).toBe(0);
+    expect(result.orders[0].payment_status).toBe('pending');
+    expect(result.orders[0].payment_payload.financial_mismatch).toBe(true);
   });
 });

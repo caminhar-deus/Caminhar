@@ -699,6 +699,111 @@ describe('Integração Mercado Pago — lib/payment/mercadopago.js', () => {
       });
     });
 
+    it('extrai totalAmount, paidAmount e currencyId na Orders API, Payments API e normalizeOrderResponse (tratando 0 e valor inválido)', async () => {
+      process.env.MP_ACCESS_TOKEN = 'test-token-mp';
+
+      global.fetch = jest
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            id: 'ORDTST_FIN_1',
+            external_reference: '70',
+            status: 'processed',
+            total_amount: '105.00',
+            total_paid_amount: '105.00',
+            currency_id: 'brl',
+            transactions: {
+              payments: [
+                {
+                  id: 'PAY_FIN_1',
+                  status: 'processed',
+                  status_detail: 'accredited',
+                  amount: '105.00',
+                  paid_amount: '105.00',
+                },
+              ],
+            },
+          }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            id: 9988,
+            status: 'approved',
+            external_reference: '71',
+            transaction_amount: 50,
+            currency_id: 'USD',
+            transaction_details: { total_paid_amount: 0 },
+          }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            id: 'ORDTST_FIN_BAD',
+            external_reference: '72',
+            status: 'processed',
+            total_amount: 'nao-numero',
+            total_paid_amount: -10,
+          }),
+        });
+
+      const orderFin = await fetchMercadoPagoPaymentDetails('ORDTST_FIN_1');
+      expect(orderFin).toEqual({
+        paymentStatus: 'approved',
+        rawStatus: 'processed',
+        mpOrderStatus: 'processed',
+        statusDetail: 'accredited',
+        externalReference: '70',
+        transactionId: 'PAY_FIN_1',
+        totalAmount: 105,
+        paidAmount: 105,
+        currencyId: 'BRL',
+      });
+
+      const legacyFin = await fetchMercadoPagoPaymentDetails('9988');
+      expect(legacyFin).toMatchObject({
+        paymentStatus: 'approved',
+        externalReference: '71',
+        totalAmount: 50,
+        paidAmount: 0,
+        currencyId: 'USD',
+      });
+
+      const badFin = await fetchMercadoPagoPaymentDetails('ORDTST_FIN_BAD');
+      expect(Number.isNaN(badFin.totalAmount)).toBe(true);
+      expect(Number.isNaN(badFin.paidAmount)).toBe(true);
+
+      // normalizeOrderResponse também propaga metadados financeiros da resposta síncrona de POST /v1/orders
+      global.fetch = jest.fn().mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          id: 'ORD_SYNC_FIN',
+          external_reference: '55',
+          status: 'processed',
+          total_amount: '120.50',
+          total_paid_amount: '120.50',
+          currency_id: 'BRL',
+          transactions: {
+            payments: [{ id: 'PAY_SYNC_FIN', status: 'processed', status_detail: 'accredited' }],
+          },
+        }),
+      });
+      const syncCreated = await createMercadoPagoPayment({
+        order: sampleOrder,
+        customer: sampleCustomer,
+        paymentMethod: 'pix',
+      });
+      expect(syncCreated).toMatchObject({
+        mpPaymentId: 'ORD_SYNC_FIN',
+        paymentStatus: 'approved',
+        totalAmount: 120.5,
+        paidAmount: 120.5,
+        currencyId: 'BRL',
+        externalReference: '55',
+      });
+    });
+
     it('lança MP_NOT_CONFIGURED sem token', async () => {
       delete process.env.MP_ACCESS_TOKEN;
       await expect(fetchMercadoPagoPaymentDetails('123')).rejects.toThrow('MP_NOT_CONFIGURED');
@@ -1085,6 +1190,8 @@ describe('Integração Mercado Pago — lib/payment/mercadopago.js', () => {
         statusDetail: 'accredited',
         externalReference: '20',
         transactionId: 'PAY01M7CT3ZBCE8718PE0KR3DD7JR',
+        totalAmount: 0.01,
+        paidAmount: 0.01,
       });
     });
 
@@ -1911,6 +2018,121 @@ describe('Integração Mercado Pago — lib/payment/mercadopago.js', () => {
         expect(holderBody.payer.last_name).toBe('Pedro Lima');
       } finally {
         warnSpy.mockRestore();
+      }
+    });
+
+    it('constroi items[] com category_id normalizado, picture_url HTTPS segura e item de frete batendo com total_amount', async () => {
+      process.env.MP_ACCESS_TOKEN = 'test-token-mp';
+      process.env.SITE_URL = 'https://caminhar.org.br';
+
+      const mockFetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          id: 'ORD_ITEMS_OK',
+          status: 'action_required',
+          transactions: { payments: [{ id: 'PAY_ITEMS_1', status: 'action_required' }] },
+        }),
+      });
+      global.fetch = mockFetch;
+
+      // 1) Múltiplas URLs (\n) + frete calculado + categoria com acentos/espaços
+      await createMercadoPagoPayment({
+        order: {
+          id: 90,
+          product_id: 14,
+          product_name: 'Imagem Nossa Senhora',
+          product_description: 'Escultura em resina 30cm',
+          product_category: 'Artigos Religiosos',
+          product_image_url: 'https://cdn.caminhar.org.br/ns.webp\nhttps://cdn.caminhar.org.br/ns2.webp',
+          quantity: 2,
+          unit_price: 50,
+          shipping_type: 'calculated',
+          shipping_cost: 24.4,
+          total_amount: 124.4,
+        },
+        customer: sampleCustomer,
+        paymentMethod: 'pix',
+      });
+
+      const bodyWithShipping = JSON.parse(mockFetch.mock.calls[0][1].body);
+      expect(bodyWithShipping.items).toEqual([
+        {
+          external_code: '14',
+          title: 'Imagem Nossa Senhora',
+          description: 'Escultura em resina 30cm',
+          category_id: 'artigos_religiosos',
+          quantity: 2,
+          unit_price: '50.00',
+          picture_url: 'https://cdn.caminhar.org.br/ns.webp',
+        },
+        {
+          external_code: 'shipping-90',
+          title: 'Frete',
+          description: 'Frete calculado de entrega',
+          category_id: 'shipping',
+          quantity: 1,
+          unit_price: '24.40',
+        },
+      ]);
+      const sumWithShipping = bodyWithShipping.items.reduce(
+        (acc, item) => acc + item.quantity * Number(item.unit_price),
+        0
+      );
+      expect(Number(sumWithShipping.toFixed(2))).toBe(Number(bodyWithShipping.total_amount));
+
+      // 2) JSON array com caminho relativo resolvido contra SITE_URL HTTPS e sem item de frete quando shipping_cost=0
+      await createMercadoPagoPayment({
+        order: {
+          id: 91,
+          product_id: 15,
+          product_name: 'Terço Simples',
+          product_description: 'Terço em madeira',
+          product_category: 'tercos',
+          product_image_url: JSON.stringify(['/uploads/products/terco.webp']),
+          quantity: 1,
+          unit_price: 30,
+          shipping_type: 'free',
+          shipping_cost: 0,
+          total_amount: 30,
+        },
+        customer: sampleCustomer,
+        paymentMethod: 'pix',
+      });
+
+      const bodyRelativeImg = JSON.parse(mockFetch.mock.calls[1][1].body);
+      expect(bodyRelativeImg.items).toEqual([
+        {
+          external_code: '15',
+          title: 'Terço Simples',
+          description: 'Terço em madeira',
+          category_id: 'tercos',
+          quantity: 1,
+          unit_price: '30.00',
+          picture_url: 'https://caminhar.org.br/uploads/products/terco.webp',
+        },
+      ]);
+
+      // 3) Rejeita URLs inseguras/locais/com credenciais/longas (>256) omitindo picture_url
+      for (const unsafeImage of [
+        'http://cdn.caminhar.org.br/insecure.jpg',
+        'https://localhost/img.jpg',
+        'https://127.0.0.1/img.jpg',
+        'https://user:pass@cdn.caminhar.org.br/secret.jpg',
+        'https://token@cdn.caminhar.org.br/secret.jpg',
+        'javascript:alert(1)',
+        `https://cdn.caminhar.org.br/${'a'.repeat(250)}.jpg`,
+      ]) {
+        mockFetch.mockClear();
+        await createMercadoPagoPayment({
+          order: {
+            ...sampleOrder,
+            product_image_url: unsafeImage,
+          },
+          customer: sampleCustomer,
+          paymentMethod: 'pix',
+        });
+        const sentItem = JSON.parse(mockFetch.mock.calls[0][1].body).items[0];
+        expect(sentItem.picture_url).toBeUndefined();
       }
     });
   });

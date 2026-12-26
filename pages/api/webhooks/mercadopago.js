@@ -27,6 +27,25 @@ function readSingleQueryValue(value) {
   return { value: String(value).trim(), isInvalid: false };
 }
 
+function parseSandboxAmount(rawValue) {
+  if (rawValue === undefined || rawValue === null || rawValue === '') return undefined;
+  if (typeof rawValue === 'boolean') return Number.NaN;
+  const trimmed = typeof rawValue === 'string' ? rawValue.trim() : rawValue;
+  if (trimmed === '') return undefined;
+  const num = Number(trimmed);
+  if (!Number.isFinite(num) || num < 0) return Number.NaN;
+  return Number(num.toFixed(2));
+}
+
+function extractSandboxCurrency(data, txPayment) {
+  for (const candidate of [data?.currency_id, data?.currency, txPayment?.currency_id, txPayment?.currency]) {
+    if (typeof candidate === 'string' && candidate.trim()) {
+      return candidate.trim().toUpperCase();
+    }
+  }
+  return undefined;
+}
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store, private');
 
@@ -158,6 +177,9 @@ export default async function handler(req, res) {
     let resolvedThreeDsUrl = null;
     let resolvedThreeDsCreq = null;
     let externalReference = null;
+    let resolvedTotalAmount = undefined;
+    let resolvedPaidAmount = undefined;
+    let resolvedCurrencyId = undefined;
     let targetMpPaymentId = String(dataId);
 
     if (isChargebackEvent) {
@@ -244,6 +266,30 @@ export default async function handler(req, res) {
       resolvedOrderStatus = bodyOrderStatus;
       resolvedTxId = bodyTxId;
       externalReference = bodyExternalRef;
+      for (const candidate of [
+        body?.data?.total_amount,
+        body?.data?.transaction_amount,
+        txPayment?.amount,
+      ]) {
+        const parsed = parseSandboxAmount(candidate);
+        if (parsed !== undefined) {
+          resolvedTotalAmount = parsed;
+          break;
+        }
+      }
+      for (const candidate of [
+        body?.data?.total_paid_amount,
+        txPayment?.paid_amount,
+        body?.data?.transaction_details?.total_paid_amount,
+        body?.data?.paid_amount,
+      ]) {
+        const parsed = parseSandboxAmount(candidate);
+        if (parsed !== undefined) {
+          resolvedPaidAmount = parsed;
+          break;
+        }
+      }
+      resolvedCurrencyId = extractSandboxCurrency(body?.data, txPayment);
     } else if (isProduction || process.env.MP_ACCESS_TOKEN) {
       try {
         const apiDetails = isOrderEvent
@@ -256,6 +302,9 @@ export default async function handler(req, res) {
         resolvedTxId = apiDetails.transactionId || null;
         resolvedThreeDsUrl = apiDetails.threeDsUrl || null;
         resolvedThreeDsCreq = apiDetails.threeDsCreq || null;
+        resolvedTotalAmount = apiDetails.totalAmount;
+        resolvedPaidAmount = apiDetails.paidAmount;
+        resolvedCurrencyId = apiDetails.currencyId;
       } catch (lookupError) {
         const isBadId =
           lookupError?.code === 'MP_INVALID_PAYMENT_ID' || lookupError?.statusCode === 400;
@@ -305,6 +354,9 @@ export default async function handler(req, res) {
       mpPaymentId: targetMpPaymentId,
       ...(isChargebackEvent && resolvedTxId ? { mpTransactionId: resolvedTxId } : {}),
       ...(externalReference ? { externalReference } : {}),
+      ...(resolvedTotalAmount !== undefined ? { totalAmount: resolvedTotalAmount } : {}),
+      ...(resolvedPaidAmount !== undefined ? { paidAmount: resolvedPaidAmount } : {}),
+      ...(resolvedCurrencyId !== undefined ? { currencyId: resolvedCurrencyId } : {}),
       paymentStatus,
       paymentPayload: {
         last_webhook_event: String(eventType),
@@ -340,6 +392,7 @@ export default async function handler(req, res) {
       received: true,
       duplicate: result.duplicate,
       orderId: result.order?.id || null,
+      ...(result.financialMismatch ? { financialMismatch: true } : {}),
     });
   } catch (error) {
     logger.error('MPWebhook', 'Erro ao processar webhook do Mercado Pago:', error);
