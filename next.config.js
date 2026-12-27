@@ -121,4 +121,61 @@ const nextConfig = {
   },
 };
 
+const DEV_ORIGIN_HOST_PATTERN =
+  /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/;
+const DEV_ORIGIN_WILDCARD_PATTERN =
+  /^\*{1,2}\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
+
+export function parseAllowedDevOrigins(rawValue = process.env.ALLOWED_DEV_ORIGINS) {
+  if (typeof rawValue !== 'string' || !rawValue.trim()) {
+    return [];
+  }
+  const seen = new Set();
+  for (const rawEntry of rawValue.split(',')) {
+    const trimmed = rawEntry.trim();
+    if (!trimmed) continue;
+
+    let candidate = trimmed;
+    if (/^https?:\/\//i.test(candidate)) {
+      try {
+        candidate = new URL(candidate).hostname;
+      } catch {
+        continue;
+      }
+    } else {
+      if (candidate.includes('://')) {
+        continue;
+      }
+      const hostAndPort = candidate.split('/')[0].trim();
+      if (hostAndPort.includes(':')) {
+        const colonIdx = hostAndPort.indexOf(':');
+        const portPart = hostAndPort.slice(colonIdx + 1);
+        const portNum = Number(portPart);
+        if (!/^\d{1,5}$/.test(portPart) || portNum < 1 || portNum > 65535) {
+          continue;
+        }
+        candidate = hostAndPort.slice(0, colonIdx).trim();
+      } else {
+        candidate = hostAndPort;
+      }
+    }
+
+    const normalized = candidate.toLowerCase();
+    if (
+      !normalized ||
+      (!DEV_ORIGIN_HOST_PATTERN.test(normalized) &&
+        !DEV_ORIGIN_WILDCARD_PATTERN.test(normalized))
+    ) {
+      continue;
+    }
+    seen.add(normalized);
+  }
+  return Array.from(seen);
+}
+
+const configuredDevOrigins = parseAllowedDevOrigins();
+if (configuredDevOrigins.length > 0) {
+  nextConfig.allowedDevOrigins = configuredDevOrigins;
+}
+
 export default nextConfig;

@@ -36,6 +36,7 @@ const VARS_TO_CLEAN = [
   'DISABLE_RATE_LIMIT',
   'TRUST_PROXY',
   'UPLOADS_DIR',
+  'ALLOWED_DEV_ORIGINS',
 ];
 
 for (const envKey of VARS_TO_CLEAN) {

@@ -34,6 +34,9 @@ print_mp_guide() {
 === Roteiro de Homologacao de Webhook no Mercado Pago (Orders API v1) ===
 1. Inicie a aplicacao localmente na porta ${PORT}:
    npm run dev
+   (Se tambem for abrir o site/checkout pelo navegador atraves do tunel HTTPS em dev,
+   defina ALLOWED_DEV_ORIGINS="<host-do-tunel>" ou "*.trycloudflare.com" temporariamente,
+   reinicie "npm run dev" e acesse /checkout/<id-numerico> ou clique em "Comprar".)
 
 2. Exponha http://localhost:${PORT} via tunel HTTPS seguro (cloudflared, ngrok ou ssh).
    URL de destino do webhook no painel:

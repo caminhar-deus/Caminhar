@@ -184,4 +184,17 @@ describe('resolveNext — travas de lock (regressão sobre comportamento já cob
   it('cai para /admin com NUL após o caminho (casa com a regex de controles)', () => {
     expect(resolveNext({ next: '/admin\x00' })).toBe('/admin');
   });
+
+  it('rejeita templates dinâmicos do Pages Router no pathname (colchetes literais ou codificados)', () => {
+    expect(resolveNext({ next: '/checkout/[id]' })).toBe('/admin');
+    expect(resolveNext({ next: '/checkout/[id]' }, '/minha-conta')).toBe('/minha-conta');
+    expect(resolveNext({ next: '/blog/[slug]' }, '/minha-conta')).toBe('/minha-conta');
+    expect(resolveNext({ next: '/api/uploads/[...path]' })).toBe('/admin');
+    expect(resolveNext({ next: '/checkout/%5Bid%5D' }, '/minha-conta')).toBe('/minha-conta');
+    expect(resolveNext({ next: '/checkout/%5bid%5d?foo=1' }, '/minha-conta')).toBe('/minha-conta');
+  });
+
+  it('mantém colchetes apenas na query string quando o pathname é estático', () => {
+    expect(resolveNext({ next: '/admin?filter[status]=paid' })).toBe('/admin?filter[status]=paid');
+  });
 });

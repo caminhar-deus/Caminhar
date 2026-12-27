@@ -9,6 +9,14 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Não publicado]
 
+### Corrigido
+
+- **Proteção contra erro de interpolação `/checkout/[id]` e suporte opt-in a túneis HTTPS no `next dev` (27/12/2026):**
+  - [`utils/resolve-next.js`](utils/resolve-next.js) passa a rejeitar colchetes literais (`[` / `]`) ou codificados (`%5B` / `%5D`) no `pathname` de `?next=`/`?returnUrl=` (preservando colchetes em query strings), evitando que [`pages/entrar.js`](pages/entrar.js) ou [`pages/login.js`](pages/login.js) disparem `href-interpolation-failed` no Pages Router com templates dinâmicos como `/checkout/[id]`.
+  - [`pages/checkout/[id].js`](pages/checkout/[id].js) valida `id` numérico inteiro positivo (`/^[1-9]\d*$/`) antes de redirecionar para `/entrar` ou consultar `/api/checkout` (exibindo erro amigável sem loading infinito ou redirecionamento inválido), e utiliza fallback seguro (`/checkout/<id>` ou `/minha-conta`) em retornos `401`.
+  - [`next.config.js`](next.config.js) adiciona `parseAllowedDevOrigins` e preenche `allowedDevOrigins` de forma fail-closed via `ALLOWED_DEV_ORIGINS` (preservando as âncoras `:78`/`:102-107`/`:108-113`), liberando acesso pelo navegador via túneis HTTPS em desenvolvimento sem expor origens amplas por padrão; documentado em [`.env.example`](.env.example) (`31` variáveis), isolado em [`tests/setup-env.js`](tests/setup-env.js) e instruído em [`scripts/maintenance/start-webhook-tunnel.sh`](scripts/maintenance/start-webhook-tunnel.sh).
+  - O acesso ao checkout pelo túnel HTTPS com `ALLOWED_DEV_ORIGINS` viabilizou a tokenização nativa via `MercadoPago.js V2` (`mp.createCardToken`) no Pedido #49 (`ORDTST01MAWSZKCRSN8XAW90TBWCTJN3`), elevando a avaliação oficial (`quality_evaluation`) para **`95 / 100` (`homologationApprove: true`)** com `12/12` requisitos obrigatórios aprovados (detalhes em [`docs/melhoria_mercadopago.md`](docs/melhoria_mercadopago.md) §7.14).
+
 ### Alterado
 
 - **Integridade financeira fail-closed e contrato de `items[]` na Orders API do Mercado Pago ([ADR-0070](docs/adr/0070-mercadopago-financial-integrity-and-orders-items-contract.md), 26/12/2026):**

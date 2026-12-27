@@ -26,6 +26,21 @@ const LOCAL_FALLBACK_INSTALLMENTS = [
 
 const SDK_DEFAULT_INSTALLMENTS = [{ installments: 1, recommended_message: '1x à vista' }];
 
+function resolveValidCheckoutProductId(rawId) {
+  const candidate = Array.isArray(rawId) ? rawId[0] : rawId;
+  if (candidate === undefined || candidate === null) return null;
+  const trimmed = String(candidate).trim();
+  return /^[1-9]\d*$/.test(trimmed) ? trimmed : null;
+}
+
+function buildSafeCheckoutNextPath(...candidates) {
+  for (const candidate of candidates) {
+    const validId = resolveValidCheckoutProductId(candidate);
+    if (validId) return `/checkout/${validId}`;
+  }
+  return '/minha-conta';
+}
+
 function isIncompatibleCardType(selectedMethod, detectedType) {
   const normalizedSelected = String(selectedMethod || '').trim().toLowerCase();
   const normalizedDetected = String(detectedType || '').trim().toLowerCase();
@@ -377,7 +392,7 @@ export default function CheckoutPage() {
         let res = await fetch(orderQueryUrl);
 
         if (res.status === 401) {
-          const nextPath = `/checkout/${router.query?.id ?? product?.id ?? id ?? ''}`;
+          const nextPath = buildSafeCheckoutNextPath(router.query?.id, product?.id, id);
           const loginPath = `/entrar?next=${encodeURIComponent(nextPath)}`;
           const refreshResult = await refreshCustomerSession();
 
@@ -452,7 +467,16 @@ export default function CheckoutPage() {
   }, [completedOrder?.id, completedOrder?.payment_status, completedOrder?.payment_method, verifyOrderStatus]);
 
   useEffect(() => {
-    if (!router.isReady || !id) return;
+    if (!router.isReady) return;
+    const validProductId = resolveValidCheckoutProductId(id);
+    if (!validProductId) {
+      setProduct(null);
+      setError(
+        'Endereço de checkout inválido. Acesse a aba Produtos Religiosos e clique em "Comprar" no produto desejado.'
+      );
+      setLoading(false);
+      return;
+    }
 
     let active = true;
     async function loadCheckoutContext() {
@@ -471,7 +495,7 @@ export default function CheckoutPage() {
           return;
         }
         if (!authRes.ok || !authData.authenticated) {
-          router.replace(`/entrar?next=${encodeURIComponent(`/checkout/${id}`)}`);
+          router.replace(`/entrar?next=${encodeURIComponent(`/checkout/${validProductId}`)}`);
           return;
         }
         if (!active) return;
@@ -488,7 +512,7 @@ export default function CheckoutPage() {
           setStateUf(defaultAddr.state || '');
         }
 
-        const prodRes = await fetch(`/api/checkout?productId=${encodeURIComponent(id)}`);
+        const prodRes = await fetch(`/api/checkout?productId=${encodeURIComponent(validProductId)}`);
         const prodData = await prodRes.json().catch(() => ({}));
         if (!prodRes.ok || !prodData.product) {
           setError(prodData.message || 'Produto indisponível para compra direta.');
@@ -798,7 +822,7 @@ export default function CheckoutPage() {
       let data = await response.json().catch(() => ({}));
 
       if (response.status === 401) {
-        const nextPath = `/checkout/${router.query?.id ?? product?.id ?? ''}`;
+        const nextPath = buildSafeCheckoutNextPath(router.query?.id, product?.id, id);
         const loginPath = `/entrar?next=${encodeURIComponent(nextPath)}`;
         const refreshResult = await refreshCustomerSession();
 

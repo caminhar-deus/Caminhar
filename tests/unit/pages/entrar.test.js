@@ -658,4 +658,27 @@ describe('Página de Acesso do Visitante (pages/entrar.js)', () => {
     expect(screen.getByLabelText(/Telefone/)).toHaveAttribute('name', 'phone');
     expect(screen.getByLabelText('E-mail')).not.toHaveAttribute('aria-invalid');
   });
+
+  it('redireciona visitante autenticado com ?next=/checkout/[id] para /minha-conta sem causar href-interpolation-failed', async () => {
+    useRouter.mockReturnValue({
+      query: { next: '/checkout/[id]' },
+      pathname: '/entrar',
+      asPath: '/entrar?next=/checkout/%5Bid%5D',
+      push: mockPush,
+      replace: mockReplace,
+    });
+    fetchMock.mockImplementation((url) => {
+      if (String(url).includes('googleNonce=1')) {
+        return Promise.resolve({ ok: true, json: async () => ({ authenticated: true, customer: { id: 9 } }) });
+      }
+      return Promise.resolve({ ok: true, json: async () => ({ authenticated: true, customer: { id: 9 } }) });
+    });
+
+    render(<EntrarPage />);
+
+    await waitFor(() => {
+      expect(mockReplace).toHaveBeenCalledWith('/minha-conta');
+    });
+    expect(mockReplace).not.toHaveBeenCalledWith('/checkout/[id]');
+  });
 });

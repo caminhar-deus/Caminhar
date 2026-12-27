@@ -2,7 +2,7 @@
 
 ## Visão Geral
 
-> **Atualização pontual (22/12/2026):** inclusão de [`utils/keyboardNavigation.js`](../utils/keyboardNavigation.js) (`resolveRovingIndex`) para navegação por teclado WAI-ARIA em `tablist` e `radiogroup` e [`utils/customerSessionRefresh.js`](../utils/customerSessionRefresh.js) (`refreshCustomerSession`) para renovação silenciosa compartilhada em `/checkout/[id]` e `/minha-conta`, somando **8 arquivos** em `/utils`. Anteriores: 08/12/2026 (`utils/format-order-date.js`, `ADR-0059`).
+> **Atualização pontual (27/12/2026):** endurecimento de [`utils/resolve-next.js`](../utils/resolve-next.js) para rejeitar colchetes literais (`[`/`]`) ou codificados (`%5B`/`%5D`) no `pathname` de `?next=`/`?returnUrl=` (preservando colchetes na query string), impedindo `href-interpolation-failed` em rotas dinâmicas do Pages Router. Anteriores: 22/12/2026 (`utils/keyboardNavigation.js` e `utils/customerSessionRefresh.js`, somando **8 arquivos** em `/utils`); 08/12/2026 (`utils/format-order-date.js`, `ADR-0059`).
 
 A pasta `/utils` reunia originalmente **2 arquivos** responsáveis por funcionalidades utilitárias compartilhadas entre os componentes administrativos (`components/Admin/`), ampliando-se posteriormente com utilitários de sessão, redirecionamento, acessibilidade por teclado e formatação de pedidos:
 
@@ -13,6 +13,7 @@ A pasta `/utils` reunia originalmente **2 arquivos** responsáveis por funcional
 | `format-order-date.js` | `/utils/format-order-date.js` | Formatação `dd/mm/aaaa - HH:mm:ss` e resolução `{ formatted, iso }` para pedidos em `/minha-conta` |
 | `keyboardNavigation.js` | `/utils/keyboardNavigation.js` | Resolução de índice habilitado para navegação WAI-ARIA (`roving tabindex`, setas, `Home`, `End`) |
 | `customerSessionRefresh.js` | `/utils/customerSessionRefresh.js` | Tentativa única e segura de renovação da sessão do visitante (`POST /api/customer/auth`) |
+| `resolve-next.js` | `/utils/resolve-next.js` | Sanitização e validação fail-closed do destino pós-login (`?next=` / `?returnUrl=`) |
 
 ---
 
@@ -216,6 +217,26 @@ Padronizar a renovação silenciosa única da sessão do visitante via `POST /ap
 
 ---
 
+## 6. `utils/resolve-next.js`
+
+### Localização
+`/utils/resolve-next.js` (41 linhas)
+
+### Propósito
+Sanitizar e validar em modo fail-closed o caminho de retorno pós-login (`next` ou `returnUrl` em `router.query`), evitando *open redirect* e erros de interpolação do Next.js Pages Router (`href-interpolation-failed`).
+
+### Função exportada
+- `resolveNext(query, fallback = '/admin')` — aceita strings iniciadas por `/` único (rejeita `//`, `\\`, caracteres de controle, URLs absolutas com esquema e paths onde `resolved.pathname` contenha colchetes literais `[` / `]` ou codificados `%5B` / `%5D`, mantendo colchetes válidos na query string).
+
+### Consumidores
+- `pages/login.js` (`fallback = '/admin'`)
+- `pages/entrar.js` (`fallback = '/minha-conta'`)
+
+### Cobertura de testes
+- `tests/unit/utils/resolve-next.test.js` + `tests/unit/pages/entrar.test.js` — validam `open redirect`, paths vazios/array, preservação de colchetes na query string e rejeição de templates dinâmicos (`/checkout/[id]`, `/checkout/%5Bid%5D`).
+
+---
+
 ## Resumo das Relações
 
 ```
@@ -246,6 +267,6 @@ Padronizar a renovação silenciosa única da sessão do visitante via `POST /ap
 - **Nenhum arquivo irrelevante** foi encontrado na pasta. Os módulos utilitários descritos são utilizados ativamente pelos componentes administrativos e pela página pública `/minha-conta`.
 - Os arquivos seguem o padrão **ES Modules** (`import`/`export`) do projeto.
 - Não há subpastas dentro de `/utils`.
-- `csvExport.js`, `format-order-date.js`, `keyboardNavigation.js` e `customerSessionRefresh.js` possuem suítes unitárias dedicadas (com **100%** de cobertura), enquanto `reorder.js` é coberto indiretamente via testes dos consumidores.
+- `csvExport.js`, `format-order-date.js`, `keyboardNavigation.js`, `customerSessionRefresh.js` e `resolve-next.js` possuem suítes unitárias dedicadas (todas em `tests/unit/utils/`), enquanto `reorder.js` é coberto indiretamente via testes dos consumidores.
 - A função `handleReorder` e a função `refreshCustomerSession` são **assíncronas** (`async function`) e retornam `Promise`.
-- As funções `exportToCSV`, `formatOrderDateTime`, `resolveOrderDateTime` e `resolveRovingIndex` são síncronas.
+- As funções `exportToCSV`, `formatOrderDateTime`, `resolveOrderDateTime`, `resolveRovingIndex` e `resolveNext` são síncronas.

@@ -2612,4 +2612,73 @@ describe('Página de Checkout do Visitante (pages/checkout/[id].js)', () => {
     expect(await screen.findByRole('heading', { name: 'Verificação de Segurança 3DS' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Concluir verificação 3DS no banco/i })).not.toBeInTheDocument();
   });
+
+  it.each([
+    { label: 'literal [id]', query: { id: '[id]' } },
+    { label: 'não numérico', query: { id: 'abc' } },
+    { label: 'zero', query: { id: '0' } },
+    { label: 'ausente', query: {} },
+  ])('exibe erro amigável sem redirecionar ou buscar API quando id na rota é $label', async ({ query }) => {
+    useRouter.mockReturnValue({
+      query,
+      isReady: true,
+      pathname: '/checkout/[id]',
+      asPath: `/checkout/${query.id || ''}`,
+      push: mockPush,
+      replace: mockReplace,
+    });
+
+    render(<CheckoutPage />);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Não foi possível carregar o checkout' })
+    ).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(/Endereço de checkout inválido/i);
+    expect(screen.getByRole('link', { name: 'Voltar para a vitrine' })).toHaveAttribute('href', '/');
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('usa fallback seguro /minha-conta e /checkout/<id> em 401 quando router.query.id passa a inválido', async () => {
+    const routerState = {
+      query: { id: ['5'] },
+      isReady: true,
+      pathname: '/checkout/[id]',
+      asPath: '/checkout/5',
+      push: mockPush,
+      replace: mockReplace,
+    };
+    useRouter.mockImplementation(() => routerState);
+
+    setupCheckoutFetch({
+      product: { ...defaultProduct, id: null },
+      onAuthPost: async () => ({
+        ok: false,
+        status: 401,
+        json: async () => ({ authenticated: false }),
+      }),
+      onPost: async () => ({
+        ok: false,
+        status: 401,
+        json: async () => ({ message: 'Sessão expirada.' }),
+      }),
+    });
+
+    render(<CheckoutPage />);
+
+    expect(await screen.findByText('Terço de Madeira')).toBeInTheDocument();
+
+    // Simula alteração de router.query.id para template inválido e product.id nulo no fallback
+    routerState.query = { id: '[id]' };
+
+    fireEvent.click(screen.getByRole('radio', { name: /PIX/i }));
+    fireEvent.change(screen.getByLabelText(/CPF ou CNPJ do titular/i), {
+      target: { value: '19119119100' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e Pagar' }));
+
+    await waitFor(() => {
+      expect(mockReplace).toHaveBeenCalledWith('/entrar?next=%2Fminha-conta');
+    });
+  });
 });

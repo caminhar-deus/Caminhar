@@ -1,6 +1,6 @@
 import { describe, test, expect, beforeAll } from '@jest/globals';
 
-import nextConfig from '../../next.config.js';
+import nextConfig, { parseAllowedDevOrigins } from '../../next.config.js';
 
 /**
  * Hardening de `/uploads/*` vive em `headers()` do `next.config.js`, e não em
@@ -130,6 +130,55 @@ describe('next.config.js — headers de /entrar (Google Identity Services) e COR
     } finally {
       if (prev === undefined) delete process.env.ALLOWED_ORIGINS;
       else process.env.ALLOWED_ORIGINS = prev;
+    }
+  });
+});
+
+describe('next.config.js — allowedDevOrigins (túneis em next dev)', () => {
+  test('retorna lista vazia quando ALLOWED_DEV_ORIGINS está ausente, vazio ou só com espaços', () => {
+    expect(nextConfig.allowedDevOrigins).toBeUndefined();
+    expect(parseAllowedDevOrigins(undefined)).toEqual([]);
+    expect(parseAllowedDevOrigins('')).toEqual([]);
+    expect(parseAllowedDevOrigins('   ,  ')).toEqual([]);
+  });
+
+  test('normaliza host simples, CSV com duplicatas/porta e URL completa com caminho', () => {
+    expect(
+      parseAllowedDevOrigins(
+        'direct-customize-kijiji-mill.trycloudflare.com, https://direct-customize-kijiji-mill.trycloudflare.com/checkout/20, 192.168.1.10:3000'
+      )
+    ).toEqual(['direct-customize-kijiji-mill.trycloudflare.com', '192.168.1.10']);
+  });
+
+  test('aceita wildcards válidos de subdomínio (* e **)', () => {
+    expect(parseAllowedDevOrigins('*.trycloudflare.com, **.tunnel.example.com')).toEqual([
+      '*.trycloudflare.com',
+      '**.tunnel.example.com',
+    ]);
+  });
+
+  test('rejeita de forma fail-closed wildcards amplos, parciais ou entradas inválidas', () => {
+    expect(
+      parseAllowedDevOrigins(
+        '*, **, *.com, a-*.trycloudflare.com, https://, invalid host!, javascript:alert(1)'
+      )
+    ).toEqual([]);
+  });
+
+  test('popula nextConfig.allowedDevOrigins ao importar com ALLOWED_DEV_ORIGINS configurado', async () => {
+    const prev = process.env.ALLOWED_DEV_ORIGINS;
+    process.env.ALLOWED_DEV_ORIGINS = 'https://meu-tunel.trycloudflare.com, *.lhr.life';
+    jest.resetModules();
+    try {
+      const mod = await import('../../next.config.js');
+      expect(mod.default.allowedDevOrigins).toEqual([
+        'meu-tunel.trycloudflare.com',
+        '*.lhr.life',
+      ]);
+    } finally {
+      jest.resetModules();
+      if (prev === undefined) delete process.env.ALLOWED_DEV_ORIGINS;
+      else process.env.ALLOWED_DEV_ORIGINS = prev;
     }
   });
 });
