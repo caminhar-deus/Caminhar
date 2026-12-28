@@ -26,4 +26,12 @@ describe('Layout - Container', () => {
     const { container } = render(<Container.Article>Art</Container.Article>);
     expect(container.firstChild.tagName).toBe('ARTICLE');
   });
+
+
+  it('não injeta classe-lixo quando size é chave de protótipo', () => {
+    const { container } = render(<Container size="constructor">X</Container>);
+    expect(container.firstChild.className).not.toContain('function');
+    expect(container.firstChild.className).not.toContain('[object');
+    expect(container.firstChild.className).not.toContain('undefined');
+  });
 });

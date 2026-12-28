@@ -30,4 +30,12 @@ describe('Layout - Stack', () => {
     expect(render(<Stack.VStack>V</Stack.VStack>).container.firstChild).toHaveTextContent('V');
     expect(render(<Stack.HStack>H</Stack.HStack>).container.firstChild).toHaveTextContent('H');
   });
+
+
+  it('não injeta classe-lixo quando direction resulta em chave inesperada', () => {
+    const { container } = render(<Stack direction="constructor">X</Stack>);
+    expect(container.firstChild.className).not.toContain('function');
+    expect(container.firstChild.className).not.toContain('[object');
+    expect(container.firstChild.className).not.toContain('undefined');
+  });
 });

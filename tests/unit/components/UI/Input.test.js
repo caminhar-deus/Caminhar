@@ -100,4 +100,29 @@ describe('Componente UI - Input', () => {
       consoleErrorSpy.mockRestore();
     }
   });
+
+  it('SVGs decorativos (limpar e erro) expõem par aria-hidden/focusable', () => {
+    const { container } = render(
+      <Input clearable value="texto" error errorMessage="Inválido" id="inp-svg" />
+    );
+
+    const svgs = container.querySelectorAll('svg');
+    expect(svgs.length).toBe(2);
+    svgs.forEach((svg) => {
+      expect(svg).toHaveAttribute('aria-hidden', 'true');
+      expect(svg).toHaveAttribute('focusable', 'false');
+    });
+  });
+
+  it('não injeta classe-lixo quando size/variant são chaves de protótipo', () => {
+    const { container } = render(<Input size="constructor" variant="toString" label="X" />);
+    const wrapper = container.firstChild;
+    const input = container.querySelector('input');
+    expect(wrapper.className).not.toContain('function');
+    expect(wrapper.className).not.toContain('[object');
+    expect(wrapper.className).not.toContain('undefined');
+    expect(input.className).not.toContain('function');
+    expect(input.className).not.toContain('[object');
+    expect(input.className).not.toContain('undefined');
+  });
 });

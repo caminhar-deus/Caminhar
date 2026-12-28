@@ -1,5 +1,6 @@
 import React from 'react';
 import PropTypes from 'prop-types';
+import { cssClass } from '@/utils/cssClass';
 import styles from './Spinner.module.css';
 
 /**
@@ -22,9 +23,9 @@ export const Spinner = ({
   const accessibilityLabel = label || 'Carregando...';
   const spinnerClasses = [
     styles.spinner,
-    styles[variant],
-    styles[size],
-    styles[color],
+    cssClass(styles, variant),
+    cssClass(styles, size),
+    cssClass(styles, color),
     centered && styles.centered,
     className,
   ]

@@ -97,4 +97,13 @@ describe('Componente UI - Card', () => {
     
     expect(onClick).not.toHaveBeenCalled();
   });
+
+
+  it('não injeta classe-lixo quando variant/size são chaves de protótipo', () => {
+    render(<Card variant="constructor" size="__proto__">X</Card>);
+    const card = screen.getByText('X').closest('div');
+    expect(card.className).not.toContain('function');
+    expect(card.className).not.toContain('[object');
+    expect(card.className).not.toContain('undefined');
+  });
 });

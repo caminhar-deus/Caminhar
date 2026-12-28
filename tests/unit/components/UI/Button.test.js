@@ -37,4 +37,13 @@ describe('Componente UI - Button', () => {
     expect(btn).toHaveAttribute('aria-busy', 'false');
     expect(btn).toBeDisabled();
   });
+
+
+  it('não injeta classe-lixo quando variant/size são chaves de protótipo', () => {
+    render(<Button variant="constructor" size="__proto__">X</Button>);
+    const btn = screen.getByRole('button');
+    expect(btn.className).not.toContain('function');
+    expect(btn.className).not.toContain('[object');
+    expect(btn.className).not.toContain('undefined');
+  });
 });

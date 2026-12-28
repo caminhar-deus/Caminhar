@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
+import { cssClass } from '@/utils/cssClass';
 import styles from './Toast.module.css';
 import { defaultIcons } from './icons';
 
@@ -92,14 +93,14 @@ export const Toast = ({
       'top-center': 'exitUp',
       'bottom-center': 'exitDown',
     };
-    return exitMap[pos] || 'exiting';
+    return Object.hasOwn(exitMap, pos) ? exitMap[pos] : 'exiting';
   };
 
   const toastClasses = [
     styles.toast,
-    styles[status],
-    styles[position],
-    isExiting && styles[getExitAnimation(position)],
+    cssClass(styles, status),
+    cssClass(styles, position),
+    isExiting && cssClass(styles, getExitAnimation(position)),
     className,
   ]
     .filter(Boolean)
@@ -150,7 +151,7 @@ export const Toast = ({
  * Toast.Container - Container para múltiplos toasts
  */
 Toast.Container = ({ children, position = 'top-right', className = '' }) => (
-  <div className={`${styles.container} ${styles[position]} ${className}`}>
+  <div className={`${styles.container} ${cssClass(styles, position)} ${className}`}>
     {children}
   </div>
 );

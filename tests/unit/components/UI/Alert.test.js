@@ -79,4 +79,13 @@ describe('Componente UI - Alert', () => {
       spy.mockRestore();
     }
   });
+
+
+  it('não injeta classe-lixo quando status/variant são chaves de protótipo', () => {
+    const { container } = render(<Alert status="constructor" variant="__proto__">Msg</Alert>);
+    const alert = container.firstChild;
+    expect(alert.className).not.toContain('function');
+    expect(alert.className).not.toContain('[object');
+    expect(alert.className).not.toContain('undefined');
+  });
 });

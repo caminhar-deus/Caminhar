@@ -224,4 +224,33 @@ describe('Componentes Features - Products - ProductCard', () => {
     fireEvent.load(img);
     expect(img).toHaveStyle('opacity: 1');
   });
+
+
+  it('SVG do botão Comprar (venda interna) expõe par aria-hidden/focusable', () => {
+    const product = {
+      ...baseProduct,
+      modality: 'internal',
+      price_cents: 2590,
+      stock: 10,
+      link: '',
+    };
+    render(<ProductCard product={product} />);
+
+    const buyLink = screen.getByRole('link', { name: `Comprar ${product.name}` });
+    const svg = buyLink.querySelector('svg');
+    expect(svg).not.toBeNull();
+    expect(svg).toHaveAttribute('aria-hidden', 'true');
+    expect(svg).toHaveAttribute('focusable', 'false');
+  });
+
+  it('SVG do link externo expõe par aria-hidden/focusable', () => {
+    const product = { ...baseProduct, link: 'https://mercadolivre.com.br/produto' };
+    render(<ProductCard product={product} />);
+
+    const link = screen.getByRole('link');
+    const svg = link.querySelector('svg');
+    expect(svg).not.toBeNull();
+    expect(svg).toHaveAttribute('aria-hidden', 'true');
+    expect(svg).toHaveAttribute('focusable', 'false');
+  });
 });

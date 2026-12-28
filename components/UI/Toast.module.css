@@ -13,6 +13,10 @@
   overflow: hidden;
 }
 
+.toast:has(.closeButton) {
+  padding-right: calc(var(--spacing-11) + var(--spacing-3));
+}
+
 /* Animações por posição */
 .toast.topRight,
 .toast.bottomRight {
@@ -96,12 +100,14 @@
 }
 
 .closeButton {
-  flex-shrink: 0;
+  position: absolute;
+  top: var(--spacing-2);
+  right: var(--spacing-2);
   display: flex;
   align-items: center;
   justify-content: center;
-  width: var(--spacing-6);
-  height: var(--spacing-6);
+  width: var(--spacing-11);
+  height: var(--spacing-11);
   padding: 0;
   border: none;
   background: transparent;
@@ -109,13 +115,17 @@
   cursor: pointer;
   border-radius: var(--border-radius-md);
   transition: var(--transition-all);
-  margin-top: calc(-1 * var(--spacing-1));
-  margin-right: calc(-1 * var(--spacing-1));
 }
 
 .closeButton:hover {
   background-color: var(--color-bg-secondary);
   color: var(--color-text-primary);
+}
+
+.closeButton:focus-visible {
+  outline: 2px solid var(--color-focus-primary);
+  outline-offset: 2px;
+  box-shadow: var(--color-focus-ring);
 }
 
 /* Progress bar */

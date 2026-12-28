@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { cssClass } from '@/utils/cssClass';
 import styles from './Sidebar.module.css';
 
 const DEFAULT_COLLAPSE_LABELS = {
@@ -108,11 +109,12 @@ export const Sidebar = ({
   // Calcula margem dinamicamente para evitar seletores CSS de irmãos frágeis
   const sidebarWidthMap = { sm: 200, md: 260, lg: 320 };
   const collapsedWidthMap = { sm: 64, md: 72, lg: 80 };
-  const currentWidth = collapsed ? collapsedWidthMap[width] : sidebarWidthMap[width];
+  const widthKey = Object.hasOwn(sidebarWidthMap, width) ? width : 'md';
+  const currentWidth = collapsed ? collapsedWidthMap[widthKey] : sidebarWidthMap[widthKey];
 
   const containerClasses = [
     styles.container,
-    styles[position],
+    cssClass(styles, position),
     mobileOpen && styles.mobileOpen,
     className,
   ]
@@ -121,7 +123,7 @@ export const Sidebar = ({
 
   const sidebarClasses = [
     styles.sidebar,
-    styles[width],
+    cssClass(styles, widthKey),
     collapsed && styles.sidebarCollapsed,
   ]
     .filter(Boolean)
@@ -164,7 +166,7 @@ export const Sidebar = ({
           aria-label={mobileOpen ? 'Fechar menu' : 'Abrir menu'}
           aria-expanded={mobileOpen}
         >
-          <svg viewBox="0 0 24 24" fill="none" width="22" height="22" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" width="22" height="22" aria-hidden="true" focusable="false">
             {mobileOpen ? (
               <path d="M18 6 6 18M6 6l12 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
             ) : (
@@ -195,7 +197,7 @@ export const Sidebar = ({
               aria-expanded={!collapsed}
               title={toggleLabel}
             >
-              <svg viewBox="0 0 24 24" fill="none" width="20" height="20" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" width="20" height="20" aria-hidden="true" focusable="false">
                 <path
                   d={pointsLeft ? 'M15 18l-6-6 6-6' : 'M9 18l6-6-6-6'}
                   stroke="currentColor"

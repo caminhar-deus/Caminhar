@@ -113,4 +113,26 @@ describe('Componente UI - ImageLightbox', () => {
     expect(document.activeElement).toBe(triggerButton);
     document.body.removeChild(triggerButton);
   });
+
+
+  it('SVGs de navegação expõem par aria-hidden/focusable', () => {
+    render(
+      <ImageLightbox
+        isOpen={true}
+        onClose={() => {}}
+        images={['/img1.jpg', '/img2.jpg']}
+        currentIndex={0}
+        onIndexChange={() => {}}
+      />
+    );
+
+    const prevSvg = screen.getByRole('button', { name: 'Imagem anterior' }).querySelector('svg');
+    const nextSvg = screen.getByRole('button', { name: 'Próxima imagem' }).querySelector('svg');
+
+    [prevSvg, nextSvg].forEach((svg) => {
+      expect(svg).not.toBeNull();
+      expect(svg).toHaveAttribute('aria-hidden', 'true');
+      expect(svg).toHaveAttribute('focusable', 'false');
+    });
+  });
 });

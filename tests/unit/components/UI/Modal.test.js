@@ -105,4 +105,24 @@ describe('Componente UI - Modal', () => {
       Object.defineProperty(document, 'body', { value: originalBody, configurable: true });
     }
   });
+
+
+  it('SVG do botão fechar expõe par aria-hidden/focusable', () => {
+    render(<Modal isOpen={true} title="Título">Conteúdo</Modal>);
+    const closeBtn = screen.getByLabelText('Fechar modal');
+    const svg = closeBtn.querySelector('svg');
+    expect(svg).not.toBeNull();
+    expect(svg).toHaveAttribute('aria-hidden', 'true');
+    expect(svg).toHaveAttribute('focusable', 'false');
+  });
+
+  it('não injeta classe-lixo quando size é chave de protótipo', () => {
+    render(<Modal isOpen={true} title="T" size="constructor">C</Modal>);
+    // modal é renderizado via portal no body
+    const dialog = screen.getByRole('dialog');
+    const modal = dialog.querySelector('[tabindex="-1"]') || dialog.firstChild;
+    expect(modal.className).not.toContain('function');
+    expect(modal.className).not.toContain('[object');
+    expect(modal.className).not.toContain('undefined');
+  });
 });

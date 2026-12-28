@@ -374,6 +374,7 @@
 │   │   ├── proxy.js.html
 │   │   └── utils
 │   │       ├── adminSession.js.html
+│   │       ├── cssClass.js.html
 │   │       ├── csvExport.js.html
 │   │       ├── customerSessionRefresh.js.html
 │   │       ├── format-order-date.js.html
@@ -772,6 +773,7 @@
 │   │   │   ├── proxy.js.html
 │   │   │   └── utils
 │   │   │       ├── adminSession.js.html
+│   │   │       ├── cssClass.js.html
 │   │   │       ├── csvExport.js.html
 │   │   │       ├── customerSessionRefresh.js.html
 │   │   │       ├── format-order-date.js.html
@@ -1308,6 +1310,9 @@
 │   ├── PENDENCIAS_seguranca-rotas-api.md
 │   ├── PLANO_ACAO_BENCH_NEXT_16.5.md
 │   ├── PLANO_ACAO_COBERTURA_DB_POOL_ERROR.md
+│   ├── PLANO_ACAO_COBERTURA_ICONS.md
+│   ├── PLANO_ACAO_CORRECAO_ICONS.md
+│   ├── PLANO_ACAO_CORRECAO_PENDENCIAS_UI.md
 │   ├── PLANO_ACAO_MCP_OPENCODE_CONSOLE.md
 │   ├── PLANO_ACAO_MELHORIAS_BENCH_E_DOCS.md
 │   ├── PLANO_ACAO_MP_BOLETO_PROCESSING_ERROR.md
@@ -2138,10 +2143,12 @@
 │       │   │   ├── Pagination.test.js
 │       │   │   ├── Select.test.js
 │       │   │   ├── Spinner.test.js
+│       │   │   ├── StateMessages.test.js
 │       │   │   ├── TextArea.test.js
 │       │   │   ├── Toast.test.js
 │       │   │   ├── __snapshots__
 │       │   │   │   └── index.test.js.snap
+│       │   │   ├── icons.test.js
 │       │   │   └── index.test.js
 │       │   └── __snapshots__
 │       │       └── Header.test.js.snap
@@ -2307,6 +2314,7 @@
 │       │   └── rate-limit-keys.test.js
 │       ├── utils
 │       │   ├── adminSession.test.js
+│       │   ├── cssClass.test.js
 │       │   ├── csvExport.test.js
 │       │   ├── customerSessionRefresh.test.js
 │       │   ├── format-order-date.test.js
@@ -2327,6 +2335,7 @@
 │   └── post-image-3c237d6b-ac1c-485e-a31f-338664c24808.png
 └── utils
     ├── adminSession.js
+    ├── cssClass.js
     ├── csvExport.js
     ├── customerSessionRefresh.js
     ├── empty-browser-module.js
@@ -2335,4 +2344,4 @@
     ├── reorder.js
     └── resolve-next.js
 
-321 directories, 2015 files
+321 directories, 2024 files

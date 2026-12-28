@@ -151,4 +151,34 @@ describe('Layout - Sidebar', () => {
     fireEvent.click(inactiveBtn);
     expect(onTabClick).toHaveBeenCalledTimes(1);
   });
+
+
+  it('SVGs decorativos (toggle mobile e colapsar) expõem par aria-hidden/focusable', () => {
+    render(<Sidebar sidebar={<div>Menu</div>}>Main</Sidebar>);
+
+    const toggleSvg = screen.getByLabelText('Abrir menu').querySelector('svg');
+    const collapseSvg = screen.getByLabelText('Colapsar').querySelector('svg');
+
+    [toggleSvg, collapseSvg].forEach((svg) => {
+      expect(svg).not.toBeNull();
+      expect(svg).toHaveAttribute('aria-hidden', 'true');
+      expect(svg).toHaveAttribute('focusable', 'false');
+    });
+  });
+
+  it('não injeta classe-lixo e mantém --main-margin numérico para width/position protótipo', () => {
+    const { container } = render(
+      <Sidebar sidebar={<div>Menu</div>} width="constructor" position="__proto__">Main</Sidebar>
+    );
+
+    const root = container.firstChild;
+    expect(root.className).not.toContain('function');
+    expect(root.className).not.toContain('[object');
+    expect(root.className).not.toContain('undefined');
+
+    const main = container.querySelector('main');
+    const margin = main.style.getPropertyValue('--main-margin');
+    expect(margin).toMatch(/^\d+px$/);
+    expect(margin).not.toContain('function');
+  });
 });

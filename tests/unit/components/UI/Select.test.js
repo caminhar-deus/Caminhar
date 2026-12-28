@@ -284,4 +284,34 @@ describe('Componente UI - Select', () => {
       }
     });
   });
+  it('SVGs decorativos expõem par aria-hidden/focusable (seta nativa e erro)', () => {
+    const { container } = render(
+      <Select options={options} error errorMessage="Erro" label="X" />
+    );
+    const svgs = container.querySelectorAll('svg');
+    expect(svgs.length).toBe(2);
+    svgs.forEach((svg) => {
+      expect(svg).toHaveAttribute('aria-hidden', 'true');
+      expect(svg).toHaveAttribute('focusable', 'false');
+    });
+  });
+
+  it('SVGs decorativos expõem par aria-hidden/focusable (limpar, seta custom e erro)', () => {
+    const { container } = render(
+      <Select options={options} clearable value="1" error errorMessage="Erro" label="X" />
+    );
+    const svgs = container.querySelectorAll('svg');
+    expect(svgs.length).toBe(3);
+    svgs.forEach((svg) => {
+      expect(svg).toHaveAttribute('aria-hidden', 'true');
+      expect(svg).toHaveAttribute('focusable', 'false');
+    });
+  });
+
+  it('não injeta classe-lixo quando size é chave de protótipo', () => {
+    const { container } = render(<Select options={options} size="constructor" label="X" />);
+    expect(container.firstChild.className).not.toContain('function');
+    expect(container.firstChild.className).not.toContain('[object');
+    expect(container.firstChild.className).not.toContain('undefined');
+  });
 });

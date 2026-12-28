@@ -24,7 +24,7 @@ const VARIANT_CONFIG = {
  */
 function StateMessage({ variant = 'error', message }) {
   if (!message) return null;
-  const config = VARIANT_CONFIG[variant] || VARIANT_CONFIG.error;
+  const config = variant === 'empty' ? VARIANT_CONFIG.empty : VARIANT_CONFIG.error;
   return (
     <div className={`${styles.stateMessage} ${config.variantClass}`}>
       {config.hasIcon && (

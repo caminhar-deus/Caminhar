@@ -200,4 +200,20 @@ describe('Componente UI - TextArea', () => {
       consoleErrorSpy.mockRestore();
     }
   });
+
+
+  it('SVG decorativo de erro expõe par aria-hidden/focusable', () => {
+    const { container } = render(<TextArea error errorMessage="Erro" label="Obs" />);
+    const svg = container.querySelector('svg');
+    expect(svg).not.toBeNull();
+    expect(svg).toHaveAttribute('aria-hidden', 'true');
+    expect(svg).toHaveAttribute('focusable', 'false');
+  });
+
+  it('não injeta classe-lixo quando size é chave de protótipo', () => {
+    const { container } = render(<TextArea size="constructor" label="Obs" />);
+    expect(container.firstChild.className).not.toContain('function');
+    expect(container.firstChild.className).not.toContain('[object');
+    expect(container.firstChild.className).not.toContain('undefined');
+  });
 });

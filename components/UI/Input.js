@@ -1,4 +1,5 @@
 import React, { forwardRef, useState, useId } from 'react';
+import { cssClass } from '@/utils/cssClass';
 import styles from './Input.module.css';
 
 /**
@@ -67,7 +68,7 @@ export const Input = forwardRef(({
 
   const wrapperClasses = [
     styles.wrapper,
-    styles[size],
+    cssClass(styles, size),
     error && styles.hasError,
     className,
   ]
@@ -76,7 +77,7 @@ export const Input = forwardRef(({
 
   const inputClasses = [
     styles.input,
-    styles[variant],
+    cssClass(styles, variant),
     leftAddon && styles.hasLeftAddon,
     clearable && styles.hasClearable,
     rightAddon && styles.hasRightAddon,
@@ -116,7 +117,7 @@ export const Input = forwardRef(({
             aria-label="Limpar campo"
             tabIndex={-1}
           >
-            <svg viewBox="0 0 24 24" fill="none" width="16" height="16">
+            <svg viewBox="0 0 24 24" fill="none" width="16" height="16" aria-hidden="true" focusable="false">
               <path d="M18 6 6 18M6 6l12 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
             </svg>
           </button>
@@ -129,7 +130,7 @@ export const Input = forwardRef(({
       </div>
       {error && errorMessage && (
         <span id={errorId} className={styles.errorMessage} role="alert">
-          <svg viewBox="0 0 24 24" fill="none" width="14" height="14" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" width="14" height="14" aria-hidden="true" focusable="false">
             <path d="M12 9v4m0 4h.01M10.615 3.892 2.39 17.098c-.456.79-.684 1.184-.642 1.509.037.284.236.534.535.642.33.116.768-.015 1.643-.278L12 17.5l8.074.471c.875.263 1.313.394 1.643.278.299-.108.498-.358.535-.642.042-.325-.186-.72-.642-1.509L13.385 3.892c-.444-.77-.666-1.156-.955-1.295a1 1 0 0 0-.86 0c-.289.14-.511.525-.955 1.295z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
           </svg>
           {errorMessage}

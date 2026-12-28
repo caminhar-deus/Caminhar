@@ -2,7 +2,7 @@
 
 ## Visão Geral
 
-> **Atualização pontual (27/12/2026):** endurecimento de [`utils/resolve-next.js`](../utils/resolve-next.js) para rejeitar colchetes literais (`[`/`]`) ou codificados (`%5B`/`%5D`) no `pathname` de `?next=`/`?returnUrl=` (preservando colchetes na query string), impedindo `href-interpolation-failed` em rotas dinâmicas do Pages Router. Anteriores: 22/12/2026 (`utils/keyboardNavigation.js` e `utils/customerSessionRefresh.js`, somando **8 arquivos** em `/utils`); 08/12/2026 (`utils/format-order-date.js`, `ADR-0059`).
+> **Atualização pontual (28/12/2026):** novo [`utils/cssClass.js`](../utils/cssClass.js) — leitura segura de classe de CSS Module por **valor** (`typeof styles[key] === 'string'`), descartando chaves herdadas de `Object.prototype` (`constructor`/`toString`/`__proto__`) sem `Object.hasOwn(styles, …)` (que quebraria o mock de teste); consumido pelas indexações dinâmicas de `styles[x]` em `components/UI/` e `components/Layout/` (ver §7). A pasta passa a **9 arquivos**. Anteriores: 27/12/2026 (endurecimento de [`utils/resolve-next.js`](../utils/resolve-next.js) para rejeitar colchetes literais (`[`/`]`) ou codificados (`%5B`/`%5D`) no `pathname` de `?next=`/`?returnUrl=` (preservando colchetes na query string), impedindo `href-interpolation-failed` em rotas dinâmicas do Pages Router. Anteriores: 22/12/2026 (`utils/keyboardNavigation.js` e `utils/customerSessionRefresh.js`, somando **8 arquivos** em `/utils`); 08/12/2026 (`utils/format-order-date.js`, `ADR-0059`).
 
 A pasta `/utils` reunia originalmente **2 arquivos** responsáveis por funcionalidades utilitárias compartilhadas entre os componentes administrativos (`components/Admin/`), ampliando-se posteriormente com utilitários de sessão, redirecionamento, acessibilidade por teclado e formatação de pedidos:
 
@@ -14,6 +14,7 @@ A pasta `/utils` reunia originalmente **2 arquivos** responsáveis por funcional
 | `keyboardNavigation.js` | `/utils/keyboardNavigation.js` | Resolução de índice habilitado para navegação WAI-ARIA (`roving tabindex`, setas, `Home`, `End`) |
 | `customerSessionRefresh.js` | `/utils/customerSessionRefresh.js` | Tentativa única e segura de renovação da sessão do visitante (`POST /api/customer/auth`) |
 | `resolve-next.js` | `/utils/resolve-next.js` | Sanitização e validação fail-closed do destino pós-login (`?next=` / `?returnUrl=`) |
+| `cssClass.js` | `/utils/cssClass.js` | Leitura segura de classe de CSS Module por valor (descarta chaves herdadas de `Object.prototype`) para os lookups dinâmicos de `styles[x]` |
 
 ---
 
@@ -22,6 +23,7 @@ A pasta `/utils` reunia originalmente **2 arquivos** responsáveis por funcional
 ```text
 /utils
 ├── adminSession.js
+├── cssClass.js
 ├── csvExport.js
 ├── customerSessionRefresh.js
 ├── empty-browser-module.js
@@ -237,6 +239,25 @@ Sanitizar e validar em modo fail-closed o caminho de retorno pós-login (`next` 
 
 ---
 
+## 7. `utils/cssClass.js`
+
+### Localização
+`/utils/cssClass.js` (15 linhas)
+
+### Propósito
+Resolver classes de CSS Modules em lookups dinâmicos (`styles[variant]`, `styles[status]`, …) sem vazar valores herdados de `Object.prototype`: chave-protótipo devolve função/objeto truthy, que escapava de `||`/`filter(Boolean)` e virava classe-lixo stringificada no `className`. A leitura é **por valor** (`typeof styles[key] === 'string'`), não por posse — `Object.hasOwn(styles, key)` descartaria classes legítimas sob o mock de teste (`__mocks__/styleMock.js` expõe só 2 chaves) e proxies de teste. Retorna `''` para chave ausente/não-string/`styles` nulo, encaixando em `filter(Boolean).join(' ')` e em template literals sem imprimir `"undefined"`.
+
+### Função exportada
+- `cssClass(styles, key)` — devolve a classe quando o valor resolvido é string; caso contrário, `''`.
+
+### Consumidores
+Indexações dinâmicas não prefixadas de `components/UI/` (`BaseCard`, `Button`, `TextArea`, `Input`, `Badge`, `Alert`, `Toast`, `Modal`, `Select`, `Spinner`) e de `components/Layout/` (`Container`, `Sidebar`, `Stack`) — 26 sítios em 13 arquivos (desde 28/12/2026). Chaves com prefixo literal (ex.: `footer${…}`, `gap…`) são imunes por construção e não usam o helper.
+
+### Cobertura de testes
+- `tests/unit/utils/cssClass.test.js` — **100%** Stmts/Branch/Funcs/Lines; cobre objeto comum (chaves-protótipo), proxy estilo `String(prop)`, chave própria colidente (`toString: 'x'`) e `styles` nulo/ausente.
+
+---
+
 ## Resumo das Relações
 
 ```
@@ -267,6 +288,6 @@ Sanitizar e validar em modo fail-closed o caminho de retorno pós-login (`next` 
 - **Nenhum arquivo irrelevante** foi encontrado na pasta. Os módulos utilitários descritos são utilizados ativamente pelos componentes administrativos e pela página pública `/minha-conta`.
 - Os arquivos seguem o padrão **ES Modules** (`import`/`export`) do projeto.
 - Não há subpastas dentro de `/utils`.
-- `csvExport.js`, `format-order-date.js`, `keyboardNavigation.js`, `customerSessionRefresh.js` e `resolve-next.js` possuem suítes unitárias dedicadas (todas em `tests/unit/utils/`), enquanto `reorder.js` é coberto indiretamente via testes dos consumidores.
+- `csvExport.js`, `format-order-date.js`, `keyboardNavigation.js`, `customerSessionRefresh.js`, `resolve-next.js` e `cssClass.js` possuem suítes unitárias dedicadas (todas em `tests/unit/utils/`), enquanto `reorder.js` é coberto indiretamente via testes dos consumidores.
 - A função `handleReorder` e a função `refreshCustomerSession` são **assíncronas** (`async function`) e retornam `Promise`.
-- As funções `exportToCSV`, `formatOrderDateTime`, `resolveOrderDateTime`, `resolveRovingIndex` e `resolveNext` são síncronas.
+- As funções `exportToCSV`, `formatOrderDateTime`, `resolveOrderDateTime`, `resolveRovingIndex`, `resolveNext` e `cssClass` são síncronas.

@@ -153,4 +153,84 @@ describe('Componente UI - Toast', () => {
       }
     });
   });
+
+
+  it('não injeta classe-lixo quando status/position são chaves de protótipo', () => {
+    const { container } = render(
+      <Toast isOpen={true} status="constructor" position="__proto__" title="Aviso" duration={0} isClosable />
+    );
+    const toast = container.firstChild;
+    expect(toast.className).not.toContain('function');
+    expect(toast.className).not.toContain('[object');
+    expect(toast.className).not.toContain('undefined');
+  });
+
+  it('posição inválida e protótipo resolvem saída "exiting" sem classe-lixo (mock local do CSS)', () => {
+    let ToastIso;
+    jest.isolateModules(() => {
+      jest.doMock('../../../../components/UI/Toast.module.css', () => ({
+        __esModule: true,
+        default: {
+          toast: 'toast',
+          info: 'info',
+          'top-right': 'top-right',
+          'bottom-right': 'bottom-right',
+          'top-left': 'top-left',
+          'bottom-left': 'bottom-left',
+          'top-center': 'top-center',
+          'bottom-center': 'bottom-center',
+          exitRight: 'exitRight',
+          exitLeft: 'exitLeft',
+          exitUp: 'exitUp',
+          exitDown: 'exitDown',
+          exiting: 'exiting',
+          closeButton: 'closeButton',
+          icon: 'icon',
+          content: 'content',
+          title: 'title',
+          description: 'description',
+          srOnly: 'srOnly',
+        },
+      }));
+      // Garante a mesma instância de React para evitar dispatcher duplicado.
+      jest.doMock('react', () => React);
+      ToastIso = require('../../../../components/UI/Toast.js').default;
+    });
+
+    ['bogus', 'constructor', '__proto__'].forEach((pos) => {
+      const { container, unmount } = render(
+        React.createElement(ToastIso, {
+          isOpen: true,
+          status: 'info',
+          position: pos,
+          title: 'T',
+          duration: 0,
+          isClosable: true,
+        })
+      );
+
+      const closeBtn = container.querySelector('button');
+      act(() => { fireEvent.click(closeBtn); });
+
+      const toast = container.firstChild;
+      expect(toast.className).toContain('exiting');
+      expect(toast.className).not.toContain('function');
+      expect(toast.className).not.toContain('[object');
+      expect(toast.className).not.toContain('undefined');
+      unmount();
+    });
+  });
+
+
+  it('CSS do closeButton garante alvo 44px, reserva :has e anel de foco', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const css = fs.readFileSync(path.join(process.cwd(), 'components/UI/Toast.module.css'), 'utf8');
+
+    expect(css).toMatch(/\.closeButton\s*\{[^}]*width:\s*var\(--spacing-11\)/s);
+    expect(css).toMatch(/\.closeButton\s*\{[^}]*height:\s*var\(--spacing-11\)/s);
+    expect(css).toMatch(/\.toast:has\(\.closeButton\)\s*\{[^}]*padding-right:\s*calc\(var\(--spacing-11\)\s*\+\s*var\(--spacing-3\)\)/s);
+    expect(css).toMatch(/\.closeButton:focus-visible\s*\{[^}]*outline:\s*2px\s+solid\s+var\(--color-focus-primary\)/s);
+    expect(css).toMatch(/\.closeButton:focus-visible\s*\{[^}]*box-shadow:\s*var\(--color-focus-ring\)/s);
+  });
 });

@@ -24,4 +24,13 @@ describe('Componente UI - Spinner', () => {
     // O Overlay agora não tem mais role="status" nem aria-label (delegado ao Spinner filho)
     expect(screen.getByLabelText('Carregando Overlay')).toBeInTheDocument();
   });
+
+
+  it('não injeta classe-lixo quando variant é chave de protótipo', () => {
+    const { container } = render(<Spinner variant="constructor" size="__proto__" color="toString" />);
+    const spinner = container.firstChild;
+    expect(spinner.className).not.toContain('function');
+    expect(spinner.className).not.toContain('[object');
+    expect(spinner.className).not.toContain('undefined');
+  });
 });

@@ -35,4 +35,24 @@ describe('Componente UI - Badge', () => {
     render(<Badge.Dot pulse={false} />);
     expect(screen.getByLabelText('Notificação')).toBeInTheDocument();
   });
+
+
+  it('não injeta classe-lixo quando position/variant/size são chaves de protótipo', () => {
+    const { container } = render(
+      <Badge position="constructor" variant="__proto__" size="toString">X</Badge>
+    );
+    const badge = container.firstChild;
+    expect(badge.className).not.toContain('function');
+    expect(badge.className).not.toContain('[object');
+    expect(badge.className).not.toContain('undefined');
+  });
+
+  it('Badge.Dot não injeta classe-lixo quando variant/size são chaves de protótipo', () => {
+    render(<Badge.Dot variant="constructor" size="__proto__" pulse={false} />);
+    const dot = screen.getByLabelText('Notificação');
+    expect(dot.className).not.toContain('function');
+    expect(dot.className).not.toContain('[object');
+    // "undefined" omitido: Badge.Dot usa template literal e o styleMock global (objeto plano)
+    // não define as chaves estáticas badge/dot; o vazamento seria pré-existente, não de protótipo.
+  });
 });

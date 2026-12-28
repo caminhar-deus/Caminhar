@@ -2,7 +2,7 @@
 
 > **Data:** 23/09/2026  
 > **Última atualização completa:** 23/09/2026  
-> **Último acréscimo pontual:** 28/12/2026 (produção §7.1/§7.2 de `icons.js`/`Alert`/`Toast`: guards `Object.hasOwn` contra nomes herdados de `Object.prototype` + `aria-hidden`/`focusable` nos `4` `defaultIcons` e nos SVGs de fechar — [`PLANO_ACAO_CORRECAO_ICONS.md`](PLANO_ACAO_CORRECAO_ICONS.md)). Anteriores: 28/12/2026 (correção factual §6.12 `icons.js`: inventário real `AppIcon` + `defaultIcons`, `36` nomes em `ICON_PATHS` + `4` status, fallback `ICON_PATHS.info`, `292` linhas; sem mudança de código); 24/12/2026 (Guarda de hexes CSS-in-JS — [`melhoria_design.md`](melhoria_design.md) §6.11); 23/12/2026 (Reconciliação final Ciclo 4 + `PR-05` — [`melhoria_design.md`](melhoria_design.md) §6.10); 22/12/2026 (`PR-05` `melhoria_mercadopago.md` §4.11 item 8); 20/12/2026 ([`ADR-0066`](adr/0066-mercadopago-orders-api-mcp-alignment-and-antifraud-enrichment.md)); 12/12/2026; 05/12/2026; 28/11/2026.
+> **Último acréscimo pontual:** 28/12/2026 (produção §9 de `PLANO_ACAO_CORRECAO_ICONS.md`: par `aria-hidden`/`focusable` nos `14` SVGs decorativos de `Input`/`Select`/`TextArea`/`Modal`/`ImageLightbox`/`Sidebar`/`ProductCard`, guards `Object.hasOwn` nos mapas (`exitMap`/`positionMap`/larguras do `Sidebar`) + helper `utils/cssClass.js` nas indexações `styles[x]`, alvo `44px` do fechar do `Toast` — [`PLANO_ACAO_CORRECAO_PENDENCIAS_UI.md`](PLANO_ACAO_CORRECAO_PENDENCIAS_UI.md)). Anteriores: 28/12/2026 (produção §7.1/§7.2 de `icons.js`/`Alert`/`Toast`: guards `Object.hasOwn` contra nomes herdados de `Object.prototype` + `aria-hidden`/`focusable` nos `4` `defaultIcons` e nos SVGs de fechar — [`PLANO_ACAO_CORRECAO_ICONS.md`](PLANO_ACAO_CORRECAO_ICONS.md)); 28/12/2026 (correção factual §6.12 `icons.js`: inventário real `AppIcon` + `defaultIcons`, `36` nomes em `ICON_PATHS` + `4` status, fallback `ICON_PATHS.info`, `292` linhas; sem mudança de código); 24/12/2026 (Guarda de hexes CSS-in-JS — [`melhoria_design.md`](melhoria_design.md) §6.11); 23/12/2026 (Reconciliação final Ciclo 4 + `PR-05` — [`melhoria_design.md`](melhoria_design.md) §6.10); 22/12/2026 (`PR-05` `melhoria_mercadopago.md` §4.11 item 8); 20/12/2026 ([`ADR-0066`](adr/0066-mercadopago-orders-api-mcp-alignment-and-antifraud-enrichment.md)); 12/12/2026; 05/12/2026; 28/11/2026.
 > **Objetivo:** Documentar todos os arquivos da pasta `components/`, descrevendo localização, propósito, funcionalidades e responsabilidades de cada módulo, com base na análise atual do código.
 
 ---
@@ -159,7 +159,7 @@ Componentes de funcionalidades públicas do site, agrupados por domínio.
 
 **ProductList.js** (`Products/ProductList.js`) — Vitrine de produtos. Busca e filtro de preço com debounce único (500ms), paginação numerada (até 5 páginas visíveis), scroll suave, loading overlay para troca de página. Hover/foco de filtros e paginação via CSS Module. 309 linhas.
 
-**ProductCard.js** (`Products/ProductCard.js`) — Card com carrossel de imagens (`type="button"` nos botões de navegação e `<svg aria-hidden="true" focusable="false">`), lightbox, link de compra. Otimizado com `React.memo`, Schema.org Product. 194 linhas.
+**ProductCard.js** (`Products/ProductCard.js`) — Card com carrossel de imagens (`type="button"` nos botões de navegação e `<svg aria-hidden="true" focusable="false">`; ícones de compra/link externo também com o par completo desde 28/12/2026), lightbox, link de compra. Otimizado com `React.memo`, Schema.org Product. 194 linhas.
 
 **ProductCard.module.css** (`Products/styles/`) — Card media, navegação, lightbox, links de loja, botão esgotado e textos auxiliares em `--color-text-secondary`.
 
@@ -199,7 +199,7 @@ Componentes de funcionalidades públicas do site, agrupados por domínio.
 
 **Localização:** `Layout/Container.js`
 
-**Propósito:** Container centralizado com max-width configurável. Tamanhos: sm, md, lg, xl, 2xl, full. Modo `fluid`, prop `as`, padding personalizado. Subcomponentes: `Container.Section`, `Container.Article`. 79 linhas.
+**Propósito:** Container centralizado com max-width configurável. Tamanhos: sm, md, lg, xl, 2xl, full. Modo `fluid`, prop `as`, padding personalizado. Classe de tamanho resolvida via `utils/cssClass.js` (chave-protótipo → sem classe, desde 28/12/2026). Subcomponentes: `Container.Section`, `Container.Article`. 80 linhas.
 
 ### 3.2 Grid.js
 
@@ -211,13 +211,13 @@ Componentes de funcionalidades públicas do site, agrupados por domínio.
 
 **Localização:** `Layout/Stack.js`
 
-**Propósito:** Empilhamento vertical/horizontal. Direção, spacing (com alias `gap`), align, justify, wrap, inline, responsivo. Subcomponentes: `Stack.Item`, `Stack.Divider`, `Stack.Spacer`, `Stack.VStack`, `Stack.HStack`. 199 linhas.
+**Propósito:** Empilhamento vertical/horizontal. Direção, spacing (com alias `gap`), align, justify, wrap, inline, responsivo. Classe de direção resolvida via `utils/cssClass.js` (desde 28/12/2026). Subcomponentes: `Stack.Item`, `Stack.Divider`, `Stack.Spacer`, `Stack.VStack`, `Stack.HStack`. 199 linhas.
 
 ### 3.4 Sidebar.js
 
 **Localização:** `Layout/Sidebar.js`
 
-**Propósito:** Sidebar colapsável (esquerda/direita). Larguras sm/md/lg, persistência em localStorage (com debounce 200ms), modo mobile com overlay que aplica o atributo `inert` no container (valor booleano `true`) para bloqueio de foco do teclado atrás do overlay, breakpoint configurável. O estado recolhido é estilizado só por `.sidebarCollapsed` + `--main-margin` (as referências órfãs `styles.collapsed`/`styles.collapsible` foram removidas em 12/12/2026). Subcomponentes: `Sidebar.Nav`, `Sidebar.NavItem`, `Sidebar.Section`, `Sidebar.Header`, `Sidebar.Footer`. 313 linhas.
+**Propósito:** Sidebar colapsável (esquerda/direita). Larguras sm/md/lg, persistência em localStorage (com debounce 200ms), modo mobile com overlay que aplica o atributo `inert` no container (valor booleano `true`) para bloqueio de foco do teclado atrás do overlay, breakpoint configurável. O estado recolhido é estilizado só por `.sidebarCollapsed` + `--main-margin` (as referências órfãs `styles.collapsed`/`styles.collapsible` foram removidas em 12/12/2026). Subcomponentes: `Sidebar.Nav`, `Sidebar.NavItem`, `Sidebar.Section`, `Sidebar.Header`, `Sidebar.Footer`. Largura resolvida com guard `Object.hasOwn` nos mapas de largura (`widthKey`, fallback `md`) e classes via `utils/cssClass.js`; SVGs de toggle/colapsar decorativos com `aria-hidden="true"`/`focusable="false"` (desde 28/12/2026). 315 linhas.
 
 ### 3.5 index.js
 
@@ -300,67 +300,67 @@ Componentes de funcionalidades públicas do site, agrupados por domínio.
 
 **Localização:** `UI/Button.js`
 
-**Propósito:** Botão com variantes (primary, secondary, ghost, danger, success, warning), tamanhos (sm, md, lg, xl), efeito ripple, loading com spinner, ícones. 111 linhas.
+**Propósito:** Botão com variantes (primary, secondary, ghost, danger, success, warning), tamanhos (sm, md, lg, xl), efeito ripple, loading com spinner, ícones. Classes dinâmicas de variante/tamanho via `utils/cssClass.js` (desde 28/12/2026). 122 linhas.
 
 ### 6.2 Input.js
 
 **Localização:** `UI/Input.js` (zero `style={{` estático; ícone usa `.errorMessage svg` em `Input.module.css` após linha 209)
 
-**Propósito:** Campo de texto. Tamanhos sm/md/lg, variantes (default, filled, flushed), addons, clearable, erro com mensagem, helper text, `forwardRef`. 145 linhas.
+**Propósito:** Campo de texto. Tamanhos sm/md/lg, variantes (default, filled, flushed), addons, clearable, erro com mensagem, helper text, `forwardRef`. Classes dinâmicas via `utils/cssClass.js`; SVGs de limpar/erro decorativos com `aria-hidden="true"`/`focusable="false"` (desde 28/12/2026). 149 linhas.
 
 ### 6.3 TextArea.js
 
 **Localização:** `UI/TextArea.js` (zero `style={{` estático; ícone usa `.errorMessage svg` em `TextArea.module.css`)
 
-**Propósito:** Área de texto. Auto-resize, contador, bloqueio no limite, erro, helper text. Tamanhos sm/md/lg. 179 linhas.
+**Propósito:** Área de texto. Auto-resize, contador, bloqueio no limite, erro, helper text. Tamanhos sm/md/lg. Classe de tamanho via `utils/cssClass.js`; SVG de erro decorativo com `aria-hidden="true"`/`focusable="false"` (desde 28/12/2026). 184 linhas.
 
 ### 6.4 Select.js
 
 **Localização:** `UI/Select.js` (ícone de erro usa `.errorMessage svg` em `Select.module.css`)
 
-**Propósito:** Select com modo nativo e modo custom (searchable + clearable). Dropdown estilizado, busca textual com debounce, teclado. ARIA: combobox custom com `id` associado ao label (`htmlFor`) e botão de limpar anunciável (`aria-label`). 304 linhas.
+**Propósito:** Select com modo nativo e modo custom (searchable + clearable). Dropdown estilizado, busca textual com debounce, teclado. ARIA: combobox custom com `id` associado ao label (`htmlFor`) e botão de limpar anunciável (`aria-label`). Classe de tamanho via `utils/cssClass.js`; os `4` SVGs decorativos (setas, limpar, erro) com `aria-hidden="true"`/`focusable="false"` — inclusive dentro dos spans já ocultos, desde 28/12/2026. 308 linhas.
 
 ### 6.5 Modal.js
 
 **Localização:** `UI/Modal.js`
 
-**Propósito:** Modal em portal. Focus trap, scroll lock (com contador para múltiplos modais), fechar por ESC/overlay. Tamanhos sm/md/lg/xl/full. ARIA completo. Subcomponente: `Modal.Footer`. 214 linhas.
+**Propósito:** Modal em portal. Focus trap, scroll lock (com contador para múltiplos modais), fechar por ESC/overlay. Tamanhos sm/md/lg/xl/full. ARIA completo. Classe de tamanho via `utils/cssClass.js`; SVG de fechar decorativo com `focusable="false"` (desde 28/12/2026). Subcomponente: `Modal.Footer`. 214 linhas.
 
 ### 6.6 Toast.js
 
 **Localização:** `UI/Toast.js`
 
-**Propósito:** Notificação temporária. Status (info, success, warning, error), posições, animações, barra de progresso, hook `useToast`. Ícone de status via `defaultIcons[status]` e rótulo via `STATUS_LABELS[status]`, ambos com guard `Object.hasOwn` (fallback `info`/status bruto para chave herdada de `Object.prototype`, desde 28/12/2026); SVG de fechar decorativo com `aria-hidden="true"`/`focusable="false"`. Subcomponente: `Toast.Container`. 183 linhas.
+**Propósito:** Notificação temporária. Status (info, success, warning, error), posições, animações, barra de progresso, hook `useToast`. Ícone de status via `defaultIcons[status]` e rótulo via `STATUS_LABELS[status]`, ambos com guard `Object.hasOwn` (fallback `info`/status bruto para chave herdada de `Object.prototype`, desde 28/12/2026); SVG de fechar decorativo com `aria-hidden="true"`/`focusable="false"`. Animação de saída via `exitMap` com guard `Object.hasOwn` (fallback `'exiting'` p/ posição herdada/desconhecida) e classes dinâmicas (`status`/`position`/saída/container) via `utils/cssClass.js` (desde 28/12/2026); botão de fechar com alvo `44×44px` absoluto + `:focus-visible` (geometria em `Toast.module.css` §6.14). Subcomponente: `Toast.Container`. 184 linhas.
 
 ### 6.7 Alert.js
 
 **Localização:** `UI/Alert.js`
 
-**Propósito:** Alerta. Status, variantes (subtle, solid, left-accent, top-accent), role dinâmico (`alertdialog` para erros críticos), `onBeforeClose`. Ícone via prop `icon` (precedência) ou `defaultIcons[status]` com guard `Object.hasOwn` (fallback `info` para chave herdada/desconhecida, desde 28/12/2026); SVG de fechar decorativo com `aria-hidden="true"`/`focusable="false"`. 116 linhas.
+**Propósito:** Alerta. Status, variantes (subtle, solid, left-accent, top-accent), role dinâmico (`alertdialog` para erros críticos), `onBeforeClose`. Ícone via prop `icon` (precedência) ou `defaultIcons[status]` com guard `Object.hasOwn` (fallback `info` para chave herdada/desconhecida, desde 28/12/2026); SVG de fechar decorativo com `aria-hidden="true"`/`focusable="false"`. Classes dinâmicas de status/variante via `utils/cssClass.js` (desde 28/12/2026). 117 linhas.
 
 ### 6.8 Badge.js
 
 **Localização:** `UI/Badge.js`
 
-**Propósito:** Badge/insígnia. Variantes (default, primary, outline, soft, etc.), tamanhos, dot com pulse, posicionamento absoluto. Subcomponentes: `Badge.Counter`, `Badge.Dot`. 103 linhas.
+**Propósito:** Badge/insígnia. Variantes (default, primary, outline, soft, etc.), tamanhos, dot com pulse, posicionamento absoluto. Posição via `positionMap` com guard `Object.hasOwn` e classes dinâmicas via `utils/cssClass.js` (desde 28/12/2026). Subcomponentes: `Badge.Counter`, `Badge.Dot`. 105 linhas.
 
 ### 6.9 BaseCard.js
 
 **Localização:** `UI/BaseCard.js`
 
-**Propósito:** Card reutilizável. Slots (media, header, content, footer), variantes, tamanhos, hoverable, clickable, Schema.org, ariaLabel. Quando `media` é uma URL (string), renderiza `<img className={styles.mediaImage}>` (`display: block`, `width: 100%`, `aspect-ratio: 2 / 1`, `object-fit: cover`, regra restaurada em 12/12/2026 no fim de `BaseCard.module.css` para preservar as âncoras do canário do bench); os cards de `Features/` passam `media` como elemento JSX. Subcomponentes: `BaseCard.Header`, `BaseCard.Footer`. 157 linhas.
+**Propósito:** Card reutilizável. Slots (media, header, content, footer), variantes, tamanhos, hoverable, clickable, Schema.org, ariaLabel. Quando `media` é uma URL (string), renderiza `<img className={styles.mediaImage}>` (`display: block`, `width: 100%`, `aspect-ratio: 2 / 1`, `object-fit: cover`, regra restaurada em 12/12/2026 no fim de `BaseCard.module.css` para preservar as âncoras do canário do bench); os cards de `Features/` passam `media` como elemento JSX. Classes dinâmicas de variante/tamanho via `utils/cssClass.js` (desde 28/12/2026). Subcomponentes: `BaseCard.Header`, `BaseCard.Footer`. 157 linhas.
 
 ### 6.10 Spinner.js
 
 **Localização:** `UI/Spinner.js`
 
-**Propósito:** Loading spinner. Variantes (border, grow, dots), tamanhos, cores, centered. Subcomponentes: `Spinner.Container`, `Spinner.Overlay`. 88 linhas.
+**Propósito:** Loading spinner. Variantes (border, grow, dots), tamanhos, cores, centered. Classes dinâmicas via `utils/cssClass.js` (desde 28/12/2026). Subcomponentes: `Spinner.Container`, `Spinner.Overlay`. 88 linhas.
 
 ### 6.11 StateMessages.js
 
 **Localização:** `UI/StateMessages.js`
 
-**Propósito:** Estados padronizados (`LoadingMessage` com spinner dots, `ErrorMessage` com ícone SVG acessível e contraste AA em `--color-error-700`, `EmptyMessage` em `--color-text-secondary`), estilizados exclusivamente via `UI/StateMessages.module.css` (sem `style={{` estático). 77 linhas.
+**Propósito:** Estados padronizados (`LoadingMessage` com spinner dots, `ErrorMessage` com ícone SVG acessível e contraste AA em `--color-error-700`, `EmptyMessage` em `--color-text-secondary`), estilizados exclusivamente via `UI/StateMessages.module.css` (sem `style={{` estático). Configuração resolvida por allowlist (`variant === 'empty' ? empty : error`, desde 28/12/2026 — sem indexar `VARIANT_CONFIG` por chave livre). 77 linhas.
 
 ### 6.12 icons.js
 
@@ -383,13 +383,20 @@ Componentes de funcionalidades públicas do site, agrupados por domínio.
 | BaseCard | `UI/BaseCard.module.css` (213 linhas; `.mediaImage` no fim do arquivo) |
 | Button | `UI/Button.module.css` |
 | Input | `UI/Input.module.css` |
+| ImageLightbox | `UI/ImageLightbox.module.css` (134 linhas; fechar e navegação `44×44px` com `:focus-visible`) |
 | Modal | `UI/Modal.module.css` |
 | Pagination | `UI/Pagination.module.css` (inclui `.totalInfo` em `--color-text-secondary`) |
 | Select | `UI/Select.module.css` |
 | Spinner | `UI/Spinner.module.css` |
 | StateMessages | `UI/StateMessages.module.css` (31 linhas; `.error` em `--color-error-700`, contraste `5,94:1` AA) |
 | TextArea | `UI/TextArea.module.css` |
-| Toast | `UI/Toast.module.css` |
+| Toast | `UI/Toast.module.css` (354 linhas; fechar absoluto `44×44px` via `--spacing-11` + `:focus-visible`, reserva de coluna via `.toast:has(.closeButton)`, desde 28/12/2026) |
+
+### 6.15 ImageLightbox.js
+
+**Localização:** `UI/ImageLightbox.js`
+
+**Propósito:** Lightbox de galeria. Fechar (×) e navegação anterior/próxima por botões com `aria-label` (alvo `44×44px`); SVGs decorativos de navegação com `aria-hidden="true"`/`focusable="false"` (par completo desde 28/12/2026). 166 linhas.
 
 ---
 

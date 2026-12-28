@@ -326,7 +326,7 @@ Testes de integração com PostgreSQL real via Testcontainers (`15` arquivos `*.
 
 | Arquivo | Propósito |
 |---------|-----------|
-| `ProductCard.test.js` | Card de produto (preço formatado, imagens, parseImages) |
+| `ProductCard.test.js` | Card de produto (preço formatado, imagens, parseImages; ícones de compra/link externo com `aria-hidden`/`focusable`) |
 | `ProductList.test.js` | Lista de produtos: render, estados de loading/erro/vazio, busca e filtros de preço (min/max na URL), limpar filtros, ordenação por position/ID, paginação (Anterior/Próxima, faixa > 5 páginas, loading overlay com fake timers) |
 | `styles.test.js` | Estilos compartilhados de Products (`inputStyle` com whitelist/fallback seguro e `buttonBaseStyle`) |
 
@@ -347,11 +347,11 @@ Testes de integração com PostgreSQL real via Testcontainers (`15` arquivos `*.
 
 | Arquivo | Propósito |
 |---------|-----------|
-| `Container.test.js` | Container com subcomponentes Section/Article |
+| `Container.test.js` | Container com subcomponentes Section/Article; tamanho via `utils/cssClass.js` sem classe-lixo p/ chave-protótipo |
 | `Grid.test.js` | Grid com Item, Auto e Responsive |
 | `index.test.js` | Barrel de Layout (snapshot das exportações) |
-| `Sidebar.test.js` | Sidebar |
-| `Stack.test.js` | Stack |
+| `Sidebar.test.js` | Sidebar: largura/posição por guard `Object.hasOwn` + `utils/cssClass.js` (sem CSS var/classe-lixo p/ chave-protótipo), SVGs com `aria-hidden`/`focusable` |
+| `Stack.test.js` | Stack: direção via `utils/cssClass.js` sem classe-lixo p/ chave-protótipo |
 
 ### 5.5 Componentes de Performance (`/tests/unit/components/Performance/`)
 
@@ -388,18 +388,20 @@ Testes de integração com PostgreSQL real via Testcontainers (`15` arquivos `*.
 
 | Arquivo | Propósito |
 |---------|-----------|
-| `Alert.test.js` | Alerta: status herdado de protótipo (`constructor`/`__proto__`) com fallback `info` sem crash/`console.error`, precedência do prop `icon` e SVGs decorativos com `aria-hidden`/`focusable` |
-| `Badge.test.js` | Badge |
-| `Button.test.js` | Botão |
-| `Card.test.js` | Card (inclui contrato estático de `.mediaImage` em `BaseCard.module.css` para mídia em string) |
+| `Alert.test.js` | Alerta: status herdado de protótipo (`constructor`/`__proto__`) com fallback `info` sem crash/`console.error`, precedência do prop `icon`, SVGs decorativos com `aria-hidden`/`focusable` e classes dinâmicas via `utils/cssClass.js` sem classe-lixo |
+| `Badge.test.js` | Badge: posição por `positionMap` com guard `Object.hasOwn` e variante/tamanho via `utils/cssClass.js` (sem classe-lixo p/ chave-protótipo) |
+| `Button.test.js` | Botão: variantes/tamanho via `utils/cssClass.js` sem classe-lixo p/ chave-protótipo |
+| `Card.test.js` | Card (inclui contrato estático de `.mediaImage` em `BaseCard.module.css` para mídia em string; variante/tamanho do `BaseCard` via `utils/cssClass.js`) |
 | `icons.test.js` | Ícones `AppIcon`/`defaultIcons`: atributos do padrão visual, fallback `info` para nome inválido/ausente e para os `12` nomes herdados de `Object.prototype`, `aria-hidden`/`focusable` nos `4` `defaultIcons`, `size`/`className`/props, identidade do export default e renderização dos `36` nomes de `ICON_PATHS` |
 | `index.test.js` | Barrel de UI (snapshot das exportações) |
-| `Input.test.js` | Campo de entrada: renderização com label/required/addons, helperText/errorMessage, `handleChange` (modo controlado e não controlado), botão de limpar (`clearable` com valor), `handleClear` com `onClear`/`onChange` |
-| `Modal.test.js` | Modal (preventScroll com classe CSS) |
+| `Input.test.js` | Campo de entrada: renderização com label/required/addons, helperText/errorMessage, `handleChange` (modo controlado e não controlado), botão de limpar (`clearable` com valor), `handleClear` com `onClear`/`onChange`; SVGs limpar/erro com `aria-hidden`/`focusable` e classes via `utils/cssClass.js` |
+| `ImageLightbox.test.js` | Lightbox de imagem: navegação anterior/próxima e fechar; SVGs decorativos de navegação com `aria-hidden`/`focusable` |
+| `Modal.test.js` | Modal (preventScroll com classe CSS); SVG de fechar com `focusable="false"` e tamanho via `utils/cssClass.js` |
 | `Select.test.js` | Campo de seleção: modo custom (searchable/clearable) com dropdown (clique, teclado Enter/Escape, clique-fora), busca com debounce de 300ms, limpar seleção (`onClear`/`onChange`), valor controlado/defaultValue com `aria-selected`; modo nativo com `disabled`, foco, `aria-invalid`/`aria-describedby` e erro/helper |
-| `Spinner.test.js` | Spinner de carregamento |
-| `TextArea.test.js` | Campo de textarea (autoResize, contador de caracteres) |
-| `Toast.test.js` | Notificações toast: status herdado de protótipo com fallback `info` e `srOnly` seguro como texto, SVGs decorativos com `aria-hidden`/`focusable` |
+| `Spinner.test.js` | Spinner de carregamento: variante/tamanho/cor via `utils/cssClass.js` sem classe-lixo p/ chave-protótipo |
+| `StateMessages.test.js` | Estados padronizados: `ErrorMessage` (mensagem + SVG com `aria-hidden`/`focusable`), `EmptyMessage`, `LoadingMessage` (allowlist de variante) |
+| `TextArea.test.js` | Campo de textarea (autoResize, contador de caracteres); SVG de erro com `focusable` e tamanho via `utils/cssClass.js` |
+| `Toast.test.js` | Notificações toast: status herdado de protótipo com fallback `info` e `srOnly` seguro como texto, SVGs decorativos com `aria-hidden`/`focusable`, `exitMap` com guard e classes via `utils/cssClass.js` (sem classe-lixo), contrato CSS do fechar `44px` |
 
 ### 5.8 Componentes Gerais (`/tests/unit/components/`)
 
@@ -605,6 +607,14 @@ As suítes `clear-db`, `clear-musicas`, `reset-password` e `seed-all` agora **im
 | `package-lock-sync.test.js` | Garante sincronismo entre dependências declaradas em `package.json` e `package-lock.json`. |
 | `rate-limit-keys.test.js` | Guarda estática (`@jest-environment node`) verificando ausência de duplicatas, ordem específico→genérico e paridade de todos os prefixos/limites declarados em `pages/api/**/*.js` e `proxy.js` com `ENDPOINT_LIMITS`, além da extração/normalização de IPv4, `::ffff:`, IPv6 (incluindo dual-stack `64:ff9b::192.0.2.128`), chaves diretas `api:admin:<ip>` e variantes inválidas em `lib/api/rate-limit-keys.js`. |
 
+### 5.17 Utilitários (`/tests/unit/utils/`)
+
+As demais suítes de `tests/unit/utils/` estão descritas nas seções de cada módulo em [`PROJECT_utils.md`](PROJECT_utils.md); esta subseção registra o helper incorporado em 28/12/2026:
+
+| Arquivo | Propósito |
+|---------|-----------|
+| `cssClass.test.js` | Helper `utils/cssClass.js`: preserva string válida, descarta chave-protótipo (`constructor`/`toString`/`__proto__`) em objeto comum, preserva proxy `String(prop)` e chave própria colidente (`toString: 'x'`), `styles` nulo/ausente → `''` sem lançar |
+
 ---
 
 ## 6. Resumo Quantitativo
@@ -718,3 +728,5 @@ As suítes `clear-db`, `clear-musicas`, `reset-password` e `seed-all` agora **im
 > **Acréscimo de 28/12/2026 (Cobertura dedicada de `components/UI/icons.js` — [`PLANO_ACAO_COBERTURA_ICONS.md`](PLANO_ACAO_COBERTURA_ICONS.md)):** criada [`tests/unit/components/UI/icons.test.js`](../tests/unit/components/UI/icons.test.js) (`8` casos cobrindo o fallback `ICON_PATHS.info` da linha `247`, até então o único branch descoberto de `icons.js`), elevando `icons.js` de `100% Stmts/Lines/Funcs | 50% Branch` para **`100%` em todas as métricas**. Suíte jsdom (`npm run test:coverage:log`): **`278/278` suítes / `2.756/2.756` testes**, `6/6` snapshots, `0` skipped, cobertura global **`98,39% Stmts/Lines | 90,71% Branch | 97,69% Funcs`** (agregado `components/UI` com Branch `91,38%`). Contagem física em `tests/`: **326 arquivos `.js`**, sendo **293 `*.test.js`** (`214` em `tests/unit/`, `76` em `tests/integration/`, `2` em `tests/examples/` e `1` em `tests/mocks/`).
 >
 > **Acréscimo de 28/12/2026 (Correção §7.1/§7.2 de `components/UI/icons.js` — [`PLANO_ACAO_CORRECAO_ICONS.md`](PLANO_ACAO_CORRECAO_ICONS.md)):** sem arquivo novo (contagem física inalterada: **326 `.js`** / **293 `*.test.js`**, `214` em `tests/unit/`); ampliados os `3` arquivos do contrato de ícones — [`icons.test.js`](../tests/unit/components/UI/icons.test.js) (`8 → 9`: loop dos `12` nomes herdados de `Object.prototype` provando o fallback `info` sem `console.error`, com spy restaurado em `try/finally`; caso de `defaultIcons` com `aria-hidden`/`focusable`), [`Alert.test.js`](../tests/unit/components/UI/Alert.test.js) (`3 → 5`: protótipo + precedência de `icon`) e [`Toast.test.js`](../tests/unit/components/UI/Toast.test.js) (`8 → 9`: protótipo + `srOnly` como texto) — somando **`+4` casos**. Suíte jsdom (`npm run test:coverage:log`): **`278/278` suítes / `2.760/2.760` testes** (antes `2.756`), `6/6` snapshots, `0` skipped, `0` ruídos de console no log local, cobertura global **`98,39% Stmts/Lines | 90,72% Branch | 97,69% Funcs`** (agregado `components/UI` Branch `91,38% → 91,74%`); `icons.js` permanece **`100%`** em todas as métricas (`BRF/BRH 4/4` no `lcov` — o ternário do `Object.hasOwn` adicionou um branch, exercitado nos dois lados).
+>
+> **Acréscimo de 28/12/2026 (Pendências §9 de `icons.js`: SVGs decorativos, lookups e alvo 44px do Toast — [`PLANO_ACAO_CORRECAO_PENDENCIAS_UI.md`](PLANO_ACAO_CORRECAO_PENDENCIAS_UI.md)):** criadas [`tests/unit/utils/cssClass.test.js`](../tests/unit/utils/cssClass.test.js) (`6` casos: protótipo em objeto comum, proxy `String(prop)`, colisão própria `toString`, `styles` nulo) e [`tests/unit/components/UI/StateMessages.test.js`](../tests/unit/components/UI/StateMessages.test.js) (`5` casos, import real); ampliadas `15` suítes existentes (`+25` casos: par `aria-hidden`/`focusable` nos `14` SVGs, className sem lixo de protótipo via `utils/cssClass.js`/guards `Object.hasOwn`, contrato CSS do fechar do Toast a `44px`) — somando **`+36` casos**. Suíte jsdom (`npm run test:coverage:log`): **`280/280` suítes / `2.796/2.796` testes** (antes `278`/`2.760`), `6/6` snapshots, `0` skipped, `0` ruídos de console no log local, cobertura global **`98,39% Stmts/Lines | 90,78% Branch | 97,70% Funcs`** (agregado `components/UI` Branch `91,74% → 92,77%`; `cssClass.js` e `StateMessages.js` a `100%`). Contagem física em `tests/`: **328 arquivos `.js`**, sendo **295 `*.test.js`** (`216` em `tests/unit/`, `76` em `tests/integration/`, `2` em `tests/examples/` e `1` em `tests/mocks/`). E2E isolado: `design_responsive_a11y.cy.js` `6/6` nos 4 viewports; `checkout.cy.js` com 1 falha **pré-existente comprovada na base `85596896`** (mesma assertion `x-meli-session-id` sem esta entrega; ver §11 do plano vinculado).

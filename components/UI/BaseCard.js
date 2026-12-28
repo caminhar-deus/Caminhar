@@ -1,5 +1,6 @@
 import React from 'react';
 import PropTypes from 'prop-types';
+import { cssClass } from '@/utils/cssClass';
 import styles from './BaseCard.module.css';
 
 /**
@@ -49,12 +50,12 @@ export default function BaseCard({
 
   const classNames = [
     styles.card,
-    variant !== 'default' && styles[variant],
+    variant !== 'default' && cssClass(styles, variant),
     hoverable && styles.hoverable,
     (onClick || clickable) && styles.interactive,
     clickable && styles.clickable,
     fullWidth && styles.fullWidth,
-    styles[size],
+    cssClass(styles, size),
     className,
   ].filter(Boolean).join(' ');
 

@@ -1,5 +1,6 @@
 import React from 'react';
 import PropTypes from 'prop-types';
+import { cssClass } from '@/utils/cssClass';
 import styles from './Stack.module.css';
 
 /**
@@ -32,7 +33,7 @@ export const Stack = ({
   
   const stackClasses = [
     styles.stack,
-    styles[flexDirection],
+    cssClass(styles, flexDirection),
     styles[`spacing${effectiveSpacing.charAt(0).toUpperCase() + effectiveSpacing.slice(1)}`],
     styles[`align${align.charAt(0).toUpperCase() + align.slice(1)}`],
     styles[`justify${justify.charAt(0).toUpperCase() + justify.slice(1)}`],

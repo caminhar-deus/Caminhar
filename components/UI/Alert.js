@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { cssClass } from '@/utils/cssClass';
 import styles from './Alert.module.css';
 import { defaultIcons } from './icons';
 
@@ -71,8 +72,8 @@ export const Alert = ({
 
   const alertClasses = [
     styles.alert,
-    styles[status],
-    styles[variant],
+    cssClass(styles, status),
+    cssClass(styles, variant),
     closable && styles.closable,
     className,
   ]

@@ -1,4 +1,5 @@
 import React from 'react';
+import { cssClass } from '@/utils/cssClass';
 import styles from './Badge.module.css';
 
 /**
@@ -35,12 +36,14 @@ export const Badge = ({
   ...props
 }) => {
   // Obtém a classe CSS correspondente à posição via mapeamento direto
-  const positionClass = position ? positionMap[position] : null;
+  const positionClass = position
+    ? (Object.hasOwn(positionMap, position) ? positionMap[position] : null)
+    : null;
 
   const badgeClasses = [
     styles.badge,
-    styles[variant],
-    styles[size],
+    cssClass(styles, variant),
+    cssClass(styles, size),
     dot && styles.dot,
     pulse && styles.pulse,
     positionClass,
@@ -95,7 +98,7 @@ Badge.Dot = ({
   ariaLabel = 'Notificação',
 }) => (
   <span
-    className={`${styles.badge} ${styles.dot} ${styles[variant]} ${styles[size]} ${pulse ? styles.pulse : ''} ${className}`}
+    className={`${styles.badge} ${styles.dot} ${cssClass(styles, variant)} ${cssClass(styles, size)} ${pulse ? styles.pulse : ''} ${className}`}
     aria-label={ariaLabel}
   />
 );

@@ -164,13 +164,22 @@ algum snapshot divergir, parar e investigar antes de atualizar.
    `ProductCard.js:138,155` (só `aria-hidden`), `Select.js:189,247,253` (sem ambos no próprio
    SVG). Mesma classe do §7.2, mas fora do contrato `icons.js` e cruzando Público ↔ Privado —
    entrega própria de a11y, não esta.
+   **Resolvido em 28/12/2026** na entrega [`PLANO_ACAO_CORRECAO_PENDENCIAS_UI.md`](PLANO_ACAO_CORRECAO_PENDENCIAS_UI.md)
+   (par completo nos 14 SVGs, inventário fechado em `components/`).
 2. **Lookups de protótipo sem crash demonstrável:** `Toast.js:95` (`exitMap[pos]`),
    `StateMessages.js:27` (`VARIANT_CONFIG[variant]`), `Badge.js:38` (`positionMap[position]`)
    e os `styles[x]` de `Alert`/`Toast`/`Badge`/`Spinner`/`Button`/`Input`/`BaseCard`/`Sidebar`
    — resultado é `undefined`/classe estranha filtrada, sem filho React inválido. Hardening
-   opcional futuro.
+   opcional futuro. **Correção posterior (28/12/2026):** a afirmação "classe estranha filtrada"
+   estava **errada** — `filter(Boolean)` não filtra função/objeto-protótipo truthy; o dano medido
+   foi classe-lixo via `join(' ')` (ex.: `"badge function Object() { [native code] }"`) e perda
+   silenciosa dos fallbacks de `exitMap`/`VARIANT_CONFIG`, sem crash. **Resolvido em 28/12/2026**
+   na entrega vinculada (guards `Object.hasOwn` nos mapas + helper `utils/cssClass.js` nos
+   `styles[x]` + allowlist em `VARIANT_CONFIG`).
 3. **Alvo de toque do fechar do `Toast`:** `24×24px` (`Toast.module.css:98-104`), abaixo dos
    44px do `MASTER.md` — lacuna pré-existente de CSS, separada desta correção.
+   **Resolvido em 28/12/2026** na entrega vinculada (alvo `44×44px` absoluto `--spacing-11` +
+   `:focus-visible`, reserva via `.toast:has(.closeButton)`).
 4. **Latência do `BRF` no V8:** o ternário em `:247` pode alterar a contabilidade de branches;
    se `icons.js` sair de `100%`, investigar o lado descoberto antes de aceitar (critério §6.5).
 5. **Mudança de comportamento observável — `status={undefined}` no `Alert`:** com o guard,
@@ -245,3 +254,8 @@ algum snapshot divergir, parar e investigar antes de atualizar.
 - **Pendências que permanecem registradas:** as do §9 (SVGs decorativos de irmãos sem o par
   completo de atributos; lookups sem crash em `exitMap`/`VARIANT_CONFIG`/`positionMap`/
   `styles[x]`; alvo de toque de `24px` do fechar do Toast) — nenhuma bloqueia esta entrega.
+
+> **Atualização pós-§11 (28/12/2026):** os itens 1–3 do §9 foram resolvidos pela entrega em
+> [`PLANO_ACAO_CORRECAO_PENDENCIAS_UI.md`](PLANO_ACAO_CORRECAO_PENDENCIAS_UI.md) (ver §9
+> atualizado); permanecem apenas as pendências novas registradas no §9 daquele plano
+> (botões limpar inline <44px de `Input`/`Select` + teclado).

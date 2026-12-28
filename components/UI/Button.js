@@ -1,4 +1,5 @@
 import React, { useRef, useCallback, useReducer, useEffect } from 'react';
+import { cssClass } from '@/utils/cssClass';
 import styles from './Button.module.css';
 import { Spinner } from '@/components/UI';
 /**
@@ -69,8 +70,8 @@ export const Button = ({
 
   const buttonClasses = [
     styles.button,
-    styles[variant],
-    styles[size],
+    cssClass(styles, variant),
+    cssClass(styles, size),
     fullWidth && styles.fullWidth,
     loading && styles.loading,
     (disabled || loading) && styles.disabled,

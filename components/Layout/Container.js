@@ -1,5 +1,6 @@
 import React from 'react';
 import PropTypes from 'prop-types';
+import { cssClass } from '@/utils/cssClass';
 import styles from './Container.module.css';
 
 /**
@@ -26,7 +27,7 @@ export const Container = ({
 
   const containerClasses = [
     styles.container,
-    !fluid && styles[size],
+    !fluid && cssClass(styles, size),
     fluid && styles.fluid,
     centered && styles.centered,
     paddingClass,
