@@ -2,7 +2,7 @@
 
 > **Data:** 23/09/2026  
 > **Última atualização completa:** 23/09/2026  
-> **Último acréscimo pontual:** 24/12/2026 (Guarda de hexes CSS-in-JS — [`melhoria_design.md`](melhoria_design.md) §6.11): `criticalCSSRaw.js` alinhado a `variables.css` (`#171717`/`#fafafa`/`#f5f5f5`/`#e5e5e5`), foco duplo em `.skip-link:focus` e `scroll-behavior:auto!important` em `prefers-reduced-motion`, mais migração dos estilos estáticos e hexes de `LazyIframe.js` (`217` linhas) para `styles/LazyIframe.module.css` (`57` linhas, `:focus-visible` duplo azul e zero hexes literais). Anteriores: 23/12/2026 (Reconciliação final Ciclo 4 + `PR-05` — [`melhoria_design.md`](melhoria_design.md) §6.10); 22/12/2026 (`PR-05` `melhoria_mercadopago.md` §4.11 item 8); 20/12/2026 ([`ADR-0066`](adr/0066-mercadopago-orders-api-mcp-alignment-and-antifraud-enrichment.md)); 12/12/2026; 05/12/2026; 28/11/2026.
+> **Último acréscimo pontual:** 28/12/2026 (correção factual §6.12 `icons.js`: inventário real `AppIcon` + `defaultIcons`, `36` nomes em `ICON_PATHS` + `4` status, fallback `ICON_PATHS.info`, `292` linhas; sem mudança de código). Anteriores: 24/12/2026 (Guarda de hexes CSS-in-JS — [`melhoria_design.md`](melhoria_design.md) §6.11); 23/12/2026 (Reconciliação final Ciclo 4 + `PR-05` — [`melhoria_design.md`](melhoria_design.md) §6.10); 22/12/2026 (`PR-05` `melhoria_mercadopago.md` §4.11 item 8); 20/12/2026 ([`ADR-0066`](adr/0066-mercadopago-orders-api-mcp-alignment-and-antifraud-enrichment.md)); 12/12/2026; 05/12/2026; 28/11/2026.
 > **Objetivo:** Documentar todos os arquivos da pasta `components/`, descrevendo localização, propósito, funcionalidades e responsabilidades de cada módulo, com base na análise atual do código.
 
 ---
@@ -366,7 +366,7 @@ Componentes de funcionalidades públicas do site, agrupados por domínio.
 
 **Localização:** `UI/icons.js`
 
-**Propósito:** Ícones SVG compartilhados (info, success, warning, error). Extraído de Alert.js para evitar duplicidade. 30 linhas.
+**Propósito:** Ícones SVG vetoriais compartilhados de família única. Exporta `AppIcon` (nomeado; `36` nomes em `ICON_PATHS` com fallback `ICON_PATHS.info` para nome inválido/ausente, `size` default `20` e atributos do padrão `MASTER.md` §7: `viewBox="0 0 24 24"`, `strokeWidth="2"`, `aria-hidden="true"`, `focusable="false"`) e `defaultIcons` (nomeado/default; `4` SVGs de status `info`/`success`/`warning`/`error` usados por `Alert`/`Toast`, hoje sem `aria-hidden`/`focusable` no `<svg>` raiz — lacuna pré-existente registrada como pendência em [`PLANO_ACAO_COBERTURA_ICONS.md`](PLANO_ACAO_COBERTURA_ICONS.md) §7.2). 292 linhas.
 
 ### 6.13 index.js
 
