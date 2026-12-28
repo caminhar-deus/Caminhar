@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import React from 'react';
 import { render, screen } from '@testing-library/react';
-import { describe, it, expect } from '@jest/globals';
+import { describe, it, expect, jest } from '@jest/globals';
 import defaultIconsDefault, { AppIcon, defaultIcons } from '../../../../components/UI/icons.js';
 
 describe('Componente UI - Icons (AppIcon/defaultIcons)', () => {
@@ -69,6 +69,45 @@ describe('Componente UI - Icons (AppIcon/defaultIcons)', () => {
     expect(svgSemNome.innerHTML).toBe(svgInfo.innerHTML);
   });
 
+  it('deve usar o fallback info para nomes herdados de Object.prototype sem crash nem console.error', () => {
+    const nomesPrototipo = [
+      'constructor',
+      'toString',
+      'valueOf',
+      'hasOwnProperty',
+      'isPrototypeOf',
+      'propertyIsEnumerable',
+      'toLocaleString',
+      '__defineGetter__',
+      '__defineSetter__',
+      '__lookupGetter__',
+      '__lookupSetter__',
+      '__proto__',
+    ];
+
+    const { container: containerInfo, unmount: unmountInfo } = render(<AppIcon name="info" />);
+    const fallbackInnerHTML = containerInfo.querySelector('svg').innerHTML;
+    unmountInfo();
+
+    nomesPrototipo.forEach((nome) => {
+      const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        const { container, unmount } = render(<AppIcon name={nome} />);
+        const svg = container.querySelector('svg');
+
+        expect(svg).not.toBeNull();
+        expect(svg.querySelector('circle[cx="12"][cy="12"][r="10"]')).not.toBeNull();
+        expect(svg.querySelector('path[d="M12 16v-4M12 8h.01"]')).not.toBeNull();
+        expect(svg.innerHTML).toBe(fallbackInnerHTML);
+        expect(spy).not.toHaveBeenCalled();
+
+        unmount();
+      } finally {
+        spy.mockRestore();
+      }
+    });
+  });
+
   it('deve aplicar size customizado e preservar o tamanho padrão 20', () => {
     const { container, rerender } = render(<AppIcon name="search" />);
     const svgPadrao = container.querySelector('svg');
@@ -119,6 +158,17 @@ describe('Componente UI - Icons (AppIcon/defaultIcons)', () => {
       expect(svg).not.toBeNull();
       expect(svg.getAttribute('viewBox')).toBe('0 0 24 24');
       expect(svg.getAttribute('fill')).toBe('none');
+      expect(svg.getAttribute('aria-hidden')).toBe('true');
+      expect(svg.getAttribute('focusable')).toBe('false');
+      expect(svg.getAttribute('width')).toBe('20');
+      expect(svg.getAttribute('height')).toBe('20');
+
+      const paths = svg.querySelectorAll('path');
+      expect(paths.length).toBeGreaterThan(0);
+      paths.forEach((pathEl) => {
+        expect(pathEl.getAttribute('stroke')).toBe('currentColor');
+        expect(pathEl.getAttribute('stroke-width')).toBe('2');
+      });
       unmount();
     });
   });

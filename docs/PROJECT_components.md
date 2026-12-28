@@ -2,7 +2,7 @@
 
 > **Data:** 23/09/2026  
 > **Última atualização completa:** 23/09/2026  
-> **Último acréscimo pontual:** 28/12/2026 (correção factual §6.12 `icons.js`: inventário real `AppIcon` + `defaultIcons`, `36` nomes em `ICON_PATHS` + `4` status, fallback `ICON_PATHS.info`, `292` linhas; sem mudança de código). Anteriores: 24/12/2026 (Guarda de hexes CSS-in-JS — [`melhoria_design.md`](melhoria_design.md) §6.11); 23/12/2026 (Reconciliação final Ciclo 4 + `PR-05` — [`melhoria_design.md`](melhoria_design.md) §6.10); 22/12/2026 (`PR-05` `melhoria_mercadopago.md` §4.11 item 8); 20/12/2026 ([`ADR-0066`](adr/0066-mercadopago-orders-api-mcp-alignment-and-antifraud-enrichment.md)); 12/12/2026; 05/12/2026; 28/11/2026.
+> **Último acréscimo pontual:** 28/12/2026 (produção §7.1/§7.2 de `icons.js`/`Alert`/`Toast`: guards `Object.hasOwn` contra nomes herdados de `Object.prototype` + `aria-hidden`/`focusable` nos `4` `defaultIcons` e nos SVGs de fechar — [`PLANO_ACAO_CORRECAO_ICONS.md`](PLANO_ACAO_CORRECAO_ICONS.md)). Anteriores: 28/12/2026 (correção factual §6.12 `icons.js`: inventário real `AppIcon` + `defaultIcons`, `36` nomes em `ICON_PATHS` + `4` status, fallback `ICON_PATHS.info`, `292` linhas; sem mudança de código); 24/12/2026 (Guarda de hexes CSS-in-JS — [`melhoria_design.md`](melhoria_design.md) §6.11); 23/12/2026 (Reconciliação final Ciclo 4 + `PR-05` — [`melhoria_design.md`](melhoria_design.md) §6.10); 22/12/2026 (`PR-05` `melhoria_mercadopago.md` §4.11 item 8); 20/12/2026 ([`ADR-0066`](adr/0066-mercadopago-orders-api-mcp-alignment-and-antifraud-enrichment.md)); 12/12/2026; 05/12/2026; 28/11/2026.
 > **Objetivo:** Documentar todos os arquivos da pasta `components/`, descrevendo localização, propósito, funcionalidades e responsabilidades de cada módulo, com base na análise atual do código.
 
 ---
@@ -330,13 +330,13 @@ Componentes de funcionalidades públicas do site, agrupados por domínio.
 
 **Localização:** `UI/Toast.js`
 
-**Propósito:** Notificação temporária. Status (info, success, warning, error), posições, animações, barra de progresso, hook `useToast`. Subcomponente: `Toast.Container`. 172 linhas.
+**Propósito:** Notificação temporária. Status (info, success, warning, error), posições, animações, barra de progresso, hook `useToast`. Ícone de status via `defaultIcons[status]` e rótulo via `STATUS_LABELS[status]`, ambos com guard `Object.hasOwn` (fallback `info`/status bruto para chave herdada de `Object.prototype`, desde 28/12/2026); SVG de fechar decorativo com `aria-hidden="true"`/`focusable="false"`. Subcomponente: `Toast.Container`. 183 linhas.
 
 ### 6.7 Alert.js
 
 **Localização:** `UI/Alert.js`
 
-**Propósito:** Alerta. Status, variantes (subtle, solid, left-accent, top-accent), role dinâmico (`alertdialog` para erros críticos), `onBeforeClose`. 114 linhas.
+**Propósito:** Alerta. Status, variantes (subtle, solid, left-accent, top-accent), role dinâmico (`alertdialog` para erros críticos), `onBeforeClose`. Ícone via prop `icon` (precedência) ou `defaultIcons[status]` com guard `Object.hasOwn` (fallback `info` para chave herdada/desconhecida, desde 28/12/2026); SVG de fechar decorativo com `aria-hidden="true"`/`focusable="false"`. 116 linhas.
 
 ### 6.8 Badge.js
 
@@ -366,7 +366,7 @@ Componentes de funcionalidades públicas do site, agrupados por domínio.
 
 **Localização:** `UI/icons.js`
 
-**Propósito:** Ícones SVG vetoriais compartilhados de família única. Exporta `AppIcon` (nomeado; `36` nomes em `ICON_PATHS` com fallback `ICON_PATHS.info` para nome inválido/ausente, `size` default `20` e atributos do padrão `MASTER.md` §7: `viewBox="0 0 24 24"`, `strokeWidth="2"`, `aria-hidden="true"`, `focusable="false"`) e `defaultIcons` (nomeado/default; `4` SVGs de status `info`/`success`/`warning`/`error` usados por `Alert`/`Toast`, hoje sem `aria-hidden`/`focusable` no `<svg>` raiz — lacuna pré-existente registrada como pendência em [`PLANO_ACAO_COBERTURA_ICONS.md`](PLANO_ACAO_COBERTURA_ICONS.md) §7.2). 292 linhas.
+**Propósito:** Ícones SVG vetoriais compartilhados de família única. Exporta `AppIcon` (nomeado; `36` nomes em `ICON_PATHS` com fallback `ICON_PATHS.info` para nome inválido/ausente ou herdado de `Object.prototype` — lookup via `Object.hasOwn(ICON_PATHS, name)` desde 28/12/2026, [`PLANO_ACAO_CORRECAO_ICONS.md`](PLANO_ACAO_CORRECAO_ICONS.md), `size` default `20` e atributos do padrão `MASTER.md` §7: `viewBox="0 0 24 24"`, `strokeWidth="2"`, `aria-hidden="true"`, `focusable="false"`) e `defaultIcons` (nomeado/default; `4` SVGs de status `info`/`success`/`warning`/`error` usados por `Alert`/`Toast`, com `aria-hidden="true"` e `focusable="false"` no `<svg>` raiz conforme o `MASTER.md` §7, desde 28/12/2026 — antes, lacuna pré-existente §7.2 de [`PLANO_ACAO_COBERTURA_ICONS.md`](PLANO_ACAO_COBERTURA_ICONS.md)). 292 linhas.
 
 ### 6.13 index.js
 

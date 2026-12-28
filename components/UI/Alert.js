@@ -79,6 +79,8 @@ export const Alert = ({
     .filter(Boolean)
     .join(' ');
 
+  const iconNode = icon || (Object.hasOwn(defaultIcons, status) ? defaultIcons[status] : defaultIcons.info);
+
   return (
     <div
       ref={alertRef}
@@ -89,7 +91,7 @@ export const Alert = ({
       tabIndex={isCritical ? 0 : undefined}
     >
       <div className={styles.icon}>
-        {icon || defaultIcons[status]}
+        {iconNode}
       </div>
       <div className={styles.content}>
         {title && <h5 className={styles.title}>{title}</h5>}
@@ -101,7 +103,7 @@ export const Alert = ({
           onClick={handleClose}
           aria-label="Fechar alerta"
         >
-          <svg viewBox="0 0 24 24" fill="none" width="16" height="16">
+          <svg viewBox="0 0 24 24" fill="none" width="16" height="16" aria-hidden="true" focusable="false">
             <path d="M18 6 6 18M6 6l12 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
           </svg>
         </button>

@@ -2,6 +2,9 @@
 
 > **Status:** concluído e executado em 2026-12-28 (test-only; sem mudança de produção, visual ou
 > de contrato). Resultado medido em §9; o diagnóstico original fica preservado.
+> **Atualização 28/12/2026:** as pendências §7.1/§7.2 foram resolvidas em entrega de produção
+> posterior — ver [`PLANO_ACAO_CORRECAO_ICONS.md`](PLANO_ACAO_CORRECAO_ICONS.md) (guards
+> `Object.hasOwn` + `aria-hidden`/`focusable` em `defaultIcons`).
 
 ## 1. Resumo executivo
 
@@ -162,12 +165,16 @@ de execuções com outro `rootDir`; a evidência válida é `logs/coverage-outpu
 1. **`Object.prototype` em `ICON_PATHS[name]`:** `name="constructor"`/`"toString"` retornam função
    truthy e contornam o fallback, produzindo children inválidos. Correção (`Object.hasOwn`) é
    mudança de produção — **fora deste plano**; fica registrada como pendência para decisão do dono.
+   **Resolvido em 28/12/2026** na entrega de produção vinculada (guards `Object.hasOwn` em
+   `AppIcon`/`Alert`/`Toast`; os 12 nomes-protótipo caem no fallback `info`).
 2. **`defaultIcons` sem `aria-hidden`/`focusable`:** os 4 SVGs de `icons.js:268-290` não declaram
    os atributos que o `MASTER.md:183-184` exige de ícones decorativos, ao contrário de `AppIcon`,
    embora sejam renderizados como decorativos ao lado de texto em `Alert.js:91-93` e
    `Toast.js:117-119`. Auditoria do @designer (2026-12-28): lacuna de conformidade pré-existente,
    sem justificativa documentada — corrigir em entrega de produção futura, registrando em
    `MASTER.md:184`/`admin.md:40` no mesmo passo. Fora de escopo aqui (mudança test-only).
+   **Resolvido em 28/12/2026** na mesma entrega: os 4 `<svg>` declaram `aria-hidden="true"`/
+   `focusable="false"` (sem tocar `MASTER.md`/`admin.md`, cuja norma já estava correta).
 3. **Latência do `BRF` no V8:** upgrades de Node/Babel podem mudar a contabilidade de branches;
    por isso a Opção C (gate em 100%) foi rejeitada (§3).
 
@@ -214,3 +221,7 @@ de execuções com outro `rootDir`; a evidência válida é `logs/coverage-outpu
   e `docs/PROJECT_components.md` §6.12 (inventário real). Sem ADR, sem `ARQUITETURA_*`, sem
   `design-system/` (§3/§6). Pendências §7.1 (`Object.prototype`) e §7.2 (`defaultIcons` sem
   `aria-hidden`) permanecem registradas para decisão futura do dono.
+
+> **Atualização pós-§9 (28/12/2026):** as pendências §7.1/§7.2 foram resolvidas pela entrega
+> de produção em [`PLANO_ACAO_CORRECAO_ICONS.md`](PLANO_ACAO_CORRECAO_ICONS.md); o resultado
+> test-only acima permanece como registro histórico da sessão de cobertura.

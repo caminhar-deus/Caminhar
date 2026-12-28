@@ -11,6 +11,11 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Corrigido
 
+- **Bypass de `Object.prototype` e acessibilidade de ícones de status (28/12/2026):**
+  - [`components/UI/icons.js`](components/UI/icons.js): `AppIcon` resolve `name` por `Object.hasOwn(ICON_PATHS, name)` — os `12` nomes herdados (`constructor`, `toString`, `__proto__` etc.) contornavam o fallback `info` e viravam filho React inválido (`__proto__` lançava exceção de renderização); os `4` `<svg>` de `defaultIcons` declaram `aria-hidden="true"` + `focusable="false"` conforme [`design-system/MASTER.md`](design-system/MASTER.md) §7 (zero mudança visual).
+  - Mesma correção nos consumidores: guard `Object.hasOwn` em `defaultIcons[status]` de [`Alert.js`](components/UI/Alert.js) (precedência do prop `icon` mantida) e em `defaultIcons[status]`/`STATUS_LABELS[status]` de [`Toast.js`](components/UI/Toast.js), com fallback `info`; SVGs de fechar de ambos com o par de atributos decorativos.
+  - Resolve as pendências §7.1/§7.2 de [`docs/PLANO_ACAO_COBERTURA_ICONS.md`](docs/PLANO_ACAO_COBERTURA_ICONS.md); plano, revisões e gates em [`docs/PLANO_ACAO_CORRECAO_ICONS.md`](docs/PLANO_ACAO_CORRECAO_ICONS.md). Testes: `+4` casos (`icons.test.js` `8 → 9`, `Alert.test.js` `3 → 5`, `Toast.test.js` `8 → 9`); suíte jsdom `278/278` / `2.760` testes; `icons.js` permanece `100%` em todas as métricas (`BRF/BRH 4/4`).
+
 - **Proteção contra erro de interpolação `/checkout/[id]` e suporte opt-in a túneis HTTPS no `next dev` (27/12/2026):**
   - [`utils/resolve-next.js`](utils/resolve-next.js) passa a rejeitar colchetes literais (`[` / `]`) ou codificados (`%5B` / `%5D`) no `pathname` de `?next=`/`?returnUrl=` (preservando colchetes em query strings), evitando que [`pages/entrar.js`](pages/entrar.js) ou [`pages/login.js`](pages/login.js) disparem `href-interpolation-failed` no Pages Router com templates dinâmicos como `/checkout/[id]`.
   - [`pages/checkout/[id].js`](pages/checkout/[id].js) valida `id` numérico inteiro positivo (`/^[1-9]\d*$/`) antes de redirecionar para `/entrar` ou consultar `/api/checkout` (exibindo erro amigável sem loading infinito ou redirecionamento inválido), e utiliza fallback seguro (`/checkout/<id>` ou `/minha-conta`) em retornos `401`.
