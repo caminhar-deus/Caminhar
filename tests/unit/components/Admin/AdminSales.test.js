@@ -1933,4 +1933,47 @@ describe('Componente Front-End - AdminSales', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/external_reference: #95/i);
     expect(screen.queryByText(/venceu sem identificador de transação/i)).not.toBeInTheDocument();
   });
+
+  it('não renderiza texto de função quando financial_mismatch_reasons contém chave de protótipo', async () => {
+    global.fetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        data: [
+          {
+            id: 96,
+            customer_name: 'Maria Proto',
+            customer_email: 'maria@exemplo.com',
+            product_name: 'Terço',
+            quantity: 1,
+            formatted_total_amount: 'R$ 50,00',
+            formatted_shipping_cost: 'R$ 0,00',
+            mp_payment_id: 'ORD_FIN_96',
+            payment_method: 'pix',
+            payment_status: 'pending',
+            order_status: 'awaiting_payment',
+            tracking_code: '',
+            created_at: '2026-12-26T12:00:00Z',
+            payment_payload: {
+              financial_mismatch: true,
+              financial_mismatch_reasons: ['constructor', '__proto__'],
+              needs_manual_reconciliation: true,
+              reconciliation_reason: 'financial_integrity_mismatch',
+            },
+          },
+        ],
+        pagination: { totalPages: 1, total: 1 },
+      }),
+    });
+
+    render(<AdminSales />);
+    await waitFor(() => {
+      expect(screen.getByText('Maria Proto')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Gerenciar' }));
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent(/divergência financeira detectada/i);
+    expect(alert.textContent).not.toMatch(/function|native code|\[object Object\]/i);
+    expect(alert).toHaveTextContent(/constructor/i);
+  });
 });

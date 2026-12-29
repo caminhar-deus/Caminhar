@@ -188,6 +188,46 @@ describe('Componente UI - Select', () => {
       expect(screen.queryByRole('button', { name: 'Limpar seleção' })).not.toBeInTheDocument();
     });
 
+    it('botão de limpar é focável por teclado (tabIndex padrão) e não usa tabIndex negativo', () => {
+      render(<Select options={options} clearable value="1" onChange={jest.fn()} />);
+      const botaoLimpar = screen.getByRole('button', { name: 'Limpar seleção' });
+      expect(botaoLimpar).not.toHaveAttribute('tabindex', '-1');
+      expect(botaoLimpar.tabIndex).toBe(0);
+    });
+
+    it('não renderiza botão de limpar quando o select está desabilitado', () => {
+      render(<Select options={options} clearable disabled value="1" onChange={jest.fn()} />);
+      expect(screen.queryByRole('button', { name: 'Limpar seleção' })).not.toBeInTheDocument();
+    });
+
+    it('Enter no botão de limpar não abre o listbox', () => {
+      const onChange = jest.fn();
+      render(<Select options={options} clearable value="1" onChange={onChange} />);
+      const botaoLimpar = screen.getByRole('button', { name: 'Limpar seleção' });
+
+      fireEvent.keyDown(botaoLimpar, { key: 'Enter' });
+
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    });
+
+    it('espaço no searchInput não fecha o listbox', () => {
+      jest.useFakeTimers();
+      try {
+        render(<Select options={options} searchable clearable />);
+        const combobox = screen.getByRole('combobox');
+        fireEvent.click(combobox);
+
+        const searchInput = screen.getByRole('textbox');
+        expect(screen.getByRole('listbox')).toBeInTheDocument();
+
+        fireEvent.keyDown(searchInput, { key: ' ', code: 'Space' });
+
+        expect(screen.getByRole('listbox')).toBeInTheDocument();
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
     it('deve atualizar o label quando value controlado muda', () => {
       const { rerender } = render(<Select options={options} searchable value="1" />);
       expect(screen.getByText('Opção 1')).toBeInTheDocument();
@@ -313,5 +353,16 @@ describe('Componente UI - Select', () => {
     expect(container.firstChild.className).not.toContain('function');
     expect(container.firstChild.className).not.toContain('[object');
     expect(container.firstChild.className).not.toContain('undefined');
+  });
+
+  it('contrato CSS: clearButton tem hit-area 44x44 via ::before e par de foco canônico', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const css = fs.readFileSync(path.join(process.cwd(), 'components/UI/Select.module.css'), 'utf8');
+
+    expect(css).toMatch(/\.clearButton::before\s*\{[^}]*width:\s*var\(--spacing-11\)/s);
+    expect(css).toMatch(/\.clearButton::before\s*\{[^}]*height:\s*var\(--spacing-11\)/s);
+    expect(css).toMatch(/\.clearButton:focus-visible\s*\{[^}]*outline:\s*2px\s+solid\s+var\(--color-focus-primary\)/s);
+    expect(css).toMatch(/\.clearButton:focus-visible\s*\{[^}]*box-shadow:\s*var\(--color-focus-ring\)/s);
   });
 });

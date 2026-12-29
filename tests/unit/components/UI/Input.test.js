@@ -66,6 +66,18 @@ describe('Componente UI - Input', () => {
     );
   });
 
+  it('botão de limpar é focável por teclado (tabIndex padrão) e não usa tabIndex negativo', () => {
+    render(<Input clearable value="texto" id="input-clearable-tab" />);
+    const botaoLimpar = screen.getByRole('button', { name: /limpar campo/i });
+    expect(botaoLimpar).not.toHaveAttribute('tabindex', '-1');
+    expect(botaoLimpar.tabIndex).toBe(0);
+  });
+
+  it('não renderiza botão de limpar quando o campo está desabilitado', () => {
+    render(<Input clearable disabled value="texto" id="input-clearable-disabled" />);
+    expect(screen.queryByRole('button', { name: /limpar campo/i })).not.toBeInTheDocument();
+  });
+
   it('deve tratar value null como controlado vazio sem avisos do React e preservar defaultValue quando undefined', () => {
     const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
     try {
@@ -124,5 +136,19 @@ describe('Componente UI - Input', () => {
     expect(input.className).not.toContain('function');
     expect(input.className).not.toContain('[object');
     expect(input.className).not.toContain('undefined');
+  });
+
+  it('contrato CSS: clearButton tem hit-area 44x44 via ::before e mantém 3 usos de --color-text-tertiary', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const css = fs.readFileSync(path.join(process.cwd(), 'components/UI/Input.module.css'), 'utf8');
+
+    expect(css).toMatch(/\.clearButton::before\s*\{[^}]*width:\s*var\(--spacing-11\)/s);
+    expect(css).toMatch(/\.clearButton::before\s*\{[^}]*height:\s*var\(--spacing-11\)/s);
+    expect(css).toMatch(/\.clearButton:focus-visible\s*\{[^}]*outline:\s*2px\s+solid\s+var\(--color-focus-primary\)/s);
+    expect(css).toMatch(/\.clearButton:focus-visible\s*\{[^}]*box-shadow:\s*var\(--color-focus-ring\)/s);
+
+    const tertiaryUses = (css.match(/--color-text-tertiary/g) || []).length;
+    expect(tertiaryUses).toBe(3);
   });
 });

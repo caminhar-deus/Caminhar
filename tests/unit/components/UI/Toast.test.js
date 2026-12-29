@@ -167,58 +167,63 @@ describe('Componente UI - Toast', () => {
 
   it('posição inválida e protótipo resolvem saída "exiting" sem classe-lixo (mock local do CSS)', () => {
     let ToastIso;
-    jest.isolateModules(() => {
-      jest.doMock('../../../../components/UI/Toast.module.css', () => ({
-        __esModule: true,
-        default: {
-          toast: 'toast',
-          info: 'info',
-          'top-right': 'top-right',
-          'bottom-right': 'bottom-right',
-          'top-left': 'top-left',
-          'bottom-left': 'bottom-left',
-          'top-center': 'top-center',
-          'bottom-center': 'bottom-center',
-          exitRight: 'exitRight',
-          exitLeft: 'exitLeft',
-          exitUp: 'exitUp',
-          exitDown: 'exitDown',
-          exiting: 'exiting',
-          closeButton: 'closeButton',
-          icon: 'icon',
-          content: 'content',
-          title: 'title',
-          description: 'description',
-          srOnly: 'srOnly',
-        },
-      }));
-      // Garante a mesma instância de React para evitar dispatcher duplicado.
-      jest.doMock('react', () => React);
-      ToastIso = require('../../../../components/UI/Toast.js').default;
-    });
+    try {
+      jest.isolateModules(() => {
+        jest.doMock('../../../../components/UI/Toast.module.css', () => ({
+          __esModule: true,
+          default: {
+            toast: 'toast',
+            info: 'info',
+            'top-right': 'top-right',
+            'bottom-right': 'bottom-right',
+            'top-left': 'top-left',
+            'bottom-left': 'bottom-left',
+            'top-center': 'top-center',
+            'bottom-center': 'bottom-center',
+            exitRight: 'exitRight',
+            exitLeft: 'exitLeft',
+            exitUp: 'exitUp',
+            exitDown: 'exitDown',
+            exiting: 'exiting',
+            closeButton: 'closeButton',
+            icon: 'icon',
+            content: 'content',
+            title: 'title',
+            description: 'description',
+            srOnly: 'srOnly',
+          },
+        }));
+        // Garante a mesma instância de React para evitar dispatcher duplicado.
+        jest.doMock('react', () => React);
+        ToastIso = require('../../../../components/UI/Toast.js').default;
+      });
 
-    ['bogus', 'constructor', '__proto__'].forEach((pos) => {
-      const { container, unmount } = render(
-        React.createElement(ToastIso, {
-          isOpen: true,
-          status: 'info',
-          position: pos,
-          title: 'T',
-          duration: 0,
-          isClosable: true,
-        })
-      );
+      ['bogus', 'constructor', '__proto__'].forEach((pos) => {
+        const { container, unmount } = render(
+          React.createElement(ToastIso, {
+            isOpen: true,
+            status: 'info',
+            position: pos,
+            title: 'T',
+            duration: 0,
+            isClosable: true,
+          })
+        );
 
-      const closeBtn = container.querySelector('button');
-      act(() => { fireEvent.click(closeBtn); });
+        const closeBtn = container.querySelector('button');
+        act(() => { fireEvent.click(closeBtn); });
 
-      const toast = container.firstChild;
-      expect(toast.className).toContain('exiting');
-      expect(toast.className).not.toContain('function');
-      expect(toast.className).not.toContain('[object');
-      expect(toast.className).not.toContain('undefined');
-      unmount();
-    });
+        const toast = container.firstChild;
+        expect(toast.className).toContain('exiting');
+        expect(toast.className).not.toContain('function');
+        expect(toast.className).not.toContain('[object');
+        expect(toast.className).not.toContain('undefined');
+        unmount();
+      });
+    } finally {
+      jest.dontMock('../../../../components/UI/Toast.module.css');
+      jest.dontMock('react');
+    }
   });
 
 

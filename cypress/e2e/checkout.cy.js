@@ -199,6 +199,12 @@ describe('Checkout Transparente e Minha Conta (Modalidade B)', () => {
       },
     }).as('createCardOrder');
 
+    cy.intercept('GET', '**/v2/security.js*', {
+      statusCode: 200,
+      headers: { 'content-type': 'application/javascript' },
+      body: 'window.MP_DEVICE_SESSION_ID = "e2e_meli_session_2026";',
+    });
+
     cy.visit('/checkout/101', {
       onBeforeLoad(win) {
         stubMercadoPagoSdk(win);

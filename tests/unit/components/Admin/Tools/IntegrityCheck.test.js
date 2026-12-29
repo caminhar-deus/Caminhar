@@ -333,4 +333,28 @@ describe('Componentes Admin - Tools - IntegrityCheck', () => {
     expect(screen.getByText(/"customFlag": true/)).toBeInTheDocument();
     expect(screen.getByText(/Última verificação: —/)).toBeInTheDocument();
   });
+
+  it('não renderiza texto de função para chaves de protótipo em status de check e overall', async () => {
+    global.fetch = mockFetchSuccess(
+      {
+        status: 'constructor',
+        timestamp: null,
+        checks: {
+          protoCheck: { status: '__proto__', label: 'Proto Check', details: { message: 'ok' } },
+          ctorCheck: { status: 'constructor', label: 'Ctor Check', details: { message: 'ok' } },
+          toStringCheck: { status: 'toString', label: 'ToString Check', details: { message: 'ok' } },
+        },
+      },
+      { headers: { 'content-type': 'application/json' } }
+    );
+
+    render(<IntegrityCheck />);
+
+    // overallStatus 'constructor' não é chave própria: fallback mostra o literal da chave, nunca o corpo da função.
+    expect(await screen.findByText('constructor')).toBeInTheDocument();
+    expect(screen.queryByText(/function Object|native code|\[object/i)).not.toBeInTheDocument();
+
+    // status de check herdado de protótipo deve cair no fallback "Desconhecido" (como unknown_status).
+    expect(screen.getAllByText('Desconhecido').length).toBeGreaterThanOrEqual(3);
+  });
 });

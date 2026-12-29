@@ -202,7 +202,9 @@ export default function AdminDashboard({ setActiveTab, setActiveSalesSubTab, use
   const statItems = useMemo(() => isAdmin
     ? allStatItems
     : allStatItems.filter(item => {
-        const requiredPermission = PERMISSION_ITEM_MAP[item.key];
+        const requiredPermission = Object.hasOwn(PERMISSION_ITEM_MAP, item.key)
+          ? PERMISSION_ITEM_MAP[item.key]
+          : undefined;
         return !requiredPermission || userPermissions.includes(requiredPermission);
       }), [allStatItems, isAdmin, userPermissions]);
 

@@ -206,6 +206,7 @@ export const Select = forwardRef(({
         id={selectId}
         tabIndex={disabled ? -1 : 0}
         onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
             handleToggle();
@@ -237,15 +238,14 @@ export const Select = forwardRef(({
             {selectedLabel || placeholder}
           </span>
         )}
-        {clearable && selectedLabel && (
+        {clearable && !disabled && selectedLabel && (
           <button
             type="button"
             className={styles.clearButton}
             onClick={handleClear}
             aria-label="Limpar seleção"
-            tabIndex={-1}
           >
-            <svg viewBox="0 0 24 24" fill="none" width="14" height="14" aria-hidden="true" focusable="false">
+            <svg viewBox="0 0 24 24" fill="none" width="16" height="16" aria-hidden="true" focusable="false">
               <path d="M18 6 6 18M6 6l12 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
             </svg>
           </button>

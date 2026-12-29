@@ -236,4 +236,13 @@ describe('Componente Front-End - VideoGallery', () => {
     // Trocar a ordenação volta para a página 1
     expect(global.fetch).toHaveBeenNthCalledWith(2, expect.stringContaining('page=1'), expect.any(Object));
   });
+
+  it('contrato CSS: clearButton tem hit-area 44x44 via ::before', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const css = fs.readFileSync(path.join(process.cwd(), 'components/Features/Video/styles/VideoGallery.module.css'), 'utf8');
+
+    expect(css).toMatch(/\.clearButton::before\s*\{[^}]*width:\s*var\(--spacing-11\)/s);
+    expect(css).toMatch(/\.clearButton::before\s*\{[^}]*height:\s*var\(--spacing-11\)/s);
+  });
 });

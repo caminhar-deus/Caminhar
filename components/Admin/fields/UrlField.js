@@ -153,7 +153,7 @@ export default function UrlField({
         name={name}
         value={normalizedValue}
         onChange={handleChange}
-        placeholder={placeholder || platformPlaceholders[platform]}
+        placeholder={placeholder || (Object.hasOwn(platformPlaceholders, platform) ? platformPlaceholders[platform] : '')}
         required={required}
         aria-invalid={activeError ? 'true' : undefined}
         aria-describedby={describedBy}

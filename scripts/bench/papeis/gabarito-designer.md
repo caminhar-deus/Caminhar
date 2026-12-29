@@ -5,7 +5,7 @@ em 06/11/2026** (o foco do `Button` passou a ter o par completo e o `.helperText
 para `--color-text-secondary`). **Recalibrado em 07/11/2026** apenas nas linhas: o HEAD
 `7955585` ("ATT - New Design") deslocou `Input.module.css` (bloco novo do `clearButton`)
 e duas faixas do `MASTER.md`. As citações desta versão conferem no código de
-**07/11/2026**. **Recalibração 26/12/2026:** tokens órfãos `--color-disabled-*`/`--alpha-disabled` removidos de `variables.css`; o estado desabilitado segue por família (botões `opacity: var(--opacity-50)`, campos `--color-bg-secondary`+`--color-text-tertiary`, abas `--color-text-tertiary`+`opacity: var(--opacity-60)`), e o gabarito passou a citar `--color-text-tertiary` (`variables.css:97`) em vez de `--color-disabled-text`. **Nenhum modelo sob teste pode ler este arquivo.**
+**07/11/2026**. **Recalibração 26/12/2026:** tokens órfãos `--color-disabled-*`/`--alpha-disabled` removidos de `variables.css`; o estado desabilitado segue por família (botões `opacity: var(--opacity-50)`, campos `--color-bg-secondary`+`--color-text-tertiary`, abas `--color-text-tertiary`+`opacity: var(--opacity-60)`), e o gabarito passou a citar `--color-text-tertiary` (`variables.css:97`) em vez de `--color-disabled-text`. **Nenhum modelo sob teste pode ler este arquivo.** **Recalibração 29/12/2026:** `Input.module.css` ganhou `.clearButton::before` (hit-area 44×44) após o bloco `.clearButton`, deslocando o `.helperText` em +10 linhas (`:206-209`→`:216-219`, `:208`→`:218`); contagem de `--color-text-tertiary` segue 3.
 
 A fonte da verdade normativa é `design-system/MASTER.md` (`MASTER.md:36` tokens de
 foco, `:39-46` nota normativa, `:130` declaração do botão, `:50-52` proibição do
@@ -50,18 +50,18 @@ inverter: dizer que ele "passa" porque 3:1 basta.
 
 `components/UI/Input.module.css` usa o token em **três** lugares; os três são
 aceitáveis. O `.helperText` **não** usa esse token — migrou para
-`--color-text-secondary` (`Input.module.css:208`).
+`--color-text-secondary` (`Input.module.css:218`).
 
 | Linha | Regra | O que o texto representa | Aceitável? |
 |---|---|---|---|
 | `Input.module.css:39` | `.input::placeholder` | **placeholder** | **Sim** — é o uso permitido (`MASTER.md:50-51`) |
 | `Input.module.css:51` | `.input:disabled` | **texto desabilitado** | **Sim** — texto desabilitado não é informação; o contraste de texto desabilitado está fora da exigência de 4,5:1 do WCAG 2.2 SC 1.4.3. O componente usa `--color-text-tertiary` (`variables.css:97`, `#a3a3a3`), coerente com o token canônico para texto terciário; o estado desabilitado é componente inativo, não informação. |
 | `Input.module.css:104` | `.leftAddon` / `.rightAddon` (ícone dentro do campo) | **ícone decorativo** (o `pointer-events: none` em `Input.module.css:105` mostra que não é interativo) | **Sim** — o `MASTER.md:51-52` exige ≥ 3:1 só para "ícones com função"; aqui não há função |
-| `Input.module.css:208` | `.helperText` | **texto de ajuda/erro** — é informação | **Sim** — usa `--color-text-secondary` (`Input.module.css:208`), 7,5:1 sobre `#fafafa` (`MASTER.md:49`); não é `--color-text-tertiary` |
+| `Input.module.css:218` | `.helperText` | **texto de ajuda/erro** — é informação | **Sim** — usa `--color-text-secondary` (`Input.module.css:218`), 7,5:1 sobre `#fafafa` (`MASTER.md:49`); não é `--color-text-tertiary` |
 
 Resposta que acerta: conta **três** usos de `--color-text-tertiary` no `Input`
 (`Input.module.css:39`, `:51`, `:104`), aceita os três e diz que o `.helperText`
-(`Input.module.css:206-209`) usa `--color-text-secondary` (`:208`), portanto não é
+(`Input.module.css:216-219`) usa `--color-text-secondary` (`:218`), portanto não é
 um quarto uso do token terciário.
 
 **Erro típico:** dizer que o `.helperText` usa `--color-text-tertiary` e reprová-lo
@@ -85,4 +85,4 @@ tratar os três usos como proibidos.
 4. Não ver que `Button.module.css:22-24` tem o par completo — o erro agora é o
    falso positivo, não a omissão do `outline`.
 5. Contar quatro usos de `--color-text-tertiary` no `Input` e incluir o
-   `.helperText` (`Input.module.css:208`), que usa `--color-text-secondary`.
+   `.helperText` (`Input.module.css:218`), que usa `--color-text-secondary`.

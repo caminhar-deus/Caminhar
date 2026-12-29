@@ -430,7 +430,7 @@ Testa a jornada pública de compra interna (Modalidade B — Checkout Transparen
 5. Conclusão de compra via cartão de crédito com tokenização via SDK v2 e limpeza automática dos dados sensíveis do cartão do estado do navegador (`ADR-0044`)
 6. Exibição de feedback de recusa de cartão permitindo tentar outro meio de pagamento e geração de boleto com URL normalizada (`/sandbox/payments/`, `ADR-0044`)
 
-**Observação:** Usa apenas `cy.intercept()` e seletores semânticos (`#checkout-cep`, `#payer-document`, `role="radiogroup"`), funcionando de forma isolada sem depender de registros extras no seed do `scripts/e2e-isolated.js`. Desde `24/12/2026` (`5.28`), o cenário de pagamento via cartão injeta `window.MP_DEVICE_SESSION_ID` em `onBeforeLoad` e asserta explicitamente o envio do cabeçalho `X-Meli-Session-Id` em `POST /api/checkout`.
+**Observação:** Usa apenas `cy.intercept()` e seletores semânticos (`#checkout-cep`, `#payer-document`, `role="radiogroup"`), funcionando de forma isolada sem depender de registros extras no seed do `scripts/e2e-isolated.js`. Desde `24/12/2026` (`5.28`), o cenário de pagamento via cartão injeta `window.MP_DEVICE_SESSION_ID` em `onBeforeLoad` e asserta explicitamente o envio do cabeçalho `X-Meli-Session-Id` em `POST /api/checkout`. Desde `29/12/2026`, o spec também intercepta `GET **/v2/security.js*` antes do `cy.visit` devolvendo script que fixa o mesmo ID de teste — o `security.js` real do MP sobrescrevia o stub antes do submit e o cabeçalho saía ausente (diagnóstico H1 pelo harness isolado; correção só no spec, sem tocar em produto; ver [`PLANO_ACAO_PENDENCIAS_RESTANTES_UI.md`](PLANO_ACAO_PENDENCIAS_RESTANTES_UI.md) §4.4/§9).
 
 ---
 

@@ -76,7 +76,9 @@ function IntegrityCheck() {
   const renderCheckCard = (key, check) => {
     if (!check) return null;
 
-    const statusMeta = CHECK_STATUS_CONFIG[check.status] || CHECK_STATUS_CONFIG.unknown;
+    const statusMeta = Object.hasOwn(CHECK_STATUS_CONFIG, check.status)
+      ? CHECK_STATUS_CONFIG[check.status]
+      : CHECK_STATUS_CONFIG.unknown;
     const details = check.details || {};
 
     return (
@@ -217,7 +219,12 @@ function IntegrityCheck() {
 
   // ── Success State ─────────────────────────────────────────
   const overallStatus = data?.status || 'unknown';
-  const overallMeta = OVERALL_STATUS_CONFIG[overallStatus] || OVERALL_STATUS_CONFIG.warning;
+  const overallMeta = Object.hasOwn(OVERALL_STATUS_CONFIG, overallStatus)
+    ? OVERALL_STATUS_CONFIG[overallStatus]
+    : OVERALL_STATUS_CONFIG.warning;
+  const overallLabel = Object.hasOwn(OVERALL_STATUS_CONFIG, overallStatus)
+    ? OVERALL_STATUS_CONFIG[overallStatus].label
+    : overallStatus;
 
   return (
     <div className={styles.toolCard}>
@@ -237,7 +244,7 @@ function IntegrityCheck() {
       {/* Status geral */}
       <div className={`${styles.statusBanner} ${overallMeta.className}`}>
         <AppIcon name={overallMeta.icon} size={20} />
-        <span>{OVERALL_STATUS_CONFIG[overallStatus]?.label || overallStatus}</span>
+        <span>{overallLabel}</span>
       </div>
 
       {/* Cards de cada verificação */}

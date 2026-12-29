@@ -462,4 +462,14 @@ describe('Componentes Features - Products - ProductList', () => {
     });
     expect(HTMLElement.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
   });
+
+  it('contrato CSS: clearButton tem hit-area 44x44 via ::before e position relative', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const css = fs.readFileSync(path.join(process.cwd(), 'components/Features/Products/styles/ProductList.module.css'), 'utf8');
+
+    expect(css).toMatch(/\.clearButton\s*\{[^}]*position:\s*relative/s);
+    expect(css).toMatch(/\.clearButton::before\s*\{[^}]*width:\s*var\(--spacing-11\)/s);
+    expect(css).toMatch(/\.clearButton::before\s*\{[^}]*height:\s*var\(--spacing-11\)/s);
+  });
 });

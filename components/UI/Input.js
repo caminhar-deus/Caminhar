@@ -32,6 +32,7 @@ export const Input = forwardRef(({
   id,
   value,
   onChange,
+  disabled,
   ...props
 }, ref) => {
   const generatedId = useId();
@@ -107,15 +108,15 @@ export const Input = forwardRef(({
           aria-describedby={error ? errorId : helperText ? helperId : undefined}
           value={normalizedValue}
           onChange={handleChange}
+          disabled={disabled}
           {...props}
         />
-        {clearable && currentValue && (
+        {clearable && !disabled && currentValue && (
           <button
             type="button"
             className={styles.clearButton}
             onClick={handleClear}
             aria-label="Limpar campo"
-            tabIndex={-1}
           >
             <svg viewBox="0 0 24 24" fill="none" width="16" height="16" aria-hidden="true" focusable="false">
               <path d="M18 6 6 18M6 6l12 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>

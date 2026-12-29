@@ -942,7 +942,11 @@ export default function AdminSales({ readOnly = false, initialSubTab = 'orders' 
                       {Array.isArray(selectedOrder.payment_payload?.financial_mismatch_reasons) &&
                       selectedOrder.payment_payload.financial_mismatch_reasons.length > 0
                         ? ` (${selectedOrder.payment_payload.financial_mismatch_reasons
-                            .map((reason) => FINANCIAL_MISMATCH_REASON_LABELS[reason] || reason)
+                            .map((reason) =>
+                              Object.hasOwn(FINANCIAL_MISMATCH_REASON_LABELS, reason)
+                                ? FINANCIAL_MISMATCH_REASON_LABELS[reason]
+                                : reason
+                            )
                             .join(', ')})`
                         : ''}
                       . Confira o pagamento no painel do Mercado Pago usando{' '}

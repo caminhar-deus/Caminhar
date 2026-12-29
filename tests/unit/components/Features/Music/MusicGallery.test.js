@@ -288,4 +288,13 @@ describe('Componente Front-End - MusicGallery', () => {
 
     expect(searchInput).toHaveValue('');
   });
+
+  it('contrato CSS: clearButton tem hit-area 44x44 via ::before', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const css = fs.readFileSync(path.join(process.cwd(), 'components/Features/Music/styles/MusicGallery.module.css'), 'utf8');
+
+    expect(css).toMatch(/\.clearButton::before\s*\{[^}]*width:\s*var\(--spacing-11\)/s);
+    expect(css).toMatch(/\.clearButton::before\s*\{[^}]*height:\s*var\(--spacing-11\)/s);
+  });
 });

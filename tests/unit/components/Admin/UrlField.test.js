@@ -167,4 +167,20 @@ describe('UrlField Component', () => {
     expect(screen.getByLabelText('URL do Vídeo')).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByRole('alert')).toHaveTextContent('Erro do servidor');
   });
+
+  it.each(['constructor', '__proto__', 'toString'])(
+    'não usa placeholder de protótipo quando platform é "%s"',
+    (platform) => {
+      const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        render(<UrlField name="link" label="Link" value="" onChange={jest.fn()} platform={platform} />);
+        const input = screen.getByRole('textbox');
+        const placeholder = input.getAttribute('placeholder') || '';
+        expect(placeholder).not.toMatch(/function|native code|\[object/i);
+        expect(placeholder).toBe('');
+      } finally {
+        consoleErrorSpy.mockRestore();
+      }
+    }
+  );
 });

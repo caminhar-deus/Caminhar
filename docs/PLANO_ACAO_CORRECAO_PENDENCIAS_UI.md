@@ -212,11 +212,10 @@ npm run test:e2e:isolated   # design_responsive_a11y.cy.js nos 4 viewports + che
 
 ## 9. Riscos e pendências registradas (fora de escopo)
 
-1. **Botões limpar inline <44px:** `Input.module.css:141-167` (28px, com foco duplo) e
-   `Select.module.css:177-195` (~22px, sem `:focus-visible`) + `tabIndex={-1}` em
-   `Input.js:117`/`Select.js:245` — hit-area dentro de campo de 32/40/48px e teclado são
-   decisão própria ("campos: limpar"); prioridade alta p/ o Select (abaixo de 24px).
-   `Input.module.css` é alvo do canário de bench.
+1. **Botões limpar inline <44px — RESOLVIDO em 2026-12-29:** hit-area `::before` 44×44 nos
+   `clearButton` de `Input`/`Select` e das galerias públicas, focáveis por teclado (sem
+   `tabIndex={-1}`), `:focus-visible` par exato no `Select`, botão ausente com `disabled`,
+   gabarito recalibrado (+10) — ver [`PLANO_ACAO_PENDENCIAS_RESTANTES_UI.md`](PLANO_ACAO_PENDENCIAS_RESTANTES_UI.md) §4.3/§9.
 2. **`StateMessages` via API pública:** chave-protótipo inalcançável hoje (`ErrorMessage`/
    `EmptyMessage` fixam `variant`); a allowlist é defesa em profundidade sem export novo.
 3. **`:has()` no `.toast`:** Baseline 2023+ (Chrome 105+, Safari 15.4+, Firefox 121+) — mesmo
@@ -227,21 +226,17 @@ npm run test:e2e:isolated   # design_responsive_a11y.cy.js nos 4 viewports + che
 5. **Mock de styles em testes:** `cssClass` lê `styles[key]` — em suítes com proxy
    (`AdminSales.test.js`) o valor válido é string (`String(prop)`) e segue preservado;
    qualquer suíte que passe a assertar classe-protótipo deve fazê-lo pelo contrato novo (§6.4).
-6. **Lookups irmãos no Admin (achado lateral da revisão final do @oracle, fora do inventário):**
-   `components/Admin/Tools/IntegrityCheck.js:79,220` e `UrlField.js:156` também indexam mapas
-   por prop livre sem guard — mesma classe, entrega própria se forem endurecidos.
-7. **`checkout.cy.js` — header `x-meli-session-id` ausente (pré-existente comprovada):** o caso
-   "concluir compra via cartão com tokenização SDK" falha na árvore base `85596896` sem esta
-   entrega (mesma assertion em `checkout.cy.js:220`; `design_responsive_a11y` 6/6 nas duas
-   árvores). Mecanismo: o teste injeta `win.MP_DEVICE_SESSION_ID` stub e espera o header na
-   requisição de criação do pedido (`pages/checkout/[id].js:140-147` lê a global; o
-   `security.js` real do MP carrega async em paralelo) — investigação própria do subsistema
-   MP/checkout, fora desta entrega de UI.
-8. **Higiene do mock no `Toast.test.js`** (recomendação não-bloqueante do @oracle):
-   `jest.doMock` dentro de `jest.isolateModules` (`Toast.test.js:170-198`) registra a factory no
-   `MockState` compartilhado do arquivo, não no overlay isolado — hoje inofensivo (último teste
-   com renderização do arquivo; suítes têm runtime próprio), mas frágil para casos futuros no
-   mesmo arquivo. Limpeza com `try/finally` ou arquivo próprio quando houver novo caso.
+6. **Lookups irmãos no Admin — RESOLVIDO em 2026-12-29:** guards `Object.hasOwn` em
+   `IntegrityCheck` (`CHECK_STATUS_CONFIG`/`OVERALL_STATUS_CONFIG` + rótulo), `UrlField`
+   (`platformPlaceholders`), `AdminSales` (`FINANCIAL_MISMATCH_REASON_LABELS`) e `AdminDashboard`
+   (`PERMISSION_ITEM_MAP`) — ver plano vinculado §4.2/§9.
+7. **`checkout.cy.js` — RESOLVIDO em 2026-12-29 (H1, correção só no spec):** diagnóstico pelo
+   harness isolado confirmou o `security.js` real sobrescrevendo o stub de `MP_DEVICE_SESSION_ID`
+   (header ausente); intercept de `**/v2/security.js*` antes do `cy.visit` fixa o ID e o spec
+   volta a **6/6**, sem tocar em produto MP — ver plano vinculado §4.4/§9.
+8. **Higiene do mock no `Toast.test.js` — RESOLVIDO em 2026-12-29:** `try/finally` com
+   `jest.dontMock` para o CSS do Toast e `react` ao redor do bloco `isolateModules`+`doMock`
+   (sem `resetModules` global) — ver plano vinculado §4.1/§9.
 
 ## 10. Revisão do plano (2026-12-28, antes da implementação)
 
@@ -334,3 +329,8 @@ npm run test:e2e:isolated   # design_responsive_a11y.cy.js nos 4 viewports + che
 - **Pendências que permanecem registradas:** §9.1 (limpar `Input`/`Select` <44px + teclado),
   §9.6 (mapas de `Admin/Tools/IntegrityCheck`/`UrlField`), §9.7 (`checkout.cy.js`
   pré-existente) e §9.8 (higiene do `doMock` no `Toast.test.js`) — nenhuma bloqueia esta entrega.
+  **Atualização 2026-12-29:** os quatro itens foram resolvidos em
+  [`PLANO_ACAO_PENDENCIAS_RESTANTES_UI.md`](PLANO_ACAO_PENDENCIAS_RESTANTES_UI.md) (§9.8 higiene
+  do `Toast.test.js`; §9.6 guards Admin; §9.1 limpar 44px + teclado; §9.7 `checkout.cy.js` via
+  intercept do `security.js`, spec-only). Permanecem apenas as pendências PR-05 administrativas
+  e de a11y registradas no §7 daquele plano.
