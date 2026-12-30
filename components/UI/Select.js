@@ -18,6 +18,13 @@ const BLOCKED_PROPS = new Set([
   'dangerouslySetInnerHTML',
 ]);
 
+const TYPEAHEAD_TIMEOUT_MS = 500;
+const normalizeTypeahead = (s) =>
+  String(s ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
 /**
  * Select - Componente base de seleção
  *
@@ -45,12 +52,19 @@ const BLOCKED_PROPS = new Set([
  * - `name` é repassado apenas ao `<select>` nativo (no custom é descartado; sem hidden input).
  * - `onFocus`/`onBlur` são compostos com o estado interno nos dois modos (no custom, transições
  *   internas de foco div↔input não disparam o consumidor nem fecham o dropdown).
- * - `onKeyDown` no custom é chamado uma vez por tecla nos alvos válidos (combobox/input),
- *   inclusive teclas imprimíveis no input (sem `preventDefault` no fluxo de digitação), exceto
- *   alvo inválido (botão limpar) e estado `disabled`. `onClick` no custom é composto após o toggle
+ * - `onKeyDown` no custom é chamado 1x por tecla nos alvos válidos (combobox/input), inclusive
+ *   imprimíveis no input (sem `preventDefault`) e imprimíveis de typeahead no combobox não-buscável
+ *   (com `preventDefault`), exceto alvo inválido (botão limpar), `disabled` e teclas não listadas nas
+ *   tabelas/typeahead (essas não chamam o consumidor). `onClick` no custom é composto após o toggle
  *   interno (cliques no input de busca têm stopPropagation e não chamam o consumidor).
  * - `aria-describedby` do consumidor é mesclado ao interno (erro/helper) nos dois modos.
- * - Modo custom não implementa typeahead no combobox fechado (sem busca por caracteres).
+ * - Modo custom com `searchable` mantém a busca pelo `<input>`. Modo custom não-buscável
+ *   (`searchable=false`) implementa typeahead no combobox focado: buffer de 500ms, prefixo do label
+ *   sem diferenciar caixa/acentos pt-BR, pulando `disabled`, ciclo por tecla repetida; fechado commita
+ *   a seleção estilo `<select>` nativo (`onChange` só se mudar), aberto move apenas a ativa; Espaço e
+ *   Ctrl/Meta/Alt não fazem typeahead; buffer/timer limpos ao selecionar explicitamente/limpar/abrir/
+ *   fechar e no unmount (o commit de typeahead fechado preserva o buffer para refinar o prefixo dentro
+ *   da janela).
  */
 export const Select = forwardRef(({
   options = [],
@@ -98,6 +112,8 @@ export const Select = forwardRef(({
   const comboboxRef = useRef(null);
   const inputRef = useRef(null);
   const searchTimeoutRef = useRef(null);
+  const typeaheadBufferRef = useRef('');
+  const typeaheadTimeoutRef = useRef(null);
 
   // Determina se deve usar modo custom
   const useCustomMode = searchable || clearable;
@@ -125,6 +141,15 @@ export const Select = forwardRef(({
     }
   }, []);
 
+  // Limpa buffer/timer de typeahead (combobox não-buscável)
+  const resetTypeahead = useCallback(() => {
+    if (typeaheadTimeoutRef.current) {
+      clearTimeout(typeaheadTimeoutRef.current);
+      typeaheadTimeoutRef.current = null;
+    }
+    typeaheadBufferRef.current = '';
+  }, []);
+
   // Fecha o dropdown ao clicar fora
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -132,14 +157,16 @@ export const Select = forwardRef(({
         setIsOpen(false);
         clearSearchTimeout();
         setSearchTerm('');
+        resetTypeahead();
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
       clearSearchTimeout();
+      resetTypeahead();
     };
-  }, [clearSearchTimeout]);
+  }, [clearSearchTimeout, resetTypeahead]);
 
   // Filtra opções quando searchable está ativo (filtragem síncrona com debounce)
   const filteredOptions = searchable && searchTerm
@@ -224,6 +251,7 @@ export const Select = forwardRef(({
   const handleToggle = () => {
     if (!disabled) {
       const opening = !isOpen;
+      resetTypeahead();
       setIsOpen(opening);
       if (opening && searchable) {
         clearSearchTimeout();
@@ -236,6 +264,7 @@ export const Select = forwardRef(({
   const openWithIndex = (idx) => {
     clearSearchTimeout();
     setSearchTerm('');
+    resetTypeahead();
     setIsOpen(true);
     setActiveState({ signature: optionSignature, index: idx });
     if (searchable) {
@@ -248,6 +277,7 @@ export const Select = forwardRef(({
     setIsOpen(false);
     clearSearchTimeout();
     setSearchTerm('');
+    resetTypeahead();
     setSelectedLabel(option.label);
     setInternalValue(option.value);
     if (onChange) {
@@ -262,6 +292,7 @@ export const Select = forwardRef(({
     setIsOpen(false);
     clearSearchTimeout();
     setSearchTerm('');
+    resetTypeahead();
     if (onChange) {
       onChange({ target: { value: '' } });
     }
@@ -310,6 +341,7 @@ export const Select = forwardRef(({
     setIsOpen(false);
     clearSearchTimeout();
     setSearchTerm('');
+    resetTypeahead();
     comboboxRef.current?.focus();
   };
 
@@ -381,6 +413,92 @@ export const Select = forwardRef(({
       // Encaminha ao consumidor 1x (alvo válido), mantendo composição total no input.
       callConsumer();
       return;
+    }
+
+    // Typeahead (div focado, custom não-buscável): imprimível primeiro (A3), sem reset prévio.
+    const isPrintableTypeaheadKey =
+      !searchable &&
+      typeof e.key === 'string' &&
+      e.key.length === 1 &&
+      e.key !== ' ' &&
+      !e.ctrlKey &&
+      !e.metaKey &&
+      !e.altKey &&
+      normalizeTypeahead(e.key) !== '';
+
+    if (isPrintableTypeaheadKey) {
+      const char = normalizeTypeahead(e.key);
+      const next = typeaheadBufferRef.current + char;
+      const isRepeat = next.length > 1 && [...next].every((c) => c === char);
+      const query = isRepeat ? char : next;
+      typeaheadBufferRef.current = next;
+      if (typeaheadTimeoutRef.current) {
+        clearTimeout(typeaheadTimeoutRef.current);
+      }
+      typeaheadTimeoutRef.current = setTimeout(resetTypeahead, TYPEAHEAD_TIMEOUT_MS);
+
+      const baseIndex = !isOpen
+        ? filteredOptions.findIndex((o) => o.value === selectedValue)
+        : activeIndex >= 0
+          ? activeIndex
+          : filteredOptions.findIndex((o) => o.value === selectedValue);
+      const base = baseIndex >= 0 ? baseIndex : -1;
+
+      let matchIndex = -1;
+      const baseOpt = base >= 0 ? filteredOptions[base] : null;
+      const baseMatchesPrefix =
+        next.length > 1 &&
+        !isRepeat &&
+        baseOpt &&
+        !baseOpt.disabled &&
+        normalizeTypeahead(baseOpt.label).startsWith(query);
+
+      if (baseMatchesPrefix) {
+        matchIndex = base;
+      } else {
+        const n = filteredOptions.length;
+        if (n > 0) {
+          for (let k = 0; k < n; k += 1) {
+            const idx = (base + 1 + k) % n;
+            const opt = filteredOptions[idx];
+            if (!opt) continue;
+            if (!opt.disabled && normalizeTypeahead(opt.label).startsWith(query)) {
+              matchIndex = idx;
+              break;
+            }
+          }
+        }
+      }
+
+      if (matchIndex >= 0) {
+        const option = filteredOptions[matchIndex];
+        if (!isOpen) {
+          // Commit mínimo fechado (A1): preserva buffer/timer; sem handleSelect.
+          if (option.value !== selectedValue) {
+            setIsOpen(false);
+            clearSearchTimeout();
+            setSearchTerm('');
+            setSelectedLabel(option.label);
+            setInternalValue(option.value);
+            if (onChange) {
+              onChange({ target: { value: option.value } });
+            }
+          }
+          // opção igual: sem onChange
+        } else if (matchIndex !== activeIndex) {
+          setActiveState({ signature: optionSignature, index: matchIndex });
+        }
+      }
+      // sem match: buffer permanece até expirar
+
+      e.preventDefault();
+      callConsumer();
+      return;
+    }
+
+    // Não-imprimível no ramo do div não-buscável: reseta buffer antes das tabelas A/B (A3).
+    if (!searchable) {
+      resetTypeahead();
     }
 
     // Tabela A/B: div focado (combobox)

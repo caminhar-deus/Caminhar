@@ -490,14 +490,23 @@ Notas de execução dos gates:
   estrutural); `PROJECT_cypress.md` sem alteração.
 - **Pendências que permanecem nomeadas (fora de escopo):**
   composição `clearable + rightAddon` como evolução futura se
-  houver consumidor (5º item do §9 anterior, não citado no pedido);
-  typeahead no custom não-buscável; política de `...props` do
+  houver consumidor (5º item do §9 anterior, não citado no pedido)
+  — **resolvida em 2026-12-30** (composição com geometria por tokens
+  e limite de 24px do addon; ver
+  [`PLANO_ACAO_PENDENCIAS_NOMEADAS_UI.md`](PLANO_ACAO_PENDENCIAS_NOMEADAS_UI.md));
+  typeahead no custom não-buscável — **resolvido em 2026-12-30**
+  (buffer 500ms, prefixo pt-BR normalizado, fechado commita/aberto
+  move a ativa; mesmo plano); política de `...props` do
   `Input.js` (spread por último, sem composição — divergência
-  registrada, evolução futura); `name` inerte no custom (decisão
+  registrada, evolução futura) — **resolvida em 2026-12-30**
+  (blocklist + spread antes dos explícitos + `aria-describedby`
+  mesclado; mesmo plano); `name` inerte no custom (decisão
   documentada no JSDoc); `required` do `Select` nativo só no
   asterisco visual (pré-existente); prova A7e sem simulação
   end-to-end de foco DOM em browser real (limite do jsdom — guard
   coberto por prova relativa + contagem exata manual); nuance menor
   de precisão do JSDoc (`onKeyDown` do consumidor não é chamado nas
   teclas não navegacionais sobre o `div` aberto/fechado — comportamento
-  seguro, sem consumidor afetado). Nenhuma bloqueia esta entrega.
+  seguro, sem consumidor afetado; as imprimíveis de typeahead passaram
+  a ser teclas tratadas que chamam o consumidor 1× em 2026-12-30, ver
+  plano nomeado acima). Nenhuma bloqueia esta entrega.

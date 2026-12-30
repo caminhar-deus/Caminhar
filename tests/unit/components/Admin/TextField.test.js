@@ -40,4 +40,25 @@ describe('TextField Component', () => {
     expect(onChange).toHaveBeenCalled();
     expect(input).toHaveValue('');
   });
+
+  it('contrato vivo (A6/A9): type=email e onBlur chegam ao input real', () => {
+    const onBlur = jest.fn();
+    const onChange = jest.fn();
+    render(
+      <TextField
+        name="email"
+        label="Email"
+        type="email"
+        value=""
+        onChange={onChange}
+        onBlur={onBlur}
+      />
+    );
+
+    const input = screen.getByLabelText('Email');
+    expect(input).toHaveAttribute('type', 'email');
+
+    fireEvent.blur(input);
+    expect(onBlur).toHaveBeenCalledTimes(1);
+  });
 });

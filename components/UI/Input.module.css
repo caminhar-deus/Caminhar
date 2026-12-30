@@ -188,6 +188,23 @@
   padding-right: var(--spacing-12);
 }
 
+/* Composição clearable + rightAddon: padding combinado e deslocamento do botão */
+.sm .hasClearable.hasRightAddon {
+  padding-right: calc(var(--spacing-9) + var(--spacing-7));
+}
+
+.md .hasClearable.hasRightAddon {
+  padding-right: calc(var(--spacing-10) + var(--spacing-7));
+}
+
+.lg .hasClearable.hasRightAddon {
+  padding-right: calc(var(--spacing-12) + var(--spacing-7));
+}
+
+.hasClearable.hasRightAddon ~ .clearButton {
+  right: calc(var(--spacing-2) + var(--spacing-7));
+}
+
 /* Error State */
 .hasError .input {
   border-color: var(--color-error-500);

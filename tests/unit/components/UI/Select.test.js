@@ -958,4 +958,479 @@ describe('Componente UI - Select', () => {
       expect(css).toMatch(/\.select:disabled\s*\{[^}]*cursor:\s*not-allowed/s);
     });
   });
+
+  describe('typeahead (f)', () => {
+    const typeOpts = [
+      { value: 'a', label: 'Alpha' },
+      { value: 'b', label: 'Beta' },
+      { value: 'c', label: 'Gama' },
+    ];
+
+    it('1. fechado: imprimível única seleciona a primeira opção habilitada que casa, onChange 1x, label atualizado e foco/aria-expanded preservados', () => {
+      const onChange = jest.fn();
+      render(<Select options={typeOpts} clearable id="ta1" onChange={onChange} />);
+      const cb = screen.getByRole('combobox');
+      cb.focus();
+
+      fireEvent.keyDown(cb, { key: 'g' });
+
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange).toHaveBeenCalledWith({ target: { value: 'c' } });
+      expect(cb).toHaveTextContent('Gama');
+      expect(cb).toHaveAttribute('aria-expanded', 'false');
+      expect(cb).toHaveFocus();
+    });
+
+    it('2. fechado: prefixo multi-char em <500ms (A2) — mantém base quando base casa; base não casa avança', () => {
+      jest.useFakeTimers();
+      try {
+        // Mantém base: Gato/Gama/Ameixa, valor inicial '' -> 'g' commita Gato (1x); 'a' mantém Gato (sem novo onChange).
+        // Ameixa prova A1: se o buffer resetasse no commit fechado, 'a' fresco selecionaria Ameixa (2x).
+        const onChange1 = jest.fn();
+        const { unmount } = render(
+          <Select
+            options={[
+              { value: 'gato', label: 'Gato' },
+              { value: 'gama', label: 'Gama' },
+              { value: 'ameixa', label: 'Ameixa' },
+            ]}
+            clearable
+            id="ta2a"
+            onChange={onChange1}
+          />
+        );
+        const cb1 = screen.getByRole('combobox');
+        fireEvent.keyDown(cb1, { key: 'g' });
+        expect(onChange1).toHaveBeenCalledTimes(1);
+        expect(onChange1).toHaveBeenLastCalledWith({ target: { value: 'gato' } });
+        expect(cb1).toHaveTextContent('Gato');
+
+        act(() => { jest.advanceTimersByTime(200); });
+        fireEvent.keyDown(cb1, { key: 'a' }); // buffer "ga" => base (Gato) casa prefixo
+        expect(onChange1).toHaveBeenCalledTimes(1);
+        expect(cb1).toHaveTextContent('Gato');
+        unmount();
+
+        // Base não casa o prefixo novo: Gato/Gelo/Gama -> 'g' commita Gato; 'e' commita Gelo (2x)
+        const onChange2 = jest.fn();
+        render(
+          <Select
+            options={[
+              { value: 'gato', label: 'Gato' },
+              { value: 'gelo', label: 'Gelo' },
+              { value: 'gama', label: 'Gama' },
+            ]}
+            clearable
+            id="ta2b"
+            onChange={onChange2}
+          />
+        );
+        const cb2 = screen.getByRole('combobox');
+        fireEvent.keyDown(cb2, { key: 'g' });
+        expect(onChange2).toHaveBeenCalledTimes(1);
+        expect(onChange2).toHaveBeenLastCalledWith({ target: { value: 'gato' } });
+
+        act(() => { jest.advanceTimersByTime(200); });
+        fireEvent.keyDown(cb2, { key: 'e' }); // buffer "ge", Gato não casa => Gelo
+        expect(onChange2).toHaveBeenCalledTimes(2);
+        expect(onChange2).toHaveBeenLastCalledWith({ target: { value: 'gelo' } });
+        expect(cb2).toHaveTextContent('Gelo');
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('3. fechado: começa após a selecionada com wrap; se selecionada já é a única que casa não dispara onChange', () => {
+      const onChange = jest.fn();
+      const { rerender } = render(<Select options={typeOpts} clearable id="ta3" value="b" onChange={onChange} />);
+      const cb = screen.getByRole('combobox');
+
+      fireEvent.keyDown(cb, { key: 'a' }); // base=Beta, próxima que casa 'a' com wrap => Alpha
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange).toHaveBeenCalledWith({ target: { value: 'a' } });
+
+      // selecionada já é a única que casa
+      const onChange2 = jest.fn();
+      rerender(
+        <Select
+          options={[{ value: 'x', label: 'Xuxa' }, { value: 'y', label: 'Yara' }]}
+          clearable
+          id="ta3"
+          value="x"
+          onChange={onChange2}
+        />
+      );
+      fireEvent.keyDown(screen.getByRole('combobox'), { key: 'x' });
+      expect(onChange2).not.toHaveBeenCalled();
+    });
+
+    it('4. fechado: tecla repetida dentro da janela cicla entre opções com mesma inicial, pula disabled e faz wrap', () => {
+      jest.useFakeTimers();
+      try {
+        const onChange = jest.fn();
+        render(
+          <Select
+            options={[
+              { value: 'b1', label: 'Bola' },
+              { value: 'b2', label: 'Bola2', disabled: true },
+              { value: 'b3', label: 'Bola3' },
+            ]}
+            clearable
+            id="ta4"
+            onChange={onChange}
+          />
+        );
+        const cb = screen.getByRole('combobox');
+
+        fireEvent.keyDown(cb, { key: 'b' }); // Bola
+        expect(onChange).toHaveBeenLastCalledWith({ target: { value: 'b1' } });
+        act(() => { jest.advanceTimersByTime(100); });
+        fireEvent.keyDown(cb, { key: 'b' }); // repete => pula disabled Bola2, vai para Bola3
+        expect(onChange).toHaveBeenLastCalledWith({ target: { value: 'b3' } });
+        act(() => { jest.advanceTimersByTime(100); });
+        fireEvent.keyDown(cb, { key: 'b' }); // wrap => Bola
+        expect(onChange).toHaveBeenLastCalledWith({ target: { value: 'b1' } });
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('5. fechado: acentos/caixa normalizados (a casa Água/Ação/ação; á/A casa igual)', () => {
+      jest.useFakeTimers();
+      try {
+        const onChange = jest.fn();
+        const { unmount } = render(
+          <Select
+            options={[{ value: 'ag', label: 'Água' }, { value: 'ac', label: 'Ação' }]}
+            clearable
+            id="ta5"
+            onChange={onChange}
+          />
+        );
+        const cb = screen.getByRole('combobox');
+        fireEvent.keyDown(cb, { key: 'a' });
+        expect(onChange).toHaveBeenLastCalledWith({ target: { value: 'ag' } });
+        unmount();
+
+        // 'A' (maiúscula) casa label acentuado/maiúsculo
+        const onChange2 = jest.fn();
+        const r2 = render(
+          <Select
+            options={[{ value: 'ac', label: 'AÇÃO' }, { value: 'b', label: 'Beta' }]}
+            clearable
+            id="ta5b"
+            onChange={onChange2}
+          />
+        );
+        fireEvent.keyDown(screen.getByRole('combobox'), { key: 'A' });
+        expect(onChange2).toHaveBeenCalledWith({ target: { value: 'ac' } });
+        r2.unmount();
+
+        // 'á' normaliza para 'a' e casa igual
+        const onChange3 = jest.fn();
+        const r3 = render(
+          <Select
+            options={[{ value: 'ac', label: 'Ação' }, { value: 'b', label: 'Beta' }]}
+            clearable
+            id="ta5c"
+            onChange={onChange3}
+          />
+        );
+        fireEvent.keyDown(screen.getByRole('combobox'), { key: 'á' });
+        expect(onChange3).toHaveBeenCalledWith({ target: { value: 'ac' } });
+        r3.unmount(); // higiene: desmonta com timers fake ainda ativos (cleanup limpa o timer)
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('6. fechado: janela expira (500ms) zera buffer; próxima tecla busca do zero/base de novo', () => {
+      jest.useFakeTimers();
+      try {
+        const onChange = jest.fn();
+        render(
+          <Select
+            options={[{ value: 'gato', label: 'Gato' }, { value: 'alfa', label: 'Alfa' }]}
+            clearable
+            id="ta6"
+            onChange={onChange}
+          />
+        );
+        const cb = screen.getByRole('combobox');
+        fireEvent.keyDown(cb, { key: 'g' });
+        expect(onChange).toHaveBeenLastCalledWith({ target: { value: 'gato' } });
+
+        act(() => { jest.advanceTimersByTime(500); }); // expira buffer
+
+        // buffer zerado: 'a' inicia nova sequência e casa Alfa (não acumula com 'g')
+        fireEvent.keyDown(cb, { key: 'a' });
+        expect(onChange).toHaveBeenLastCalledWith({ target: { value: 'alfa' } });
+        expect(onChange).toHaveBeenCalledTimes(2);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('7. fechado: opção disabled pulada; nenhuma opção casa => nada muda e sem onChange', () => {
+      const onChange = jest.fn();
+      render(
+        <Select
+          options={[{ value: 'a', label: 'Alpha', disabled: true }, { value: 'b', label: 'Beta' }]}
+          clearable
+          id="ta7"
+          onChange={onChange}
+        />
+      );
+      const cb = screen.getByRole('combobox');
+      fireEvent.keyDown(cb, { key: 'a' }); // Alpha disabled => pula
+      expect(onChange).not.toHaveBeenCalled();
+      expect(cb).toHaveTextContent('Selecione...');
+
+      fireEvent.keyDown(cb, { key: 'z' }); // nenhuma casa
+      expect(onChange).not.toHaveBeenCalled();
+      expect(cb).toHaveTextContent('Selecione...');
+      expect(cb).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('8. aberto sem busca: imprimível move aria-activedescendant sem fechar/sem onChange; Enter commita; repetida cicla ativa pulando disabled com wrap', () => {
+      jest.useFakeTimers();
+      try {
+        const onChange = jest.fn();
+        render(
+          <Select
+            options={[
+              { value: 'b1', label: 'Bola' },
+              { value: 'b2', label: 'Bola2', disabled: true },
+              { value: 'b3', label: 'Bola3' },
+              { value: 'c', label: 'Casa' },
+            ]}
+            clearable
+            id="ta8"
+            onChange={onChange}
+          />
+        );
+        const cb = screen.getByRole('combobox');
+        fireEvent.click(cb); // abre
+        expect(cb).toHaveAttribute('aria-expanded', 'true');
+        expect(cb.getAttribute('aria-activedescendant')).toBe('ta8-option-0');
+
+        fireEvent.keyDown(cb, { key: 'c' }); // move ativa para Casa
+        expect(cb).toHaveAttribute('aria-expanded', 'true');
+        expect(cb.getAttribute('aria-activedescendant')).toBe('ta8-option-3');
+        expect(onChange).not.toHaveBeenCalled();
+
+        // expira buffer para iniciar sequência de repetição em 'b'
+        act(() => { jest.advanceTimersByTime(500); });
+
+        // repetida cicla entre opções com 'b' (pula disabled, wrap)
+        fireEvent.keyDown(cb, { key: 'b' });
+        expect(cb.getAttribute('aria-activedescendant')).toBe('ta8-option-0'); // Bola
+        act(() => { jest.advanceTimersByTime(100); });
+        fireEvent.keyDown(cb, { key: 'b' });
+        expect(cb.getAttribute('aria-activedescendant')).toBe('ta8-option-2'); // pula Bola2 disabled => Bola3
+        act(() => { jest.advanceTimersByTime(100); });
+        fireEvent.keyDown(cb, { key: 'b' });
+        expect(cb.getAttribute('aria-activedescendant')).toBe('ta8-option-0'); // wrap
+
+        fireEvent.keyDown(cb, { key: 'Enter' }); // commita ativa atual (Bola)
+        expect(onChange).toHaveBeenCalledTimes(1);
+        expect(onChange).toHaveBeenCalledWith({ target: { value: 'b1' } });
+        expect(cb).toHaveAttribute('aria-expanded', 'false');
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('9. espaço e modificadores: espaço segue tabela A/B (não typeahead); Ctrl/Meta/Alt+a não seleciona nem abre e não chama consumidor', () => {
+      const onChange = jest.fn();
+      const onKeyDown = jest.fn();
+      render(<Select options={typeOpts} clearable id="ta9" onChange={onChange} onKeyDown={onKeyDown} />);
+      const cb = screen.getByRole('combobox');
+
+      // Espaço fechado abre (tabela A)
+      fireEvent.keyDown(cb, { key: ' ' });
+      expect(cb).toHaveAttribute('aria-expanded', 'true');
+      expect(onChange).not.toHaveBeenCalled();
+      expect(onKeyDown).toHaveBeenCalledTimes(1);
+
+      // Espaço aberto seleciona ativa (tabela B)
+      fireEvent.keyDown(cb, { key: ' ' });
+      expect(cb).toHaveAttribute('aria-expanded', 'false');
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onKeyDown).toHaveBeenCalledTimes(2);
+
+      // Modificadores: não selecionam, não abrem, não chamam consumidor
+      const onKeyDown2 = jest.fn();
+      const onChange2 = jest.fn();
+      render(<Select options={typeOpts} clearable id="ta9b" onChange={onChange2} onKeyDown={onKeyDown2} />);
+      const cb2 = screen.getAllByRole('combobox').find((el) => el.id === 'ta9b');
+      fireEvent.keyDown(cb2, { key: 'a', ctrlKey: true });
+      fireEvent.keyDown(cb2, { key: 'a', metaKey: true });
+      fireEvent.keyDown(cb2, { key: 'a', altKey: true });
+      expect(onChange2).not.toHaveBeenCalled();
+      expect(cb2).toHaveAttribute('aria-expanded', 'false');
+      expect(onKeyDown2).not.toHaveBeenCalled();
+    });
+
+    it('10. consumidor: imprimível de typeahead chama onKeyDown 1x com defaultPrevented=true; tecla não listada não chama; alvo botão limpar e disabled não chamam', () => {
+      const onKeyDown = jest.fn();
+      const { unmount } = render(<Select options={typeOpts} clearable id="ta10" onChange={jest.fn()} onKeyDown={onKeyDown} />);
+      const cb = screen.getByRole('combobox');
+      fireEvent.keyDown(cb, { key: 'a' });
+      expect(onKeyDown).toHaveBeenCalledTimes(1);
+      expect(onKeyDown.mock.calls[0][0].key).toBe('a');
+      expect(onKeyDown.mock.calls[0][0].defaultPrevented).toBe(true);
+
+      // tecla não listada (F1) não chama
+      fireEvent.keyDown(cb, { key: 'F1' });
+      expect(onKeyDown).toHaveBeenCalledTimes(1);
+
+      // Shift (modificador isolado) não chama
+      fireEvent.keyDown(cb, { key: 'Shift' });
+      expect(onKeyDown).toHaveBeenCalledTimes(1);
+      unmount();
+
+      // alvo botão limpar não chama
+      const onKeyDown2 = jest.fn();
+      const r2 = render(<Select options={typeOpts} clearable id="ta10b" value="a" onChange={jest.fn()} onKeyDown={onKeyDown2} />);
+      const clearBtn = screen.getByRole('button', { name: 'Limpar seleção' });
+      fireEvent.keyDown(clearBtn, { key: 'a' });
+      expect(onKeyDown2).not.toHaveBeenCalled();
+      r2.unmount();
+
+      // disabled não chama
+      const onKeyDown3 = jest.fn();
+      render(<Select options={typeOpts} clearable id="ta10c" disabled onKeyDown={onKeyDown3} />);
+      const cbDis = screen.getAllByRole('combobox').find((el) => el.id === 'ta10c');
+      fireEvent.keyDown(cbDis, { key: 'a' });
+      expect(onKeyDown3).not.toHaveBeenCalled();
+    });
+
+    it('11. searchable intacto (A10): input imprimível não comita por typeahead e defaultPrevented false; div fechado searchable não abre/não seleciona/não chama onChange', () => {
+      const onChange = jest.fn();
+      const onKeyDown = jest.fn();
+      render(<Select options={typeOpts} searchable id="ta11" onChange={onChange} onKeyDown={onKeyDown} />);
+      const cb = screen.getByRole('combobox');
+
+      // div fechado do searchable: 'a' não abre, não seleciona, sem onChange
+      fireEvent.keyDown(cb, { key: 'a' });
+      expect(cb).toHaveAttribute('aria-expanded', 'false');
+      expect(onChange).not.toHaveBeenCalled();
+      // "outras teclas" no searchable fechado não chamam consumidor (comportamento atual preservado)
+      expect(onKeyDown).not.toHaveBeenCalled();
+
+      // abre e digita no input: sem typeahead/commit, defaultPrevented false
+      fireEvent.click(cb);
+      const input = screen.getByRole('textbox');
+      fireEvent.keyDown(input, { key: 'b' });
+      expect(onChange).not.toHaveBeenCalled();
+      expect(onKeyDown).toHaveBeenCalledTimes(1);
+      expect(onKeyDown.mock.calls[0][0].key).toBe('b');
+      expect(onKeyDown.mock.calls[0][0].defaultPrevented).toBe(false);
+      expect(cb).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('12. ciclo de vida: selecionar explicitamente, fechar e limpar zeram o buffer (próxima tecla inicia nova sequência)', () => {
+      jest.useFakeTimers();
+      try {
+        const onChange = jest.fn();
+        render(
+          <Select
+            options={[{ value: 'gato', label: 'Gato' }, { value: 'gelo', label: 'Gelo' }, { value: 'alfa', label: 'Alfa' }]}
+            clearable
+            id="ta12"
+            onChange={onChange}
+          />
+        );
+        const cb = screen.getByRole('combobox');
+
+        // monta prefixo 'g' (seleciona Gato)
+        fireEvent.keyDown(cb, { key: 'g' });
+        expect(onChange).toHaveBeenLastCalledWith({ target: { value: 'gato' } });
+
+        // seleção explícita (abrir + Enter) deve resetar buffer
+        fireEvent.click(cb); // abre
+        fireEvent.keyDown(cb, { key: 'End' }); // move para última (Alfa)
+        fireEvent.keyDown(cb, { key: 'Enter' }); // seleciona Alfa explicitamente (handleSelect reseta)
+        expect(onChange).toHaveBeenLastCalledWith({ target: { value: 'alfa' } });
+        act(() => { jest.advanceTimersByTime(100); });
+        // se buffer NÃO tivesse resetado, "ga" manteria/achararia Gato; buffer fresco "a" casa Alfa (já selecionada => sem onChange)
+        fireEvent.keyDown(cb, { key: 'a' });
+        expect(onChange).toHaveBeenCalledTimes(2);
+
+        // limpar zera buffer
+        act(() => { jest.advanceTimersByTime(500); }); // expira janela do 'a'
+        fireEvent.keyDown(cb, { key: 'g' }); // seleciona Gato
+        expect(onChange).toHaveBeenLastCalledWith({ target: { value: 'gato' } });
+        const clearBtn = screen.getByRole('button', { name: 'Limpar seleção' });
+        fireEvent.click(clearBtn); // limpa (reseta buffer)
+        act(() => { jest.advanceTimersByTime(100); });
+        // buffer fresco: 'a' deve buscar "a" (Alfa), não "ga"
+        fireEvent.keyDown(cb, { key: 'a' });
+        expect(onChange).toHaveBeenLastCalledWith({ target: { value: 'alfa' } });
+
+        // fechar (Escape após abrir) zera buffer
+        act(() => { jest.advanceTimersByTime(500); }); // expira
+        fireEvent.keyDown(cb, { key: 'g' }); // seleciona Gato
+        expect(onChange).toHaveBeenLastCalledWith({ target: { value: 'gato' } });
+        fireEvent.keyDown(cb, { key: 'ArrowDown' }); // abre (openWithIndex reseta)
+        fireEvent.keyDown(cb, { key: 'Escape' }); // fecha (closeAndReturnFocus reseta)
+        act(() => { jest.advanceTimersByTime(100); });
+        fireEvent.keyDown(cb, { key: 'a' }); // buffer "a" fresco => Alfa
+        expect(onChange).toHaveBeenLastCalledWith({ target: { value: 'alfa' } });
+        act(() => { jest.advanceTimersByTime(500); }); // higiene: expira o timer da última tecla antes de restaurar timers reais
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('13. única candidata disabled (A8): sem seleção/movimento de ativa e sem onChange (fechado e aberto)', () => {
+      const onChange = jest.fn();
+      render(
+        <Select
+          options={[{ value: 'a', label: 'Alpha', disabled: true }, { value: 'b', label: 'Beta' }]}
+          clearable
+          id="ta13"
+          onChange={onChange}
+        />
+      );
+      const cb = screen.getByRole('combobox');
+
+      // fechado: 'a' casa só Alpha (disabled) => nada
+      fireEvent.keyDown(cb, { key: 'a' });
+      expect(onChange).not.toHaveBeenCalled();
+      expect(cb).toHaveTextContent('Selecione...');
+      expect(cb).toHaveAttribute('aria-expanded', 'false');
+
+      // aberto: 'a' casa só Alpha (disabled) => ativa não muda, sem onChange
+      fireEvent.click(cb);
+      const activeBefore = cb.getAttribute('aria-activedescendant');
+      fireEvent.keyDown(cb, { key: 'a' });
+      expect(cb.getAttribute('aria-activedescendant')).toBe(activeBefore);
+      expect(onChange).not.toHaveBeenCalled();
+      expect(cb).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('14. unmount com timer ativo (A8): não lança/avisa e zera timers', () => {
+      jest.useFakeTimers();
+      const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        const { unmount } = render(<Select options={typeOpts} clearable id="ta14" />);
+        const cb = screen.getByRole('combobox');
+        fireEvent.keyDown(cb, { key: 'a' }); // arma timer de typeahead
+        expect(jest.getTimerCount()).toBeGreaterThan(0);
+
+        unmount();
+        expect(() => {
+          act(() => {
+            jest.advanceTimersByTime(600);
+          });
+        }).not.toThrow();
+        expect(jest.getTimerCount()).toBe(0);
+      } finally {
+        consoleErrorSpy.mockRestore();
+        jest.useRealTimers();
+      }
+    });
+  });
 });

@@ -166,7 +166,7 @@ describe('Componente UI - Input', () => {
     expect(input.className).not.toContain('toString');
   });
 
-  it('contrato CSS: clearButton tem hit-area 44x44 via ::before e mantém 3 usos de --color-text-tertiary', () => {
+  it('contrato CSS: clearButton tem hit-area 44x44 via ::before, foco duplo, composição clearable+rightAddon e mantém 3 usos de --color-text-tertiary', () => {
     const fs = require('node:fs');
     const path = require('node:path');
     const css = fs.readFileSync(path.join(process.cwd(), 'components/UI/Input.module.css'), 'utf8');
@@ -176,38 +176,71 @@ describe('Componente UI - Input', () => {
     expect(css).toMatch(/\.clearButton:focus-visible\s*\{[^}]*outline:\s*2px\s+solid\s+var\(--color-focus-primary\)/s);
     expect(css).toMatch(/\.clearButton:focus-visible\s*\{[^}]*box-shadow:\s*var\(--color-focus-ring\)/s);
 
+    // Composição: padding-right combinado por tamanho (sm/md/lg) + deslocamento do clear
+    expect(css).toMatch(/\.sm\s+\.hasClearable\.hasRightAddon\s*\{[^}]*padding-right:\s*calc\(var\(--spacing-9\)\s*\+\s*var\(--spacing-7\)\)/s);
+    expect(css).toMatch(/\.md\s+\.hasClearable\.hasRightAddon\s*\{[^}]*padding-right:\s*calc\(var\(--spacing-10\)\s*\+\s*var\(--spacing-7\)\)/s);
+    expect(css).toMatch(/\.lg\s+\.hasClearable\.hasRightAddon\s*\{[^}]*padding-right:\s*calc\(var\(--spacing-12\)\s*\+\s*var\(--spacing-7\)\)/s);
+    expect(css).toMatch(/\.hasClearable\.hasRightAddon\s*~\s*\.clearButton\s*\{[^}]*right:\s*calc\(var\(--spacing-2\)\s*\+\s*var\(--spacing-7\)\)/s);
+
     const tertiaryUses = (css.match(/--color-text-tertiary/g) || []).length;
     expect(tertiaryUses).toBe(3);
   });
 
-  it('precedência: clearable + rightAddon com valor não renderiza botão limpar e aplica só hasRightAddon', () => {
-    render(<Input clearable rightAddon="R" value="texto" onChange={() => {}} id="inp-precedencia" />);
+  it('composição: clearable + rightAddon com valor renderiza botão limpar E addon, aplica hasClearable e hasRightAddon e o clique limpa (A11)', () => {
+    const onClear = jest.fn();
+    const onChange = jest.fn();
+    render(<Input clearable rightAddon="R" value="texto" onClear={onClear} onChange={onChange} id="inp-composicao" />);
 
-    expect(screen.queryByRole('button', { name: /limpar campo/i })).not.toBeInTheDocument();
+    const botaoLimpar = screen.getByRole('button', { name: /limpar campo/i });
+    expect(botaoLimpar).toBeInTheDocument();
     expect(screen.getByText('R')).toBeInTheDocument();
     const input = screen.getByRole('textbox');
+    expect(input.className).toContain('hasClearable');
     expect(input.className).toContain('hasRightAddon');
-    expect(input.className).not.toContain('hasClearable');
+
+    fireEvent.click(botaoLimpar);
+    expect(onClear).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith(
+      expect.objectContaining({
+        target: { value: '' },
+        currentTarget: { value: '' },
+      })
+    );
+    // addon segue no DOM após o clique
+    expect(screen.getByText('R')).toBeInTheDocument();
   });
 
-  it('precedência: clearable + rightAddon sem valor não renderiza botão limpar', () => {
-    render(<Input clearable rightAddon="R" value="" onChange={() => {}} id="inp-precedencia-vazio" />);
+  it('composição: clearable + rightAddon sem valor não renderiza botão, mas reserva padding combinado (ambas classes)', () => {
+    render(<Input clearable rightAddon="R" value="" onChange={() => {}} id="inp-composicao-vazio" />);
 
     expect(screen.queryByRole('button', { name: /limpar campo/i })).not.toBeInTheDocument();
     expect(screen.getByText('R')).toBeInTheDocument();
     const input = screen.getByRole('textbox');
+    expect(input.className).toContain('hasClearable');
     expect(input.className).toContain('hasRightAddon');
-    expect(input.className).not.toContain('hasClearable');
   });
 
-  it('precedência: clearable + rightAddon desabilitado com valor não renderiza botão limpar', () => {
-    render(<Input clearable rightAddon="R" disabled value="texto" onChange={() => {}} id="inp-precedencia-disabled" />);
+  it('composição: clearable + rightAddon disabled com valor não renderiza botão, addon presente e padding combinado reservado', () => {
+    render(<Input clearable rightAddon="R" disabled value="texto" onChange={() => {}} id="inp-composicao-disabled" />);
 
     expect(screen.queryByRole('button', { name: /limpar campo/i })).not.toBeInTheDocument();
     expect(screen.getByText('R')).toBeInTheDocument();
     const input = screen.getByRole('textbox');
+    expect(input.className).toContain('hasClearable');
     expect(input.className).toContain('hasRightAddon');
-    expect(input.className).not.toContain('hasClearable');
+  });
+
+  it('composição (smoke): clearable + rightAddon aplica ambas classes também em sm e lg', () => {
+    const { rerender } = render(<Input clearable rightAddon="R" value="x" onChange={() => {}} size="sm" id="inp-sm" />);
+    let input = screen.getByRole('textbox');
+    expect(input.className).toContain('hasClearable');
+    expect(input.className).toContain('hasRightAddon');
+
+    rerender(<Input clearable rightAddon="R" value="x" onChange={() => {}} size="lg" id="inp-lg" />);
+    input = screen.getByRole('textbox');
+    expect(input.className).toContain('hasClearable');
+    expect(input.className).toContain('hasRightAddon');
   });
 
   it('controle positivo: clearable sozinho com valor renderiza botão limpar e aplica hasClearable sem hasRightAddon', () => {
@@ -219,6 +252,16 @@ describe('Componente UI - Input', () => {
     expect(input.className).not.toContain('hasRightAddon');
   });
 
+  it('controle positivo: rightAddon sozinho renderiza addon e aplica hasRightAddon sem hasClearable e sem botão limpar', () => {
+    render(<Input rightAddon="R" value="texto" onChange={() => {}} id="inp-rightaddon-sozinho" />);
+
+    expect(screen.getByText('R')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /limpar campo/i })).not.toBeInTheDocument();
+    const input = screen.getByRole('textbox');
+    expect(input.className).toContain('hasRightAddon');
+    expect(input.className).not.toContain('hasClearable');
+  });
+
   it('não define aria-describedby quando error=true sem errorMessage (mesmo com helperText)', () => {
     render(<Input error helperText="Ajuda" id="inp-erro-sem-msg" />);
 
@@ -226,5 +269,98 @@ describe('Componente UI - Input', () => {
     expect(input).toHaveAttribute('aria-invalid', 'true');
     expect(input).not.toHaveAttribute('aria-describedby');
     expect(screen.queryByText('Ajuda')).not.toBeInTheDocument();
+  });
+
+  describe('política de props e composição (c)', () => {
+    it('aria-describedby: só consumidor; helper + consumidor; erro + consumidor; erro sem errorMessage + consumidor; nenhum; string vazia filtrada (A7)', () => {
+      const { rerender } = render(<Input id="d1" label="L" aria-describedby="ext" />);
+      expect(screen.getByRole('textbox').getAttribute('aria-describedby')).toBe('ext');
+
+      rerender(<Input id="d1" label="L" helperText="Ajuda" aria-describedby="ext" />);
+      expect(screen.getByRole('textbox').getAttribute('aria-describedby')).toBe('d1-helper ext');
+
+      rerender(<Input id="d1" label="L" error errorMessage="Erro" aria-describedby="ext" />);
+      expect(screen.getByRole('textbox').getAttribute('aria-describedby')).toBe('d1-error ext');
+
+      // erro sem errorMessage: interno é undefined (helper não renderizado) -> só consumidor
+      rerender(<Input id="d1" label="L" error helperText="Ajuda" aria-describedby="ext" />);
+      expect(screen.getByRole('textbox').getAttribute('aria-describedby')).toBe('ext');
+
+      // nenhum -> atributo ausente
+      rerender(<Input id="d1" label="L" />);
+      expect(screen.getByRole('textbox')).not.toHaveAttribute('aria-describedby');
+
+      // string vazia do consumidor é filtrada => ausente quando único valor (A7)
+      rerender(<Input id="d1" label="L" aria-describedby="" />);
+      expect(screen.getByRole('textbox')).not.toHaveAttribute('aria-describedby');
+    });
+
+    it('precedência interna: aria-invalid controlado por error e role/children/dangerouslySetInnerHTML bloqueados (A7)', () => {
+      const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        const { rerender } = render(<Input id="b1" label="L" error aria-invalid="false" />);
+        expect(screen.getByRole('textbox')).toHaveAttribute('aria-invalid', 'true');
+
+        rerender(<Input id="b1" label="L" aria-invalid="true" />);
+        expect(screen.getByRole('textbox')).toHaveAttribute('aria-invalid', 'false');
+
+        // role bloqueado: input mantém papel implícito de textbox
+        rerender(<Input id="b1" label="L" role="button" />);
+        expect(screen.getByRole('textbox')).toBeInTheDocument();
+
+        // children e dangerouslySetInnerHTML bloqueados: não devem vazar para o DOM/gerar erro
+        rerender(<Input id="b1" label="L">FILHO</Input>);
+        expect(screen.queryByText('FILHO')).not.toBeInTheDocument();
+        expect(screen.getByRole('textbox')).toBeInTheDocument();
+
+        rerender(<Input id="b1" label="L" dangerouslySetInnerHTML={{ __html: '<b>x</b>' }} />);
+        expect(screen.getByRole('textbox')).toBeInTheDocument();
+        expect(screen.getByRole('textbox').querySelector('b')).toBeNull();
+      } finally {
+        consoleErrorSpy.mockRestore();
+      }
+    });
+
+    it('pass-through vivo: type/name/placeholder/maxLength/defaultValue/data-*/aria-label/tabIndex e handlers onFocus/onBlur; id/className preservados (A12)', () => {
+      const onFocus = jest.fn();
+      const onBlur = jest.fn();
+      const { container } = render(
+        <Input
+          id="p1"
+          className="minha"
+          label="Email"
+          type="email"
+          name="campo"
+          placeholder="Digite"
+          maxLength={20}
+          defaultValue="x"
+          data-testid="in"
+          aria-label="Busca"
+          tabIndex={-1}
+          onFocus={onFocus}
+          onBlur={onBlur}
+        />
+      );
+
+      const input = screen.getByTestId('in');
+      expect(input.tagName).toBe('INPUT');
+      expect(input).toHaveAttribute('id', 'p1');
+      expect(input).toHaveAttribute('type', 'email');
+      expect(input).toHaveAttribute('name', 'campo');
+      expect(input).toHaveAttribute('placeholder', 'Digite');
+      expect(input).toHaveAttribute('maxLength', '20');
+      expect(input).toHaveValue('x');
+      expect(input).toHaveAttribute('aria-label', 'Busca');
+      expect(input).toHaveAttribute('tabindex', '-1');
+
+      // className no wrapper, não perdido; id no input
+      expect(container.firstChild.className).toContain('minha');
+      expect(input).toHaveAttribute('id', 'p1');
+
+      fireEvent.focus(input);
+      fireEvent.blur(input);
+      expect(onFocus).toHaveBeenCalledTimes(1);
+      expect(onBlur).toHaveBeenCalledTimes(1);
+    });
   });
 });
