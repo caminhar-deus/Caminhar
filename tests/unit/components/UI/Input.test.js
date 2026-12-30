@@ -1,6 +1,30 @@
 import React, { createRef } from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, jest } from '@jest/globals';
+
+jest.mock('../../../../__mocks__/styleMock.js', () => {
+  const ignoredProps = new Set(['__esModule', '$$typeof', 'then']);
+  const cssModuleProxy = new Proxy(
+    {},
+    {
+      get(target, prop) {
+        if (typeof prop === 'symbol' || ignoredProps.has(prop)) {
+          return undefined;
+        }
+        if (prop in target) {
+          return target[prop];
+        }
+        return String(prop);
+      },
+    }
+  );
+
+  return {
+    __esModule: true,
+    default: cssModuleProxy,
+  };
+});
+
 import Input from '../../../../components/UI/Input.js';
 
 describe('Componente UI - Input', () => {
@@ -133,9 +157,13 @@ describe('Componente UI - Input', () => {
     expect(wrapper.className).not.toContain('function');
     expect(wrapper.className).not.toContain('[object');
     expect(wrapper.className).not.toContain('undefined');
+    expect(wrapper.className).not.toContain('constructor');
+    expect(wrapper.className).not.toContain('toString');
     expect(input.className).not.toContain('function');
     expect(input.className).not.toContain('[object');
     expect(input.className).not.toContain('undefined');
+    expect(input.className).not.toContain('constructor');
+    expect(input.className).not.toContain('toString');
   });
 
   it('contrato CSS: clearButton tem hit-area 44x44 via ::before e mantém 3 usos de --color-text-tertiary', () => {
@@ -150,5 +178,53 @@ describe('Componente UI - Input', () => {
 
     const tertiaryUses = (css.match(/--color-text-tertiary/g) || []).length;
     expect(tertiaryUses).toBe(3);
+  });
+
+  it('precedência: clearable + rightAddon com valor não renderiza botão limpar e aplica só hasRightAddon', () => {
+    render(<Input clearable rightAddon="R" value="texto" onChange={() => {}} id="inp-precedencia" />);
+
+    expect(screen.queryByRole('button', { name: /limpar campo/i })).not.toBeInTheDocument();
+    expect(screen.getByText('R')).toBeInTheDocument();
+    const input = screen.getByRole('textbox');
+    expect(input.className).toContain('hasRightAddon');
+    expect(input.className).not.toContain('hasClearable');
+  });
+
+  it('precedência: clearable + rightAddon sem valor não renderiza botão limpar', () => {
+    render(<Input clearable rightAddon="R" value="" onChange={() => {}} id="inp-precedencia-vazio" />);
+
+    expect(screen.queryByRole('button', { name: /limpar campo/i })).not.toBeInTheDocument();
+    expect(screen.getByText('R')).toBeInTheDocument();
+    const input = screen.getByRole('textbox');
+    expect(input.className).toContain('hasRightAddon');
+    expect(input.className).not.toContain('hasClearable');
+  });
+
+  it('precedência: clearable + rightAddon desabilitado com valor não renderiza botão limpar', () => {
+    render(<Input clearable rightAddon="R" disabled value="texto" onChange={() => {}} id="inp-precedencia-disabled" />);
+
+    expect(screen.queryByRole('button', { name: /limpar campo/i })).not.toBeInTheDocument();
+    expect(screen.getByText('R')).toBeInTheDocument();
+    const input = screen.getByRole('textbox');
+    expect(input.className).toContain('hasRightAddon');
+    expect(input.className).not.toContain('hasClearable');
+  });
+
+  it('controle positivo: clearable sozinho com valor renderiza botão limpar e aplica hasClearable sem hasRightAddon', () => {
+    render(<Input clearable value="texto" onChange={() => {}} id="inp-clearable-sozinho" />);
+
+    expect(screen.getByRole('button', { name: /limpar campo/i })).toBeInTheDocument();
+    const input = screen.getByRole('textbox');
+    expect(input.className).toContain('hasClearable');
+    expect(input.className).not.toContain('hasRightAddon');
+  });
+
+  it('não define aria-describedby quando error=true sem errorMessage (mesmo com helperText)', () => {
+    render(<Input error helperText="Ajuda" id="inp-erro-sem-msg" />);
+
+    const input = screen.getByRole('textbox');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input).not.toHaveAttribute('aria-describedby');
+    expect(screen.queryByText('Ajuda')).not.toBeInTheDocument();
   });
 });

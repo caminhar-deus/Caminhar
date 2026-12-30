@@ -1976,4 +1976,12 @@ describe('Componente Front-End - AdminSales', () => {
     expect(alert.textContent).not.toMatch(/function|native code|\[object Object\]/i);
     expect(alert).toHaveTextContent(/constructor/i);
   });
+
+  it('contrato CSS: clearSearchButton tem hit-area 44x44 via ::before e right var(--spacing-2)', () => {
+    const css = fs.readFileSync(path.join(process.cwd(), 'components/Admin/styles/AdminSales.module.css'), 'utf8');
+
+    expect(css).toMatch(/\.clearSearchButton::before\s*\{[^}]*width:\s*var\(--spacing-11\)/s);
+    expect(css).toMatch(/\.clearSearchButton::before\s*\{[^}]*height:\s*var\(--spacing-11\)/s);
+    expect(css).toMatch(/\.clearSearchButton\s*\{[^}]*right:\s*var\(--spacing-2\)/s);
+  });
 });

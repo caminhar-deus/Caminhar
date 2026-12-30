@@ -334,3 +334,7 @@ npm run test:e2e:isolated   # design_responsive_a11y.cy.js nos 4 viewports + che
   do `Toast.test.js`; §9.6 guards Admin; §9.1 limpar 44px + teclado; §9.7 `checkout.cy.js` via
   intercept do `security.js`, spec-only). Permanecem apenas as pendências PR-05 administrativas
   e de a11y registradas no §7 daquele plano.
+  **Atualização 2026-12-29:** essas pendências foram resolvidas em
+  [`PLANO_ACAO_PENDENCIAS_REMANESCENTES_UI.md`](PLANO_ACAO_PENDENCIAS_REMANESCENTES_UI.md)
+  (§4.1 limpar Admin 44px + `.removePreviewButton`; §4.2 rótulo do `Select` custom;
+  §4.3 precedência `rightAddon` no `Input`).

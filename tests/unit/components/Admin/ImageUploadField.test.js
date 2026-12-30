@@ -341,4 +341,15 @@ describe('ImageUploadField Component', () => {
     expect(errEl).toHaveAttribute('id', 'gallery-error');
     expect(errEl).toHaveTextContent('Imagem obrigatória');
   });
+
+  it('contrato CSS: removePreviewButton tem hit-area 44x44 via ::before e preserva top/right var(--spacing-1)', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const css = fs.readFileSync(path.join(process.cwd(), 'components/Admin/styles/form.module.css'), 'utf8');
+
+    expect(css).toMatch(/\.removePreviewButton::before\s*\{[^}]*width:\s*var\(--spacing-11\)/s);
+    expect(css).toMatch(/\.removePreviewButton::before\s*\{[^}]*height:\s*var\(--spacing-11\)/s);
+    expect(css).toMatch(/\.removePreviewButton\s*\{[^}]*top:\s*var\(--spacing-1\)/s);
+    expect(css).toMatch(/\.removePreviewButton\s*\{[^}]*right:\s*var\(--spacing-1\)/s);
+  });
 });

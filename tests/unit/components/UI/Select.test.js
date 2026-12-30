@@ -245,12 +245,127 @@ describe('Componente UI - Select', () => {
       expect(selectedOption).toHaveAttribute('aria-selected', 'true');
     });
 
-    it('deve associar o label ao combobox via id', () => {
-      render(<Select options={options} searchable label="Escolha" id="custom-select" />);
+    it('custom (searchable): rotula combobox via aria-labelledby e usa span (sem label htmlFor)', () => {
+      render(<Select options={options} searchable label="Escolha" required id="custom-select" />);
 
-      expect(screen.getByRole('combobox')).toHaveAttribute('id', 'custom-select');
-      expect(screen.getByText('Escolha').tagName).toBe('LABEL');
-      expect(screen.getByText('Escolha')).toHaveAttribute('for', 'custom-select');
+      const combobox = screen.getByRole('combobox', { name: 'Escolha' });
+      expect(combobox).toHaveAttribute('id', 'custom-select');
+      expect(combobox).toHaveAttribute('aria-labelledby', 'custom-select-label');
+      expect(combobox).not.toHaveAttribute('aria-label');
+
+      const labelSpan = document.getElementById('custom-select-label');
+      expect(labelSpan).not.toBeNull();
+      expect(labelSpan.tagName).toBe('SPAN');
+      expect(labelSpan).toHaveTextContent('Escolha');
+      expect(labelSpan).toHaveTextContent('*');
+      expect(labelSpan.querySelector('label')).toBeNull();
+
+      const requiredMark = labelSpan.querySelector('span');
+      expect(requiredMark).not.toBeNull();
+      expect(requiredMark).toHaveAttribute('aria-hidden', 'true');
+      expect(requiredMark).toHaveTextContent('*');
+
+      expect(document.querySelector('label[for="custom-select"]')).toBeNull();
+    });
+
+    it('custom (clearable isolado): também usa aria-labelledby no combobox', () => {
+      render(<Select options={options} clearable label="Escolha" id="custom-clearable" value="1" />);
+
+      const combobox = screen.getByRole('combobox', { name: 'Escolha' });
+      expect(combobox).toHaveAttribute('aria-labelledby', 'custom-clearable-label');
+      expect(document.getElementById('custom-clearable-label')?.tagName).toBe('SPAN');
+      expect(document.querySelector('label[for="custom-clearable"]')).toBeNull();
+    });
+
+    it('clique no span do label (fechado) foca o combobox sem abrir', () => {
+      render(<Select options={options} searchable label="Escolha" id="custom-focus" />);
+
+      const combobox = screen.getByRole('combobox', { name: 'Escolha' });
+      const labelSpan = document.getElementById('custom-focus-label');
+      expect(combobox).toHaveAttribute('aria-expanded', 'false');
+
+      fireEvent.click(labelSpan);
+
+      expect(combobox).toHaveFocus();
+      expect(combobox).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    });
+
+    it('clique no span do label com dropdown aberto fecha (mousedown fora) e foca o combobox', () => {
+      render(<Select options={options} searchable label="Escolha" id="custom-close" />);
+
+      const combobox = screen.getByRole('combobox', { name: 'Escolha' });
+      const labelSpan = document.getElementById('custom-close-label');
+
+      fireEvent.click(combobox);
+      expect(combobox).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getByRole('listbox')).toBeInTheDocument();
+
+      fireEvent.mouseDown(labelSpan);
+      fireEvent.click(labelSpan);
+
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+      expect(combobox).toHaveAttribute('aria-expanded', 'false');
+      expect(combobox).toHaveFocus();
+    });
+
+    it('clique no span do label não foca nem abre quando disabled', () => {
+      render(<Select options={options} searchable label="Escolha" id="custom-disabled" disabled />);
+
+      const combobox = screen.getByRole('combobox', { name: 'Escolha' });
+      const labelSpan = document.getElementById('custom-disabled-label');
+
+      fireEvent.click(labelSpan);
+
+      expect(combobox).not.toHaveFocus();
+      expect(combobox).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    });
+
+    it('aria-controls ausente quando fechado e aponta para o listbox quando aberto', () => {
+      render(<Select options={options} searchable label="Escolha" id="custom-controls" />);
+
+      const combobox = screen.getByRole('combobox', { name: 'Escolha' });
+      expect(combobox).not.toHaveAttribute('aria-controls');
+
+      fireEvent.click(combobox);
+      const listbox = screen.getByRole('listbox');
+      expect(listbox).toHaveAttribute('id', 'custom-controls-listbox');
+      expect(combobox).toHaveAttribute('aria-controls', 'custom-controls-listbox');
+
+      fireEvent.keyDown(combobox, { key: 'Escape' });
+      expect(combobox).not.toHaveAttribute('aria-controls');
+    });
+
+    it('sem label não define aria-labelledby no combobox custom', () => {
+      render(<Select options={options} searchable id="custom-sem-label" />);
+
+      const combobox = screen.getByRole('combobox');
+      expect(combobox).not.toHaveAttribute('aria-labelledby');
+    });
+
+    it('aria-describedby no modo custom: helper, error+errorMessage e error sem errorMessage', () => {
+      const { rerender } = render(<Select options={options} searchable label="Escolha" helperText="Ajuda" id="custom-desc" />);
+      const combobox = screen.getByRole('combobox', { name: 'Escolha' });
+      expect(combobox.getAttribute('aria-describedby')).toBe('custom-desc-helper');
+
+      rerender(<Select options={options} searchable label="Escolha" error errorMessage="Erro aqui" id="custom-desc" />);
+      const comboboxErro = screen.getByRole('combobox', { name: 'Escolha' });
+      expect(comboboxErro.getAttribute('aria-describedby')).toBe('custom-desc-error');
+
+      rerender(<Select options={options} searchable label="Escolha" error helperText="Ajuda" id="custom-desc" />);
+      const comboboxErroSemMsg = screen.getByRole('combobox', { name: 'Escolha' });
+      expect(comboboxErroSemMsg).not.toHaveAttribute('aria-describedby');
+    });
+
+    it('ref externo com searchable aberto continua apontando para o input de busca', () => {
+      const ref = React.createRef();
+      render(<Select options={options} searchable label="Escolha" id="custom-ref" ref={ref} />);
+
+      fireEvent.click(screen.getByRole('combobox', { name: 'Escolha' }));
+      const searchInput = screen.getByRole('textbox');
+      expect(ref.current).toBe(searchInput);
+      expect(searchInput.tagName).toBe('INPUT');
     });
   });
 
@@ -283,6 +398,36 @@ describe('Componente UI - Select', () => {
       expect(selectWithError).toHaveAttribute('aria-invalid', 'true');
       expect(selectWithError.getAttribute('aria-describedby')).toContain('-error');
       expect(screen.getByRole('alert')).toHaveTextContent('Erro aqui');
+    });
+
+    it('não define aria-describedby no modo nativo quando error=true sem errorMessage (mesmo com helperText)', () => {
+      render(<Select options={options} error helperText="Ajuda" id="native-erro-sem-msg" />);
+
+      const select = screen.getByRole('combobox');
+      expect(select).toHaveAttribute('aria-invalid', 'true');
+      expect(select).not.toHaveAttribute('aria-describedby');
+    });
+
+    it('modo nativo: label usa htmlFor e nome acessível sem asterisco de required', () => {
+      render(<Select options={options} label="Categoria" required id="native-label" />);
+
+      // nome acessível exclui o "*" (aria-hidden) — valida a intenção do plano
+      const select = screen.getByRole('combobox', { name: 'Categoria' });
+      expect(select.tagName).toBe('SELECT');
+      expect(select).toHaveAttribute('id', 'native-label');
+
+      // label nativo preserva htmlFor
+      const label = document.querySelector('label[for="native-label"]');
+      expect(label).not.toBeNull();
+      expect(label).toHaveTextContent('Categoria');
+      const requiredMark = label.querySelector('span');
+      expect(requiredMark).not.toBeNull();
+      expect(requiredMark).toHaveAttribute('aria-hidden', 'true');
+      expect(requiredMark).toHaveTextContent('*');
+
+      // getByLabelText casa pelo textContent do <label> (inclui "*" no DOM);
+      // o nome acessível sem "*" já foi provado acima via getByRole.
+      expect(screen.getByLabelText(/^Categoria/)).toBe(select);
     });
 
     it('deve tratar value null como controlado vazio sem avisos do React nos modos nativo e custom', () => {

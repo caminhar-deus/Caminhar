@@ -280,6 +280,26 @@ describe('Componente Front-End - AdminCrudBase', () => {
     expect(screen.getByText('Banana')).toBeInTheDocument();
   });
 
+  it('deve limpar a busca ao clicar no botão "Limpar busca" e repassar searchTerm vazio ao hook', () => {
+    useAdminCrud.mockReturnValue({
+      ...mockUseAdminCrud,
+      items: [{ id: 1, name: 'Maçã' }]
+    });
+
+    render(<AdminCrudBase {...defaultProps} searchable={true} />);
+    const searchInput = screen.getByPlaceholderText('Buscar item...');
+
+    fireEvent.change(searchInput, { target: { value: 'Maç' } });
+    const clearButton = screen.getByRole('button', { name: 'Limpar busca' });
+
+    fireEvent.click(clearButton);
+
+    expect(searchInput).toHaveValue('');
+    expect(screen.queryByRole('button', { name: 'Limpar busca' })).not.toBeInTheDocument();
+    const passedOptions = useAdminCrud.mock.calls[useAdminCrud.mock.calls.length - 1][0];
+    expect(passedOptions.searchTerm).toBe('');
+  });
+
   it('deve navegar entre as páginas corretamente', () => {
     useAdminCrud.mockReturnValue({ ...mockUseAdminCrud, usePagination: true, currentPage: 2, totalPages: 3 });
     render(<AdminCrudBase {...defaultProps} usePagination={true} />);
@@ -781,5 +801,15 @@ describe('Componente Front-End - AdminCrudBase', () => {
         queryParams,
       })
     );
+  });
+
+  it('contrato CSS: searchClearButton tem hit-area 44x44 via ::before e right var(--spacing-2)', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const css = fs.readFileSync(path.join(process.cwd(), 'components/Admin/styles/crud.module.css'), 'utf8');
+
+    expect(css).toMatch(/\.searchClearButton::before\s*\{[^}]*width:\s*var\(--spacing-11\)/s);
+    expect(css).toMatch(/\.searchClearButton::before\s*\{[^}]*height:\s*var\(--spacing-11\)/s);
+    expect(css).toMatch(/\.searchClearButton\s*\{[^}]*right:\s*var\(--spacing-2\)/s);
   });
 });

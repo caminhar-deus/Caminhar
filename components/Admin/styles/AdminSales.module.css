@@ -104,7 +104,7 @@
 
 .clearSearchButton {
   position: absolute;
-  right: var(--spacing-1_5);
+  right: var(--spacing-2);
   top: 50%;
   transform: translateY(-50%);
   width: 28px;
@@ -129,6 +129,16 @@
   outline: 2px solid var(--color-focus-primary);
   outline-offset: 2px;
   box-shadow: var(--color-focus-ring);
+}
+
+.clearSearchButton::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: var(--spacing-11);
+  height: var(--spacing-11);
 }
 
 .searchInput:focus,

@@ -9,11 +9,11 @@ import styles from './Input.module.css';
  * @param {boolean} error - Estado de erro
  * @param {string} errorMessage - Mensagem de erro
  * @param {ReactNode} leftAddon - Elemento à esquerda (ícone, etc)
- * @param {ReactNode} rightAddon - Elemento à direita (ícone, etc)
+ * @param {ReactNode} rightAddon - Elemento à direita (ícone, etc). Precede clearable: quando presente, o botão de limpar não é renderizado.
  * @param {string} label - Label do input
  * @param {boolean} required - Campo obrigatório
  * @param {string} helperText - Texto de ajuda
- * @param {boolean} clearable - Permite limpar o input (mostra botão X quando há valor)
+ * @param {boolean} clearable - Permite limpar o input (mostra botão X quando há valor). Ignorado quando rightAddon está presente.
  * @param {function} onClear - Handler chamado ao clicar no botão de limpar
  */
 export const Input = forwardRef(({
@@ -39,6 +39,7 @@ export const Input = forwardRef(({
   const inputId = id || `input-${generatedId}`;
   const errorId = `${inputId}-error`;
   const helperId = `${inputId}-helper`;
+  const describedBy = error && errorMessage ? errorId : !error && helperText ? helperId : undefined;
 
   const [internalValue, setInternalValue] = useState('');
   const isControlled = value !== undefined;
@@ -67,6 +68,8 @@ export const Input = forwardRef(({
     }
   };
 
+  const hasClearable = clearable && !rightAddon;
+
   const wrapperClasses = [
     styles.wrapper,
     cssClass(styles, size),
@@ -80,7 +83,7 @@ export const Input = forwardRef(({
     styles.input,
     cssClass(styles, variant),
     leftAddon && styles.hasLeftAddon,
-    clearable && styles.hasClearable,
+    hasClearable && styles.hasClearable,
     rightAddon && styles.hasRightAddon,
   ]
     .filter(Boolean)
@@ -105,13 +108,13 @@ export const Input = forwardRef(({
           id={inputId}
           className={inputClasses}
           aria-invalid={error}
-          aria-describedby={error ? errorId : helperText ? helperId : undefined}
+          aria-describedby={describedBy}
           value={normalizedValue}
           onChange={handleChange}
           disabled={disabled}
           {...props}
         />
-        {clearable && !disabled && currentValue && (
+        {hasClearable && !disabled && currentValue && (
           <button
             type="button"
             className={styles.clearButton}

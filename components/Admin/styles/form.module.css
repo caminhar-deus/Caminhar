@@ -208,6 +208,16 @@
   box-shadow: var(--color-focus-ring);
 }
 
+.removePreviewButton::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: var(--spacing-11);
+  height: var(--spacing-11);
+}
+
 /* ToggleField */
 .formGroup label.toggleLabel {
   display: inline-flex;

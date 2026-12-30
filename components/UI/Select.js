@@ -47,7 +47,11 @@ export const Select = forwardRef(({
   const selectId = id || `select-${generatedId}`;
   const errorId = `${selectId}-error`;
   const helperId = `${selectId}-helper`;
+  const labelId = `${selectId}-label`;
+  const listboxId = `${selectId}-listbox`;
+  const describedBy = error && errorMessage ? errorId : !error && helperText ? helperId : undefined;
   const wrapperRef = useRef(null);
+  const comboboxRef = useRef(null);
   const inputRef = useRef(null);
   const searchTimeoutRef = useRef(null);
 
@@ -162,7 +166,7 @@ export const Select = forwardRef(({
         id={selectId}
         className={styles.select}
         aria-invalid={error}
-        aria-describedby={error ? errorId : helperText ? helperId : undefined}
+        aria-describedby={describedBy}
         onChange={(e) => onChange?.(e)}
         onFocus={() => setIsOpen(true)}
         onBlur={() => setIsOpen(false)}
@@ -197,12 +201,16 @@ export const Select = forwardRef(({
   const renderCustom = () => (
     <div className={styles.selectWrapper} ref={wrapperRef}>
       <div
+        ref={comboboxRef}
         className={`${styles.select} ${isOpen ? styles.selectFocused : ''}`}
         onClick={handleToggle}
         role="combobox"
         aria-expanded={isOpen}
         aria-haspopup="listbox"
         aria-invalid={error}
+        aria-labelledby={label ? labelId : undefined}
+        aria-describedby={describedBy}
+        aria-controls={isOpen ? listboxId : undefined}
         id={selectId}
         tabIndex={disabled ? -1 : 0}
         onKeyDown={(e) => {
@@ -257,7 +265,7 @@ export const Select = forwardRef(({
         </span>
       </div>
       {isOpen && (
-        <div className={styles.dropdown} role="listbox">
+        <div id={listboxId} className={styles.dropdown} role="listbox">
           {filteredOptions.length === 0 ? (
             <div className={styles.noOptions}>Nenhuma opção encontrada</div>
           ) : (
@@ -281,10 +289,21 @@ export const Select = forwardRef(({
   return (
     <div className={wrapperClasses}>
       {label && (
-        <label htmlFor={selectId} className={styles.label}>
-          {label}
-          {required && <span className={styles.required}>*</span>}
-        </label>
+        useCustomMode ? (
+          <span
+            id={labelId}
+            className={styles.label}
+            onClick={() => { if (!disabled) comboboxRef.current?.focus(); }}
+          >
+            {label}
+            {required && <span className={styles.required} aria-hidden="true">*</span>}
+          </span>
+        ) : (
+          <label htmlFor={selectId} className={styles.label}>
+            {label}
+            {required && <span className={styles.required} aria-hidden="true">*</span>}
+          </label>
+        )
       )}
       {useCustomMode ? renderCustom() : renderNative()}
       {error && errorMessage && (

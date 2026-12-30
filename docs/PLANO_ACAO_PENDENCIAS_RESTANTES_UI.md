@@ -196,9 +196,14 @@ npm run test:e2e:isolated   # design_responsive_a11y 6/6 nos 4 viewports; checko
 
 - PR-05 administrativo: `AdminSales.module.css:105-131` `.clearSearchButton` e
   `crud.module.css:92-118` `.searchClearButton` <44px — mesmo `::before` em rodada própria.
+  **Resolvido em 2026-12-29** em
+  [`PLANO_ACAO_PENDENCIAS_REMANESCENTES_UI.md`](PLANO_ACAO_PENDENCIAS_REMANESCENTES_UI.md)
+  (§4.1, com o irmão `.removePreviewButton`).
 - A11y pré-existente do `Select` custom: `<label htmlFor>` → `<div role="combobox">` não rotulável
   (`Select.js:284`); avaliar `aria-labelledby` em rodada própria.
+  **Resolvido em 2026-12-29** no mesmo plano (§4.2).
 - Colisão pré-existente `Input` com `clearable` + `rightAddon` simultâneos (zero consumidores hoje).
+  **Resolvido em 2026-12-29** no mesmo plano (§4.3, precedência de `rightAddon`).
 
 ## 8. Revisão do plano (2026-12-29, antes da implementação)
 
@@ -269,3 +274,5 @@ npm run test:e2e:isolated   # design_responsive_a11y 6/6 nos 4 viewports; checko
 - **Pendências que permanecem registradas:** §7 (PR-05 administrativo `.clearSearchButton`/
   `.searchClearButton` <44px; a11y do `<label htmlFor>` → combobox custom do `Select`; colisão
   `clearable + rightAddon` no `Input`) — nenhuma bloqueia esta entrega.
+  **Atualização 2026-12-29:** as três foram resolvidas em
+  [`PLANO_ACAO_PENDENCIAS_REMANESCENTES_UI.md`](PLANO_ACAO_PENDENCIAS_REMANESCENTES_UI.md).
