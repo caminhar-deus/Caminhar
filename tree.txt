@@ -1318,6 +1318,8 @@
 │   ├── PLANO_ACAO_MP_BOLETO_PROCESSING_ERROR.md
 │   ├── PLANO_ACAO_MP_CANCELAMENTO_IDEMPOTENCIA.md
 │   ├── PLANO_ACAO_P3_FILTRO_CONSOLE.md
+│   ├── PLANO_ACAO_PENDENCIAS_LATENTES_UI.md
+│   ├── PLANO_ACAO_PENDENCIAS_REMANESCENTES_UI.md
 │   ├── PLANO_ACAO_PENDENCIAS_RESTANTES_UI.md
 │   ├── PLANO_ACAO_SITE_PUBLICO.md
 │   ├── PROJECT_components.md
@@ -2345,4 +2347,4 @@
     ├── reorder.js
     └── resolve-next.js
 
-321 directories, 2025 files
+321 directories, 2027 files

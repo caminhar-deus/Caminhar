@@ -50,6 +50,12 @@
   cursor: not-allowed;
 }
 
+.disabled .select {
+  background-color: var(--color-bg-secondary);
+  color: var(--color-text-tertiary);
+  cursor: not-allowed;
+}
+
 /* Sizes */
 .sm .select {
   height: var(--spacing-8);
@@ -253,6 +259,12 @@
 
 .option:hover {
   background-color: var(--color-bg-secondary);
+}
+
+.optionActive {
+  background-color: var(--color-bg-secondary);
+  outline: 2px solid var(--color-focus-primary);
+  outline-offset: -2px;
 }
 
 .optionSelected {

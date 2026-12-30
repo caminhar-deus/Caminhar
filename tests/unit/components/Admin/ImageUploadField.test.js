@@ -352,4 +352,22 @@ describe('ImageUploadField Component', () => {
     expect(css).toMatch(/\.removePreviewButton\s*\{[^}]*top:\s*var\(--spacing-1\)/s);
     expect(css).toMatch(/\.removePreviewButton\s*\{[^}]*right:\s*var\(--spacing-1\)/s);
   });
+
+  it('contrato CSS: piso 40x40 só no item com removePreviewButton (:has) preserva item/img base sem min-dimensões', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const css = fs.readFileSync(path.join(process.cwd(), 'components/Admin/styles/form.module.css'), 'utf8');
+
+    expect(css).toMatch(/\.uploadPreviewItem:has\(\.removePreviewButton\)\s*\{[^}]*min-width:\s*var\(--spacing-10\)/s);
+    expect(css).toMatch(/\.uploadPreviewItem:has\(\.removePreviewButton\)\s*\{[^}]*min-height:\s*var\(--spacing-10\)/s);
+
+    // Sanidade: blocos base não ganharam min-dimensões (single/normal intactos).
+    const itemBase = css.match(/\.uploadPreviewItem\s*\{([^}]*)\}/);
+    expect(itemBase).not.toBeNull();
+    expect(itemBase[1]).not.toMatch(/min-width|min-height/);
+
+    const imgBase = css.match(/\.uploadPreviewImg\s*\{([^}]*)\}/);
+    expect(imgBase).not.toBeNull();
+    expect(imgBase[1]).not.toMatch(/min-width|min-height/);
+  });
 });

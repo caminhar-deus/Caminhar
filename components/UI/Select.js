@@ -2,6 +2,22 @@ import React, { forwardRef, useState, useRef, useCallback, useEffect, useId } fr
 import { cssClass } from '@/utils/cssClass';
 import styles from './Select.module.css';
 
+const BLOCKED_PROPS = new Set([
+  'role',
+  'tabIndex',
+  'aria-expanded',
+  'aria-haspopup',
+  'aria-controls',
+  'aria-activedescendant',
+  'aria-autocomplete',
+  'aria-selected',
+  'aria-disabled',
+  'aria-invalid',
+  'aria-labelledby',
+  'children',
+  'dangerouslySetInnerHTML',
+]);
+
 /**
  * Select - Componente base de seleção
  *
@@ -11,7 +27,7 @@ import styles from './Select.module.css';
  * @param {boolean} error - Estado de erro
  * @param {string} errorMessage - Mensagem de erro
  * @param {string} label - Label do select
- * @param {boolean} required - Campo obrigatório
+ * @param {boolean} required - Campo obrigatório (apenas indicador visual `*`; não impõe validação nativa no custom)
  * @param {boolean} clearable - Permite limpar seleção.
  *  Nota: ativa automaticamente o modo custom (dropdown estilizado)
  *  e não funciona no modo nativo.
@@ -22,6 +38,19 @@ import styles from './Select.module.css';
  *  Recebe objeto { target: { value } }.
  * @param {function} onClear - Callback chamado ao limpar seleção.
  *  Recebe o evento de clique.
+ *
+ * Política de props (ambos os modos):
+ * - Props extras são repassadas ao controle primário (`<select>` nativo / `div[role=combobox]` custom),
+ *   filtradas por blocklist (o componente é dono de ARIA/role/tabIndex/estado interno).
+ * - `name` é repassado apenas ao `<select>` nativo (no custom é descartado; sem hidden input).
+ * - `onFocus`/`onBlur` são compostos com o estado interno nos dois modos (no custom, transições
+ *   internas de foco div↔input não disparam o consumidor nem fecham o dropdown).
+ * - `onKeyDown` no custom é chamado uma vez por tecla nos alvos válidos (combobox/input),
+ *   inclusive teclas imprimíveis no input (sem `preventDefault` no fluxo de digitação), exceto
+ *   alvo inválido (botão limpar) e estado `disabled`. `onClick` no custom é composto após o toggle
+ *   interno (cliques no input de busca têm stopPropagation e não chamam o consumidor).
+ * - `aria-describedby` do consumidor é mesclado ao interno (erro/helper) nos dois modos.
+ * - Modo custom não implementa typeahead no combobox fechado (sem busca por caracteres).
  */
 export const Select = forwardRef(({
   options = [],
@@ -43,6 +72,20 @@ export const Select = forwardRef(({
   defaultValue,
   ...props
 }, ref) => {
+  const {
+    onFocus: onFocusProp,
+    onBlur: onBlurProp,
+    onKeyDown: onKeyDownProp,
+    onClick: onClickProp,
+    'aria-describedby': ariaDescribedByProp,
+    name,
+    ...restProps
+  } = props;
+
+  const forwardedProps = Object.fromEntries(
+    Object.entries(restProps).filter(([key]) => !BLOCKED_PROPS.has(key))
+  );
+
   const generatedId = useId();
   const selectId = id || `select-${generatedId}`;
   const errorId = `${selectId}-error`;
@@ -50,6 +93,7 @@ export const Select = forwardRef(({
   const labelId = `${selectId}-label`;
   const listboxId = `${selectId}-listbox`;
   const describedBy = error && errorMessage ? errorId : !error && helperText ? helperId : undefined;
+  const mergedDescribedBy = [describedBy, ariaDescribedByProp].filter(Boolean).join(' ') || undefined;
   const wrapperRef = useRef(null);
   const comboboxRef = useRef(null);
   const inputRef = useRef(null);
@@ -61,16 +105,17 @@ export const Select = forwardRef(({
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedLabel, setSelectedLabel] = useState('');
+  const [internalValue, setInternalValue] = useState(defaultValue ?? '');
 
   const isControlled = value !== undefined;
   const normalizedValue = value === null ? '' : value;
-  const currentValue = isControlled ? normalizedValue : defaultValue;
+  const selectedValue = isControlled ? normalizedValue : internalValue;
 
   // Atualiza o label quando o valor muda
   useEffect(() => {
-    const selected = options.find(opt => opt.value === currentValue);
+    const selected = options.find(opt => opt.value === selectedValue);
     setSelectedLabel(selected ? selected.label : '');
-  }, [currentValue, options]);
+  }, [selectedValue, options]);
 
   // Limpa timeout de busca pendente
   const clearSearchTimeout = useCallback(() => {
@@ -103,6 +148,70 @@ export const Select = forwardRef(({
       )
     : options;
 
+  // Índice ativo (activedescendant) — reset síncrono durante o render (A2/A8), nunca via useEffect.
+  const optionSignature = filteredOptions
+    .map((o) => `${o.value}:${o.disabled ? 1 : 0}`)
+    .join('\u0000') + '|' + String(selectedValue ?? '');
+  const [activeState, setActiveState] = useState({ signature: '', index: -1 });
+
+  const computeDesiredActiveIndex = () => {
+    if (!isOpen) return -1;
+    if (activeState.signature === optionSignature) {
+      const cur = filteredOptions[activeState.index];
+      if (activeState.index >= 0 && cur && !cur.disabled) return activeState.index;
+    }
+    const selectedIdx = filteredOptions.findIndex((o) => o.value === selectedValue && !o.disabled);
+    if (selectedIdx >= 0) return selectedIdx;
+    const firstEnabled = filteredOptions.findIndex((o) => !o.disabled);
+    return firstEnabled >= 0 ? firstEnabled : -1;
+  };
+  const desiredActiveIndex = computeDesiredActiveIndex();
+  if (activeState.signature !== optionSignature || activeState.index !== desiredActiveIndex) {
+    setActiveState({ signature: optionSignature, index: desiredActiveIndex });
+  }
+  const activeIndex = desiredActiveIndex;
+  const activeOptionId = isOpen && activeIndex >= 0 ? `${selectId}-option-${activeIndex}` : undefined;
+
+  const getFirstEnabledIndex = () => filteredOptions.findIndex((o) => !o.disabled);
+  const getLastEnabledIndex = () => {
+    for (let i = filteredOptions.length - 1; i >= 0; i -= 1) {
+      if (!filteredOptions[i].disabled) return i;
+    }
+    return -1;
+  };
+  const getSelectedOrFirstEnabledIndex = () => {
+    const selectedIdx = filteredOptions.findIndex((o) => o.value === selectedValue && !o.disabled);
+    if (selectedIdx >= 0) return selectedIdx;
+    return getFirstEnabledIndex();
+  };
+  const getSelectedOrLastEnabledIndex = () => {
+    const selectedIdx = filteredOptions.findIndex((o) => o.value === selectedValue && !o.disabled);
+    if (selectedIdx >= 0) return selectedIdx;
+    return getLastEnabledIndex();
+  };
+  const moveActive = (direction) => {
+    if (!isOpen) return;
+    const last = getLastEnabledIndex();
+    if (last < 0) return;
+    let next = activeIndex;
+    if (next < 0) {
+      next = direction > 0 ? getFirstEnabledIndex() : last;
+    } else {
+      let i = next + direction;
+      while (i >= 0 && i < filteredOptions.length) {
+        if (!filteredOptions[i].disabled) {
+          next = i;
+          break;
+        }
+        i += direction;
+      }
+      // sem wrap: se não achou, mantém next (para na ponta)
+    }
+    if (next !== activeIndex) {
+      setActiveState({ signature: optionSignature, index: next });
+    }
+  };
+
   // Handler para busca com debounce
   const handleSearchChange = useCallback((e) => {
     const term = e.target.value;
@@ -114,12 +223,23 @@ export const Select = forwardRef(({
 
   const handleToggle = () => {
     if (!disabled) {
-      setIsOpen(prev => !prev);
-      if (!isOpen && searchable) {
+      const opening = !isOpen;
+      setIsOpen(opening);
+      if (opening && searchable) {
         clearSearchTimeout();
         setSearchTerm('');
         setTimeout(() => inputRef.current?.focus(), 10);
       }
+    }
+  };
+
+  const openWithIndex = (idx) => {
+    clearSearchTimeout();
+    setSearchTerm('');
+    setIsOpen(true);
+    setActiveState({ signature: optionSignature, index: idx });
+    if (searchable) {
+      // manter paridade de autoFocus do input (render condicional) — foco migra naturalmente
     }
   };
 
@@ -129,6 +249,7 @@ export const Select = forwardRef(({
     clearSearchTimeout();
     setSearchTerm('');
     setSelectedLabel(option.label);
+    setInternalValue(option.value);
     if (onChange) {
       onChange({ target: { value: option.value } });
     }
@@ -137,6 +258,7 @@ export const Select = forwardRef(({
   const handleClear = (e) => {
     e.stopPropagation();
     setSelectedLabel('');
+    setInternalValue('');
     setIsOpen(false);
     clearSearchTimeout();
     setSearchTerm('');
@@ -159,21 +281,226 @@ export const Select = forwardRef(({
     .filter(Boolean)
     .join(' ');
 
+  const handleComboboxFocus = (e) => {
+    if (e.currentTarget.contains(e.relatedTarget)) return;
+    onFocusProp?.(e);
+  };
+
+  const handleComboboxBlur = (e) => {
+    if (e.currentTarget.contains(e.relatedTarget)) return;
+    onBlurProp?.(e);
+  };
+
+  const handleNativeFocus = (e) => {
+    setIsOpen(true);
+    onFocusProp?.(e);
+  };
+
+  const handleNativeBlur = (e) => {
+    setIsOpen(false);
+    onBlurProp?.(e);
+  };
+
+  const handleComboboxClick = (e) => {
+    handleToggle();
+    onClickProp?.(e);
+  };
+
+  const closeAndReturnFocus = () => {
+    setIsOpen(false);
+    clearSearchTimeout();
+    setSearchTerm('');
+    comboboxRef.current?.focus();
+  };
+
+  const handleKeyDown = (e) => {
+    const isInputTarget = inputRef.current != null && e.target === inputRef.current;
+    const isComboboxTarget = e.target === e.currentTarget;
+    if (!isInputTarget && !isComboboxTarget) return;
+    if (disabled) return;
+
+    const callConsumer = () => {
+      onKeyDownProp?.(e);
+    };
+
+    const key = e.key;
+
+    // Tabela C: input focado (searchable aberto)
+    if (isInputTarget) {
+      if (key === 'ArrowDown') {
+        e.preventDefault();
+        moveActive(1);
+        callConsumer();
+        return;
+      }
+      if (key === 'ArrowUp') {
+        e.preventDefault();
+        moveActive(-1);
+        callConsumer();
+        return;
+      }
+      if (key === 'Home') {
+        e.preventDefault();
+        const first = getFirstEnabledIndex();
+        if (first >= 0) setActiveState({ signature: optionSignature, index: first });
+        callConsumer();
+        return;
+      }
+      if (key === 'End') {
+        e.preventDefault();
+        const last = getLastEnabledIndex();
+        if (last >= 0) setActiveState({ signature: optionSignature, index: last });
+        callConsumer();
+        return;
+      }
+      if (key === 'Enter') {
+        e.preventDefault();
+        if (activeIndex >= 0 && filteredOptions[activeIndex] && !filteredOptions[activeIndex].disabled) {
+          handleSelect(filteredOptions[activeIndex]);
+          comboboxRef.current?.focus();
+        }
+        // sem ativa: não seleciona nem fecha
+        callConsumer();
+        return;
+      }
+      if (key === 'Escape') {
+        e.preventDefault();
+        closeAndReturnFocus();
+        callConsumer();
+        return;
+      }
+      if (key === 'Tab') {
+        // só fecha/limpa, sem preventDefault nem roubo de foco
+        setIsOpen(false);
+        clearSearchTimeout();
+        setSearchTerm('');
+        callConsumer();
+        return;
+      }
+      // imprimíveis (inclusive Espaço): digitação normal, sem preventDefault, sem alterar fluxo/filtro.
+      // Encaminha ao consumidor 1x (alvo válido), mantendo composição total no input.
+      callConsumer();
+      return;
+    }
+
+    // Tabela A/B: div focado (combobox)
+    if (!isOpen) {
+      // Tabela A
+      if (key === 'Enter' || key === ' ') {
+        e.preventDefault();
+        handleToggle();
+        callConsumer();
+        return;
+      }
+      if (key === 'ArrowDown') {
+        e.preventDefault();
+        const idx = getSelectedOrFirstEnabledIndex();
+        openWithIndex(idx);
+        callConsumer();
+        return;
+      }
+      if (key === 'ArrowUp') {
+        e.preventDefault();
+        const idx = getSelectedOrLastEnabledIndex();
+        openWithIndex(idx);
+        callConsumer();
+        return;
+      }
+      if (key === 'Escape') {
+        // no-op
+        callConsumer();
+        return;
+      }
+      if (key === 'Home' || key === 'End') {
+        // no-op (não abre, não intercepta)
+        callConsumer();
+        return;
+      }
+      if (key === 'Tab') {
+        callConsumer();
+        return;
+      }
+      // outras teclas: sem ação; não é ramo de navegação listado
+      return;
+    }
+
+    // Tabela B: aberto, sem busca (div focado) — também vale como fallback seguro
+    if (key === 'ArrowDown') {
+      e.preventDefault();
+      moveActive(1);
+      callConsumer();
+      return;
+    }
+    if (key === 'ArrowUp') {
+      e.preventDefault();
+      moveActive(-1);
+      callConsumer();
+      return;
+    }
+    if (key === 'Home') {
+      e.preventDefault();
+      const first = getFirstEnabledIndex();
+      if (first >= 0) setActiveState({ signature: optionSignature, index: first });
+      callConsumer();
+      return;
+    }
+    if (key === 'End') {
+      e.preventDefault();
+      const last = getLastEnabledIndex();
+      if (last >= 0) setActiveState({ signature: optionSignature, index: last });
+      callConsumer();
+      return;
+    }
+    if (key === 'Enter' || key === ' ') {
+      e.preventDefault();
+      if (activeIndex >= 0 && filteredOptions[activeIndex] && !filteredOptions[activeIndex].disabled) {
+        handleSelect(filteredOptions[activeIndex]);
+        comboboxRef.current?.focus();
+      } else {
+        // sem ativa: fecha (preserva contrato atual de Enter/Escape)
+        setIsOpen(false);
+        clearSearchTimeout();
+        setSearchTerm('');
+      }
+      callConsumer();
+      return;
+    }
+    if (key === 'Escape') {
+      e.preventDefault();
+      closeAndReturnFocus();
+      callConsumer();
+      return;
+    }
+    if (key === 'Tab') {
+      // só fecha/limpa, sem preventDefault nem roubo de foco
+      setIsOpen(false);
+      clearSearchTimeout();
+      setSearchTerm('');
+      callConsumer();
+      return;
+    }
+    // outras teclas: sem ação
+    return;
+  };
+
   const renderNative = () => (
     <div className={styles.selectWrapper}>
       <select
         ref={ref}
         id={selectId}
+        {...forwardedProps}
+        name={name}
         className={styles.select}
         aria-invalid={error}
-        aria-describedby={describedBy}
+        aria-describedby={mergedDescribedBy}
         onChange={(e) => onChange?.(e)}
-        onFocus={() => setIsOpen(true)}
-        onBlur={() => setIsOpen(false)}
+        onFocus={handleNativeFocus}
+        onBlur={handleNativeBlur}
+        onKeyDown={onKeyDownProp}
+        onClick={onClickProp}
         value={normalizedValue}
         defaultValue={defaultValue}
         disabled={disabled}
-        {...props}
       >
         {placeholder && (
           <option value="" disabled>
@@ -202,29 +529,24 @@ export const Select = forwardRef(({
     <div className={styles.selectWrapper} ref={wrapperRef}>
       <div
         ref={comboboxRef}
+        id={selectId}
+        {...forwardedProps}
         className={`${styles.select} ${isOpen ? styles.selectFocused : ''}`}
-        onClick={handleToggle}
+        onClick={handleComboboxClick}
         role="combobox"
         aria-expanded={isOpen}
         aria-haspopup="listbox"
         aria-invalid={error}
         aria-labelledby={label ? labelId : undefined}
-        aria-describedby={describedBy}
+        aria-describedby={mergedDescribedBy}
         aria-controls={isOpen ? listboxId : undefined}
-        id={selectId}
+        aria-activedescendant={activeOptionId}
+        aria-autocomplete={searchable ? 'list' : undefined}
+        aria-disabled={disabled ? 'true' : 'false'}
         tabIndex={disabled ? -1 : 0}
-        onKeyDown={(e) => {
-          if (e.target !== e.currentTarget) return;
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            handleToggle();
-          }
-          if (e.key === 'Escape') {
-            setIsOpen(false);
-            clearSearchTimeout();
-            setSearchTerm('');
-          }
-        }}
+        onKeyDown={handleKeyDown}
+        onFocus={handleComboboxFocus}
+        onBlur={handleComboboxBlur}
       >
         {searchable && isOpen ? (
           <input
@@ -240,6 +562,9 @@ export const Select = forwardRef(({
             onClick={(e) => e.stopPropagation()}
             placeholder={selectedLabel || placeholder}
             autoFocus
+            aria-activedescendant={activeOptionId}
+            aria-controls={isOpen ? listboxId : undefined}
+            aria-autocomplete={searchable ? 'list' : undefined}
           />
         ) : (
           <span className={`${styles.selectText} ${!selectedLabel ? styles.placeholder : ''}`}>
@@ -269,17 +594,23 @@ export const Select = forwardRef(({
           {filteredOptions.length === 0 ? (
             <div className={styles.noOptions}>Nenhuma opção encontrada</div>
           ) : (
-            filteredOptions.map((option) => (
-              <div
-                key={option.value}
-                className={`${styles.option} ${option.value === currentValue ? styles.optionSelected : ''} ${option.disabled ? styles.optionDisabled : ''}`}
-                onClick={() => handleSelect(option)}
-                role="option"
-                aria-selected={option.value === currentValue}
-              >
-                {option.label}
-              </div>
-            ))
+            filteredOptions.map((option, index) => {
+              const isSelected = option.value === selectedValue;
+              const isActive = index === activeIndex;
+              return (
+                <div
+                  key={option.value}
+                  id={`${selectId}-option-${index}`}
+                  className={`${styles.option} ${isSelected ? styles.optionSelected : ''} ${isActive ? styles.optionActive : ''} ${option.disabled ? styles.optionDisabled : ''}`}
+                  onClick={() => handleSelect(option)}
+                  role="option"
+                  aria-selected={isSelected}
+                  aria-disabled={option.disabled ? true : undefined}
+                >
+                  {option.label}
+                </div>
+              );
+            })
           )}
         </div>
       )}

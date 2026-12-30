@@ -177,6 +177,11 @@
   position: relative;
 }
 
+.uploadPreviewItem:has(.removePreviewButton) {
+  min-width: var(--spacing-10); /* 40px: hit-area não sai à esquerda */
+  min-height: var(--spacing-10); /* 40px: folga simétrica (A6) */
+}
+
 .uploadPreviewImg {
   max-width: 100%;
   max-height: 200px;

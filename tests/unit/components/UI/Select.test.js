@@ -510,4 +510,452 @@ describe('Componente UI - Select', () => {
     expect(css).toMatch(/\.clearButton:focus-visible\s*\{[^}]*outline:\s*2px\s+solid\s+var\(--color-focus-primary\)/s);
     expect(css).toMatch(/\.clearButton:focus-visible\s*\{[^}]*box-shadow:\s*var\(--color-focus-ring\)/s);
   });
+
+  describe('teclado e activedescendant (a)', () => {
+    const opts = [
+      { value: 'a', label: 'Alpha' },
+      { value: 'b', label: 'Beta', disabled: true },
+      { value: 'c', label: 'Gama' },
+    ];
+
+    it('ArrowDown/ArrowUp fechado abre e ativa selecionada ou 1ª/última habilitada', () => {
+      const { rerender } = render(<Select options={opts} clearable id="kb1" />);
+      const cb = screen.getByRole('combobox');
+      fireEvent.keyDown(cb, { key: 'ArrowDown' });
+      expect(cb).toHaveAttribute('aria-expanded', 'true');
+      expect(cb.getAttribute('aria-activedescendant')).toBe('kb1-option-0');
+
+      fireEvent.keyDown(cb, { key: 'Escape' });
+      expect(cb).toHaveAttribute('aria-expanded', 'false');
+      fireEvent.keyDown(cb, { key: 'ArrowUp' });
+      expect(cb).toHaveAttribute('aria-expanded', 'true');
+      expect(cb.getAttribute('aria-activedescendant')).toBe('kb1-option-2');
+
+      rerender(<Select options={opts} clearable id="kb1" value="c" />);
+      const cb2 = screen.getByRole('combobox');
+      fireEvent.keyDown(cb2, { key: 'Escape' });
+      fireEvent.keyDown(cb2, { key: 'ArrowDown' });
+      expect(cb2.getAttribute('aria-activedescendant')).toBe('kb1-option-2');
+    });
+
+    it('ArrowUp fechado com selecionada disabled ativa última habilitada (A7d)', () => {
+      render(<Select options={opts} clearable id="kb-up" value="b" />);
+      const cb = screen.getByRole('combobox');
+      fireEvent.keyDown(cb, { key: 'ArrowUp' });
+      expect(cb).toHaveAttribute('aria-expanded', 'true');
+      expect(cb.getAttribute('aria-activedescendant')).toBe('kb-up-option-2');
+    });
+
+    it('setas pulam disabled e param nas pontas; Home/End aberto e no-op fechado', () => {
+      render(<Select options={opts} clearable id="kb2" />);
+      const cb = screen.getByRole('combobox');
+      fireEvent.click(cb);
+      expect(cb.getAttribute('aria-activedescendant')).toBe('kb2-option-0');
+
+      fireEvent.keyDown(cb, { key: 'ArrowDown' });
+      expect(cb.getAttribute('aria-activedescendant')).toBe('kb2-option-2');
+      fireEvent.keyDown(cb, { key: 'ArrowDown' });
+      expect(cb.getAttribute('aria-activedescendant')).toBe('kb2-option-2');
+
+      fireEvent.keyDown(cb, { key: 'Home' });
+      expect(cb.getAttribute('aria-activedescendant')).toBe('kb2-option-0');
+      fireEvent.keyDown(cb, { key: 'ArrowUp' });
+      expect(cb.getAttribute('aria-activedescendant')).toBe('kb2-option-0');
+
+      fireEvent.keyDown(cb, { key: 'End' });
+      expect(cb.getAttribute('aria-activedescendant')).toBe('kb2-option-2');
+
+      fireEvent.keyDown(cb, { key: 'Escape' });
+      expect(cb).toHaveAttribute('aria-expanded', 'false');
+      fireEvent.keyDown(cb, { key: 'Home' });
+      expect(cb).toHaveAttribute('aria-expanded', 'false');
+      fireEvent.keyDown(cb, { key: 'End' });
+      expect(cb).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('aria-activedescendant no div e no input (searchable), ausente fechado/vazio; ids e aria-disabled das opções', () => {
+      render(<Select options={opts} searchable id="kb3" />);
+      const cb = screen.getByRole('combobox');
+      expect(cb).not.toHaveAttribute('aria-activedescendant');
+
+      fireEvent.click(cb);
+      const input = screen.getByRole('textbox');
+      expect(cb.getAttribute('aria-activedescendant')).toBe('kb3-option-0');
+      expect(input.getAttribute('aria-activedescendant')).toBe('kb3-option-0');
+      expect(input.getAttribute('aria-controls')).toBe('kb3-listbox');
+      expect(input.getAttribute('aria-autocomplete')).toBe('list');
+      expect(cb.getAttribute('aria-autocomplete')).toBe('list');
+
+      const optionsEls = screen.getAllByRole('option');
+      expect(optionsEls[0]).toHaveAttribute('id', 'kb3-option-0');
+      expect(optionsEls[1]).toHaveAttribute('id', 'kb3-option-1');
+      expect(optionsEls[2]).toHaveAttribute('id', 'kb3-option-2');
+      expect(optionsEls[1]).toHaveAttribute('aria-disabled', 'true');
+      expect(optionsEls[0]).not.toHaveAttribute('aria-disabled');
+    });
+
+    it('Enter/Espaço aberto seleciona a ativa, fecha e foco fica no div (onChange {target:{value}})', () => {
+      const onChange = jest.fn();
+      render(<Select options={opts} clearable id="kb4" onChange={onChange} />);
+      const cb = screen.getByRole('combobox');
+      fireEvent.keyDown(cb, { key: 'ArrowDown' });
+      fireEvent.keyDown(cb, { key: 'ArrowDown' });
+      fireEvent.keyDown(cb, { key: 'Enter' });
+      expect(onChange).toHaveBeenCalledWith({ target: { value: 'c' } });
+      expect(cb).toHaveAttribute('aria-expanded', 'false');
+      expect(cb).toHaveFocus();
+
+      const onChange2 = jest.fn();
+      render(<Select options={opts} clearable id="kb4b" onChange={onChange2} />);
+      const cb2 = screen.getAllByRole('combobox')[1];
+      fireEvent.keyDown(cb2, { key: 'ArrowDown' });
+      fireEvent.keyDown(cb2, { key: ' ' });
+      expect(onChange2).toHaveBeenCalledWith({ target: { value: 'a' } });
+      expect(cb2).toHaveFocus();
+    });
+
+    it('searchable: setas/Home/End no input movem a ativa mantendo foco; Enter/Escape no input fecham devolvendo foco ao div', () => {
+      const onChange = jest.fn();
+      render(<Select options={opts} searchable id="kb5" onChange={onChange} />);
+      const cb = screen.getByRole('combobox');
+      fireEvent.click(cb);
+      const input = screen.getByRole('textbox');
+      expect(input).toHaveFocus();
+      expect(input.getAttribute('aria-activedescendant')).toBe('kb5-option-0');
+
+      fireEvent.keyDown(input, { key: 'ArrowDown' });
+      expect(input).toHaveFocus();
+      expect(input.getAttribute('aria-activedescendant')).toBe('kb5-option-2');
+      expect(cb.getAttribute('aria-activedescendant')).toBe('kb5-option-2');
+
+      fireEvent.keyDown(input, { key: 'Home' });
+      expect(input.getAttribute('aria-activedescendant')).toBe('kb5-option-0');
+      fireEvent.keyDown(input, { key: 'End' });
+      expect(input.getAttribute('aria-activedescendant')).toBe('kb5-option-2');
+
+      fireEvent.keyDown(input, { key: 'Enter' });
+      expect(onChange).toHaveBeenCalledWith({ target: { value: 'c' } });
+      expect(cb).toHaveAttribute('aria-expanded', 'false');
+      expect(cb).toHaveFocus();
+
+      fireEvent.click(cb);
+      const input2 = screen.getByRole('textbox');
+      fireEvent.keyDown(input2, { key: 'Escape' });
+      expect(cb).toHaveAttribute('aria-expanded', 'false');
+      expect(cb).toHaveFocus();
+    });
+
+    it('filtro (debounce) que esconde a selecionada reseta para 1ª habilitada; lista vazia sem activedescendant', () => {
+      jest.useFakeTimers();
+      try {
+        render(<Select options={opts} searchable id="kb6" value="c" />);
+        const cb = screen.getByRole('combobox');
+        fireEvent.click(cb);
+        const input = screen.getByRole('textbox');
+        expect(cb.getAttribute('aria-activedescendant')).toBe('kb6-option-2');
+
+        fireEvent.change(input, { target: { value: 'Alp' } });
+        act(() => { jest.advanceTimersByTime(300); });
+        expect(cb.getAttribute('aria-activedescendant')).toBe('kb6-option-0');
+
+        fireEvent.change(input, { target: { value: 'zzz' } });
+        act(() => { jest.advanceTimersByTime(300); });
+        expect(screen.getByText('Nenhuma opção encontrada')).toBeInTheDocument();
+        expect(cb).not.toHaveAttribute('aria-activedescendant');
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('Tab aberto fecha/limpa (sem roubo de foco)', () => {
+      jest.useFakeTimers();
+      try {
+        render(<Select options={opts} searchable id="kb7" />);
+        const cb = screen.getByRole('combobox');
+        fireEvent.click(cb);
+        const input = screen.getByRole('textbox');
+        fireEvent.change(input, { target: { value: 'Al' } });
+        fireEvent.keyDown(input, { key: 'Tab' });
+        expect(cb).toHaveAttribute('aria-expanded', 'false');
+        fireEvent.click(cb);
+        expect(screen.getAllByRole('option')).toHaveLength(3);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('A7a: options inline com assinatura inalterada não reseta a ativa; A7b: lista só disabled => sem activedescendant', () => {
+      const { rerender } = render(<Select options={[{ value: 'a', label: 'Alpha' }, { value: 'c', label: 'Gama' }]} clearable id="kb8" />);
+      const cb = screen.getByRole('combobox');
+      fireEvent.keyDown(cb, { key: 'ArrowDown' });
+      fireEvent.keyDown(cb, { key: 'ArrowDown' });
+      expect(cb.getAttribute('aria-activedescendant')).toBe('kb8-option-1');
+      rerender(<Select options={[{ value: 'a', label: 'Alpha' }, { value: 'c', label: 'Gama' }]} clearable id="kb8" />);
+      expect(cb.getAttribute('aria-activedescendant')).toBe('kb8-option-1');
+
+      render(<Select options={[{ value: 'x', label: 'X', disabled: true }]} clearable id="kb9" />);
+      const cb2 = screen.getAllByRole('combobox').find((el) => el.id === 'kb9');
+      fireEvent.click(cb2);
+      expect(cb2).toHaveAttribute('aria-expanded', 'true');
+      expect(cb2).not.toHaveAttribute('aria-activedescendant');
+    });
+
+    it('A8: modo não controlado — selecionar via teclado e reabrir mantém aria-selected no valor novo', () => {
+      render(<Select options={opts} clearable id="kb10" defaultValue="a" />);
+      const cb = screen.getByRole('combobox');
+      fireEvent.click(cb);
+      expect(screen.getByRole('option', { name: 'Alpha' })).toHaveAttribute('aria-selected', 'true');
+      fireEvent.keyDown(cb, { key: 'ArrowDown' });
+      fireEvent.keyDown(cb, { key: 'Enter' });
+      expect(cb).toHaveTextContent('Gama');
+      fireEvent.click(cb);
+      expect(screen.getByRole('option', { name: 'Gama' })).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByRole('option', { name: 'Alpha' })).toHaveAttribute('aria-selected', 'false');
+      expect(cb.getAttribute('aria-activedescendant')).toBe('kb10-option-2');
+    });
+
+    it('contrato CSS: .optionActive existe e .optionSelected intacto', () => {
+      const fs = require('node:fs');
+      const path = require('node:path');
+      const css = fs.readFileSync(path.join(process.cwd(), 'components/UI/Select.module.css'), 'utf8');
+      expect(css).toMatch(/\.optionActive\s*\{[^}]*background-color:\s*var\(--color-bg-secondary\)/s);
+      expect(css).toMatch(/\.optionActive\s*\{[^}]*outline:\s*2px\s+solid\s+var\(--color-focus-primary\)/s);
+      expect(css).toMatch(/\.optionActive\s*\{[^}]*outline-offset:\s*-2px/s);
+      expect(css).toMatch(/\.optionSelected\s*\{[^}]*background-color:\s*var\(--color-primary-50\)/s);
+      expect(css).toMatch(/\.optionSelected\s*\{[^}]*color:\s*var\(--color-primary-500\)/s);
+    });
+  });
+
+  describe('política de props e composição (b)', () => {
+    const opts = [
+      { value: '1', label: 'Um' },
+      { value: '2', label: 'Dois' },
+    ];
+
+    it('nativo recebe name/data-testid/aria-label e onFocus/onBlur do consumidor disparam junto ao estado interno', () => {
+      const onFocus = jest.fn();
+      const onBlur = jest.fn();
+      render(<Select options={opts} name="meu" data-testid="sel-n" aria-label="Meu select" onFocus={onFocus} onBlur={onBlur} />);
+      const select = screen.getByRole('combobox');
+      expect(select.tagName).toBe('SELECT');
+      expect(select).toHaveAttribute('name', 'meu');
+      expect(select).toHaveAttribute('data-testid', 'sel-n');
+      expect(select).toHaveAttribute('aria-label', 'Meu select');
+      fireEvent.focus(select);
+      expect(onFocus).toHaveBeenCalledTimes(1);
+      fireEvent.blur(select);
+      expect(onBlur).toHaveBeenCalledTimes(1);
+    });
+
+    it('nativo encaminha onKeyDown/onClick do consumidor (1x cada)', () => {
+      const onKeyDown = jest.fn();
+      const onClick = jest.fn();
+      render(<Select options={opts} onKeyDown={onKeyDown} onClick={onClick} />);
+      const select = screen.getByRole('combobox');
+      expect(select.tagName).toBe('SELECT');
+      fireEvent.keyDown(select, { key: 'ArrowDown' });
+      fireEvent.click(select);
+      expect(onKeyDown).toHaveBeenCalledTimes(1);
+      expect(onClick).toHaveBeenCalledTimes(1);
+    });
+
+    it('custom bloqueia props de controle e preserva valores reais do componente', () => {
+      render(
+        <Select
+          options={opts}
+          clearable
+          id="blk"
+          label="L"
+          role="listbox"
+          tabIndex={5}
+          aria-expanded="false"
+          aria-controls="x"
+          aria-activedescendant="y"
+          aria-autocomplete="none"
+        />
+      );
+      const cb = screen.getByRole('combobox', { name: 'L' });
+      expect(cb).toHaveAttribute('role', 'combobox');
+      expect(cb).toHaveAttribute('tabindex', '0');
+      expect(cb).toHaveAttribute('aria-expanded', 'false');
+      expect(cb).not.toHaveAttribute('aria-controls');
+      expect(cb).not.toHaveAttribute('aria-activedescendant');
+      expect(cb).not.toHaveAttribute('aria-autocomplete');
+      fireEvent.click(cb);
+      expect(cb).toHaveAttribute('aria-expanded', 'true');
+      expect(cb.getAttribute('aria-controls')).toBe('blk-listbox');
+    });
+
+    it('custom: aria-describedby mesclado (só consumidor; interno+consumidor helper e erro) e name ausente', () => {
+      const { rerender } = render(<Select options={opts} clearable id="md1" label="L" aria-describedby="ext" />);
+      const cb = screen.getByRole('combobox', { name: 'L' });
+      expect(cb.getAttribute('aria-describedby')).toBe('ext');
+      expect(cb).not.toHaveAttribute('name');
+
+      rerender(<Select options={opts} clearable id="md1" label="L" helperText="Ajuda" aria-describedby="ext" />);
+      expect(screen.getByRole('combobox', { name: 'L' }).getAttribute('aria-describedby')).toBe('md1-helper ext');
+
+      rerender(<Select options={opts} clearable id="md1" label="L" error errorMessage="Erro" aria-describedby="ext" />);
+      expect(screen.getByRole('combobox', { name: 'L' }).getAttribute('aria-describedby')).toBe('md1-error ext');
+    });
+
+    it('nativo: aria-describedby mesclado com consumidor e id/className preservados', () => {
+      render(<Select options={opts} id="nid" className="minha" helperText="Ajuda" aria-describedby="ext" data-testid="nativo" />);
+      const sel = screen.getByTestId('nativo');
+      expect(sel.tagName).toBe('SELECT');
+      expect(sel).toHaveAttribute('id', 'nid');
+      expect(sel.getAttribute('aria-describedby')).toBe('nid-helper ext');
+      const wrapper = sel.closest('div')?.parentElement;
+      expect(wrapper.className).toContain('minha');
+    });
+
+    it('onKeyDown do consumidor chamado uma vez no ArrowDown (div e input) e não no Enter do botão limpar; onClick após toggle', () => {
+      const onKeyDown = jest.fn();
+      const onClick = jest.fn();
+      render(<Select options={opts} clearable id="ev1" onKeyDown={onKeyDown} onClick={onClick} />);
+      const cb = screen.getByRole('combobox');
+      fireEvent.keyDown(cb, { key: 'ArrowDown' });
+      expect(onKeyDown).toHaveBeenCalledTimes(1);
+      expect(onKeyDown.mock.calls[0][0].key).toBe('ArrowDown');
+
+      fireEvent.click(cb);
+      expect(onClick).toHaveBeenCalledTimes(1);
+
+      const onKeyDown2 = jest.fn();
+      render(<Select options={opts} clearable id="ev2" value="1" onChange={jest.fn()} onKeyDown={onKeyDown2} />);
+      const clearBtn = screen.getByRole('button', { name: 'Limpar seleção' });
+      fireEvent.keyDown(clearBtn, { key: 'Enter' });
+      expect(onKeyDown2).not.toHaveBeenCalled();
+    });
+
+    it('onKeyDown do consumidor chamado uma vez no ArrowDown do input; não chamado quando disabled (A7f)', () => {
+      const onKeyDown = jest.fn();
+      render(<Select options={opts} searchable id="ev3" onKeyDown={onKeyDown} />);
+      const cb = screen.getByRole('combobox');
+      fireEvent.click(cb);
+      const input = screen.getByRole('textbox');
+      fireEvent.keyDown(input, { key: 'ArrowDown' });
+      expect(onKeyDown).toHaveBeenCalledTimes(1);
+
+      const onKeyDownDis = jest.fn();
+      render(<Select options={opts} searchable id="ev4" disabled onKeyDown={onKeyDownDis} />);
+      const cbDis = screen.getAllByRole('combobox').find((el) => el.id === 'ev4');
+      fireEvent.keyDown(cbDis, { key: 'ArrowDown' });
+      expect(onKeyDownDis).not.toHaveBeenCalled();
+    });
+
+    it('input searchable: tecla imprimível encaminha onKeyDown do consumidor 1x sem impedir digitação/fechar', () => {
+      const onKeyDown = jest.fn();
+      render(<Select options={opts} searchable id="ev-print" onKeyDown={onKeyDown} />);
+      const cb = screen.getByRole('combobox');
+      fireEvent.click(cb);
+      const input = screen.getByRole('textbox');
+      fireEvent.keyDown(input, { key: 'a' });
+      expect(onKeyDown).toHaveBeenCalledTimes(1);
+      expect(onKeyDown.mock.calls[0][0].key).toBe('a');
+      expect(onKeyDown.mock.calls[0][0].defaultPrevented).toBe(false);
+      expect(cb).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('A7e: onFocus/onBlur do consumidor no custom (uma vez) e transição div->input ao abrir não dispara espúrios nem fecha', () => {
+      const onFocus = jest.fn();
+      const onBlur = jest.fn();
+      render(<Select options={opts} searchable id="fb1" onFocus={onFocus} onBlur={onBlur} />);
+      const cb = screen.getByRole('combobox');
+
+      // foco vindo de fora chama consumidor
+      fireEvent.focus(cb, { relatedTarget: document.body });
+      expect(onFocus).toHaveBeenCalledTimes(1);
+
+      // abre (searchable renderiza input)
+      fireEvent.click(cb);
+      const input = screen.getByRole('textbox');
+      expect(cb).toHaveAttribute('aria-expanded', 'true');
+
+      // transição interna div -> input: blur/focus com relatedTarget dentro do combobox não chamam consumidor
+      fireEvent.blur(cb, { relatedTarget: input });
+      fireEvent.focus(cb, { relatedTarget: input });
+      expect(onBlur).not.toHaveBeenCalled();
+      // onFocus pode ter sido chamado pelo comportamento real de foco do browser/jsdom além do fireEvent manual;
+      // a garantia é: a transição interna (relatedTarget dentro) NÃO incrementa.
+      const callsAfterInternal = onFocus.mock.calls.length;
+
+      // outra transição interna (input -> div) também não incrementa
+      fireEvent.blur(cb, { relatedTarget: input });
+      fireEvent.focus(cb, { relatedTarget: input });
+      expect(onFocus).toHaveBeenCalledTimes(callsAfterInternal);
+      expect(cb).toHaveAttribute('aria-expanded', 'true');
+
+      // blur real para fora chama consumidor
+      fireEvent.blur(cb, { relatedTarget: document.body });
+      expect(onBlur).toHaveBeenCalledTimes(1);
+    });
+
+    it('A7e (contagens exatas do trecho): transição interna manual não gera blur/focus extras; blur externo = +1', () => {
+      const onFocus = jest.fn();
+      const onBlur = jest.fn();
+      render(<Select options={opts} searchable id="fb-exact" onFocus={onFocus} onBlur={onBlur} />);
+      const cb = screen.getByRole('combobox');
+
+      // abre (click pode disparar foco real no jsdom/autoFocus; snapshot após estabilizar)
+      fireEvent.click(cb);
+      const input = screen.getByRole('textbox');
+      expect(cb).toHaveAttribute('aria-expanded', 'true');
+
+      const focusBefore = onFocus.mock.calls.length;
+      const blurBefore = onBlur.mock.calls.length;
+
+      // transição interna manual: blur do combobox para o input, focus do input vindo do combobox
+      fireEvent.blur(cb, { relatedTarget: input });
+      fireEvent.focus(input, { relatedTarget: cb });
+
+      expect(onBlur).toHaveBeenCalledTimes(blurBefore); // 0 extras
+      expect(onFocus).toHaveBeenCalledTimes(focusBefore); // 0 extras
+
+      // blur externo posterior = +1 exato
+      fireEvent.blur(cb, { relatedTarget: document.body });
+      expect(onBlur).toHaveBeenCalledTimes(blurBefore + 1);
+    });
+
+    it('A7f: clique no searchInput não chama onClick do consumidor', () => {
+      const onClick = jest.fn();
+      render(<Select options={opts} searchable id="clk1" onClick={onClick} />);
+      const cb = screen.getByRole('combobox');
+      fireEvent.click(cb);
+      onClick.mockClear();
+      const input = screen.getByRole('textbox');
+      fireEvent.click(input);
+      expect(onClick).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('aria-disabled e estilo do custom (c)', () => {
+    it('searchable/clearable disabled -> aria-disabled="true" e teclado não abre; habilitado -> "false"', () => {
+      const { rerender } = render(<Select options={[{ value: '1', label: 'Um' }]} searchable disabled id="dis1" />);
+      const cb = screen.getByRole('combobox');
+      expect(cb).toHaveAttribute('aria-disabled', 'true');
+      expect(cb).toHaveAttribute('tabindex', '-1');
+      fireEvent.keyDown(cb, { key: 'ArrowDown' });
+      expect(cb).toHaveAttribute('aria-expanded', 'false');
+      fireEvent.click(cb);
+      expect(cb).toHaveAttribute('aria-expanded', 'false');
+
+      rerender(<Select options={[{ value: '1', label: 'Um' }]} searchable id="dis1" />);
+      const cb2 = screen.getByRole('combobox');
+      expect(cb2).toHaveAttribute('aria-disabled', 'false');
+      expect(cb2).toHaveAttribute('tabindex', '0');
+    });
+
+    it('contrato CSS: .disabled .select espelha .select:disabled (3 props) e :disabled intacto', () => {
+      const fs = require('node:fs');
+      const path = require('node:path');
+      const css = fs.readFileSync(path.join(process.cwd(), 'components/UI/Select.module.css'), 'utf8');
+      expect(css).toMatch(/\.disabled\s+\.select\s*\{[^}]*background-color:\s*var\(--color-bg-secondary\)/s);
+      expect(css).toMatch(/\.disabled\s+\.select\s*\{[^}]*color:\s*var\(--color-text-tertiary\)/s);
+      expect(css).toMatch(/\.disabled\s+\.select\s*\{[^}]*cursor:\s*not-allowed/s);
+      expect(css).toMatch(/\.select:disabled\s*\{[^}]*background-color:\s*var\(--color-bg-secondary\)/s);
+      expect(css).toMatch(/\.select:disabled\s*\{[^}]*color:\s*var\(--color-text-tertiary\)/s);
+      expect(css).toMatch(/\.select:disabled\s*\{[^}]*cursor:\s*not-allowed/s);
+    });
+  });
 });

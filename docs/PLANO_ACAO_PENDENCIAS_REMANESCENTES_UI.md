@@ -366,10 +366,12 @@ Notas de execução dos gates:
   `ARQUITETURA_*`, sem `design-system/`, sem `variables.css`
   (conformidade, não estrutural); `PROJECT_cypress.md` sem alteração.
 - **Pendências que permanecem nomeadas (fora de escopo, latentes):**
-  setas/`aria-activedescendant` no combobox custom; `...props` não
+  **resolvidas em 2026-12-30** (ver
+  [`PLANO_ACAO_PENDENCIAS_LATENTES_UI.md`](PLANO_ACAO_PENDENCIAS_LATENTES_UI.md)
+  §9): setas/`aria-activedescendant` no combobox custom; `...props` não
   espalhado no combobox custom; `aria-disabled`/estilo de
   `disabled` do custom (`Select.module.css` intocado por decisão);
   overflow residual do hit-area do `.removePreviewButton` em imagem
-  quebrada/minúscula (<~34px); composição `clearable + rightAddon`
-  como evolução futura se houver consumidor. Nenhuma bloqueia esta
-  entrega.
+  quebrada/minúscula (<~34px). **Permanece nomeada:** composição
+  `clearable + rightAddon` como evolução futura se houver consumidor.
+  Nenhuma bloqueia esta entrega.

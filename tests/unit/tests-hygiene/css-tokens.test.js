@@ -160,6 +160,7 @@ const EXCECOES_TEXT_TERTIARY = new Set([
   'components/Features/Music/styles/MusicGallery.module.css|.noResultsIcon',
   'components/Features/Video/styles/VideoGallery.module.css|.noResultsIcon',
   'components/UI/Select.module.css|.arrow',
+  'components/UI/Select.module.css|.disabled .select',
   'pages/styles/DesignSystem.module.css|.footer',
   'components/UI/Input.module.css|.leftAddon',
   'components/UI/Input.module.css|.rightAddon',
