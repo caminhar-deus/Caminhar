@@ -282,3 +282,17 @@ no plano anterior/`PROJECT_tests.md:742`/`CHANGELOG.md:69` (a linha atual é
    `cols0`, inexistente e filtrado) — fora de `getColsValue`, sem regressão;
    `Infinity` como valor/`fallbackCols` passaria no `> 0` (caso não nomeado).
    Endurecer seria ampliar o escopo — decisão futura do dono se importar.
+
+> **Resolução (31/12/2026):** itens 1, 2 e 4 decididos/executados em
+> [`PLANO_ACAO_GRID_REMANESCENTES.md`](PLANO_ACAO_GRID_REMANESCENTES.md)
+> (revisão do plano @oracle APROVADO COM AJUSTES A1–A7, §5; resultado
+> medido §6): API mantida como primitiva pública — consumo de produção
+> restrito ao showcase, remoção segue decisão do dono (item 1/D1);
+> divisão `justify-items` × `justify-content` documentada no JSDoc/CSS
+> sem mudar regras, `between/around/evenly` no-op com trilhas `1fr`
+> (item 2/D2); sem `responsive`, `cols*` só p/ inteiro 1–12 com string
+> numérica normalizada via `Number()` (`"04"`→4), fora disso nenhuma
+> classe (item 4a/D3); `getColsValue` só inteiro positivo —
+> `Infinity`/frações ignorados pela cascata (item 4b/D4). Item 3 segue
+> **NÃO DETERMINADO** (consumidores externos, D5): só entradas já
+> inválidas/inexistentes no CSS mudam de saída.

@@ -50,7 +50,7 @@
 .alignEnd { align-items: end; }
 .alignStretch { align-items: stretch; }
 
-/* Justify Items */
+/* Justify: start/center/end = justify-items (item na célula); between/around/evenly = justify-content (trilhas; no-op com 1fr sem espaço livre) */
 .justifyStart { justify-items: start; }
 .justifyCenter { justify-items: center; }
 .justifyEnd { justify-items: end; }

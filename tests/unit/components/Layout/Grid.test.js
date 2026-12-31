@@ -277,4 +277,75 @@ describe('Layout - Grid', () => {
     const missing = names.filter((name) => !new RegExp(`\\.${name}(?![A-Za-z0-9_-])`).test(css));
     expect(missing).toEqual([]);
   });
+
+  it('D3: sem responsive, columns fora de 1-12/não inteiro/inválido não gera classe cols*', () => {
+    const invalidValues = [0, 13, -1, 2.5, 'abc', Infinity, true, null];
+
+    invalidValues.forEach((value) => {
+      const { container, unmount } = render(<Grid columns={value}>Item {String(value)}</Grid>);
+      const el = container.firstChild;
+      const tokens = [...el.classList];
+
+      expect(el).toHaveClass('grid');
+      expect(el).toHaveTextContent(`Item ${String(value)}`);
+      expect(tokens.some((token) => /^cols\d+$/.test(token))).toBe(false);
+
+      unmount();
+    });
+  });
+
+  it('D3: sem responsive, string numérica é normalizada para a classe cols* correspondente ("4" e "04")', () => {
+    const { container: c1 } = render(<Grid columns="4">Quatro</Grid>);
+    expect(c1.firstChild).toHaveClass('grid');
+    expect(c1.firstChild).toHaveClass('cols4');
+
+    const { container: c2 } = render(<Grid columns="04">Quatro zero</Grid>);
+    expect(c2.firstChild).toHaveClass('grid');
+    expect(c2.firstChild).toHaveClass('cols4');
+  });
+
+  it('D4: responsive com columns={Infinity} (fallback não inteiro) usa 1 em todos os breakpoints', () => {
+    const { container } = render(<Grid responsive columns={Infinity}>Item</Grid>);
+    expect(container.firstChild).toHaveStyle('--cols-default: 1');
+    expect(container.firstChild).toHaveStyle('--cols-sm: 1');
+    expect(container.firstChild).toHaveStyle('--cols-md: 1');
+    expect(container.firstChild).toHaveStyle('--cols-lg: 1');
+    expect(container.firstChild).toHaveStyle('--cols-xl: 1');
+  });
+
+  it('D4: responsive com default Infinity ignora o valor inválido e cascateia para o fallback columns', () => {
+    const { container } = render(<Grid responsive={{ default: Infinity, sm: 2 }} columns={3}>Item</Grid>);
+    expect(container.firstChild).toHaveStyle('--cols-default: 3');
+    expect(container.firstChild).toHaveStyle('--cols-sm: 2');
+    expect(container.firstChild).toHaveStyle('--cols-md: 2');
+    expect(container.firstChild).toHaveStyle('--cols-lg: 2');
+    expect(container.firstChild).toHaveStyle('--cols-xl: 2');
+  });
+
+  it('D4: Grid.Responsive com default fracionário (2.5) ignora e usa fallback 1 com cascata', () => {
+    const { container } = render(<Grid.Responsive columns={{ default: 2.5, sm: 2 }}>Item</Grid.Responsive>);
+    expect(container.firstChild).toHaveStyle('--cols-default: 1');
+    expect(container.firstChild).toHaveStyle('--cols-sm: 2');
+    expect(container.firstChild).toHaveStyle('--cols-md: 2');
+    expect(container.firstChild).toHaveStyle('--cols-lg: 2');
+    expect(container.firstChild).toHaveStyle('--cols-xl: 2');
+  });
+
+  it('D4: responsive objeto parcial com columns fracionário usa fallback seguro 1 no default', () => {
+    const { container } = render(<Grid responsive={{ sm: 2 }} columns={2.5}>Item</Grid>);
+    expect(container.firstChild).toHaveStyle('--cols-default: 1');
+    expect(container.firstChild).toHaveStyle('--cols-sm: 2');
+    expect(container.firstChild).toHaveStyle('--cols-md: 2');
+    expect(container.firstChild).toHaveStyle('--cols-lg: 2');
+    expect(container.firstChild).toHaveStyle('--cols-xl: 2');
+  });
+
+  it('A1/S2: valor de breakpoint inteiro inválido (default: 0) é ignorado e cascateia para columns', () => {
+    const { container } = render(<Grid responsive={{ default: 0, sm: 2 }} columns={5}>Item</Grid>);
+    expect(container.firstChild).toHaveStyle('--cols-default: 5');
+    expect(container.firstChild).toHaveStyle('--cols-sm: 2');
+    expect(container.firstChild).toHaveStyle('--cols-md: 2');
+    expect(container.firstChild).toHaveStyle('--cols-lg: 2');
+    expect(container.firstChild).toHaveStyle('--cols-xl: 2');
+  });
 });

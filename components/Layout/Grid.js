@@ -12,20 +12,21 @@ const BREAKPOINTS = ['default', 'sm', 'md', 'lg', 'xl'];
  * @param {boolean|object} responsive - Configuração responsiva (booleano ou mapa plano de
  *   breakpoints { default, sm, md, lg, xl })
  * @param {number} [fallbackCols=1] - Valor padrão de colunas no ramo não-objeto (booleano) ou
- *   quando não há nenhum breakpoint válido definido até o solicitado; valores inválidos/não
- *   positivos são ignorados (caem no fallback/cascata e, por fim, em 1)
+ *   quando não há nenhum breakpoint válido definido até o solicitado; inválidos, não positivos ou
+ *   não inteiros (ex.: 0, negativos, frações, NaN, Infinity) são ignorados (caem no fallback/cascata e, por fim, em 1)
  * @returns {number} Número de colunas para o breakpoint
  */
 function getColsValue(breakpoint, responsive, fallbackCols = 1) {
   const index = BREAKPOINTS.indexOf(breakpoint);
   const isObject = responsive !== null && typeof responsive === 'object';
-  const safeFallback = Number(fallbackCols) > 0 ? Number(fallbackCols) : 1;
+  const fallback = Number(fallbackCols);
+  const safeFallback = Number.isInteger(fallback) && fallback > 0 ? fallback : 1;
 
   for (let i = index; i >= 0; i--) {
     const key = BREAKPOINTS[i];
     if (isObject && responsive[key] != null) {
       const n = Number(responsive[key]);
-      if (n > 0) return n;
+      if (Number.isInteger(n) && n > 0) return n;
     }
     if (!isObject && i === 0) {
       return safeFallback;
@@ -36,12 +37,20 @@ function getColsValue(breakpoint, responsive, fallbackCols = 1) {
 
 /**
  * Grid - Sistema de grid flexível
- * @param {number} columns - Número de colunas (1-12)
+ * @param {number|string} columns - Número de colunas (número ou string numérica). Sem `responsive`,
+ *   aceita apenas inteiro 1–12 (string numérica normalizada via `Number()`, ex.: `'4'`/`'04'` → 4);
+ *   fora de 1–12, não inteiro, booleano ou `null` = nenhuma classe `cols*` (`undefined`/omitido cai
+ *   no default `3` do destructuring). Com `responsive`, o valor é repassado como fallback numérico
+ *   (inteiro > 0) para `getColsValue` — inteiro positivo qualquer vale via `repeat()` (a faixa 1–12
+ *   é da escala de classes estáticas — assimetria documentada, não alterada).
  * @param {string} gap - Espaçamento entre itens ('none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl')
  * @param {string} rowGap - Espaçamento entre linhas ('none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl'). Sobrescreve gap para row-gap.
  * @param {string} columnGap - Espaçamento entre colunas ('none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl'). Adicional ao gap.
  * @param {string} align - Alinhamento vertical ('start' | 'center' | 'end' | 'stretch')
- * @param {string} justify - Alinhamento horizontal ('start' | 'center' | 'end' | 'between' | 'around' | 'evenly')
+ * @param {string} justify - Alinhamento horizontal: `start|center|end` alinham o item dentro da célula
+ *   (justify-items). `between|around|evenly` distribuem as trilhas no contêiner (justify-content) e
+ *   só têm efeito quando há espaço livre — com as trilhas `1fr` atuais são no-op, a menos que
+ *   `className`/override defina `grid-template-columns` com espaço sobrando.
  * @param {boolean|object} responsive - Habilita responsividade. Se objeto, usa { default, sm, md, lg, xl } como breakpoints.
  *   Breakpoints omitidos herdam do menor definido; sem nenhum definido até o breakpoint, vale columns.
  *   Qualquer valor truthy que não seja objeto é tratado como booleano (usa columns); style do consumidor
@@ -78,9 +87,16 @@ export const Grid = ({
       }
     : undefined;
 
+  const columnCount =
+    typeof columns === 'number' || typeof columns === 'string' ? Number(columns) : NaN;
+  const columnsClass =
+    !responsive && Number.isInteger(columnCount) && columnCount >= 1 && columnCount <= 12
+      ? styles[`cols${columnCount}`]
+      : null;
+
   const gridClasses = [
     styles.grid,
-    !responsive && styles[`cols${columns}`],
+    columnsClass,
     gapClass,
     columnGapClass,
     styles[`align${align.charAt(0).toUpperCase() + align.slice(1)}`],
