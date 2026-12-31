@@ -3,6 +3,10 @@
 > **Status:** concluído e executado em 2026-12-30 (test-only; sem mudança de produção, visual
 > ou de contrato). Resultado medido em §9.
 > Precedente direto: [`PLANO_ACAO_COBERTURA_ICONS.md`](PLANO_ACAO_COBERTURA_ICONS.md) (28/12/2026).
+> **Resolução das pendências §7.1/§7.5/§7.6:** resolvidas em 31/12/2026 por
+> [`PLANO_ACAO_GRID_PENDENCIAS.md`](PLANO_ACAO_GRID_PENDENCIAS.md) (correções em
+> `Grid.js` + provas em `Grid.test.js`); notas datadas em cada item do §7 abaixo.
+> §9 permanece como registro histórico desta entrega.
 
 ## 1. Resumo executivo
 
@@ -208,6 +212,9 @@ final acima só para registrar o verde.
    `.rowGapLg`/`.columnGapXl` no CSS via `fs.readFileSync` (recomendação não bloqueante do
    @oracle, aplicada); as demais classes de template literal (`gap*`, `cols*`, `align*`,
    `justify*`, `span*`/`start*`/`rowSpan*`) seguem sem prova automatizada.
+   **Resolvido em 31/12/2026:** prova em 2 camadas em `Grid.test.js` (mock local
+   Proxy por gerador + lista programática dos 73 nomes do domínio no CSS) —
+   [`PLANO_ACAO_GRID_PENDENCIAS.md`](PLANO_ACAO_GRID_PENDENCIAS.md) §2 D4.
 2. **Latência do `BRF` no V8:** upgrades de Node/Babel podem mudar a contabilidade de branches;
    por isso a Opção C (gate por arquivo) foi rejeitada (§3).
 3. **API órfã em produção:** `rowGap`/`columnGap`/`responsive={true}` não têm consumidor fora
@@ -223,6 +230,9 @@ final acima só para registrar o verde.
    ignorando `fallbackCols` — inclusive o `columns.default` que `Grid.Responsive` passa em
    `Grid.js:179-183`. O caso 4 fixa o comportamento real (`default=1` mesmo com
    `columns={4}`); corrigir produção ou JSDoc é decisão fora deste plano test-only.
+   **Resolvido em 31/12/2026:** código alinhado ao JSDoc com fallback endurecido
+   nos 3 retornos (`safeFallback`; objeto parcial sem `default` usa `columns`) —
+   [`PLANO_ACAO_GRID_PENDENCIAS.md`](PLANO_ACAO_GRID_PENDENCIAS.md) §2 D1.
 6. **`typeof responsive === 'object'` e `...props` vs `style`:** `null` conta como objeto em
    `Grid.js:19` (inacessível em `Grid` pelo guard `:63`, mas `Grid.Responsive` com
    `columns={null}` lançaria em `:179`), e truthy não-objeto (ex.: string) cai no ramo
@@ -231,6 +241,10 @@ final acima só para registrar o verde.
    todas as `--cols-*`/`--min-width`; os casos novos por isso não passam `style` junto das
    asserções de variáveis. Nenhum caso novo cobre esses cantos (exigem mudança de produção
    ou cristalizar comportamento não contratado).
+   **Resolvido em 31/12/2026:** guarda `responsive !== null` + `columns?.default`
+   (`null` = ausente, sem lançar) e merge `{...interno, ...style}` nos 3
+   subcomponentes com estilo interno (consumidor vence por propriedade) —
+   [`PLANO_ACAO_GRID_PENDENCIAS.md`](PLANO_ACAO_GRID_PENDENCIAS.md) §2 D2/D3.
 7. **Front-End-Checklist: N/A.** Entrega test-only com zero diff de produção/UI — não se
    aciona `review_code`/`audit_url` remotos (nem há código sensível envolvido); a conferência
    do contrato visual foi direta contra `Grid.module.css` (§2), sem decisão de design.

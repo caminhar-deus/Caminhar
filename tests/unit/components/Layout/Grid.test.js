@@ -2,7 +2,31 @@ import fs from 'fs';
 import path from 'path';
 import React from 'react';
 import { render } from '@testing-library/react';
-import { describe, it, expect } from '@jest/globals';
+import { describe, it, expect, jest } from '@jest/globals';
+
+jest.mock('../../../../__mocks__/styleMock.js', () => {
+  const ignoredProps = new Set(['__esModule', '$$typeof', 'then']);
+  const cssModuleProxy = new Proxy(
+    {},
+    {
+      get(target, prop) {
+        if (typeof prop === 'symbol' || ignoredProps.has(prop)) {
+          return undefined;
+        }
+        if (prop in target) {
+          return target[prop];
+        }
+        return String(prop);
+      },
+    }
+  );
+
+  return {
+    __esModule: true,
+    default: cssModuleProxy,
+  };
+});
+
 import Grid from '../../../../components/Layout/Grid.js';
 
 describe('Layout - Grid', () => {
@@ -70,9 +94,9 @@ describe('Layout - Grid', () => {
     expect(container.firstChild).toHaveStyle('--cols-xl: 4');
   });
 
-  it('Grid com responsive objeto parcial deve aplicar cascata e fallback 1', () => {
+  it('Grid com responsive objeto parcial deve aplicar cascata e usar columns como fallback', () => {
     const { container } = render(<Grid responsive={{ sm: 2, lg: 6 }} columns={4}>Item</Grid>);
-    expect(container.firstChild).toHaveStyle('--cols-default: 1');
+    expect(container.firstChild).toHaveStyle('--cols-default: 4');
     expect(container.firstChild).toHaveStyle('--cols-sm: 2');
     expect(container.firstChild).toHaveStyle('--cols-md: 2');
     expect(container.firstChild).toHaveStyle('--cols-lg: 6');
@@ -98,5 +122,159 @@ describe('Layout - Grid', () => {
     expect(container.firstChild).toHaveStyle('--cols-md: 3');
     expect(container.firstChild).toHaveStyle('--cols-lg: 4');
     expect(container.firstChild).toHaveStyle('--cols-xl: 5');
+  });
+
+  it('Grid.Responsive com objeto parcial sem default deve cascatear e cair em 1 no default', () => {
+    const { container } = render(<Grid.Responsive columns={{ sm: 2 }}>Item</Grid.Responsive>);
+    expect(container.firstChild).toHaveStyle('--cols-default: 1');
+    expect(container.firstChild).toHaveStyle('--cols-sm: 2');
+    expect(container.firstChild).toHaveStyle('--cols-md: 2');
+    expect(container.firstChild).toHaveStyle('--cols-lg: 2');
+    expect(container.firstChild).toHaveStyle('--cols-xl: 2');
+  });
+
+  it('Grid com columns=0 e responsive objeto parcial deve usar fallback seguro 1', () => {
+    const { container } = render(<Grid responsive={{ sm: 2 }} columns={0}>Item</Grid>);
+    expect(container.firstChild).toHaveStyle('--cols-default: 1');
+    expect(container.firstChild).toHaveStyle('--cols-sm: 2');
+    expect(container.firstChild).toHaveStyle('--cols-md: 2');
+    expect(container.firstChild).toHaveStyle('--cols-lg: 2');
+    expect(container.firstChild).toHaveStyle('--cols-xl: 2');
+  });
+
+  it('Grid com responsive booleano e columns=0 deve usar fallback seguro 1 em todos os breakpoints', () => {
+    const { container } = render(<Grid responsive columns={0}>Item</Grid>);
+    expect(container.firstChild).toHaveStyle('--cols-default: 1');
+    expect(container.firstChild).toHaveStyle('--cols-sm: 1');
+    expect(container.firstChild).toHaveStyle('--cols-md: 1');
+    expect(container.firstChild).toHaveStyle('--cols-lg: 1');
+    expect(container.firstChild).toHaveStyle('--cols-xl: 1');
+  });
+
+  it('Grid com responsive objeto contendo valor inválido deve ignorar inválido e cascatear para fallback seguro', () => {
+    const { container } = render(<Grid responsive={{ default: 'abc', sm: 2 }} columns={5}>Item</Grid>);
+    expect(container.firstChild).toHaveStyle('--cols-default: 5');
+    expect(container.firstChild).toHaveStyle('--cols-sm: 2');
+    expect(container.firstChild).toHaveStyle('--cols-md: 2');
+    expect(container.firstChild).toHaveStyle('--cols-lg: 2');
+    expect(container.firstChild).toHaveStyle('--cols-xl: 2');
+  });
+
+  it('Grid com responsive={null} deve tratar como ausente sem lançar e sem style', () => {
+    const { container } = render(<Grid responsive={null} columns={4}>Item</Grid>);
+    expect(container.firstChild).toHaveTextContent('Item');
+    expect(container.firstChild).not.toHaveAttribute('style');
+  });
+
+  it('Grid.Responsive com columns={null} não deve lançar e deve usar fallback 1', () => {
+    const { container } = render(<Grid.Responsive columns={null}>Item</Grid.Responsive>);
+    expect(container.firstChild).toHaveStyle('--cols-default: 1');
+    expect(container.firstChild).toHaveStyle('--cols-sm: 1');
+    expect(container.firstChild).toHaveStyle('--cols-md: 1');
+    expect(container.firstChild).toHaveStyle('--cols-lg: 1');
+    expect(container.firstChild).toHaveStyle('--cols-xl: 1');
+  });
+
+  it('Grid com responsive string truthy deve tratar como booleano e usar columns', () => {
+    const { container } = render(<Grid responsive="sim" columns={3}>Item</Grid>);
+    expect(container.firstChild).toHaveStyle('--cols-default: 3');
+    expect(container.firstChild).toHaveStyle('--cols-sm: 3');
+    expect(container.firstChild).toHaveStyle('--cols-md: 3');
+    expect(container.firstChild).toHaveStyle('--cols-lg: 3');
+    expect(container.firstChild).toHaveStyle('--cols-xl: 3');
+  });
+
+  it('Grid responsivo deve preservar --cols-* e aplicar style do consumidor', () => {
+    const { container } = render(
+      <Grid responsive columns={4} style={{ marginTop: '8px' }}>Item</Grid>
+    );
+    expect(container.firstChild).toHaveStyle('--cols-default: 4');
+    expect(container.firstChild).toHaveStyle('--cols-sm: 4');
+    expect(container.firstChild.style.marginTop).toBe('8px');
+  });
+
+  it('Grid sem responsive deve aplicar style do consumidor sem injetar --cols-default', () => {
+    const { container } = render(<Grid style={{ color: 'red' }}>Item</Grid>);
+    expect(container.firstChild.style.color).toBe('red');
+    expect(container.firstChild.style.getPropertyValue('--cols-default')).toBe('');
+  });
+
+  it('Grid.Auto deve preservar --min-width ao receber style extra do consumidor', () => {
+    const { container } = render(<Grid.Auto minWidth="300px" style={{ marginTop: '4px' }}>Item</Grid.Auto>);
+    expect(container.firstChild).toHaveStyle('--min-width: 300px');
+    expect(container.firstChild.style.marginTop).toBe('4px');
+  });
+
+  it('Grid.Auto deve permitir que style do consumidor vença --min-width por propriedade', () => {
+    const { container } = render(<Grid.Auto minWidth="300px" style={{ '--min-width': '200px' }}>Item</Grid.Auto>);
+    expect(container.firstChild.style.getPropertyValue('--min-width')).toBe('200px');
+  });
+
+  it('Grid.Responsive deve permitir que style do consumidor vença apenas a variável declarada', () => {
+    const { container } = render(
+      <Grid.Responsive columns={{ default: 2 }} style={{ '--cols-default': '1' }}>
+        Item
+      </Grid.Responsive>
+    );
+    expect(container.firstChild.style.getPropertyValue('--cols-default')).toBe('1');
+    expect(container.firstChild.style.getPropertyValue('--cols-sm')).toBe('2');
+  });
+
+  it('camada 1: deve gerar classes representativas por gerador/forma (mock local)', () => {
+    const { container: c1 } = render(
+      <Grid gap="2xl" rowGap="sm" columnGap="2xl" align="stretch" justify="between" columns={12}>A</Grid>
+    );
+    const grid = c1.firstChild;
+    expect(grid).toHaveClass('grid');
+    expect(grid).toHaveClass('rowGapSm');
+    expect(grid).toHaveClass('columnGap2xl');
+    expect(grid).toHaveClass('alignStretch');
+    expect(grid).toHaveClass('justifyBetween');
+    expect(grid).toHaveClass('cols12');
+
+    const { container: c2 } = render(<Grid justify="evenly" align="end">B</Grid>);
+    expect(c2.firstChild).toHaveClass('justifyEvenly');
+    expect(c2.firstChild).toHaveClass('alignEnd');
+
+    const { container: c3 } = render(
+      <Grid.Item colSpan={12} colStart={12} rowSpan={6} className="extra">C</Grid.Item>
+    );
+    const item = c3.firstChild;
+    expect(item).toHaveClass('item');
+    expect(item).toHaveClass('span12');
+    expect(item).toHaveClass('start12');
+    expect(item).toHaveClass('rowSpan6');
+    expect(item).toHaveClass('extra');
+
+    const { container: c4 } = render(<Grid.Auto gap="2xl">D</Grid.Auto>);
+    expect(c4.firstChild).toHaveClass('auto');
+    expect(c4.firstChild).toHaveClass('gap2xl');
+
+    const { container: c5 } = render(<Grid.Responsive gap="xs">E</Grid.Responsive>);
+    expect(c5.firstChild).toHaveClass('responsive');
+    expect(c5.firstChild).toHaveClass('gapXs');
+  });
+
+  it('camada 2: todos os 73 nomes do domínio devem existir no Grid.module.css (prova estática exaustiva)', () => {
+    const css = fs.readFileSync(path.join(process.cwd(), 'components/Layout/Grid.module.css'), 'utf8');
+    const sizes = ['none', 'xs', 'sm', 'md', 'lg', 'xl', '2xl'];
+    const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+    const names = [
+      ...sizes.map((s) => `gap${cap(s)}`),
+      ...sizes.map((s) => `rowGap${cap(s)}`),
+      ...sizes.map((s) => `columnGap${cap(s)}`),
+      ...['start', 'center', 'end', 'stretch'].map((v) => `align${cap(v)}`),
+      ...['start', 'center', 'end', 'between', 'around', 'evenly'].map((v) => `justify${cap(v)}`),
+      ...Array.from({ length: 12 }, (_, i) => `cols${i + 1}`),
+      ...Array.from({ length: 12 }, (_, i) => `span${i + 1}`),
+      ...Array.from({ length: 12 }, (_, i) => `start${i + 1}`),
+      ...Array.from({ length: 6 }, (_, i) => `rowSpan${i + 1}`),
+    ];
+
+    // 7*3 (gap/rowGap/columnGap) + 4 (align) + 6 (justify) + 12 (cols) + 12 (span) + 12 (start) + 6 (rowSpan) = 73
+    expect(names).toHaveLength(73);
+    const missing = names.filter((name) => !new RegExp(`\\.${name}(?![A-Za-z0-9_-])`).test(css));
+    expect(missing).toEqual([]);
   });
 });

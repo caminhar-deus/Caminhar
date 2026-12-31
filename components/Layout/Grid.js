@@ -9,25 +9,29 @@ const BREAKPOINTS = ['default', 'sm', 'md', 'lg', 'xl'];
  * (breakpoint maior herda de breakpoints menores).
  *
  * @param {string} breakpoint - Nome do breakpoint ('default' | 'sm' | 'md' | 'lg' | 'xl')
- * @param {boolean|object} responsive - Configuração responsiva (booleano ou objeto com chaves de breakpoint)
- * @param {number} [fallbackCols=1] - Valor padrão de colunas usado quando responsive é booleano ou quando
- *                                     não há definição para nenhum breakpoint
+ * @param {boolean|object} responsive - Configuração responsiva (booleano ou mapa plano de
+ *   breakpoints { default, sm, md, lg, xl })
+ * @param {number} [fallbackCols=1] - Valor padrão de colunas no ramo não-objeto (booleano) ou
+ *   quando não há nenhum breakpoint válido definido até o solicitado; valores inválidos/não
+ *   positivos são ignorados (caem no fallback/cascata e, por fim, em 1)
  * @returns {number} Número de colunas para o breakpoint
  */
 function getColsValue(breakpoint, responsive, fallbackCols = 1) {
   const index = BREAKPOINTS.indexOf(breakpoint);
-  const isObject = typeof responsive === 'object';
+  const isObject = responsive !== null && typeof responsive === 'object';
+  const safeFallback = Number(fallbackCols) > 0 ? Number(fallbackCols) : 1;
 
   for (let i = index; i >= 0; i--) {
     const key = BREAKPOINTS[i];
     if (isObject && responsive[key] != null) {
-      return Number(responsive[key]);
+      const n = Number(responsive[key]);
+      if (n > 0) return n;
     }
     if (!isObject && i === 0) {
-      return Number(fallbackCols);
+      return safeFallback;
     }
   }
-  return 1;
+  return safeFallback;
 }
 
 /**
@@ -39,6 +43,9 @@ function getColsValue(breakpoint, responsive, fallbackCols = 1) {
  * @param {string} align - Alinhamento vertical ('start' | 'center' | 'end' | 'stretch')
  * @param {string} justify - Alinhamento horizontal ('start' | 'center' | 'end' | 'between' | 'around' | 'evenly')
  * @param {boolean|object} responsive - Habilita responsividade. Se objeto, usa { default, sm, md, lg, xl } como breakpoints.
+ *   Breakpoints omitidos herdam do menor definido; sem nenhum definido até o breakpoint, vale columns.
+ *   Qualquer valor truthy que não seja objeto é tratado como booleano (usa columns); style do consumidor
+ *   é mesclado após o interno, vencendo por propriedade.
  */
 export const Grid = ({
   children,
@@ -50,6 +57,7 @@ export const Grid = ({
   justify = 'start',
   responsive,
   className = '',
+  style,
   ...props
 }) => {
   const gapClass = rowGap
@@ -83,8 +91,10 @@ export const Grid = ({
     .filter(Boolean)
     .join(' ');
 
+  const mergedStyle = responsiveStyle || style ? { ...responsiveStyle, ...style } : undefined;
+
   return (
-    <div className={gridClasses} style={responsiveStyle} {...props}>
+    <div className={gridClasses} style={mergedStyle} {...props}>
       {children}
     </div>
   );
@@ -92,9 +102,9 @@ export const Grid = ({
 
 /**
  * Grid.Item - Item individual do grid
- * @param {number} colSpan - Colunas a ocupar (1-12)
- * @param {number} colStart - Coluna inicial
- * @param {number} rowSpan - Linhas a ocupar
+ * @param {number} colSpan - Colunas a ocupar (1-12); fora da faixa, é ignorado
+ * @param {number} colStart - Coluna inicial (1-12); fora da faixa, é ignorado
+ * @param {number} rowSpan - Linhas a ocupar (1-6); fora da faixa, é ignorado
  */
 Grid.Item = ({
   children,
@@ -130,6 +140,7 @@ Grid.Auto = ({
   minWidth = '250px',
   gap = 'md',
   className = '',
+  style,
   ...props
 }) => {
   const autoClasses = [
@@ -144,7 +155,7 @@ Grid.Auto = ({
   return (
     <div
       className={autoClasses}
-      style={{ '--min-width': minWidth }}
+      style={{ '--min-width': minWidth, ...style }}
       {...props}
     >
       {children}
@@ -154,13 +165,15 @@ Grid.Auto = ({
 
 /**
  * Grid.Responsive - Grid responsivo
- * @param {object} responsive - Configuração responsiva { sm, md, lg, xl }
+ * @param {object} columns - Configuração responsiva (mapa plano { default, sm, md, lg, xl }).
+ *   undefined → preset 1/2/3/4/5; null ou {} → 1 coluna em todos.
  */
 Grid.Responsive = ({
   children,
   columns = { default: 1, sm: 2, md: 3, lg: 4, xl: 5 },
   gap = 'md',
   className = '',
+  style,
   ...props
 }) => {
   const responsiveClasses = [
@@ -172,16 +185,18 @@ Grid.Responsive = ({
     .filter(Boolean)
     .join(' ');
 
+  const responsiveStyle = {
+    '--cols-default': getColsValue('default', columns, columns?.default),
+    '--cols-sm':     getColsValue('sm', columns, columns?.default),
+    '--cols-md':     getColsValue('md', columns, columns?.default),
+    '--cols-lg':     getColsValue('lg', columns, columns?.default),
+    '--cols-xl':     getColsValue('xl', columns, columns?.default),
+  };
+
   return (
     <div
       className={responsiveClasses}
-      style={{
-        '--cols-default': getColsValue('default', columns, columns.default),
-        '--cols-sm':     getColsValue('sm', columns, columns.default),
-        '--cols-md':     getColsValue('md', columns, columns.default),
-        '--cols-lg':     getColsValue('lg', columns, columns.default),
-        '--cols-xl':     getColsValue('xl', columns, columns.default),
-      }}
+      style={{ ...responsiveStyle, ...style }}
       {...props}
     >
       {children}
