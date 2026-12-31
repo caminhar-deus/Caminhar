@@ -88,4 +88,120 @@ describe('Componente UI - Alert', () => {
     expect(alert.className).not.toContain('[object');
     expect(alert.className).not.toContain('undefined');
   });
+
+  it('deve respeitar o modo controlado: isOpen alterna a visibilidade sem estado interno', () => {
+    const { rerender, container } = render(<Alert isOpen={true} title="Controlado">Msg</Alert>);
+    expect(screen.getByText('Controlado')).toBeInTheDocument();
+    expect(screen.getByText('Msg')).toBeInTheDocument();
+
+    rerender(<Alert isOpen={false} title="Controlado">Msg</Alert>);
+    expect(container).toBeEmptyDOMElement();
+
+    rerender(<Alert isOpen={true} title="Controlado">Msg</Alert>);
+    expect(screen.getByText('Controlado')).toBeInTheDocument();
+  });
+
+  it('fechar no modo controlado chama onClose mas mantém o alerta até o pai fechar', () => {
+    const onClose = jest.fn();
+    const { rerender, container } = render(
+      <Alert isOpen={true} closable onClose={onClose} title="Controlado">Msg</Alert>
+    );
+
+    fireEvent.click(screen.getByLabelText('Fechar alerta'));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Controlado')).toBeInTheDocument();
+
+    rerender(<Alert isOpen={false} closable onClose={onClose} title="Controlado">Msg</Alert>);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('alerta crítico (error + closable) usa alertdialog, aria-modal, tabindex e recebe foco', () => {
+    render(<Alert status="error" closable title="Crítico">Conteúdo</Alert>);
+
+    const dialog = screen.getByRole('alertdialog');
+    expect(dialog).toHaveTextContent('Crítico');
+    expect(dialog).toHaveTextContent('Conteúdo');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(dialog).not.toHaveAttribute('aria-live');
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    expect(dialog).toHaveAttribute('tabindex', '0');
+    expect(dialog).toHaveFocus();
+  });
+
+  it('error sem closable e success com closable não são críticos (role alert)', () => {
+    const { rerender } = render(<Alert status="error" title="Erro">Msg</Alert>);
+    let alert = screen.getByRole('alert');
+    expect(alert).toHaveAttribute('aria-live', 'polite');
+    expect(alert).not.toHaveAttribute('aria-modal');
+    expect(alert).not.toHaveAttribute('tabindex');
+    expect(alert).not.toHaveFocus();
+
+    rerender(<Alert status="success" closable title="Sucesso">Msg</Alert>);
+    alert = screen.getByRole('alert');
+    expect(alert).toHaveAttribute('aria-live', 'polite');
+    expect(alert).not.toHaveAttribute('aria-modal');
+    expect(alert).not.toHaveAttribute('tabindex');
+    expect(alert).not.toHaveFocus();
+
+    rerender(<Alert status="info" title="Info">Msg</Alert>);
+    alert = screen.getByRole('alert');
+    expect(alert).toHaveAttribute('aria-live', 'polite');
+    expect(alert).not.toHaveAttribute('aria-modal');
+    expect(alert).not.toHaveAttribute('tabindex');
+    expect(alert).not.toHaveFocus();
+  });
+
+  it('alerta crítico controlado invisível não renderiza nem lança', () => {
+    const { container } = render(<Alert status="error" closable isOpen={false} title="Crítico">Msg</Alert>);
+    expect(container).toBeEmptyDOMElement();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('onBeforeClose retornando false cancela o fechamento e não chama onClose', () => {
+    const onBeforeClose = jest.fn(() => false);
+    const onClose = jest.fn();
+    render(<Alert closable onBeforeClose={onBeforeClose} onClose={onClose}>Aviso</Alert>);
+
+    fireEvent.click(screen.getByLabelText('Fechar alerta'));
+
+    expect(onBeforeClose).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByText('Aviso')).toBeInTheDocument();
+  });
+
+  it('onBeforeClose permitindo (true) fecha e chama onClose no modo não-controlado', () => {
+    const onBeforeClose = jest.fn(() => true);
+    const onClose = jest.fn();
+    const { container } = render(
+      <Alert closable onBeforeClose={onBeforeClose} onClose={onClose}>Aviso</Alert>
+    );
+
+    fireEvent.click(screen.getByLabelText('Fechar alerta'));
+
+    expect(onBeforeClose).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('fechar sem onClose não lança e oculta o alerta não-controlado', () => {
+    const { container } = render(<Alert closable>Aviso</Alert>);
+
+    expect(() => {
+      fireEvent.click(screen.getByLabelText('Fechar alerta'));
+    }).not.toThrow();
+
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('CSS do closeButton garante alvo 44px e anel de foco (:focus-visible)', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const css = fs.readFileSync(path.join(process.cwd(), 'components/UI/Alert.module.css'), 'utf8');
+
+    expect(css).toMatch(/\.closeButton\s*\{[^}]*min-width:\s*44px/s);
+    expect(css).toMatch(/\.closeButton\s*\{[^}]*min-height:\s*44px/s);
+    expect(css).toMatch(/\.closeButton:focus-visible\s*\{[^}]*outline:\s*2px\s+solid\s+var\(--color-focus-primary\)/s);
+    expect(css).toMatch(/\.closeButton:focus-visible\s*\{[^}]*outline-offset:\s*2px/s);
+    expect(css).toMatch(/\.closeButton:focus-visible\s*\{[^}]*box-shadow:\s*var\(--color-focus-ring\)/s);
+  });
 });
