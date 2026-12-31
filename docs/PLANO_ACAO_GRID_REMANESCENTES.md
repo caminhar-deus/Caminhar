@@ -351,3 +351,15 @@ datado) — não deixar contagem velha se o medido divergir.
    `"4"`/`"04"` (provado) e estão documentados (A2), mas não têm `it`
    próprio; risco baixo, só explicitá-los se o dono quiser a A2
    totalmente assertada.
+
+> **Resolução (31/12/2026, decisões do dono + entrega
+> [`PLANO_ACAO_GRID_GUARDA_ITEM.md`](PLANO_ACAO_GRID_GUARDA_ITEM.md)):**
+> item **2** (remoção de API) encerrado por **decisão do dono sem
+> código** — API mantida integralmente como primitiva pública; item
+> **4** (`justify` sem `stretch`) idem — nenhum valor/classe novo;
+> item **3** (A-2: guarda de faixa em `Grid.Item`) **executado** lá
+> (helper `rangeClass` espelhando a guarda de `cols*`, `number|string`
+> normalizado via `Number()`); item **5** (literais `" 4 "`/`"3.0"`/
+> `""`) **executado** lá (casos dedicados no `Grid` e no `Grid.Item`);
+> item **1** (externos) permanece **NÃO DETERMINADO**, aceito pelo dono
+> como risco documentado. Resultado medido no §6 daquele plano.

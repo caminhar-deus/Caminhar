@@ -348,4 +348,68 @@ describe('Layout - Grid', () => {
     expect(container.firstChild).toHaveStyle('--cols-lg: 2');
     expect(container.firstChild).toHaveStyle('--cols-xl: 2');
   });
+
+  it('Grid.Item: valores inválidos por prop não geram classe span*/start*/rowSpan*', () => {
+    const props = ['colSpan', 'colStart', 'rowSpan'];
+    const invalidValues = [0, -1, 13, 2.5, Infinity, 'abc', '', true, null];
+
+    props.forEach((prop) => {
+      invalidValues.forEach((value) => {
+        const { container, unmount } = render(
+          <Grid.Item {...{ [prop]: value }}>Item {String(value)}</Grid.Item>
+        );
+        const el = container.firstChild;
+
+        expect([...el.classList]).toEqual(['item']);
+        expect(el.textContent).toBe(`Item ${String(value)}`);
+
+        unmount();
+      });
+    });
+  });
+
+  it('Grid.Item: rowSpan={7} não gera classe rowSpan* (teto próprio 6)', () => {
+    const { container } = render(<Grid.Item rowSpan={7}>Item</Grid.Item>);
+    const el = container.firstChild;
+
+    expect(el).toHaveTextContent('Item');
+    expect([...el.classList]).toEqual(['item']);
+    expect([...el.classList].some((token) => /^rowSpan\d+$/.test(token))).toBe(false);
+  });
+
+  it('Grid.Item: string numérica é normalizada com classList exato', () => {
+    const { container: c1 } = render(
+      <Grid.Item colSpan="2" colStart="2" rowSpan="2">A</Grid.Item>
+    );
+    expect([...c1.firstChild.classList]).toEqual(['item', 'span2', 'start2', 'rowSpan2']);
+
+    const { container: c2 } = render(<Grid.Item colSpan="02">B</Grid.Item>);
+    expect([...c2.firstChild.classList]).toEqual(['item', 'span2']);
+
+    const { container: c3 } = render(<Grid.Item colSpan=" 4 ">C</Grid.Item>);
+    expect([...c3.firstChild.classList]).toEqual(['item', 'span4']);
+
+    const { container: c4 } = render(<Grid.Item colStart="3.0" rowSpan=" 3 ">D</Grid.Item>);
+    expect([...c4.firstChild.classList]).toEqual(['item', 'start3', 'rowSpan3']);
+  });
+
+  it('Grid: literais " 4 " e "3.0" são normalizados para cols4 e cols3', () => {
+    const { container: c1 } = render(<Grid columns=" 4 ">Quatro</Grid>);
+    expect(c1.firstChild).toHaveClass('grid');
+    expect(c1.firstChild).toHaveClass('cols4');
+
+    const { container: c2 } = render(<Grid columns="3.0">Tres</Grid>);
+    expect(c2.firstChild).toHaveClass('grid');
+    expect(c2.firstChild).toHaveClass('cols3');
+  });
+
+  it('Grid: columns="" não gera classe cols* nem style (não cai no default)', () => {
+    const { container } = render(<Grid columns="">Vazio</Grid>);
+    const el = container.firstChild;
+
+    expect(el).toHaveClass('grid');
+    expect(el).toHaveTextContent('Vazio');
+    expect([...el.classList].some((token) => /^cols\d+$/.test(token))).toBe(false);
+    expect(el).not.toHaveAttribute('style');
+  });
 });

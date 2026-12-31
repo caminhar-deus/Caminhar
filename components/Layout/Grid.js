@@ -36,6 +36,22 @@ function getColsValue(breakpoint, responsive, fallbackCols = 1) {
 }
 
 /**
+ * Resolve a classe de faixa de Grid.Item espelhando a guarda de columns (D3).
+ * @param {number|string} value - Valor da prop (colSpan, colStart ou rowSpan).
+ * @param {string} prefix - Prefixo da classe CSS ('span', 'start' ou 'rowSpan').
+ * @param {number} min - Mínimo inteiro aceito (inclusivo).
+ * @param {number} max - Máximo inteiro aceito (inclusivo).
+ * @returns {string|null} Nome da classe ou null quando fora da faixa/inválido.
+ */
+function rangeClass(value, prefix, min, max) {
+  const count =
+    typeof value === 'number' || typeof value === 'string' ? Number(value) : NaN;
+  return Number.isInteger(count) && count >= min && count <= max
+    ? styles[`${prefix}${count}`]
+    : null;
+}
+
+/**
  * Grid - Sistema de grid flexível
  * @param {number|string} columns - Número de colunas (número ou string numérica). Sem `responsive`,
  *   aceita apenas inteiro 1–12 (string numérica normalizada via `Number()`, ex.: `'4'`/`'04'` → 4);
@@ -118,9 +134,18 @@ export const Grid = ({
 
 /**
  * Grid.Item - Item individual do grid
- * @param {number} colSpan - Colunas a ocupar (1-12); fora da faixa, é ignorado
- * @param {number} colStart - Coluna inicial (1-12); fora da faixa, é ignorado
- * @param {number} rowSpan - Linhas a ocupar (1-6); fora da faixa, é ignorado
+ * @param {number|string} colSpan - Colunas a ocupar (1-12), inteiro na faixa; número ou string
+ *   numérica normalizada via Number() (ex.: '2', '02', ' 4 ', '3.0', '0x2' → 2). Fora da faixa,
+ *   não inteiro, booleano, null, omitido ou qualquer outro tipo (inclusive objetos/arrays com
+ *   toString numérico) = nenhuma classe span*.
+ * @param {number|string} colStart - Coluna inicial (1-12), inteiro na faixa; número ou string
+ *   numérica normalizada via Number() (ex.: '2', '02', ' 4 ', '3.0', '0x2' → 2). Fora da faixa,
+ *   não inteiro, booleano, null, omitido ou qualquer outro tipo (inclusive objetos/arrays com
+ *   toString numérico) = nenhuma classe start*.
+ * @param {number|string} rowSpan - Linhas a ocupar (1-6), inteiro na faixa; número ou string
+ *   numérica normalizada via Number() (ex.: '2', '02', ' 4 ', '3.0', '0x2' → 2). Fora da faixa,
+ *   não inteiro, booleano, null, omitido ou qualquer outro tipo (inclusive objetos/arrays com
+ *   toString numérico) = nenhuma classe rowSpan*.
  */
 Grid.Item = ({
   children,
@@ -132,9 +157,9 @@ Grid.Item = ({
 }) => {
   const itemClasses = [
     styles.item,
-    colSpan && styles[`span${colSpan}`],
-    colStart && styles[`start${colStart}`],
-    rowSpan && styles[`rowSpan${rowSpan}`],
+    rangeClass(colSpan, 'span', 1, 12),
+    rangeClass(colStart, 'start', 1, 12),
+    rangeClass(rowSpan, 'rowSpan', 1, 6),
     className,
   ]
     .filter(Boolean)
