@@ -12,6 +12,7 @@ import styles from './styles/DesignSystem.module.css';
 export default function DesignSystem() {
   const [modalOpen, setModalOpen] = useState(false);
   const [toastVisible, setToastVisible] = useState(false);
+  const [criticalAlertOpen, setCriticalAlertOpen] = useState(false);
 
   const selectOptions = [
     { value: '1', label: 'Opção 1' },
@@ -249,6 +250,18 @@ export default function DesignSystem() {
                 </Alert>
                 <Alert status="error" title="Erro" variant="solid">
                   Algo deu errado. Tente novamente.
+                </Alert>
+                <Stack direction="horizontal" wrap spacing="sm">
+                  <Button onClick={() => setCriticalAlertOpen(true)}>Mostrar alerta crítico</Button>
+                </Stack>
+                <Alert
+                  status="error"
+                  closable
+                  isOpen={criticalAlertOpen}
+                  onClose={() => setCriticalAlertOpen(false)}
+                  title="Erro crítico"
+                >
+                  Este alerta crítico recebe foco ao aparecer e pode ser fechado pelo botão.
                 </Alert>
               </Stack>
             </section>

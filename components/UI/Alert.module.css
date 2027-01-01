@@ -8,6 +8,12 @@
   position: relative;
 }
 
+.alert:focus {
+  outline: 2px solid var(--color-focus-primary);
+  outline-offset: 2px;
+  box-shadow: var(--color-focus-ring);
+}
+
 .icon {
   flex-shrink: 0;
   display: flex;
@@ -166,7 +172,7 @@
 
 .subtle .closeButton:hover {
   opacity: var(--opacity-100);
-  background-color: var(--alpha-ghost);
+  background-color: color-mix(in srgb, currentColor calc(var(--alpha-ghost) * 100%), transparent);
 }
 
 /* Close button colors for solid variant */
@@ -177,7 +183,7 @@
 
 .solid .closeButton:hover {
   opacity: var(--opacity-100);
-  background-color: rgba(255, 255, 255, 0.2);
+  background-color: rgb(255 255 255 / var(--alpha-ghost));
 }
 
 /* Closable padding adjustment */

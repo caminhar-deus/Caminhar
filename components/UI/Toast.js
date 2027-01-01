@@ -126,6 +126,7 @@ export const Toast = ({
       </div>
       {isClosable && (
         <button
+          type="button"
           className={styles.closeButton}
           onClick={handleClose}
           aria-label="Fechar notificação"

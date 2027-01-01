@@ -39,7 +39,9 @@ describe('Componente UI - Toast', () => {
     const onClose = jest.fn();
     render(<Toast isOpen={true} title="Aviso" isClosable onClose={onClose} duration={0} />);
 
-    fireEvent.click(screen.getByLabelText('Fechar notificação'));
+    const closeButton = screen.getByLabelText('Fechar notificação');
+    expect(closeButton).toHaveAttribute('type', 'button');
+    fireEvent.click(closeButton);
     act(() => jest.advanceTimersByTime(300));
     expect(onClose).toHaveBeenCalled();
   });

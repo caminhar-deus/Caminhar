@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useId } from 'react';
 import { cssClass } from '@/utils/cssClass';
 import styles from './Alert.module.css';
 import { defaultIcons } from './icons';
@@ -19,12 +19,12 @@ import { defaultIcons } from './icons';
  * 
  * @description
  * O `role` do alerta é dinâmico:
- * - Para alertas críticos (`status="error"` + `closable`): usa `role="alertdialog"` com `aria-modal="true"`,
- *   sinalizando aos leitores de tela que o usuário precisa interagir antes de prosseguir.
+ * - Para alertas críticos (`status="error"` + `closable`): usa `role="alertdialog"` **não modal**
+ *   (sem `aria-modal`, sem contenção/trap de foco; banner inline em fluxo de página), com nome
+ *   acessível via `aria-labelledby` do título ou `aria-label="Alerta crítico"` quando não há título,
+ *   descrição associada via `aria-describedby` quando há children, e foco movido uma vez ao container
+ *   (`tabIndex={0}`) para anúncio imediato.
  * - Para os demais casos: usa `role="alert"` com `aria-live="polite"`.
- * 
- * Quando `alertdialog` está ativo, o foco é automaticamente movido para o container do alerta
- * para garantir que o leitor de tela anuncie o conteúdo imediatamente.
  */
 
 export const Alert = ({
@@ -41,6 +41,8 @@ export const Alert = ({
 }) => {
   const [internalIsVisible, setInternalIsVisible] = useState(true);
   const alertRef = useRef(null);
+  const titleId = useId();
+  const descriptionId = useId();
 
   // Se isOpen for passado como prop, usa controle externo; senão, usa interno
   const isControlled = controlledIsOpen !== undefined;
@@ -88,18 +90,21 @@ export const Alert = ({
       className={alertClasses}
       role={role}
       aria-live={isCritical ? undefined : 'polite'}
-      aria-modal={isCritical ? true : undefined}
+      aria-labelledby={isCritical && title ? titleId : undefined}
+      aria-label={isCritical && !title ? 'Alerta crítico' : undefined}
+      aria-describedby={isCritical && children ? descriptionId : undefined}
       tabIndex={isCritical ? 0 : undefined}
     >
       <div className={styles.icon}>
         {iconNode}
       </div>
       <div className={styles.content}>
-        {title && <h5 className={styles.title}>{title}</h5>}
-        {children && <div className={styles.description}>{children}</div>}
+        {title && <h5 id={titleId} className={styles.title}>{title}</h5>}
+        {children && <div id={descriptionId} className={styles.description}>{children}</div>}
       </div>
       {closable && (
         <button
+          type="button"
           className={styles.closeButton}
           onClick={handleClose}
           aria-label="Fechar alerta"

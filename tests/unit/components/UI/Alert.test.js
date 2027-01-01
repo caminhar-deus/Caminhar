@@ -115,16 +115,45 @@ describe('Componente UI - Alert', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('alerta crítico (error + closable) usa alertdialog, aria-modal, tabindex e recebe foco', () => {
+  it('alerta crítico (error + closable) usa alertdialog não modal com nome acessível, tabindex e recebe foco', () => {
     render(<Alert status="error" closable title="Crítico">Conteúdo</Alert>);
 
-    const dialog = screen.getByRole('alertdialog');
+    const dialog = screen.getByRole('alertdialog', { name: 'Crítico' });
+    const title = screen.getByText('Crítico');
+    const description = screen.getByText('Conteúdo');
     expect(dialog).toHaveTextContent('Crítico');
     expect(dialog).toHaveTextContent('Conteúdo');
     expect(screen.queryByRole('alert')).toBeNull();
     expect(dialog).not.toHaveAttribute('aria-live');
-    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    expect(dialog).not.toHaveAttribute('aria-modal');
     expect(dialog).toHaveAttribute('tabindex', '0');
+    expect(dialog).toHaveAttribute('aria-labelledby', title.id);
+    expect(dialog).toHaveAttribute('aria-describedby', description.id);
+    expect(dialog).toHaveAccessibleDescription('Conteúdo');
+    expect(screen.getByLabelText('Fechar alerta')).toHaveAttribute('type', 'button');
+    expect(dialog).toHaveFocus();
+  });
+
+  it('alerta crítico sem título usa aria-label fallback e mantém descrição/foco', () => {
+    render(<Alert status="error" closable>Conteúdo</Alert>);
+
+    const dialog = screen.getByRole('alertdialog', { name: 'Alerta crítico' });
+    const description = screen.getByText('Conteúdo');
+    expect(dialog).toHaveAttribute('aria-label', 'Alerta crítico');
+    expect(dialog).not.toHaveAttribute('aria-labelledby');
+    expect(dialog).toHaveAttribute('aria-describedby', description.id);
+    expect(dialog).toHaveAccessibleDescription('Conteúdo');
+    expect(dialog).toHaveFocus();
+  });
+
+  it('alerta crítico sem children usa nome pelo título e não associa descrição', () => {
+    render(<Alert status="error" closable title="Crítico" />);
+
+    const dialog = screen.getByRole('alertdialog', { name: 'Crítico' });
+    const title = screen.getByText('Crítico');
+    expect(dialog).toHaveAttribute('aria-labelledby', title.id);
+    expect(dialog).not.toHaveAttribute('aria-describedby');
+    expect(dialog).not.toHaveAttribute('aria-label');
     expect(dialog).toHaveFocus();
   });
 
@@ -203,5 +232,15 @@ describe('Componente UI - Alert', () => {
     expect(css).toMatch(/\.closeButton:focus-visible\s*\{[^}]*outline:\s*2px\s+solid\s+var\(--color-focus-primary\)/s);
     expect(css).toMatch(/\.closeButton:focus-visible\s*\{[^}]*outline-offset:\s*2px/s);
     expect(css).toMatch(/\.closeButton:focus-visible\s*\{[^}]*box-shadow:\s*var\(--color-focus-ring\)/s);
+
+    expect(css).toMatch(/\.alert:focus\s*\{[^}]*outline:\s*2px\s+solid\s+var\(--color-focus-primary\)/s);
+    expect(css).toMatch(/\.alert:focus\s*\{[^}]*outline-offset:\s*2px/s);
+    expect(css).toMatch(/\.alert:focus\s*\{[^}]*box-shadow:\s*var\(--color-focus-ring\)/s);
+
+    expect(css).toMatch(/\.solid\s+\.closeButton:hover\s*\{[^}]*background-color:\s*rgb\(255 255 255 \/ var\(--alpha-ghost\)\)/s);
+    expect(css).toMatch(/\.subtle\s+\.closeButton:hover\s*\{[^}]*var\(--alpha-ghost\)/s);
+    expect(css).not.toMatch(/\.subtle\s+\.closeButton:hover\s*\{[^}]*background-color:\s*var\(--alpha-ghost\);/s);
+
+    expect(css).not.toMatch(/rgba\(/);
   });
 });

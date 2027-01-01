@@ -168,6 +168,7 @@ export const Modal = ({
             )}
             {showCloseButton && (
               <button
+                type="button"
                 className={styles.closeButton}
                 onClick={onClose}
                 aria-label="Fechar modal"

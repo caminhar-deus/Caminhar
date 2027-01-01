@@ -24,7 +24,9 @@ describe('Componente UI - Modal', () => {
     render(<Modal isOpen={true} onClose={onClose} closeOnOverlayClick={true} />);
     
     // Clica no botão de fechar
-    fireEvent.click(screen.getByLabelText('Fechar modal'));
+    const closeButton = screen.getByLabelText('Fechar modal');
+    expect(closeButton).toHaveAttribute('type', 'button');
+    fireEvent.click(closeButton);
     expect(onClose).toHaveBeenCalledTimes(1);
 
     // Clica no overlay (o role="dialog")
