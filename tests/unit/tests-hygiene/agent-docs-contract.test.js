@@ -407,4 +407,31 @@ describe('Higiene e contrato dos documentos de referência dos agentes', () => {
     expect(publicArch).toContain('homologationApprove: true');
     expect(publicArch).toContain('ORDTST01MAWSZKCRSN8XAW90TBWCTJN3');
   });
+
+  it('mantém .ai-memory.toml do repositório real com drop_subagent_captures ativo, briefing e exclusões de segredos/ADRs (OC-55 / ADR-0035)', () => {
+    // Em cópia de medição provada, scripts/bench/preparar-copia.js substitui `.ai-memory.toml`
+    // pelo marcador mínimo `default/bench` (sem `drop_subagent_captures` nem `[briefing]`/`[capture]`).
+    if (COPIA_PROVADA) return;
+
+    const toml = readRepoFile('.ai-memory.toml');
+    expect(toml).toMatch(/^\s*workspace\s*=\s*"pessoal"/m);
+    expect(toml).toMatch(/^\s*project\s*=\s*"caminhar"/m);
+    expect(toml).toMatch(/^\s*drop_subagent_captures\s*=\s*"true"/m);
+    expect(toml).not.toMatch(/^\s*drop_subagent_captures\s*=\s*"false"/m);
+    expect(toml).toMatch(/^\s*\[briefing\]\s*$/m);
+    expect(toml).toMatch(/^\s*inject_on_session_start\s*=\s*"true"/m);
+    expect(toml).toMatch(/^\s*max_chars\s*=\s*4000\b/m);
+    expect(toml).toMatch(/^\s*\[capture\]\s*$/m);
+    for (const ignored of [
+      '".env*"',
+      '"**/.env*"',
+      '"**/*.pem"',
+      '"**/*.key"',
+      '"**/secrets/**"',
+      '"**/.ssh/**"',
+      '"docs/adr/**"',
+    ]) {
+      expect(toml).toContain(ignored);
+    }
+  });
 });
