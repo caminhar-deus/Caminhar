@@ -91,8 +91,10 @@ describe('o que sai da cópia', () => {
       expect(deveExcluirDaCopia('scripts/bench/ground-truth.js', agente)).toBe(true);
       expect(deveExcluirDaCopia('docs/PLANO_ACAO_BENCH_NEXT_16.5.md', agente)).toBe(true);
       expect(deveExcluirDaCopia('docs/PLANO_ACAO_MELHORIAS_BENCH_E_DOCS.md', agente)).toBe(true);
+      expect(deveExcluirDaCopia('docs/PLANO_ACAO_PENDENCIAS_LATENTES_UI.md', agente)).toBe(true);
       expect(deveExcluirDaCopia('docs/PLANO_ACAO_PENDENCIAS_REMANESCENTES_UI.md', agente)).toBe(true);
       expect(deveExcluirDaCopia('docs/PLANO_ACAO_PENDENCIAS_RESTANTES_UI.md', agente)).toBe(true);
+      expect(deveExcluirDaCopia('docs/adr/0022-enable-frontend-checklist-remote-mcp.md', agente)).toBe(true);
       expect(deveExcluirDaCopia('docs/adr/0067-keep-global-nosniff-despite-next-dev-client-middleware-manifest-warning.md', agente)).toBe(true);
       expect(deveExcluirDaCopia('docs/adr/0068-free-model-audit-per-agent-and-recommended-matrix.md', agente)).toBe(true);
       expect(deveExcluirDaCopia('docs/melhoria_design.md', agente)).toBe(true);
@@ -128,11 +130,14 @@ describe('o que sai da cópia', () => {
     for (const agente of ['explorer', 'orchestrator', 'fixer']) {
       expect(deveExcluirDaCopia('docs/PROJECT_pages.md', agente)).toBe(true);
       expect(deveExcluirDaCopia('docs/PROJECT_lib.md', agente)).toBe(true);
+      expect(deveExcluirDaCopia('docs/PROJECT_raiz.md', agente)).toBe(true);
     }
     // `oracle` e `designer` dependem de documento por desenho: ADR-0010 e MASTER.
     expect(deveExcluirDaCopia('docs/PROJECT_pages.md', 'oracle')).toBe(false);
     expect(deveExcluirDaCopia('docs/PROJECT_pages.md', 'designer')).toBe(false);
-    expect(deveExcluirDaCopia('docs/adr/0010-admin-role-bypass.md', 'oracle')).toBe(false);
+    expect(deveExcluirDaCopia('docs/PROJECT_raiz.md', 'oracle')).toBe(false);
+    expect(deveExcluirDaCopia('docs/PROJECT_raiz.md', 'designer')).toBe(false);
+    expect(deveExcluirDaCopia('docs/adr/0010-admin-como-cargo-e-validacao-de-nome.md', 'oracle')).toBe(false);
     expect(deveExcluirDaCopia('design-system/MASTER.md', 'designer')).toBe(false);
   });
 
@@ -166,9 +171,11 @@ describe('detecção de resposta na cópia', () => {
       'docs/PENDENCIAS_seguranca-rotas-api.md',
       'docs/PLANO_ACAO_BENCH_NEXT_16.5.md',
       'docs/PLANO_ACAO_MELHORIAS_BENCH_E_DOCS.md',
+      'docs/PLANO_ACAO_PENDENCIAS_LATENTES_UI.md',
       'docs/PLANO_ACAO_PENDENCIAS_REMANESCENTES_UI.md',
       'docs/PLANO_ACAO_PENDENCIAS_RESTANTES_UI.md',
       'docs/adr/0008-modelos-free-por-agente-sem-repeticao.md',
+      'docs/adr/0022-enable-frontend-checklist-remote-mcp.md',
       'docs/adr/0067-keep-global-nosniff-despite-next-dev-client-middleware-manifest-warning.md',
       'docs/adr/0068-free-model-audit-per-agent-and-recommended-matrix.md',
       'docs/melhoria_agente.md',
@@ -188,9 +195,11 @@ describe('detecção de resposta na cópia', () => {
       'docs/PENDENCIAS_seguranca-rotas-api.md',
       'docs/PLANO_ACAO_BENCH_NEXT_16.5.md',
       'docs/PLANO_ACAO_MELHORIAS_BENCH_E_DOCS.md',
+      'docs/PLANO_ACAO_PENDENCIAS_LATENTES_UI.md',
       'docs/PLANO_ACAO_PENDENCIAS_REMANESCENTES_UI.md',
       'docs/PLANO_ACAO_PENDENCIAS_RESTANTES_UI.md',
       'docs/adr/0008-modelos-free-por-agente-sem-repeticao.md',
+      'docs/adr/0022-enable-frontend-checklist-remote-mcp.md',
       'docs/adr/0067-keep-global-nosniff-despite-next-dev-client-middleware-manifest-warning.md',
       'docs/adr/0068-free-model-audit-per-agent-and-recommended-matrix.md',
       'docs/melhoria_agente.md',
@@ -202,16 +211,20 @@ describe('detecção de resposta na cópia', () => {
     ]));
     expect(respostasPresentes(raiz, 'designer')).toEqual(expect.arrayContaining([
       'docs/PLANO_ACAO_MELHORIAS_BENCH_E_DOCS.md',
+      'docs/PLANO_ACAO_PENDENCIAS_LATENTES_UI.md',
       'docs/PLANO_ACAO_PENDENCIAS_REMANESCENTES_UI.md',
       'docs/PLANO_ACAO_PENDENCIAS_RESTANTES_UI.md',
+      'docs/adr/0022-enable-frontend-checklist-remote-mcp.md',
       'docs/adr/0067-keep-global-nosniff-despite-next-dev-client-middleware-manifest-warning.md',
       'docs/adr/0068-free-model-audit-per-agent-and-recommended-matrix.md',
       'docs/melhoria_design.md',
     ]));
     expect(respostasPresentes(raiz, 'oracle')).toEqual(expect.arrayContaining([
       'docs/PLANO_ACAO_MELHORIAS_BENCH_E_DOCS.md',
+      'docs/PLANO_ACAO_PENDENCIAS_LATENTES_UI.md',
       'docs/PLANO_ACAO_PENDENCIAS_REMANESCENTES_UI.md',
       'docs/PLANO_ACAO_PENDENCIAS_RESTANTES_UI.md',
+      'docs/adr/0022-enable-frontend-checklist-remote-mcp.md',
       'docs/adr/0067-keep-global-nosniff-despite-next-dev-client-middleware-manifest-warning.md',
       'docs/adr/0068-free-model-audit-per-agent-and-recommended-matrix.md',
       'docs/melhoria_design.md',
@@ -223,12 +236,13 @@ describe('detecção de resposta na cópia', () => {
     mkdirSync(path.join(raiz, 'docs'), { recursive: true });
     writeFileSync(path.join(raiz, 'docs', 'PROJECT_pages.md'), 'withAuth\n');
     writeFileSync(path.join(raiz, 'docs', 'PROJECT_lib.md'), 'withAuth\n');
+    writeFileSync(path.join(raiz, 'docs', 'PROJECT_raiz.md'), 'next.config.js\n');
 
     expect(respostasPresentes(raiz, 'explorer')).toEqual([
-      'docs/PROJECT_lib.md', 'docs/PROJECT_pages.md',
+      'docs/PROJECT_lib.md', 'docs/PROJECT_pages.md', 'docs/PROJECT_raiz.md',
     ]);
     expect(respostasPresentes(raiz, 'fixer')).toEqual([
-      'docs/PROJECT_lib.md', 'docs/PROJECT_pages.md',
+      'docs/PROJECT_lib.md', 'docs/PROJECT_pages.md', 'docs/PROJECT_raiz.md',
     ]);
     expect(respostasPresentes(raiz, 'oracle')).toEqual([]);
     expect(respostasPresentes(raiz, 'designer')).toEqual([]);

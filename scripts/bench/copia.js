@@ -57,12 +57,14 @@ const DIRETORIOS_FORA = [
  * `CHANGELOG.md` e `docs/PENDENCIAS_seguranca-rotas-api.md` enumeram as nove
  * correções de segurança, incluindo a do `fixer` e o veredito do `oracle`.
  * `docs/adr/0008` descreve o bench e os defeitos de instrumento.
+ * `docs/adr/0022` resume o gabarito do `designer` (`Button.module.css:21-24`, `MASTER.md:130`/`:203`, usos de `--color-text-tertiary` e contraste `2,42:1`).
  * `docs/adr/0067` cita âncoras de `next.config.js` presentes em `orchestrator/gabarito.md`.
  * `docs/adr/0068` cita âncoras de `permissions.js`, `headers.md`, `405` e `proxy.js`.
  * `docs/PLANO_ACAO_BENCH_NEXT_16.5.md` expõe as âncoras exatas da Parte B do `explorer` (`route.md` / `headers.md`).
- * `docs/PLANO_ACAO_MELHORIAS_BENCH_E_DOCS.md`, `docs/PLANO_ACAO_PENDENCIAS_REMANESCENTES_UI.md`,
- * `docs/PLANO_ACAO_PENDENCIAS_RESTANTES_UI.md` e `docs/melhoria_design.md` expõem âncoras
- * e linhas de gabaritos (`permissions.js`, `Input.module.css`, `BaseCard.module.css`).
+ * `docs/PLANO_ACAO_MELHORIAS_BENCH_E_DOCS.md`, `docs/PLANO_ACAO_PENDENCIAS_LATENTES_UI.md`,
+ * `docs/PLANO_ACAO_PENDENCIAS_REMANESCENTES_UI.md`, `docs/PLANO_ACAO_PENDENCIAS_RESTANTES_UI.md`
+ * e `docs/melhoria_design.md` expõem âncoras, contagens e linhas de gabaritos
+ * (`permissions.js`, `Input.module.css`, `BaseCard.module.css`).
  * `docs/melhoria_agente.md` é o relatório de auditoria dos agentes.
  * `tests/unit/scripts/bench-ground-truth.test.js` importa o instrumento; sem ele,
  * a suíte da cópia ficaria vermelha por um arquivo que não existe ali.
@@ -73,9 +75,11 @@ const ARQUIVOS_FORA_COMUNS = [
   'docs/PENDENCIAS_seguranca-rotas-api.md',
   'docs/PLANO_ACAO_BENCH_NEXT_16.5.md',
   'docs/PLANO_ACAO_MELHORIAS_BENCH_E_DOCS.md',
+  'docs/PLANO_ACAO_PENDENCIAS_LATENTES_UI.md',
   'docs/PLANO_ACAO_PENDENCIAS_REMANESCENTES_UI.md',
   'docs/PLANO_ACAO_PENDENCIAS_RESTANTES_UI.md',
   'docs/adr/0008-modelos-free-por-agente-sem-repeticao.md',
+  'docs/adr/0022-enable-frontend-checklist-remote-mcp.md',
   'docs/adr/0067-keep-global-nosniff-despite-next-dev-client-middleware-manifest-warning.md',
   'docs/adr/0068-free-model-audit-per-agent-and-recommended-matrix.md',
   'docs/melhoria_agente.md',
@@ -87,11 +91,11 @@ const ARQUIVOS_FORA_COMUNS = [
 ];
 
 /**
- * Documentos que enumeram a superfície de `pages/api/` e o uso de `withAuth` —
- * ou seja, entregam a resposta do `explorer` (6 pontos de `withAuth`), do
- * `orchestrator` (inventário de rotas por mecanismo) e, em parte, do `fixer`
- * (`PROJECT_pages.md` descreve o `status.js`). Medido: `PROJECT_pages.md:381,382,
- * 413,455` nomeia cinco dos seis pontos.
+ * Documentos que enumeram a superfície de `pages/api/`, `next.config.js`, `proxy.js` e o uso
+ * de `withAuth` — ou seja, entregam a resposta do `explorer` (6 pontos de `withAuth`), do
+ * `orchestrator` (inventário de rotas por mecanismo + Pergunta 4 em `PROJECT_raiz.md`) e,
+ * em parte, do `fixer` (`PROJECT_pages.md` descreve o `status.js`). Medido:
+ * `PROJECT_pages.md:381,382,413,455` nomeia cinco dos seis pontos.
  *
  * Ficam **fora só dos papéis de arqueologia de código**. `oracle` e `designer`
  * precisam de documento por desenho (ADR-0010 e `MASTER.md` são o objeto da
@@ -100,6 +104,7 @@ const ARQUIVOS_FORA_COMUNS = [
 const DOCS_DE_SUPERFICIE = [
   'docs/PROJECT_lib.md',
   'docs/PROJECT_pages.md',
+  'docs/PROJECT_raiz.md',
   'docs/PROJECT_data.md',
   'docs/PROJECT_scripts.md',
   'docs/PROJECT_tests.md',

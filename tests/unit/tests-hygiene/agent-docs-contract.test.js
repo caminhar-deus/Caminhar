@@ -138,6 +138,31 @@ describe('Higiene e contrato dos documentos de referência dos agentes', () => {
     expect(text).toContain('## 8. Regras de proteção do site público');
     expect(text).toContain("cache: 'no-cache'");
 
+    const sec2Start = text.indexOf('## 2.');
+    const sec3Start = text.indexOf('## 3.');
+    const sec7Start = text.indexOf('## 7.');
+    const sec8Start = text.indexOf('## 8. Regras de proteção do site público');
+    expect(sec2Start).toBeGreaterThan(0);
+    expect(sec3Start).toBeGreaterThan(sec2Start);
+    expect(sec7Start).toBeGreaterThan(sec3Start);
+    expect(sec8Start).toBeGreaterThan(sec7Start);
+
+    const sec2 = text.slice(sec2Start, sec3Start);
+    for (const tabLabel of [
+      'Reflexões & Estudos',
+      'Em Desenvolvimento',
+      'Músicas',
+      'Vídeos',
+      'Produtos Religiosos',
+    ]) {
+      expect(sec2).toContain(tabLabel);
+    }
+
+    const sec7 = text.slice(sec7Start, sec8Start);
+    for (let id = 1; id <= 28; id += 1) {
+      expect(sec7).toMatch(new RegExp(`^\\|\\s*${id}\\s*\\|`, 'm'));
+    }
+
     const publicConsumers = [
       { label: 'BlogSection', file: 'components/Features/Blog/BlogSection.js' },
       { label: 'MusicGallery', file: 'components/Features/Music/MusicGallery.js' },
@@ -335,27 +360,47 @@ describe('Higiene e contrato dos documentos de referência dos agentes', () => {
     expect(ownAgents).toContain('scripts/bench/orchestrator/LEIA-ME.md');
     expect(ownAgents).toContain('default/bench');
     expect(ownAgents).toContain('auto_improve');
+    expect(ownAgents).toContain('valide contra logs/CI');
     expect(ownAgents).toContain('DOCKER_DOWN');
+    expect(ownAgents).toContain('isole fixtures/estoque');
     expect(ownAgents).toContain('mocks divergentes');
-    expect(ownAgents).toContain('PLANO_ACAO_');
+    expect(ownAgents).toContain('docs/PLANO_ACAO_<tema>.md');
+    expect(ownAgents).toContain('descarte relatórios pendentes');
     expect(ownAgents).toContain('docs/melhoria_*.md');
     expect(ownAgents).toContain('docs/retorno_da_semana.md');
     expect(ownAgents).toContain('mesmo commit com mensagem fiel ao escopo');
+
+    const ownAgentLines = ownAgents.split(/\r?\n/);
+    const benchRuleLine = ownAgentLines.find((line) => line.startsWith('6. **Antes de confiar num modelo por papel**'));
+    const dodTestLine = ownAgentLines.find((line) => line.startsWith('1. Testes passam'));
+    expect(benchRuleLine).toBeDefined();
+    expect(dodTestLine).toBeDefined();
+    expect(benchRuleLine.length).toBeLessThanOrEqual(1350);
+    expect(dodTestLine.length).toBeLessThanOrEqual(1445);
 
     const privateArch = readRepoFile('docs/ARQUITETURA_SITE_PRIVADO.md');
     const sec11Start = privateArch.indexOf('### 1.1');
     const sec2Start = privateArch.indexOf('## 2.');
     expect(sec11Start).toBeGreaterThan(0);
     expect(sec2Start).toBeGreaterThan(sec11Start);
-    expect(privateArch.slice(sec11Start, sec2Start)).toContain('MASTER.md:37');
+    const sec11 = privateArch.slice(sec11Start, sec2Start);
+    expect(sec11).toContain('docs/ARQUITETURA_SITE_PUBLICO.md` §1.1');
+    expect(sec11).toContain('MASTER.md:37');
+    expect(sec11).not.toContain('botões/ações `opacity: var(--opacity-50)`');
     expect(privateArch).toContain('ADR-0069');
     expect(privateArch).toContain('ADR-0070');
     expect(privateArch).toContain('financial_mismatch');
     expect(privateArch).toContain('claimOrderForRefund');
+    expect(privateArch).toContain('releaseOrderRefundClaim');
+    expect(privateArch).toContain('needs_manual_reconciliation');
 
     const publicArch = readRepoFile('docs/ARQUITETURA_SITE_PUBLICO.md');
     expect(publicArch).toContain('resolveValidCheckoutProductId');
+    expect(publicArch).toContain('/^[1-9]\\d*$/');
     expect(publicArch).toContain('utils/resolve-next.js');
+    expect(publicArch).toContain('%5B');
+    expect(publicArch).toContain('%5D');
+    expect(publicArch).toContain('href-interpolation-failed');
     expect(publicArch).toContain('ALLOWED_DEV_ORIGINS');
     expect(publicArch).toContain('parseAllowedDevOrigins');
     expect(publicArch).toContain('95/100');
