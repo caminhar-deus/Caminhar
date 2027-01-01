@@ -540,6 +540,7 @@
 │   │   │       └── index.html
 │   │   ├── AdminCategories.js.html
 │   │   ├── AdminSales.js.html
+│   │   ├── Alert.js.html
 │   │   ├── Caminhar
 │   │   │   ├── components
 │   │   │   │   ├── Admin
@@ -1309,6 +1310,8 @@
 │   ├── PENDENCIAS_scripts_testes.md
 │   ├── PENDENCIAS_seguranca-rotas-api.md
 │   ├── PLANO_ACAO_BENCH_NEXT_16.5.md
+│   ├── PLANO_ACAO_COBERTURA_ALERT.md
+│   ├── PLANO_ACAO_COBERTURA_API_UTILS.md
 │   ├── PLANO_ACAO_COBERTURA_DB_POOL_ERROR.md
 │   ├── PLANO_ACAO_COBERTURA_GRID.md
 │   ├── PLANO_ACAO_COBERTURA_ICONS.md
@@ -1322,6 +1325,7 @@
 │   ├── PLANO_ACAO_MP_BOLETO_PROCESSING_ERROR.md
 │   ├── PLANO_ACAO_MP_CANCELAMENTO_IDEMPOTENCIA.md
 │   ├── PLANO_ACAO_P3_FILTRO_CONSOLE.md
+│   ├── PLANO_ACAO_PENDENCIAS_ALERT.md
 │   ├── PLANO_ACAO_PENDENCIAS_LATENTES_UI.md
 │   ├── PLANO_ACAO_PENDENCIAS_NOMEADAS_UI.md
 │   ├── PLANO_ACAO_PENDENCIAS_REMANESCENTES_UI.md
@@ -2184,7 +2188,8 @@
 │       │   ├── api
 │       │   │   ├── adminCrudHandler.test.js
 │       │   │   ├── helpers.ip.test.js
-│       │   │   └── permissions.test.js
+│       │   │   ├── permissions.test.js
+│       │   │   └── utils.test.js
 │       │   ├── auth
 │       │   │   ├── customer-auth.test.js
 │       │   │   └── google-id-token.test.js
@@ -2352,4 +2357,4 @@
     ├── reorder.js
     └── resolve-next.js
 
-321 directories, 2032 files
+321 directories, 2037 files

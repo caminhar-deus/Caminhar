@@ -1075,6 +1075,7 @@ tests/unit/lib/api/permissions.test.js → lib/api/permissions.js
 tests/unit/lib/api/permissions.test.js → lib/infra/db.js
 tests/unit/lib/api/permissions.test.js → lib/infra/logger.js
 tests/unit/lib/api/permissions.test.js → tests/mocks/db-module.js
+tests/unit/lib/api/utils.test.js → lib/api/utils.js
 tests/unit/lib/auth.test.js → lib/auth/auth.js
 tests/unit/lib/auth.test.js → lib/infra/db.js
 tests/unit/lib/auth.test.js → tests/helpers/console.js
