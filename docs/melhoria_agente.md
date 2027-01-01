@@ -3492,3 +3492,465 @@ Após `1817f2f9`, foi realizado um confronto dedicado específico do conjunto **
   - [AGENTS.md](../AGENTS.md): **`103/105` linhas próprias**, `3` blocos gerenciados **idênticos byte a byte ao `HEAD`**, `0` pins numéricos `ai-memory` e `0` links quebrados; [ARQUITETURA_SITE_PRIVADO.md](ARQUITETURA_SITE_PRIVADO.md) e [ARQUITETURA_SITE_PUBLICO.md](ARQUITETURA_SITE_PUBLICO.md) inalterados (`git diff` vazio).
   - **Suíte completa jsdom (`npm run test:coverage:log` + `check-db-suites-ran.js --mode=jsdom logs/coverage-output.log` + `check-jest-console-noise.js logs/coverage-output.log`):** **`276/276` suítes / `2.662/2.662` testes** (`0` skipped, `6/6` snapshots, `0` ruídos de console — `console.error=0, console.warn=0, act=0, jsdom_nav=0`), cobertura global **`98,34%` Stmts/Lines | `90,81%` Branch | `98,02%` Funcs**; `9/9` suítes focalizadas (`65/65` testes: `agent-docs-contract.test.js` `6/6`, `jest-config.test.js` `4/4`, `check-mp-production-readiness.test.js` `8/8`, `bench-ground-truth.test.js` `16/16`, `css-tokens.test.js` `18/18`), `npm run lint`, `npm run lint:chars` (`880` arquivos), `npm run security:check-sql` (`284`), `npm run security:check-credentials` (`119`), `npm run lint:workflows` (`actionlint 1.7.12`), `npm run knip` (`0` issues), `npm run build` (`9/9` páginas estáticas; PostgreSQL local indisponível no sandbox durante o build/`next-sitemap`) e `git diff --check` todos aprovados com `0` links relativos quebrados nos `7` arquivos do escopo.
   - **Arquivos pré-modificados fora de escopo (intocados):** os `4` arquivos `.agents/skills/ai-memory-{durable-pages,handoff,messaging,routing-install}/SKILL.md` modificados externamente às `23:55` antes desta sessão permaneceram intocados.
+
+
+---
+
+# Relatório de Auditoria Semanal — Ciclo 8 (01/01/2027)
+## Fluxo de Trabalho do OpenCode e Antigravity e Plano de Melhoria dos Agentes
+
+## 1. Identificação da Auditoria
+- **Projeto:** O CAMINHAR COM DEUS (`/home/gus/projetos/Caminhar`)
+- **Data e Horário da Execução:** 01/01/2027, 00:50:28 (`America/Sao_Paulo`, `-03:00` / `2027-01-01T03:50:28Z`) *(solicitação recebida às `00:50:11 BRT`)*
+- **Período Analisado:** de 25/12/2026, 00:50:28 até 01/01/2027, 00:50:28 (`America/Sao_Paulo`)
+- **Amplitude Efetiva:** `7` dias completos (`168` horas retroativas).
+- **Agentes Avaliados:** OpenCode (`oh-my-opencode-slim`, preset `zen` atualizado pelo [ADR-0068](adr/0068-free-model-audit-per-agent-and-recommended-matrix.md) em `26/12/2026`) e Antigravity (Google DeepMind).
+- **Modo de Execução:** **Exclusivamente análise, diagnóstico e elaboração do Plano de Ação.** Nenhuma implementação foi aplicada em `AGENTS.md`, `docs/ARQUITETURA_SITE_PRIVADO.md`, `docs/ARQUITETURA_SITE_PUBLICO.md`, código-fonte, testes, workflows, configurações, scripts ou `ai-memory`. Único arquivo atualizado: `/home/gus/projetos/Caminhar/docs/melhoria_agente.md`.
+
+---
+
+## 2. Período Analisado
+- **Data/Hora da Execução:** `01/01/2027, 00:50:28` (`America/Sao_Paulo`, `-03:00`)
+- **Data/Hora Inicial do Período:** `25/12/2026, 00:50:28` (`America/Sao_Paulo`, `-03:00` / `2026-12-25T03:50:28Z`)
+- **Data/Hora Final do Período:** `01/01/2027, 00:50:28` (`America/Sao_Paulo`, `-03:00` / `2027-01-01T03:50:28Z`)
+- **Quantidade de Dias Efetivamente Abrangidos:** `7` dias completos (`168` horas).
+- **Corte Estrito de Fronteira e Continuidade com o Ciclo 7:**
+  - Zero sobreposição com o Ciclo 7 (`22/12/2026, 07:18:04 BRT`). Commits anteriores ao corte (`5ee369d3`, `7d1f2fe7` e `2d394a6b`, em `24/12/2026`) foram excluídos das evidências operacionais desta janela.
+  - Em `28/12/2026`, `4` auditorias semanais agendadas do Antigravity (`5d8fd176`, `b469ed05`, `76345e89`, `01666dbd`) gravaram alterações locais nos relatórios em `docs/` (`melhoria_agente.md`, `melhoria_design.md`, `melhoria_mercadopago.md`, `retorno_da_semana.md`) que foram posteriormente descartadas (`29/12/2026, 10:55 BRT`, motivo **`NÃO DETERMINADO`**) e nunca commitadas (`OC-54`). Por essa razão, este Ciclo 8 sucede diretamente o Ciclo 7 no histórico de `HEAD`.
+- **Diferenciação Estrita entre Referências Estruturais e Evidências Operacionais:**
+  - **Referências estruturais (lidas integralmente em `01/01/2027`, independentemente da data de modificação):**
+    - [`AGENTS.md`](../AGENTS.md): `280` linhas úteis (`103/105` linhas próprias antes de `<!-- ai-memory:start -->` — **`2` linhas de folga**), `33.355` B brutos / `34.653` B formatados; maiores linhas: `L95` (`§7.1`, `1.700` chars), `L38` (`§0.3.6`, `1.590` chars), `L18` (`1.101` chars), `L28` (`1.091` chars), `L103` (`1.037` chars); `3` blocos gerenciados intactos (`ai-memory`, `nextjs-agent-rules`, `nextjs-agent-upgrade`); `0` pins numéricos `ai-memory`; `0` links quebrados.
+    - [`docs/ARQUITETURA_SITE_PRIVADO.md`](ARQUITETURA_SITE_PRIVADO.md): `255` linhas úteis, `42.571` B brutos / **`43.744 / 46.080` B formatados** (**`2.336` B de folga**, `+1.782` B desde o Ciclo 7); maior linha **`L28` com `844 / 850` chars** (**`6` chars de folga**), seguidas por `L140` (`782` chars) e `L31` (`775` chars); `Última atualização: 2026-12-26`; `11/11` permissões, `45/45` prefixos em `lib/api/rate-limit-keys.js`, `25/25` itens em `§8`, `§9` intacto, `0` links quebrados.
+    - [`docs/ARQUITETURA_SITE_PUBLICO.md`](ARQUITETURA_SITE_PUBLICO.md): `213` linhas úteis, `42.631` B brutos / **`43.594 / 46.080` B formatados** (**`2.486` B de folga**, `+1.826` B em `7` dias e `+4.913` B em `14` dias); maior linha **`L127` com `804 / 850` chars**, seguidas por `L159` (`797` chars) e `L38` (`774` chars); `Última atualização: 2026-12-26`; `5` abas, `6/6` consumidores `cache: 'no-cache'`, `28` itens em `§7`, `§8` intacto, `0` links quebrados.
+    - Complementos: [`docs/AGENTS_OPERACAO.md`](AGENTS_OPERACAO.md), `.ai-memory.toml`, `opencode.jsonc`, `.opencode/oh-my-opencode-slim.json`, `.opencode/oh-my-opencode-slim/*_append.md`, `jest.config.js`, `jest.config.db.js`, `scripts/bench/copia.js`, `scripts/bench/orchestrator/LEIA-ME.md`, `tests/unit/tests-hygiene/{agent-docs-contract,jest-config}.test.js`.
+  - **Evidências operacionais (exclusivamente `25/12 00:50:28` → `01/01 00:50:28 BRT`):** `30` commits Git (`724fe093`..`b7f63e8f`), `3` ADRs novos ([`0068`](adr/0068-free-model-audit-per-agent-and-recommended-matrix.md), [`0069`](adr/0069-mercadopago-partial-compliance-hardening-chargebacks-3ds-and-atomic-refund.md), [`0070`](adr/0070-mercadopago-financial-integrity-and-orders-items-contract.md)) + erratas/adendos em [`0005`](adr/0005-jwt-http-only-rbac.md)/[`0008`](adr/0008-modelos-free-por-agente-sem-repeticao.md)/[`0010`](adr/0010-admin-como-cargo-e-validacao-de-nome.md), `15` novos `docs/PLANO_ACAO_*.md` (`385.537` B / `5.189` linhas), [`CHANGELOG.md`](../CHANGELOG.md), `85` runs do GitHub Actions em [`logs/github-actions-snapshot.json`](../logs/github-actions-snapshot.json) (`capturedAt: 01/01/2027 00:03:29 BRT`), logs locais em `HEAD b7f63e8f`, `88` sessões / `13.083` observações / `48` páginas atualizadas / `35` handoffs no MCP `ai-memory` (`v3.8.5`, `pessoal/caminhar`), confronto direto com código-fonte e execução ao vivo de `6/6` gates estáticos + `15/15` suítes Jest de higiene/canários/workflows.
+
+### Atualização de Status dos Itens Abertos do Ciclo 7 (§24 e §25)
+
+| Item do Ciclo 7 | Situação em 22/12 (§24 / §25) | Status atualizado em 01/01/2027 | Evidência na janela (25/12 00:50 → 01/01 00:50 BRT) |
+|---|---|---|---|
+| **OP-36 a OP-41** (Plano do Ciclo 7) | Implementadas e travadas em `agent-docs-contract.test.js` | **Encerradas e majoritariamente eficazes; ressalva de erosão de folga (`OC-53`)** | `OP-38` (`mercadopago-mcp-server`), `OP-40` (`0` micro-commits pós-CI de Run IDs), `OP-41` (`_lint/report.md` com `0` warnings em `31/12`) e sincronia `ADR-0069`/`0070` nas duas arquiteturas funcionaram; porém novas adições em `26/12` voltaram a apertar `ARQUITETURA_SITE_{PRIVADO,PUBLICO}.md` (`43.744` B / `L28` `844` chars e `43.594` B). |
+| **§24 #1 e #2** (Ciclo 7 + higiene `ai-memory`) | Resolvidas em `22/12` | **Mantidas encerradas** | `_lint/report.md` atualizado em `31/12/2026 13:40:25Z` (`process:ai-memory/3.8.5`) com **`0` warnings** e `31` achados `info`; `0` handoffs abertos em `01/01/2027`. |
+| **§24 #3** (`OC-50` Bloqueio externo Mercado Pago) | Bloqueio externo no Painel MP | **Grande avanço — homologação Sandbox aprovada (`95/100`)** | App `4930770900643773` confirmado como `Checkout API (integrated API: orders)` (`Homologated: yes`); `quality_evaluation` nos Pedidos #47 (`82/100`), #48 (`88/100`) e #49 (`ORDTST01MAWSZKCRSN8XAW90TBWCTJN3`, **`95/100`, `homologationApprove: true`**, `12/12` obrigatórios em `27/12`, `82ae7ccf`). Matriz MP: `18` Conformes, `3` Parciais, `0` Não conformes, `0` Bloqueados. Restam bateria complementar pós-`1f30460f` (PIX, boleto `id: 'boleto'`, débito/pré-pago, frete + `picture_url` HTTPS) e virada `live_mode: true`. |
+| **§24 #4** (Acompanhamentos herdados) | Pendentes externos/produto | **Parcialmente encerrada** | **Resolvidos:** Design Ciclo 4 / hexes CSS-in-JS (`2d394a6b`, `24/12`, invariante `#23`), `Upload npm Audit Report` em `test-coverage.yml` (`724fe093`, `25/12`), nova auditoria FREE `ADR-0068` + conferência `models:check` no host (`26/12`, `exit 0`, `10` ids). **Seguem externos:** monitoramento contínuo `models:check` (`OC-38`), k6 (`7/7` `success`, mediana `+7,65h`, `0` alertas), Google Cloud Console/smoke prod `H4`, futura senha `H6`, app OAuth `ML_ACCESS_TOKEN` (`6h`), `"Em Desenvolvimento"`, `axe-core`/`cypress-axe` e checklist remoto [`DEPLOY_proxy_e_IP.md`](DEPLOY_proxy_e_IP.md) §8 (`5`–`12`). |
+
+---
+
+## 3. Objetivo da Análise
+Executar uma análise profunda, completa, criteriosa e restrita às evidências operacionais dos últimos `7` dias sobre todo o fluxo de trabalho do **OpenCode** e do **Antigravity** no projeto Caminhar, confrontando a operação real com as instruções normativas vigentes de `AGENTS.md`, `docs/ARQUITETURA_SITE_PRIVADO.md` e `docs/ARQUITETURA_SITE_PUBLICO.md`, avaliando a integração entre as documentações, verificando mecanismos de prevenção e correção e elaborando um **Plano de Ação detalhado e revisado** para os três arquivos de referência — sem executar nenhuma implementação nesta etapa.
+
+---
+
+## 4. Fontes Consultadas e Evidências Disponíveis
+1. **Referências estruturais e configurações de agentes (lidas integralmente):**
+   - [`AGENTS.md`](../AGENTS.md) (`L1–280`), [`docs/ARQUITETURA_SITE_PRIVADO.md`](ARQUITETURA_SITE_PRIVADO.md) (`L1–255`) e [`docs/ARQUITETURA_SITE_PUBLICO.md`](ARQUITETURA_SITE_PUBLICO.md) (`L1–213`).
+   - [`docs/AGENTS_OPERACAO.md`](AGENTS_OPERACAO.md), `.ai-memory.toml`, `opencode.jsonc`, `.opencode/oh-my-opencode-slim.json`, `.opencode/oh-my-opencode-slim/{orchestrator,explorer,designer,fixer,oracle}_append.md`, `jest.config.js`, `jest.config.db.js`, `scripts/bench/copia.js`, `scripts/bench/orchestrator/LEIA-ME.md`, `tests/unit/tests-hygiene/{agent-docs-contract,jest-config}.test.js` e [`docs/melhoria_agente.md`](melhoria_agente.md) (Ciclos 1–7 preservados).
+2. **Histórico Git estritamente dos últimos 7 dias (`30` commits, `25/12 07:31` → `31/12 23:54 BRT`):**
+   - **Distribuição por dia:** `25/12` (`3`), `26/12` (`10`), `27/12` (`4`), `28/12` (`1`), `29/12` (`2`), `30/12` (`3`), `31/12` (`7`).
+   - **Classificação por natureza:** `16` `prod/mixed` (`724fe093`, `a7b5cd41`, `a716bd95`, `54f358cf`, `1f30460f`, `82ae7ccf`, `85596896`, `39c027da`, `de65e450`, `08fca069`, `fda34d18`, `a873dc0b`, `38bf0343`, `d714fc63`, `9defbca3`, `9c3780f4`), `7` `docs-only` (`ef74c46e`, `cffe81a9`, `86ed19ad`, `ef4b51e2`, `9ac0ab4a`, `9feb4a15`, `a263d487`), `5` `test+docs` (`97f55586`, `239e3356`, `9fa45222`, `2f0c854c`, `b7f63e8f`) e `2` `config/deps` (`5da08543`, `d89565f4`).
+   - **Atribuição por agente (cruzada com `ai-memory`):** `22` commits atribuídos ao OpenCode (`cffe81a9`, `5da08543`, `a7b5cd41`..`9feb4a15`, `239e3356`..`9defbca3`, `2f0c854c`..`b7f63e8f`), `7` ao Antigravity (`724fe093`, `ef74c46e`, `54f358cf`, `97f55586`, `1f30460f`, `a263d487`, `82ae7ccf`) e `1` de manutenção/deps (`d89565f4`, origem `NÃO DETERMINADO`).
+3. **ADRs, planos e relatórios criados/atualizados na janela:**
+   - `3` ADRs novos: [`0068`](adr/0068-free-model-audit-per-agent-and-recommended-matrix.md) (matriz FREE por agente), [`0069`](adr/0069-mercadopago-partial-compliance-hardening-chargebacks-3ds-and-atomic-refund.md) (`8` parciais MP) e [`0070`](adr/0070-mercadopago-financial-integrity-and-orders-items-contract.md) (`REQ-MP-09`/`11`). Todos indexados em [`docs/adr/README.md`](adr/README.md). Erratas/adendos datados em [`ADR-0005`](adr/0005-jwt-http-only-rbac.md), [`ADR-0008`](adr/0008-modelos-free-por-agente-sem-repeticao.md) e [`ADR-0010`](adr/0010-admin-como-cargo-e-validacao-de-nome.md).
+   - `15` novos `docs/PLANO_ACAO_*.md` (`385.537` B / `5.189` linhas): `MELHORIAS_BENCH_E_DOCS`, `COBERTURA_ICONS`, `CORRECAO_ICONS`, `CORRECAO_PENDENCIAS_UI`, `PENDENCIAS_RESTANTES_UI`, `PENDENCIAS_REMANESCENTES_UI`, `PENDENCIAS_LATENTES_UI`, `PENDENCIAS_NOMEADAS_UI`, `COBERTURA_GRID`, `GRID_PENDENCIAS`, `GRID_REMANESCENTES`, `GRID_GUARDA_ITEM`, `COBERTURA_ALERT`, `PENDENCIAS_ALERT`, `COBERTURA_API_UTILS`.
+   - [`CHANGELOG.md`](../CHANGELOG.md) (`## [Não publicado]`), [`docs/melhoria_mercadopago.md`](melhoria_mercadopago.md) (Ciclo 7 + revalidação/homologação `95/100`) e [`docs/retorno_da_semana.md`](retorno_da_semana.md) (`724fe093`).
+4. **MCP `ai-memory` ao vivo (escopo `workspace="pessoal"`, `project="caminhar"`, `v3.8.5`):**
+   - `memory_status`: `547` `pages_latest`, `2.483` `pages_all`, `478` sessões, `89.314` observações, `290` `evidence_rows`.
+   - `memory_briefing`: `activity_7d` = **`88` sessões**, **`13.083` observações**, **`48` páginas atualizadas** (`26` `sessions/`, `16` `decisions/`, `3` `notes/`, `2` `gotchas/`, `1` `_lint/report.md` com `0` warnings e `31` `info`).
+   - `memory_handoff_list`: **`0` handoffs abertos**; `35` na janela (`18` `accepted`, `17` `expired`; `16` `open-code`, `19` `antigravity-cli`).
+   - Páginas lidas: `decisions/` da semana, `notes/` (`auditoria-semanal-2026-12-24.md`, `auditoria-mercadopago-ciclo-7-2026-12-25.md`, `revalidacao-mercadopago-mcp-2026-12-27.md`), `gotchas/test-db-fixtures-docker-down.md`, `gotchas/cypress-heading-parity-enforcement.md`, `_lint/report.md`, `_rules/auditoria-de-agentes-revisao-completa.md` e observações brutas de sessões (`5d8fd176`, `b469ed05`, `76345e89`, `01666dbd`, `614bf66b`, `f390d1a6`, `0ee0de85`, `7f253ea4`).
+5. **Snapshot de CI e logs locais em `HEAD b7f63e8f`:**
+   - [`logs/github-actions-snapshot.json`](../logs/github-actions-snapshot.json) (`capturedAt: 2027-01-01T03:03:29.115Z` = `00:03:29 BRT`, `pagesFetched: 1`, `truncated: false`): **`84/85` `success` (`98,82%`)**, `1` falha histórica resolvida (`Run #302` / `52013283121` em `54f358cf`, `Test Coverage Gate (banco real)` `123/125`, corrigida em `97f55586`) — `Lint & Test Coverage Gate` `26/26`, `E2E Isolated (Cypress)` `26/26`, `Test Coverage Gate (banco real)` `25/26`, `Load Tests (k6)` `7/7` (`#84`–`#90`, mediana `+7,65h`, máx `+8,96h`, `0` slots perdidos, `0` warnings).
+   - Logs locais (`HEAD b7f63e8f`, `01/01 02:59–03:03Z`): `281/281` suítes jsdom, **`2.930/2.930` testes** (`0` skipped, `6/6` snapshots, `0` ruídos), cobertura global **`98,41%` Stmts/Lines | `91,01%` Branch | `97,93%` Funcs**, [`logs/eslint.log`](../logs/eslint.log) `0` erros/avisos e `15` `*.db.test.js` (`127` testes, `19/19` tabelas de `EXPECTED_SCHEMA`).
+6. **Validação somente leitura ao vivo em `01/01/2027`:**
+   - Gates estáticos: `npm run lint` (`0`), `npm run lint:chars` (`0` em `908` arquivos), `npm run knip` (`0`), `npm run lint:workflows` (`actionlint 1.7.12`, `0`), `npm run security:check-sql` (`0` em `285`), `npm run security:check-credentials` (`0` em `120`).
+   - Suítes Jest de higiene/canários/workflows: **`15/15` suítes / `146/146` testes aprovados** (incluindo `agent-docs-contract.test.js` `8/8`, `css-tokens.test.js` `23/23`, `bench-ground-truth.test.js` `16/16`, `jest-config.test.js` `4/4`, `check-model-catalog.test.js` `22/22`, `schema-sources.test.js` `8/8`).
+   - `npm run models:check`: `EXIT=2` (`status: NÃO VERIFICADO`, `spawnSync opencode ENOENT`; preset local `zen` sintaticamente válido com `6` modelos e `1` reserva).
+
+---
+
+## 5. Limitações Encontradas Durante a Investigação
+1. **`npm run models:check` (`EXIT=2`, `NÃO VERIFICADO`):** CLI `opencode` ausente no PATH do sandbox do Antigravity (`spawnSync opencode ENOENT`), conforme previsto em `AGENTS.md` §0.3.6. Última conferência viva no host OpenCode: `26/12/2026` (`10` ids, `exit 0`, commit `5da08543` / `a716bd95`).
+2. **Daemon Docker parado no sandbox:** impede executar `npm run test:db:container` e `npm run test:e2e:isolated` localmente; compensado pelo CI remoto (`26/26` E2E e `25/26` DB até `HEAD b7f63e8f`).
+3. **Descarte local das `4` auditorias de `28/12/2026` (`OC-54`):** o motivo exato pelo qual as alterações locais de `5d8fd176`, `b469ed05`, `76345e89` e `01666dbd` foram revertidas/descartadas em `29/12 10:55 BRT` é **`NÃO DETERMINADO`** (sem commit no Git nem justificativa no `ai-memory`).
+4. **Teto de paginação de `recent_sessions` no `memory_briefing`:** limite máximo de `50` entradas; diante de `88` sessões em `7` dias, cobriu apenas `29/12 15:32Z`–`01/01 03:50Z`. Compensado por `memory_recent` (`100` páginas), `memory_handoff_list` (`50` handoffs) e leituras dirigidas das sessões de `25/12`–`28/12`.
+5. **Dados externos não determináveis:** vendor real dos modelos FREE além da família do nome no `opencode_console` e existência de consumidores externos de `Grid`/`Alert`/`lib/api/utils` permanecem **`NÃO DETERMINADO`**.
+6. **Segredos e `.env*`:** não lidos nem exibidos (`AGENTS.md` §6).
+
+---
+
+## 6. Compreensão da Estrutura Atual dos Agentes
+- **OpenCode (`oh-my-opencode-slim`, preset `zen` recalibrado pelo [ADR-0068](adr/0068-free-model-audit-per-agent-and-recommended-matrix.md) em `26/12/2026`):** `orchestrator` = `muse-ember-1.1-free` (reserva `hy4-flash-free`), `oracle` = `big-pickle`, `designer` = `deepseek-v4.1-flash-free`, `explorer` = `hy4-flash-free`, `fixer` = `iceman-free`, `small_model` = `hy4-flash-free`. Possui `frontend-checklist` remoto (`orchestrator`/`oracle`) e `opencode_console` somente leitura (`orchestrator`); **não** possui `mercadopago-mcp-server`.
+- **Antigravity (Google DeepMind):** acumula os `5` papéis em fluxo sequencial Plan/Execute com guardrails locais (`frontend-checklist-global` + `design-system/MASTER.md`), dispõe do MCP OAuth `mercadopago-mcp-server` (`14` tools, governado em `AGENTS.md` §6) e executa também rotinas semanais agendadas em `gemini-flash-worker-agy`.
+- **Hierarquia documental e acionamento:** `AGENTS.md` rege processo, papéis, memória, segurança e Definition of Done (`§0`–`§7`); `ARQUITETURA_SITE_PUBLICO.md` rege vitrine, checkout, contas de visitante e proteções (`§8`); `ARQUITETURA_SITE_PRIVADO.md` rege `/admin`, RBAC, Gestão de Produtos/Vendas, auditoria e proteções (`§9`). Contratos e tetos são travados por [`agent-docs-contract.test.js`](../tests/unit/tests-hygiene/agent-docs-contract.test.js) (`8/8`).
+
+---
+
+## 7. Diagnóstico do `AGENTS.md`
+- **O que funciona e deve ser preservado:** `103/105` linhas próprias, `3` blocos gerenciados intactos (`ai-memory`, `nextjs-agent-rules`, `nextjs-agent-upgrade`), eficácia comprovada de `OP-30`–`OP-41` e `OCOR-01..04` (`0` micro-commits pós-CI de Run IDs, `0` violações a `get_credentials`/mutações MP, `0` warnings no `_lint/report.md`, `16` gates por arquivo + `13` diretórios alinhados a `jest.config.js`).
+- **Fragilidades e lacunas identificadas na janela:**
+  1. **Orçamento crítico e linhas superdensas (`OC-53`):** apenas **`2` linhas de folga** (`103/105`) com linhas muito densas (`L95` `1.700` chars, `L38` `1.590` chars, `L18` `1.101`, `L28` `1.091`, `L103` `1.037`).
+  2. **Política de isolamento de bench incompleta em `§0.3.6` (`OC-51`):** não exige incluir novos ADRs/planos que revelem âncoras ou respostas de bench em `ARQUIVOS_FORA_COMUNS` de `scripts/bench/copia.js` nem referencia o procedimento de limpeza/isolamento de `default/bench`.
+  3. **Lacunas de verificação em `§7.1` e de curadoria de memória em `§3` (`OC-52`, `OC-58`):** `§7.1` não orienta isolamento de fixtures em `*.db.test.js` quando Docker local está parado nem alerta contra mocks que mascaram contratos reais (ex.: `ProductCard.test.js` mascarando `parseImages` e `mercadopago.test.js` mascarando `createInternalOrder`); `§3` L63 não destaca que gotchas auto-gerados (`auto_improve`) podem fabricar causalidade falsa e precisam de verificação contra código/CI antes de serem seguidos.
+  4. **Proliferação de planos encadeados em `§0.2.5`/`§7.6` (`OC-56`):** sem diretriz para consolidar `docs/PLANO_ACAO_*.md` em rodadas iterativas do mesmo módulo (`15` arquivos / `385,5 KB` em `7` dias) nem para agrupar ajustes de revisão documental antes do commit.
+  5. **Alterações pendentes de auditorias automáticas em `§0.3.5` (`OC-54`):** a regra de árvore suja cobre apenas novos ADRs, sem orientar como reconciliar/preservar relatórios modificados localmente por rotinas agendadas (`docs/melhoria_*.md`, `docs/retorno_da_semana.md`).
+
+---
+
+## 8. Diagnóstico da Arquitetura do Site Privado (`docs/ARQUITETURA_SITE_PRIVADO.md`)
+- **Métricas atuais:** `255` linhas úteis, `42.571` B brutos / **`43.744 / 46.080` B formatados** (**`2.336` B / `5,1%` de margem**; cresceu `+1.782` B desde o Ciclo 7), maior linha **`L28` com `844 / 850` chars** (**`6` chars de margem**), seguidas por `L140` (`782` chars) e `L31` (`775` chars). `Última atualização: 2026-12-26`.
+- **Pontos fortes:** sincronia completa de `ADR-0069` (`claimOrderForRefund`/`releaseOrderRefundClaim`, filtro unificado `ticket`/`boleto`/`bolbradesco`, órfãos pós-`503`) e `ADR-0070` (`financial_mismatch` no modal `AdminSales`), `11/11` permissões, `45/45` prefixos em `lib/api/rate-limit-keys.js`, `25/25` itens em `§8`, `§9` intacto e `0` links quebrados.
+- **Fragilidades (`OC-53`):**
+  1. **`L28` a `6` caracteres do bloqueio automático:** duplica literalmente as `3` famílias de estado desabilitado já canônicas em `ARQUITETURA_SITE_PUBLICO.md` §1.1 `L31` e `design-system/MASTER.md:37`.
+  2. **Pressão de bytes em `§4.8` e `§8`:** `§4` já ocupa `15.166` B e `§8` ocupa `5.464` B com `25/25` itens históricos já encerrados; `L140` (`782` chars) acumula links repetidos de ADRs já indexados em `docs/adr/README.md`.
+
+---
+
+## 9. Diagnóstico da Arquitetura do Site Público (`docs/ARQUITETURA_SITE_PUBLICO.md`)
+- **Métricas atuais:** `213` linhas úteis, `42.631` B brutos / **`43.594 / 46.080` B formatados** (**`2.486` B / `5,4%` de margem**; cresceu `+1.826` B em `7` dias e **`+4.913` B em `14` dias**), maior linha **`L127` com `804 / 850` chars**, seguidas por `L159` (`797` chars) e `L38` (`774` chars). `Última atualização: 2026-12-26`.
+- **Pontos fortes:** sincronia exemplar de `ADR-0069` (3DS `pending_challenge`, `VALID_BR_STATES`, `chargebacks`/`topic_chargebacks_wh`, `Retry-After: 60`, fingerprint com endereço/parcelas, órfãos pós-`503`) e `ADR-0070` (`validateOrderFinancialIntegrity`/`financial_mismatch`, `items[]` + `picture_url` HTTPS + item `shipping`), `6/6` `cache: 'no-cache'`, `§8` intacto e `0` links quebrados.
+- **Fragilidades (`OC-53`, `OC-57`):**
+  1. **Crescimento insustentável rumo ao teto de `46.080` B:** no ritmo de `+1.8` a `+2.9` KB/semana, atingirá o limite em **`1`–`2` ciclos**; `§3` concentra `15.022` B e `§7` concentra `6.645` B com `27/28` itens já encerrados ou obsoletos.
+  2. **Pequena defasagem pós-`82ae7ccf` (`27/12/2026`):** não menciona a validação de `id` inteiro positivo em `/checkout/[id]`, o bloqueio de colchetes em `utils/resolve-next.js`, o suporte fail-closed `ALLOWED_DEV_ORIGINS` em `next.config.js` (somente dev/túnel HTTPS), nem atualiza o `§7` item `25` com o marco `95/100` (`homologationApprove: true`, Pedido #49).
+
+---
+
+## 10. Análise da Integração entre as Documentações
+- **Evolução positiva clara frente ao Ciclo 7 (`OC-42`):** em `54f358cf` (`ADR-0069`) e `1f30460f` (`ADR-0070`), ambos `ARQUITETURA_SITE_PRIVADO.md` e `ARQUITETURA_SITE_PUBLICO.md` foram atualizados **no mesmo commit**; em `a7b5cd41`→`a716bd95`, a revisão do `@oracle` garantiu espelhamento imediato da política de estado desabilitado nos dois documentos.
+- **Lacunas remanescentes na integração:**
+  1. Duplicação literal das `3` famílias de estado desabilitado entre `PUBLICO` `L31` e `PRIVADO` `L28` empurrou `L28` para `844/850` chars.
+  2. `82ae7ccf` atualizou `melhoria_mercadopago.md`, `melhoria_agente.md` e `PROJECT_*.md`, mas omitiu menção concisa em `ARQUITETURA_SITE_PUBLICO.md` (`OC-57`).
+  3. Falta de ponte normativa em `AGENTS.md` §0.3.6 ligando novos ADRs/planos de bench à lista de exclusão `ARQUIVOS_FORA_COMUNS` de `scripts/bench/copia.js` (`OC-51`).
+  4. Falta de regra de consolidação para `docs/PLANO_ACAO_*.md` encadeados (`OC-56`).
+
+---
+
+## 11. Diagnóstico do Fluxo Operacional do OpenCode
+- **Volume:** `22` commits na semana e ampla maioria das `88` sessões `ai-memory` (`49/50` nas mais recentes).
+- **Virada estrutural positiva pós-`ADR-0068` (`26/12/2026`):** após aplicar a matriz medida (`orchestrator` `muse-ember-1.1-free` + reserva `hy4-flash-free`, `oracle` `big-pickle`, `designer` `deepseek-v4.1-flash-free`, `explorer` `hy4-flash-free`, `fixer` `iceman-free`), o OpenCode executou delegação sequencial completa (`@explorer` → `@designer` → `@oracle` plano → `@fixer` → `@oracle` revisão final → validação documental) em `14` entregas consecutivas, entregando **`0` falhas no CI**, **`0` violações de papel**, **`+223` testes** e correções profundas (`Object.prototype`, `utils/cssClass.js`, `::before` 44px + teclado, typeahead `Select`, `Grid.js`, `Alert.js`, `lib/api/utils.js`).
+- **Fragilidades:**
+  1. Não atualizou `ARQUIVOS_FORA_COMUNS` em `scripts/bench/copia.js` ao criar `ADR-0068` e `PLANO_ACAO_MELHORIAS_BENCH_E_DOCS.md`, expondo âncoras de resposta do bench (`OC-51`).
+  2. Gerou `15` `docs/PLANO_ACAO_*.md` (`385,5 KB`) em rodadas encadeadas + `4` commits `DOCS -` consecutivos em `26/12` (`86ed19ad`..`9feb4a15`, `OC-56`).
+  3. Com `drop_subagent_captures = "false"` em `.ai-memory.toml`, a delegação intensa produziu explosão de sessões `ended: false` e `16` auto-handoffs pós-commit (`OC-55`).
+  4. Matriz `ADR-0068` aplicada com apenas `1` repetição por modelo (limitação reconhecida frente a `--repeticoes 3`) e reuso de `hy4-flash-free` em `explorer`/reserva/`small_model` (`OC-57`).
+  5. Mensagem de commit `39c027da` (`chore(ui): registrar itens fora de escopo pendentes de correção`) não refletiu a amplitude real dos `46` arquivos alterados (`OC-56`).
+
+---
+
+## 12. Diagnóstico do Fluxo Operacional do Antigravity
+- **Volume:** `7` commits técnicos (`724fe093`, `ef74c46e`, `54f358cf`, `97f55586`, `1f30460f`, `a263d487`, `82ae7ccf`) + `4` auditorias agendadas (`gemini-flash-worker-agy`) em `28/12` (`5d8fd176`, `b469ed05`, `76345e89`, `01666dbd`).
+- **Acertos:** fechamento integral de `5.24`–`5.30` (`724fe093`, elevando `jest.config.js` a `16` gates por arquivo, `15` suítes DB/`19/19` tabelas e adicionando `Upload npm Audit Report`), entrega cirúrgica de `ADR-0069` e `ADR-0070` com sincronia simultânea nas duas arquiteturas, e homologação Sandbox via `mercadopago-mcp-server` (`36 → 82 → 88 → 95/100`, `homologationApprove: true`) cumprindo `100%` de `AGENTS.md` §6 (`0` `get_credentials`, `0` mutações externas).
+- **Fragilidades:**
+  1. Quebra do CI `Run #302` (`54f358cf`) por editar `orders.db.test.js` e `admin-stats.db.test.js` com fixtures acopladas sob `DOCKER_DOWN` (`OC-52`, resolvida em `27 min` em `97f55586`).
+  2. As `4` auditorias agendadas de `28/12` deixaram alterações locais não commitadas descartadas em `29/12 10:55 BRT`; `01666dbd` gerou auto-handoff `70h` após o início (`OC-54`).
+  3. `19` auto-handoffs pós-turno na janela (`OC-55`).
+  4. Omissão menor da atualização de `82ae7ccf` em `ARQUITETURA_SITE_PUBLICO.md` (`OC-57`).
+  5. Bloqueio pontual de permissão MCP em `25/12` (`ef74c46e`) e erros OAuth esperados em `search_order_logs`/`list_test_orders` (`account espelho` Sandbox) em `27/12` (`OC-59`).
+
+---
+
+## 13. Erros e Ocorrências Identificados
+
+| ID | Tipo | Categoria | Descrição e Evidências | Causa Raiz | Consequências | Agente(s) |
+|---|---|---|---|---|---|---|
+| **OC-51** | Nova | Prevenção de erros | [`ADR-0068`](adr/0068-free-model-audit-per-agent-and-recommended-matrix.md) (`38/38`, `permissions.js:55-58`, `headers.md`, `405`, `proxy.js`) e [`PLANO_ACAO_MELHORIAS_BENCH_E_DOCS.md`](PLANO_ACAO_MELHORIAS_BENCH_E_DOCS.md) (`lib/api/permissions.js:30-42,55-57,68`, `19 arquivos`, `gabarito-designer.md`) **não** constam em `ARQUIVOS_FORA_COMUNS` de [`scripts/bench/copia.js`](../scripts/bench/copia.js). | Criação de novos docs/ADRs com âncoras de resposta sem gatilho normativo para atualizar `copia.js`. | Futuras cópias de bench podem vazar respostas para os modelos sob medição, invalidando baterias. | OpenCode |
+| **OC-52** | Nova | Correções e validações | Única falha de CI da semana: `Run #302` (`52013283121`) em `54f358cf` (`Test Coverage Gate (banco real)` `123/125`) por fixtures acopladas em `orders.db.test.js` (`Expected: 9, Received: 8`) e `admin-stats.db.test.js` (`Expected: 1, Received: 2`). **Agravante:** `auto_improve` no `ai-memory` gerou `gotchas/test-db-fixtures-docker-down.md` atribuindo erroneamente a falha a `DOCKER_DOWN` quando a causa real era acoplamento de fixture (corrigida em `97f55586`). | Ausência de validação Docker local combinada com compartilhamento de estado entre testes na mesma suíte DB; heurística `auto_improve` confundiu erro de asserção com ausência de container. | Quebra evitável no CI e poluição da memória com causalidade falsa. | Antigravity + Externo (`ai-memory`) |
+| **OC-53** | Recorrência agravada (`OC-47`) | Documentação | Erosão aguda de folga nos `3` documentos de referência: `ARQUITETURA_SITE_PRIVADO.md` em **`43.744/46.080` B** (`+1.782` B em 7d) e **`L28` com `844/850` chars (`6` chars de folga!)**; `ARQUITETURA_SITE_PUBLICO.md` em **`43.594/46.080` B** (`+1.826` B em 7d / `+4.913` B em 14d, `L127` `804/850`); `AGENTS.md` em **`103/105` linhas próprias** (`L95` `1.700` chars, `L38` `1.590` chars). | Duplicação literal de famílias de estado desabilitado (`PRIVADO` `L28` vs `PUBLICO` `L31`), acúmulo de histórico encerrado em `§8`/`§7` e adições cumulativas sem compactação prévia. | Próximo ajuste inline em `L28` quebrará `agent-docs-contract.test.js`; arquiteturas atingirão `46.080` B em `1`–`2` ciclos. | OpenCode + Antigravity |
+| **OC-54** | Nova | Rotinas e processos | Em `28/12/2026`, `4` auditorias semanais agendadas do Antigravity (`5d8fd176`, `b469ed05`, `76345e89`, `01666dbd`) gravaram alterações em `4` relatórios `docs/`, posteriormente descartadas localmente em `29/12 10:55 BRT` (motivo **`NÃO DETERMINADO`**) sem commit; `01666dbd` ficou aberta `70h 33m` até gerar auto-handoff tardio em `31/12`. | Execução de auditorias automáticas escrevendo na árvore compartilhada sem fluxo de commit/preservação nem regra específica em `AGENTS.md` §0.3.5. | Perda completa de um ciclo de relatórios de auditoria e handoff fantasma com atraso de `3` dias. | Antigravity |
+| **OC-55** | Recorrência evoluída (`OC-46`) | Prevenção de erros | Explosão de sessões `ended: false` (`88` sessões em `7` dias; `50/50` das mais recentes `ended: false`, `49/50` `open-code`) e **`35` auto-handoffs** (`18` `accepted`, `17` `expired`; `16` `open-code`, `19` `antigravity-cli`), quase todos `"Continue from last request: Commit realizado..."` de turnos já concluídos. | `drop_subagent_captures = "false"` em `.ai-memory.toml` + ausência de hook `SessionEnd` no Antigravity e em subagentes OpenCode. | Saturação de `recent_sessions` (`50` max em `memory_briefing`), ruído de contexto e custo evitável de triagem. | Externo (`ai-memory`) + Ambos |
+| **OC-56** | Nova | Eficiência e organização | Proliferação de `15` novos `docs/PLANO_ACAO_*.md` (`385.537` B / `5.189` linhas) em cadeias de micro-ciclos (`4` para `Grid.js`, `5` para pendências UI, `2` para `Alert.js`), `4` commits `DOCS -` consecutivos em `26/12` (`86ed19ad`..`9feb4a15`) e mensagem imprecisa no commit `39c027da` (`46` arquivos). | Ausência de orientação para consolidar planos iterativos do mesmo módulo em um único arquivo vivo e agrupar ajustes documentais de revisão antes de commitar. | Fragmentação documental, ruído no histórico Git e runs extras de CI (`7` `docs-only` = `21+` runs). | OpenCode |
+| **OC-57** | Nova | Documentação | Duas lacunas menores: (a) `82ae7ccf` (`27/12`) não refletiu em `ARQUITETURA_SITE_PUBLICO.md` a validação de `id` inteiro positivo em `/checkout/[id]`, o bloqueio de colchetes em `utils/resolve-next.js`, `ALLOWED_DEV_ORIGINS` em `next.config.js` e o marco `95/100` (`§7` item `25`); (b) matriz `ADR-0068` aplicada com `n=1` repetição e `hy4-flash-free` compartilhado entre `explorer`, reserva do `orchestrator` e `small_model`. | Foco da entrega `82ae7ccf` em `melhoria_mercadopago.md`/`PROJECT_*.md` sem tocar a arquitetura pública; trade-off consciente de tempo/cota na auditoria `ADR-0068`. | Pequena defasagem no contrato público e risco de correlação de cota no `hy4-flash-free`. | Antigravity + OpenCode |
+| **OC-58** | Nova | Correções e validações | Mocks divergentes ocultaram contratos reais até auditoria direcionada: `ProductCard.test.js:8-14` substituía `parseImages` por `JSON.parse` (mascarando `66,66%` Funcs em `lib/api/utils.js`) e `mercadopago.test.js:1368-1369` supria `category`/`description` sintéticos (mascarando `REQ-MP-11` em `createInternalOrder`). | Ausência de verificação explícita de alinhamento entre mock de consumidor e retorno real do produtor. | Cobertura aparente sem exercício real de código e bugs latentes só detectados em auditorias posteriores. | Ambos |
+| **OC-59** | Nova ambiental/externa | Outras oportunidades | Bloqueio pontual de permissão do host nas `4` leituras `mercadopago-mcp-server` em `25/12` (`ef74c46e`) e erros OAuth em `search_order_logs`/`list_test_orders` em `27/12` (`account espelho` Sandbox `516565028360615`), além de Docker local parado e `opencode` fora do PATH do sandbox (`models:check` `EXIT=2`). | Política de permissão do host, ownership OAuth de conta teste MP e limites do sandbox local. | Leituras iniciais adiadas e validações DB/E2E dependentes do CI remoto. | Ambiente / Externo |
+
+### Correções Relevantes Realizadas no Período (§4.5)
+
+| Entrega / Commit | Problema Original | Solução Aplicada | Tipo | Validação e Resultado |
+|---|---|---|---|---|
+| `724fe093` (25/12, Antigravity) | Itens `5.24`–`5.30` (borda `fetch-ml`, `stock`/`shipping_cost`, `maintenance.db.test.js`, `entrar`/`admin`/`login`, artifact audit) | Gates de cobertura `16` arquivos + `15` `.db.test.js` (`19/19` tabelas) + `Upload npm Audit Report` | **Estrutural** | `3/3` CI verdes (`#311`/`#296`/`#305`); `0` `console.log` |
+| `5da08543` (26/12, OpenCode) | `orchestrator` anterior não delegava; `designer` reprovava P3 (`ADR-0068`) | Matriz `muse-ember`+`hy4`, `big-pickle`, `deepseek`, `hy4`, `iceman` em `oh-my-opencode-slim.json` + `opencode.jsonc` | **Estrutural** | `models:check` `exit 0` (`10` ids); gerou `14` entregas sequenciais sem falha |
+| `a7b5cd41`/`a716bd95`/`9feb4a15` (26/12, OpenCode) | Tokens órfãos `--color-disabled-*`, falso positivo de contaminação, `default/bench` e cópias isoladas | `scripts/bench/memoria.js`, prova fail-closed de cópia, errata `ADR-0010`, purga lógica `default/bench` | **Estrutural** | `49/49` suítes foco + cópias `-ef4b51e2` verdes; **colateral:** `PRIVADO` `L28` subiu a `844` chars (`OC-53`) |
+| `54f358cf`/`97f55586` (26/12, Antigravity) | `8` requisitos parciais MP (`ADR-0069`) | Chargebacks, 3DS, `VALID_BR_STATES`, `Retry-After: 60`, órfãos pós-`503`, `claimOrderForRefund`, `MP_LIVE_MODE_CONFIRMED` | **Estrutural** | **Colateral:** `Run #302` falhou por fixture (`OC-52`), corrigida em `97f55586` (`27 min`) |
+| `1f30460f` (26/12, Antigravity) | `2` requisitos não conformes MP (`ADR-0070`) | `validateOrderFinancialIntegrity`/`financial_mismatch` + propagação real de `items[]`/`picture_url`/`shipping` | **Estrutural** | `3/3` CI verdes; `0` Não conformes na matriz MP |
+| `82ae7ccf` (27/12, Antigravity) | Erro `href-interpolation-failed` em `/checkout/[id]` e SSL para SDK v2 | `resolve-next.js` (bloqueia `[`/`]`), `resolveValidCheckoutProductId`, `ALLOWED_DEV_ORIGINS` | **Estrutural** | Pedido #49 **`95/100` (`homologationApprove: true`)**; **colateral:** omitido em `PUBLICO` (`OC-57`) |
+| `239e3356`–`a873dc0b` (27–30/12, OpenCode) | Cobertura `icons.js`, `Object.prototype`, `26` lookups `styles[x]`, alvos `44px`, `Select` a11y/typeahead, `Input` `...props`, `checkout.cy.js` | `utils/cssClass.js`, `::before` 44px + teclado, typeahead NFD, `BLOCKED_PROPS`, intercept `security.js` | **Estrutural** | `280/280` suítes (`2.876` testes), E2E `53/53`, `0` falhas CI |
+| `9fa45222`–`9defbca3` (30–31/12, OpenCode) | `Grid.js` branches `60%`, fallback `getColsValue`, `null`, `style`, `cols*`, `Grid.Item` | `rangeClass`, inteiros positivos, merge de `style`, prova das `73` classes CSS, `justify` documentado | **Estrutural** | `Grid.js` `100%` em todas as métricas (`2.909` testes) |
+| `2f0c854c`–`9c3780f4` (31/12, OpenCode) | `Alert.js` branches `64%`, `aria-modal` falso, anel de foco, `type="button"` em `Alert`/`Toast`/`Modal` | `alertdialog` não modal com `useId`, `--alpha-ghost`/`color-mix`, `type="button"`, showcase controlado | **Estrutural** | `Alert.js` `100%` (`2.920` testes), E2E `53/53` |
+| `b7f63e8f` (31/12, OpenCode) | `lib/api/utils.js` `66,66%` Funcs (`parseImages` nunca rodava real) | Nova suíte `tests/unit/lib/api/utils.test.js` (`10` casos sem mocks) + reconciliação `PROJECT_lib`/`PROJECT_tests` | **Pontual (test-only)** | `utils.js` `100%` (`281/281` suítes / `2.930` testes, `3/3` CI verdes) |
+
+---
+
+## 14. Rotinas e Procedimentos que Estão Funcionando Corretamente
+- **Pipeline de CI e estabilidade de testes:** **`84/85` runs `success` (`98,82%`, `0` falhas ativas)**; **`281/281` suítes / `2.930/2.930` testes jsdom** (`0` skipped, `6/6` snapshots, `0` ruídos de console), cobertura global **`98,41%` Stmts/Lines | `91,01%` Branch | `97,93%` Funcs** e **`15/15` suítes DB reais (`127` testes, `19/19` tabelas de `EXPECTED_SCHEMA`)**.
+- **Guardrails mecânicos e canários (100% verdes ao vivo em `01/01/2027`):** `agent-docs-contract.test.js` (`8/8`), `css-tokens.test.js` (`23/23`), `bench-ground-truth.test.js` (`16/16`), `jest-config.test.js` (`4/4`), `check-model-catalog.test.js` (`22/22`), `schema-sources.test.js` (`8/8`), `lint` (`0`), `lint:chars` (`908` arquivos), `knip` (`0`), `lint:workflows` (`actionlint 1.7.12`), `security:check-sql` (`285`) e `security:check-credentials` (`120`).
+- **Eficácia comprovada das normas do Ciclo 7 (`OP-38`, `OP-40`, `OP-41`):** `0` micro-commits pós-CI para anexar Run IDs; `0` chamadas a `get_credentials` e `0` mutações externas no `mercadopago-mcp-server`; `_lint/report.md` atualizado em `31/12/2026` com **`0` warnings** (`31` `info`).
+- **Orquestração multiagente pós-`ADR-0068`:** delegação sequencial real (`@explorer` → `@designer` → `@oracle` plano → `@fixer` → `@oracle` revisão) validada em `14` entregas consecutivas do OpenCode com zero violação de escopo.
+- **Sincronização `ADR-0069`/`0070` e homologação Mercado Pago:** ambos os documentos de arquitetura foram atualizados juntos nos dois commits, e a avaliação oficial atingiu **`95/100` (`homologationApprove: true`, `12/12` obrigatórios)**.
+- **Cadência `Load Tests (k6)`:** `7/7` `success` (`#84`–`#90`, mediana `+7,65h`, máx `+8,96h`, `0` slots perdidos, `0` warnings).
+
+---
+
+## 15. Mecanismos de Prevenção e Correção Existentes
+- **Mecânicos (excelentes):** `test-coverage.yml`, `test-db-coverage.yml`, `e2e.yml`, `load-tests.yml`, `agent-docs-contract.test.js` (`8/8`), `css-tokens.test.js` (`23/23`), `jest-config.test.js` (`4/4`), `bench-ground-truth.test.js` (`16/16`), `schema-sources.test.js` (`8/8`), `check-db-suites-ran.js`, `check-jest-console-noise.js`, `mp:preflight`.
+- **Normativos (eficazes, com pontos cegos mapeados nesta semana):** `AGENTS.md`, `*_append.md` e `§8`/`§9` das arquiteturas. **Pontos cegos principais:** nenhum gate automático verifica (a) se novos ADRs/planos com âncoras de bench entraram em `scripts/bench/copia.js` (`OC-51`), (b) se mocks em consumidores ocultam contratos reais (`OC-58`), (c) se fixtures de `*.db.test.js` compartilham estado mutável (`OC-52`) ou (d) se relatórios locais editados por auditorias agendadas foram commitados antes de serem descartados (`OC-54`).
+
+### Avaliação da Qualidade do Fluxo nos 10 Critérios (§5)
+
+| Critério | Avaliação | Fundamentação em Evidências da Janela |
+|---|---|---|
+| **Organização** | **Muito Alto** | `5` papéis OpenCode em operação plena pós-`ADR-0068`, `3` ADRs indexados e `15` planos estruturados; ressalva para proliferação de planos encadeados (`OC-56`). |
+| **Clareza** | **Bom com ressalva** | Regras vigentes claras e funcionais; porém `L95` (`1.700` chars) e `L38` (`1.590` chars) em `AGENTS.md` estão excessivamente densas (`OC-53`). |
+| **Consistência** | **Alto** | `ADR-0069`/`0070` sincronizaram Público ↔ Privado no mesmo commit; apenas `82ae7ccf` omitiu `ARQUITETURA_SITE_PUBLICO.md` (`OC-57`). |
+| **Eficiência** | **Bom com ressalva** | `0` micro-commits pós-CI de Run IDs (forte melhora!); ainda há `7` `docs-only` (`4` seguidos em `26/12`) e `15` planos encadeados (`OC-56`). |
+| **Precisão** | **Muito Alto** | Confrontos refutaram premissas incorretas (`Object.prototype`, `H1` do `checkout.cy.js`, `onBeforeClose`, `parseImages`); ressalva para gotcha falso `DOCKER_DOWN` (`OC-52`). |
+| **Prevenção** | **Alto** | `15/15` suítes de higiene/canário e `6/6` gates estáticos verdes; lacunas em `copia.js` (`OC-51`) e mocks divergentes (`OC-58`). |
+| **Confiabilidade** | **Muito Alto** | `84/85` CI `success` (`0` ativas), `2.930/2.930` testes (`98,41%` L/S), `127` testes DB em `19/19` tabelas e homologação MP `95/100`. |
+| **Continuidade** | **Atenção** | `0` warnings no `_lint/report.md` e `0` handoffs abertos agora, mas `88` sessões/`50/50` `ended: false`, `35` auto-handoffs (`OC-55`) e perda das `4` auditorias de `28/12` (`OC-54`). |
+| **Documentação** | **Atenção (alerta de teto)** | `PRIVADO` em `43.744/46.080` B (`L28` `844/850` chars), `PUBLICO` em `43.594/46.080` B (`+4.913` B/14d) e `AGENTS.md` em `103/105` linhas (`OC-53`). |
+| **Manutenção** | **Bom** | Estrutura saudável que comporta ajustes cirúrgicos sem reestruturação; exige compactação imediata para não travar entregas futuras. |
+
+---
+
+## 16. Oportunidades de Melhoria Identificadas (`OP-42` a `OP-47`)
+
+### OP-42
+- **Identificação única:** `OP-42`
+- **Categoria:** Documentação
+- **Descrição do problema ou oportunidade:** `docs/ARQUITETURA_SITE_PRIVADO.md` atingiu `43.744 / 46.080` B formatados (`2.336` B de folga) e `L28` atingiu **`844 / 850` chars** (`6` chars de folga).
+- **Evidências encontradas:** medição direta em `01/01/2027` via lógica exata de `agent-docs-contract.test.js`; `L28` duplica integralmente as `3` famílias de estado desabilitado já definidas em `ARQUITETURA_SITE_PUBLICO.md` §1.1 `L31` e `design-system/MASTER.md:37`; `§8` consome `5.464` B com `25/25` itens encerrados e `L140` (`782` chars) repete links de ADRs.
+- **Origem ou causa identificada:** adições incrementais de `a716bd95`, `54f358cf` e `1f30460f` sem compactação/desduplicação simultânea.
+- **Consequências atuais ou potenciais:** qualquer adição `>= 7` chars em `L28` quebrará `agent-docs-contract.test.js` no CI; margem total de bytes pode se esgotar em `1`–`2` ciclos.
+- **Melhoria recomendada:** substituir em `L28` a repetição textual das `3` famílias por ponteiro conciso para `ARQUITETURA_SITE_PUBLICO.md` §1.1 e `MASTER.md:37` (mantendo apenas o que é específico do painel — variantes de paginação/formulário e foco duplo azul), e enxugar descrições históricas já fechadas em `§4.8` (`L140`) e `§8` preservando os IDs `1`–`25` e todas as âncoras travadas por `agent-docs-contract.test.js`. Meta: `≤ 41.500` B formatados e `maxLine ≤ 760` chars.
+- **Arquivo ou procedimento envolvido:** [`docs/ARQUITETURA_SITE_PRIVADO.md`](ARQUITETURA_SITE_PRIVADO.md) (`§1.1 L28`, `§4.8 L140`, `§8`).
+- **Prioridade sugerida:** **Alta**
+- **Justificativa da prioridade:** risco imediato de falha no gate automático `agent-docs-contract.test.js` (`6` chars restantes em `L28`).
+
+### OP-43
+- **Identificação única:** `OP-43`
+- **Categoria:** Documentação
+- **Descrição do problema ou oportunidade:** `docs/ARQUITETURA_SITE_PUBLICO.md` atingiu `43.594 / 46.080` B formatados (`+4.913` B em `14` dias, `2.486` B de folga, `L127` `804/850` chars) e não reflete as garantias de `82ae7ccf` (`27/12/2026`).
+- **Evidências encontradas:** medição direta em `01/01/2027`; `§3` concentra `15.022` B e `§7` concentra `6.645` B com `27/28` itens encerrados/obsoletos; ausência de menção a `resolveValidCheckoutProductId` (`pages/checkout/[id].js`), rejeição de colchetes em `utils/resolve-next.js`, `ALLOWED_DEV_ORIGINS` (`next.config.js`, dev-only) e ao marco `95/100` (`homologationApprove: true`, Pedido #49) no `§7` item `25`.
+- **Origem ou causa identificada:** crescimento cumulativo sem poda de links/redações redundantes e atualização de `82ae7ccf` restrita a `melhoria_mercadopago.md`/`PROJECT_*.md`.
+- **Consequências atuais ou potenciais:** esgotamento do teto de `46.080` B em `1`–`2` ciclos e pequena defasagem documental no fluxo de `/checkout/[id]`.
+- **Melhoria recomendada:** compactar listas redundantes em `§3.5` e linhas históricas já encerradas em `§7` (preservando os `28` itens, todos os contratos travados por `agent-docs-contract.test.js` e `§8`), e inserir de forma enxuta as garantias de `82ae7ccf` e o marco `95/100` no `§7` item `25`, atualizando `Última atualização`. Meta: `≤ 41.500` B formatados e `maxLine ≤ 780` chars.
+- **Arquivo ou procedimento envolvido:** [`docs/ARQUITETURA_SITE_PUBLICO.md`](ARQUITETURA_SITE_PUBLICO.md) (`§3.5`, `§7`, cabeçalho `L5`).
+- **Prioridade sugerida:** **Alta**
+- **Justificativa da prioridade:** evita estouro iminente do limite de leitura única (`46.080` B) e mantém o contrato de checkout fiel ao código real.
+
+### OP-44
+- **Identificação única:** `OP-44`
+- **Categoria:** Prevenção de erros
+- **Descrição do problema ou oportunidade:** falta gatilho normativo em `AGENTS.md` §0.3.6 exigindo atualizar `ARQUIVOS_FORA_COMUNS` (`scripts/bench/copia.js`) sempre que um novo ADR ou plano registrar âncoras/respostas de bench, bem como ponteiro ao isolamento de `default/bench`.
+- **Evidências encontradas:** [`ADR-0068`](adr/0068-free-model-audit-per-agent-and-recommended-matrix.md) (`38/38`, `permissions.js:55-58`, `headers.md`, `405`, `proxy.js`) e [`PLANO_ACAO_MELHORIAS_BENCH_E_DOCS.md`](PLANO_ACAO_MELHORIAS_BENCH_E_DOCS.md) (`lib/api/permissions.js:30-42,55-57,68`, `19 arquivos`, `gabarito-designer.md`) não constam em `scripts/bench/copia.js:65-76`.
+- **Origem ou causa identificada:** `AGENTS.md` §0.3.6 cobre `models:check` e `conferir-fixer.js`, mas não o ciclo de criação de docs que contêm respostas do bench.
+- **Consequências atuais ou potenciais:** contaminação silenciosa de futuras baterias em cópia isolada (`rg`/leitura direta de `ADR-0068` ou do plano).
+- **Melhoria recomendada:** acrescentar frase inline compacta em `AGENTS.md` §0.3.6 (`0` linhas novas) instruindo incluir em `ARQUIVOS_FORA_COMUNS` (`scripts/bench/copia.js`) todo novo ADR/plano que exponha respostas ou âncoras de bench e apontando para `scripts/bench/orchestrator/LEIA-ME.md` sobre `default/bench` (correção em `copia.js` separada em `§24 #2`).
+- **Arquivo ou procedimento envolvido:** [`AGENTS.md`](../AGENTS.md) (`§0.3.6`, `L38`).
+- **Prioridade sugerida:** **Alta**
+- **Justificativa da prioridade:** protege diretamente a validade científica das futuras auditorias de modelos FREE (`ADR-0008`/`ADR-0068`).
+
+### OP-45
+- **Identificação única:** `OP-45`
+- **Categoria:** Correções e validações
+- **Descrição do problema ou oportunidade:** reforçar prevenção contra (a) fixtures acopladas em `*.db.test.js` sob `DOCKER_DOWN`, (b) mocks de consumidores que mascaram contratos reais de produtores e (c) gotchas auto-gerados (`auto_improve`) com causalidade incorreta.
+- **Evidências encontradas:** falha `Run #302` (`54f358cf`, `OC-52`), gotcha incorreto `gotchas/test-db-fixtures-docker-down.md`, `ProductCard.test.js:8-14` mascarando `parseImages` (`lib/api/utils.js`) e `mercadopago.test.js:1368-1369` mascarando `REQ-MP-11` (`OC-58`).
+- **Origem ou causa identificada:** ausência dessas diretrizes explícitas em `AGENTS.md` §7.1 e §3 L63.
+- **Consequências atuais ou potenciais:** regressões evitáveis no CI DB, falsa sensação de cobertura em módulos utilitários/domínio e diagnóstico enviesado por memória.
+- **Melhoria recomendada:** em edição inline (`0` linhas novas): em `AGENTS.md` §7.1, exigir casos isolados em `*.db.test.js` (sem compartilhar estoque/linhas mutáveis entre testes) e alertar para não usar mocks divergentes do retorno real do produtor; em `AGENTS.md` §3 L63, reforçar explicitamente que gotchas `auto_improve` também são evidência não confiável e devem ser validados/corrigidos quando contradisserem logs ou CI.
+- **Arquivo ou procedimento envolvido:** [`AGENTS.md`](../AGENTS.md) (`§3 L63` e `§7.1 L95`).
+- **Prioridade sugerida:** **Alta**
+- **Justificativa da prioridade:** ataca a causa raiz da única falha de CI da semana e das duas principais descobertas de mascaramento por mock.
+
+### OP-46
+- **Identificação única:** `OP-46`
+- **Categoria:** Eficiência e organização
+- **Descrição do problema ou oportunidade:** reduzir proliferação de arquivos `docs/PLANO_ACAO_*.md` em rodadas encadeadas do mesmo módulo e micro-commits `DOCS -` consecutivos de revisão.
+- **Evidências encontradas:** `15` novos `docs/PLANO_ACAO_*.md` (`385,5 KB` / `5.189` linhas) em `7` dias (incluindo `4` só para `Grid.js`, `5` para pendências UI e `2` para `Alert.js`), `4` commits `DOCS -` seguidos em `26/12` (`86ed19ad`..`9feb4a15`) e mensagem `39c027da` imprecisa para `46` arquivos (`OC-56`).
+- **Origem ou causa identificada:** cada rodada incremental cria um novo arquivo de plano e commita ajustes menores de revisão separadamente.
+- **Consequências atuais ou potenciais:** fragmentação da trilha documental, aumento de leitura necessária para contexto e runs extras de CI (`7` commits `docs-only`).
+- **Melhoria recomendada:** acrescentar frase compacta inline em `AGENTS.md` §0.2.5 / §7.6 (`0` linhas novas) recomendando consolidar iterações sequenciais do mesmo módulo em um único `docs/PLANO_ACAO_<tema>.md` (seções datadas) e agrupar ajustes documentais de revisão no mesmo commit antes de abrir novo push, com mensagem refletindo o escopo real.
+- **Arquivo ou procedimento envolvido:** [`AGENTS.md`](../AGENTS.md) (`§0.2.5 L28` e `§7.6 L100`).
+- **Prioridade sugerida:** **Média**
+- **Justificativa da prioridade:** melhora legibilidade, tempo de contexto e eficiência de CI sem risco funcional imediato.
+
+### OP-47
+- **Identificação única:** `OP-47`
+- **Categoria:** Rotinas e processos
+- **Descrição do problema ou oportunidade:** proteger alterações locais produzidas por auditorias agendadas (`docs/melhoria_*.md`, `docs/retorno_da_semana.md`) e aliviar a densidade extrema das linhas `L38` (`1.590` chars) e `L95` (`1.700` chars) de `AGENTS.md` sem estourar `105` linhas próprias.
+- **Evidências encontradas:** descarte local em `29/12 10:55 BRT` das `4` auditorias de `28/12` (`5d8fd176`..`01666dbd`, `OC-54`); `AGENTS.md` em `103/105` linhas próprias com `L38` e `L95` superdensas (`OC-53`).
+- **Origem ou causa identificada:** `AGENTS.md` §0.3.5 restringe o alerta de árvore suja a "novo ADR"; adições sucessivas dos Ciclos 6 e 7 foram compactadas nas mesmas linhas.
+- **Consequências atuais ou potenciais:** perda silenciosa de ciclos semanais de auditoria e dificuldade de leitura/edição futura em `AGENTS.md` sem risco de ultrapassar `105` linhas.
+- **Melhoria recomendada:** em `AGENTS.md` §0.3.5 (`L37`, inline), estender o cuidado com árvore suja aos relatórios vivos pendentes de auditorias automáticas (`docs/melhoria_*.md`, `docs/retorno_da_semana.md`); em `L38` e `L95`, reescrever frases redundantes reduzindo ≥ `15%` de chars em cada linha (mantendo `100%` dos tokens exigidos por `agent-docs-contract.test.js` e total `≤ 103/105` linhas próprias).
+- **Arquivo ou procedimento envolvido:** [`AGENTS.md`](../AGENTS.md) (`§0.3.5 L37`, `§0.3.6 L38`, `§7.1 L95`).
+- **Prioridade sugerida:** **Média**
+- **Justificativa da prioridade:** previne perda de histórico de auditorias e melhora manutenibilidade do arquivo normativo principal.
+
+---
+
+## 17. Quantidade de Ocorrências e Oportunidades por Categoria
+
+| Categoria | Qtd. Ocorrências | IDs de Ocorrências | Qtd. Oportunidades | IDs e Prioridade |
+|---|---|---|---|---|
+| 1. Instruções e orientações | 0 | — | 0 | *(regras de escrita inline cobertas em `OP-44`–`OP-47`)* |
+| 2. Rotinas e processos | 1 | `OC-54` | 1 | `OP-47` (Média) |
+| 3. Identificação e investigação | 0 | — | 0 | — |
+| 4. Prevenção de erros | 2 | `OC-51`, `OC-55` | 1 | `OP-44` (Alta) |
+| 5. Correções e validações | 2 | `OC-52`, `OC-58` | 1 | `OP-45` (Alta) |
+| 6. Integração entre agentes | 0 | — | 0 | *(operou muito bem pós-`ADR-0068`)* |
+| 7. Documentação | 2 | `OC-53`, `OC-57` | 2 | `OP-42` (Alta), `OP-43` (Alta) |
+| 8. Eficiência e organização | 1 | `OC-56` | 1 | `OP-46` (Média) |
+| 9. Confiabilidade e segurança | 0 | — | 0 | *(`OP-38`/`§6` cumpridos integralmente)* |
+| 10. Outras oportunidades (ambiente/externas) | 1 | `OC-59` | 0 | *(acompanhadas em `§24`)* |
+| **Total** | **9** | **`OC-51` a `OC-59`** | **6** | **`OP-42` a `OP-47`** |
+
+- **Distribuição das `9` ocorrências por origem:** `6` novas internas (`OC-51`, `OC-52`, `OC-54`, `OC-56`, `OC-57`, `OC-58`), `2` recorrências agravadas/evoluídas (`OC-53`, `OC-55`), `1` ambiental/externa (`OC-59`).
+- **Distribuição das `6` oportunidades por prioridade:**
+  - **Crítica:** `0`
+  - **Alta:** `4` (`OP-42`, `OP-43`, `OP-44`, `OP-45`)
+  - **Média:** `2` (`OP-46`, `OP-47`)
+  - **Baixa:** `0`
+
+---
+
+## 18. Conclusão Geral
+1. **Como está funcionando o fluxo:** em seu melhor patamar de qualidade técnica e engenharia até hoje — **`84/85` CI `success` (`98,82%`, `0` falhas ativas)**, **`2.930/2.930` testes (`98,41%` L/S | `91,01%` B | `97,93%` F)**, **`15/15` suítes DB (`127` testes, `19/19` tabelas)**, homologação Sandbox Mercado Pago aprovada em **`95/100`** e virada estrutural comprovada na delegação sequencial do OpenCode pós-[ADR-0068](adr/0068-free-model-audit-per-agent-and-recommended-matrix.md).
+2. **O que deve ser preservado:** a nova matriz FREE do `ADR-0068`, a delegação sequencial `5` papéis, `OP-30`–`OP-41`, `PR-05`, `§6` (`mercadopago-mcp-server`), os gates mecânicos do CI/higiene/canário, o formato oficial de ADRs e as proteções `§8` (Público) e `§9` (Privado).
+3. **Principais dificuldades dos últimos 7 dias:** pressão crítica de espaço nos `3` docs de referência (`PRIVADO` `L28` com `6` chars de margem; `PUBLICO` `+4.913` B em `14` dias; `AGENTS.md` `103/105`), exposição de âncoras de bench em `ADR-0068`/`PLANO_ACAO_MELHORIAS_BENCH_E_DOCS.md` fora de `copia.js`, falha `Run #302` por fixture acoplada seguida de gotcha falso do `auto_improve`, perda das `4` auditorias de `28/12`, enxurrada de sessões/auto-handoffs `ai-memory` e proliferação de `15` `PLANO_ACAO_*.md`.
+4. **Ocorrências mais relevantes:** `OC-53` (risco imediato de quebra em `agent-docs-contract.test.js`), `OC-51` (vazamento potencial de respostas do bench), `OC-52` (única quebra de CI + gotcha falso) e `OC-54` (descarte de `4` auditorias semanais).
+5. **Problemas recorrentes:** erosão de folga em `ARQUITETURA_*.md` (`OC-47` → `OC-53`) e ruído de sessões `ended: false`/auto-handoffs no `ai-memory` (`OC-39` → `OC-46` → `OC-55`).
+6. **O que poderia ter sido evitado:** `Run #302` (`OC-52`), `L28` a `6` chars do teto (`OC-53`), ausência de `ADR-0068`/plano em `copia.js` (`OC-51`) e omissão menor de `82ae7ccf` em `ARQUITETURA_SITE_PUBLICO.md` (`OC-57`).
+7. **Instruções a aprimorar:** `§0.2.5`, `§0.3.5`, `§0.3.6`, `§3`, `§7.1` e `§7.6` de `AGENTS.md`, `§1.1`/`§4.8`/`§8` de `ARQUITETURA_SITE_PRIVADO.md` e `§3.5`/`§7` de `ARQUITETURA_SITE_PUBLICO.md`.
+8. **Distribuição de responsabilidades:** equilibrada e claramente funcional após `ADR-0068`; OpenCode conduziu `22` entregas de UI/testes/bench e Antigravity conduziu `7` entregas de MP/CI/auditoria sem conflitos de papel.
+9. **Duplicações ou má organização:** duplicação literal de estado desabilitado entre `PRIVADO` `L28` e `PUBLICO` `L31`, histórico encerrado excessivo em `§7`/`§8` e proliferação de planos encadeados (`15` arquivos).
+10. **Melhorias mais importantes:** `OP-42` (desarmar `L28` e recuperar folga no Privado), `OP-43` (compactar Público e sincronizar `82ae7ccf`), `OP-44` (gatilho `copia.js` em `AGENTS.md`) e `OP-45` (fixtures DB isoladas, mocks reais e validação de gotchas `auto_improve`).
+11. **Alterações realmente necessárias:** apenas as `6` propostas cirúrgicas (`OP-42`–`OP-47`); `OC-55` (config `.ai-memory.toml`) e `OC-59` (ambiente/OAuth) ficam corretamente em `§24`.
+12. **Melhor caminho sem regressão:** **não reestruturar** nenhum dos `3` arquivos; desduplicar/compactar primeiro as duas arquiteturas e aplicar `OP-44`–`OP-47` inline em `AGENTS.md` mantendo **`≤ 103/105` linhas próprias** e `agent-docs-contract.test.js` `8/8`.
+
+---
+
+## 19. Plano de Ação por Arquivo
+
+### 19.1 Objetivo das Melhorias (§8.1)
+Restaurar folga confortável de bytes e comprimento de linha nos `3` documentos de referência (`OC-53`), fechar lacunas de isolamento de bench (`OC-51`), elevar a confiabilidade de fixtures DB, mocks e gotchas `auto_improve` (`OC-52`, `OC-58`), proteger auditorias agendadas (`OC-54`), conter fragmentação de planos (`OC-56`) e sincronizar `82ae7ccf` no documento público (`OC-57`).
+
+### 19.2 Escopo Exato — Incluído × Intacto (§8.2)
+- **No escopo (para implementação futura após aprovação):** apenas os trechos delimitados de `docs/ARQUITETURA_SITE_PRIVADO.md` (`§1.1 L28`, `§4.8 L140`, `§8`), `docs/ARQUITETURA_SITE_PUBLICO.md` (`§3.5`, `§7`, `L5`) e `AGENTS.md` (`§0.2.5`, `§0.3.5`, `§0.3.6`, `§3 L63`, `§7.1`, `§7.6`).
+- **Fora do escopo (permanecem intactos):** código-fonte, testes, workflows, scripts (`scripts/bench/copia.js` tratado à parte em `§24 #2`), `.ai-memory.toml`, `.opencode/`, `opencode.jsonc`, `design-system/`, `docs/adr/`, `CHANGELOG.md`, blocos gerenciados de `AGENTS.md` e proteções `§8` (Público) / `§9` (Privado).
+
+### 19.3 Arquivos Envolvidos e Justificativa (§8.3)
+
+| Arquivo | Propostas | Por que alterar (na etapa futura) | Preservar intacto |
+|---|---|---|---|
+| [`docs/ARQUITETURA_SITE_PRIVADO.md`](ARQUITETURA_SITE_PRIVADO.md) | `OP-42` | Desarmar `L28` (`844/850` chars) removendo duplicação de `§1.1` e compactar `§4.8`/`§8` (`43.744 → ≤ 41.500` B). | `§2`–`§4.7`, `§5`–`§7`, `§9`, `11/11` permissões, IDs `1`–`25` em `§8` e tokens travados em `agent-docs-contract.test.js`. |
+| [`docs/ARQUITETURA_SITE_PUBLICO.md`](ARQUITETURA_SITE_PUBLICO.md) | `OP-43` | Compactar `§3.5`/`§7` (`43.594 → ≤ 41.500` B, `L127 ≤ 750` chars) e sincronizar `82ae7ccf` + marco `95/100`. | `§1`–`§3.4`, `§4`–`§6`, `§8`, `5` abas, `6/6` `cache: 'no-cache'`, IDs `1`–`28` em `§7` e tokens travados. |
+| [`AGENTS.md`](../AGENTS.md) | `OP-44`, `OP-45`, `OP-46`, `OP-47` | Gatilho `copia.js`, fixtures DB/mocks/gotchas `auto_improve`, consolidação de `PLANO_ACAO_*.md`, proteção de relatórios agendados e descompressão de `L38`/`L95`. | `3` blocos gerenciados byte a byte, `§0.1`, `§1`, `§2`, `§4`, `§5`, `§6`, `§7.2`–`§7.5`, `§7.7`–`§7.9`, `0` pins `ai-memory` e `≤ 103/105` linhas próprias. |
+
+*Todos os demais arquivos do repositório não possuem proposta de alteração e deverão permanecer rigorosamente inalterados.*
+
+### 19.4 Diagnóstico Separado por Arquivo (§8.4)
+- **`docs/ARQUITETURA_SITE_PRIVADO.md`:** funcionalmente fiel ao código pós-`ADR-0070`, mas em estado de alerta estrutural (`L28` `844/850` chars e `43.744/46.080` B).
+- **`docs/ARQUITETURA_SITE_PUBLICO.md`:** fiel a `ADR-0069`/`0070`, mas com pressão severa de bytes (`43.594/46.080` B, `+4.913` B em `14`d) e omissão menor de `82ae7ccf`.
+- **`AGENTS.md`:** maduro e eficaz (`103/105` linhas próprias), precisando apenas de `4` ajustes inline cirúrgicos e alívio de densidade em `L38`/`L95`.
+
+### 19.5 Alterações Propostas Detalhadas (§8.5)
+
+1. **`OP-42` — `docs/ARQUITETURA_SITE_PRIVADO.md`, `§1.1 L28`, `§4.8 L140` e `§8`:**
+   - *Como está:* `L28` (`844` chars) repete por extenso as `3` famílias de estado desabilitado já canônicas em `ARQUITETURA_SITE_PUBLICO.md` §1.1 `L31` e `MASTER.md:37`; `L140` (`782` chars) lista `5` links longos de ADRs; `§8` (`5.464` B) mantém prose extensa de `25` itens encerrados.
+   - *Problema:* `6` chars de folga em `L28` e apenas `2.336` B livres no arquivo inteiro.
+   - *O que melhorar:* em `L28`, trocar a enumeração repetida das `3` famílias por `"estado desabilitado de componente inativo segue as 3 famílias em ARQUITETURA_SITE_PUBLICO.md §1.1 / MASTER.md:37 (mais variantes de paginação/formulário em --opacity-60 + cursor: not-allowed)"`, mantendo `--color-text-primary`/`--color-text-secondary`/`--color-text-tertiary` e foco duplo azul; em `L140`, trocar links redundantes por IDs curtos (`ADR-0037`..`0070` preservando `ADR-0064`/`0066`/`0069`/`0070`); em `§8`, compactar textos longos preservando IDs `1`–`25`, datas e status.
+   - *Comportamento esperado:* `≤ 41.500` B formatados, `maxLine ≤ 760` chars e `0` duplicação desnecessária com o documento público.
+2. **`OP-43` — `docs/ARQUITETURA_SITE_PUBLICO.md`, `§3.5`, `§7` e `L5`:**
+   - *Como está:* `43.594/46.080` B formatados (`L127` `804` chars); `§3.5` não menciona `resolveValidCheckoutProductId`, rejeição de colchetes em `utils/resolve-next.js` nem `ALLOWED_DEV_ORIGINS`; `§7` item `25` encerra em `26/11`.
+   - *Problema:* proximidade do limite de `46.080` B e omissão de `82ae7ccf`.
+   - *O que melhorar:* enxugar descrições e links repetidos em `§3.5` (quebrando `L127` em subitens se necessário) e compactar os `27` itens encerrados/obsoletos em `§7` (mantendo `1`–`28` e referências `ADR-*`); incluir frase concisa em `§3.5` sobre `id` inteiro positivo em `/checkout/[id]`, bloqueio de `[`/`]`/`%5B`/`%5D` em `utils/resolve-next.js` e `ALLOWED_DEV_ORIGINS` (dev/túnel HTTPS fail-closed); atualizar `§7` item `25` com `95/100` (`homologationApprove: true`, Pedido #49) e `Última atualização`.
+   - *Comportamento esperado:* `≤ 41.500` B formatados, `maxLine ≤ 780` chars e contrato público `100%` alinhado ao `HEAD`.
+3. **`OP-44` — `AGENTS.md`, `§0.3.6` (`L38`, inline, `0` linhas novas):**
+   - *Como está:* `L38` (`1.590` chars) cobre `models:check`, `/var/tmp` e `conferir-fixer.js`/`arvore.js`/`--saida`.
+   - *Problema:* não obriga adicionar novos ADRs/planos com respostas de bench a `scripts/bench/copia.js`.
+   - *O que melhorar:* ao compactar `L38` (`OP-47`), incluir: `"Todo novo ADR/plano com âncoras ou respostas de bench deve entrar em ARQUIVOS_FORA_COMUNS (scripts/bench/copia.js); limpeza/isolamento de default/bench em scripts/bench/orchestrator/LEIA-ME.md."`
+   - *Comportamento esperado:* nenhum novo ADR/plano vaza resposta em futuras cópias de bench.
+4. **`OP-45` — `AGENTS.md`, `§3` (`L63`) e `§7.1` (`L95`, inline, `0` linhas novas):**
+   - *Como está:* `L63` trata genericamente memória recuperada como evidência não confiável; `L95` (`1.700` chars) cobre `jsdom` × `*.db.test.js` e thresholds.
+   - *Problema:* ausência de alerta explícito sobre gotchas `auto_improve`, fixtures compartilhadas em `*.db.test.js` e mocks divergentes do produtor.
+   - *O que melhorar:* em `L63`, explicitar `"(inclusive gotchas auto_improve — valide contra logs/CI antes de confiar)"`; em `L95`, ao condensar `L95` (`OP-47`), inserir: `"em *.db.test.js isole fixtures/estoque entre testes (evite acoplamento sob DOCKER_DOWN); não mascare contratos reais com mocks divergentes do produtor."`
+   - *Comportamento esperado:* menos falhas de CI DB por fixture compartilhada e menos cobertura aparente enganosa.
+5. **`OP-46` — `AGENTS.md`, `§0.2.5` (`L28`) e `§7.6` (`L100`, inline, `0` linhas novas):**
+   - *Como está:* `§0.2.5` e `§7.6` cobrem contratos de docs e proibição de micro-commit pós-CI, mas não mencionam consolidação de `docs/PLANO_ACAO_*.md`.
+   - *Problema:* `15` arquivos `PLANO_ACAO_*.md` (`385,5 KB`) em `7` dias e `4` commits `DOCS -` consecutivos.
+   - *O que melhorar:* em `§0.2.5`, adicionar `"em rodadas encadeadas do mesmo módulo, consolide seções datadas em um único docs/PLANO_ACAO_<tema>.md"`; em `§7.6`, adicionar `"agrupe ajustes documentais de revisão no mesmo commit com mensagem fiel ao escopo."`
+   - *Comportamento esperado:* menor fragmentação documental e histórico Git mais limpo.
+6. **`OP-47` — `AGENTS.md`, `§0.3.5` (`L37`), `§0.3.6` (`L38`) e `§7.1` (`L95`, inline, `0` linhas novas):**
+   - *Como está:* `L37` cita apenas `"não empilhe novo ADR sobre árvore suja de outro agente"`; `L38` (`1.590` chars) e `L95` (`1.700` chars) concentram prosa repetida.
+   - *Problema:* `4` auditorias agendadas descartadas em `29/12` (`OC-54`) e alta densidade textual nas duas maiores linhas de `AGENTS.md`.
+   - *O que melhorar:* em `L37`, ampliar para `"não empilhe novo ADR nem descarte relatórios pendentes de auditorias automáticas (docs/melhoria_*.md, retorno_da_semana.md) sobre árvore suja sem reconciliar/commitar"`; reescrever `L38` e `L95` eliminando repetições verbais (alvo: redução ≥ `15%` de chars em cada linha, preservando integralmente todos os tokens exigidos por `agent-docs-contract.test.js`).
+   - *Comportamento esperado:* preservação de ciclos agendados e `AGENTS.md` mais legível e sustentável em `≤ 103/105` linhas próprias.
+
+### 19.6 Itens que NÃO Devem ser Modificados (§8.10)
+- **`AGENTS.md`:** os `3` blocos gerenciados (`<!-- ai-memory:start/end -->`, `<!-- BEGIN/END:nextjs-agent-rules -->`, `<!-- BEGIN/END:nextjs-agent-upgrade -->`), `§0.1`, `§1`, `§2`, `§4`, `§5`, `§6`, `§7.2`–`§7.5`, `§7.7`–`§7.9`, ausência de pin numérico `ai-memory` e todos os tokens travados por [`agent-docs-contract.test.js`](../tests/unit/tests-hygiene/agent-docs-contract.test.js) (`8/8`).
+- **`docs/ARQUITETURA_SITE_PUBLICO.md`:** `§8` (regras de proteção), ordem e rótulos das `5` abas, `"Dicas do Dia"`, `"Em Desenvolvimento"`, separação Modalidade A × B, `6/6` consumidores `cache: 'no-cache'`, IDs `1`–`28` de `§7` e contratos travados no teste.
+- **`docs/ARQUITETURA_SITE_PRIVADO.md`:** `§9` (regras de proteção), navegação lateral esquerda recolhível, `11/11` permissões, proteção do `admin`, separação Gestão de Produtos × Gestão de Vendas, IDs `1`–`25` de `§8` e contratos travados no teste.
+- **Todo o restante do repositório:** código-fonte, testes, workflows, scripts, `.ai-memory.toml`, `.opencode/`, `opencode.jsonc`, `design-system/`, `docs/adr/` e `CHANGELOG.md`.
+
+---
+
+## 20. Dependências, Impactos e Riscos (§8.6 e §8.7)
+- **Dependências:** `OP-42` e `OP-43` são independentes entre si, porém devem ser revisadas juntas para manter simetria `§1.1` (ponteiro de desabilitados) e `§3.5` ↔ `§4.8`; `OP-44`–`OP-47` editam `AGENTS.md` e devem ser aplicadas em lote único para manter `≤ 103/105` linhas próprias. Nenhum item depende de alteração de código, teste ou workflow.
+- **Impactos Avaliados:**
+  - *OpenCode:* evita vazamentos futuros de bench (`OP-44`), reduz proliferação de `PLANO_ACAO_*.md` (`OP-46`) e mantém `L28`/`L127` longe do bloqueio no CI (`OP-42`/`OP-43`).
+  - *Antigravity:* previne fixtures acopladas em `*.db.test.js` (`OP-45`), protege relatórios de auditorias agendadas (`OP-47`) e alinha `/checkout/[id]` no doc público (`OP-43`).
+  - *Interpretação das instruções:* reduz ruído de linhas superdensas (`L38`, `L95`) e elimina duplicação de `§1.1` no Privado.
+  - *Execução de rotinas e acionamento documental:* zero mudança na tabela `§0.1`; acionamento mais claro de `copia.js` e `LEIA-ME.md`.
+  - *Manutenção futura:* recupera `~2.200` B no Privado e `~2.100` B no Público (totalizando `~4.500` B de folga em cada arquivo), estendendo a vida útil por múltiplos ciclos.
+  - *Investigação, implementação e validação:* melhora qualidade de mocks/fixtures e evita diagnósticos enviesados por gotchas `auto_improve`.
+- **Riscos e Cuidados:** (1) quebrar alguma asserção literal do `8/8` em `agent-docs-contract.test.js` ao compactar `L38`, `L95`, `L140`, `§3.5` ou `§7`/`§8` (mitigado rodando o teste imediatamente após cada arquivo); (2) ultrapassar `105` linhas próprias em `AGENTS.md` (`0` linhas novas líquidas permitidas); (3) alterar byte de bloco gerenciado; (4) introduzir pin numérico `ai-memory` vedado pelo regex anti-pin; (5) perder detalhe normativo indispensável ao desduplicar `PRIVADO` `L28` (manter ponteiro explícito para `PUBLICO` §1.1 e `MASTER.md:37`).
+
+---
+
+## 21. Sequência Recomendada de Implementação (§8.8)
+1. **Etapa 1 — `docs/ARQUITETURA_SITE_PRIVADO.md` (`OP-42`):** desarmar primeiro o risco imediato `L28` (`844/850` chars) e compactar `§4.8`/`§8` até `≤ 41.500` B formatados.
+2. **Etapa 2 — `docs/ARQUITETURA_SITE_PUBLICO.md` (`OP-43`):** compactar `§3.5`/`§7` até `≤ 41.500` B formatados e sincronizar `82ae7ccf` + marco `95/100` no `§7` item `25`.
+3. **Etapa 3 — `AGENTS.md` (`OP-44` + `OP-45` + `OP-46` + `OP-47`):** aplicar em lote único inline (`0` linhas novas, mantendo `≤ 103/105` linhas próprias) e descomprimir `L38`/`L95`.
+4. **Etapa 4 — Validação integral (`§22`):** rodar todos os gates e medições obrigatórias.
+5. **Etapa 5 (separada, mediante autorização própria):** avaliar e executar os itens operacionais fora dos `3` docs listados em `§24`.
+
+---
+
+## 22. Critérios de Validação (§8.9)
+Após autorização e futura implementação, aprovar somente quando **todos** os `7` critérios abaixo forem atendidos:
+1. `npx jest tests/unit/tests-hygiene/agent-docs-contract.test.js --no-coverage` → **`8/8` aprovados**.
+2. Medição direta dos `3` docs: `AGENTS.md` com **`≤ 103/105` linhas próprias** (`3` blocos gerenciados idênticos byte a byte ao `HEAD`, redução ≥ `15%` em `L38`/`L95`); `ARQUITETURA_SITE_PRIVADO.md` **`≤ 41.500` B formatados** e `maxLine ≤ 760`; `ARQUITETURA_SITE_PUBLICO.md` **`≤ 41.500` B formatados** e `maxLine ≤ 780`.
+3. `npm run lint`, `npm run lint:chars` e `git diff --check` → **exit `0`**.
+4. **`0` links relativos quebrados** nos `3` documentos alterados.
+5. Conferência cruzada: `PRIVADO` `L28` sem duplicação textual das `3` famílias (com ponteiro correto para `PUBLICO` §1.1/`MASTER.md:37`) e `PUBLICO` `§3.5`/`§7 #25` refletindo `82ae7ccf` e marco `95/100`.
+6. Verificação de preservação: `§8` (Público), `§9` (Privado), `11/11` permissões, `6/6` `cache: 'no-cache'`, IDs `1`–`25` (`§8` Privado) e `1`–`28` (`§7` Público), `0` pins numéricos `ai-memory`.
+7. Escopo limpo: **`0` arquivos modificados fora dos `3` docs autorizados** (código, testes, workflows e configs intactos).
+
+---
+
+## 23. Revisão Final do Plano de Ação (§9)
+
+| Verificação Obrigatória (§9) | Status | Conferência Aplicada |
+|---|---|---|
+| Todas as ocorrências relevantes dos últimos 7 dias consideradas? | OK | `30` commits, `85` runs CI, `88` sessões `ai-memory`, `3` ADRs, `15` planos e `4` auditorias descartadas cobertos (`OC-51`–`OC-59`). |
+| Informações corretamente ligadas às evidências disponíveis? | OK | Símbolos, linhas, SHAs, métricas e falhas conferidos diretamente em Git, código, logs, snapshot CI e `ai-memory`. |
+| Três arquivos principais analisados integralmente? | OK | Lidos por completo e medidos em bytes formatados, linhas próprias e maiores linhas. |
+| Relações entre as documentações consideradas? | OK | `§10` analisou simetria `ADR-0069`/`0070`, duplicação `PRIVADO` `L28` × `PUBLICO` `L31`, `82ae7ccf` e elo `copia.js`. |
+| Responsabilidades de OpenCode e Antigravity corretas? | OK | `§6`, `§11` e `§12` refletem matriz `ADR-0068`, `5` papéis slim, `mercadopago-mcp-server` e auditorias agendadas. |
+| Problemas ou oportunidades omitidos? | OK | `OC-51`–`OC-59` e `OP-42`–`OP-47` cobrem todas as falhas internas; itens externos/config ficaram em `§24`. |
+| Alguma proposta repete instrução já existente? | OK | Verificado contra `AGENTS.md` atual: nenhuma proposta duplica `OP-30`–`OP-41`; `OP-47` estende explicitamente regra existente de `§0.3.5`. |
+| Alguma recomendação conflita com regras atuais? | OK | Todas preservam `§8`, `§9`, blocos gerenciados, ausência de pin `ai-memory` e asserções de `agent-docs-contract.test.js`. |
+| Há melhorias desnecessárias ou sem justificativa? | OK | Todas as `6` propostas têm evidência concreta medida nesta janela; nenhuma reestruturação gratuita. |
+| Riscos identificados? | OK | Margens `103/105`, `844/850`, `43.744/46.080`, `43.594/46.080`, blocos gerenciados e assertions literais listados em `§20`. |
+| Sequência de implementação adequada? | OK | Risco imediato (`L28` Privado) → folga e sync Público → lote inline em `AGENTS.md` → validação → itens `§24`. |
+| Critérios de validação objetivos e suficientes? | OK | `7` critérios mensuráveis com limites numéricos e comandos exatos (`§22`). |
+| Plano detalhado o suficiente para execução futura? | OK | Especifica seção/linha, estado atual, problema, melhoria exata e resultado esperado para `OP-42`–`OP-47`. |
+
+---
+
+## 24. Pendências que Dependem de Análise ou Autorização Futura
+1. **Implementação de `OP-42` a `OP-47` nos `3` documentos de referência:** aguarda revisão e autorização explícita do dono (nenhuma alteração realizada nesta execução).
+2. **Isolamento de bench fora dos `3` docs (`OC-51`):** avaliar inclusão de [`docs/adr/0068-free-model-audit-per-agent-and-recommended-matrix.md`](adr/0068-free-model-audit-per-agent-and-recommended-matrix.md) e [`docs/PLANO_ACAO_MELHORIAS_BENCH_E_DOCS.md`](PLANO_ACAO_MELHORIAS_BENCH_E_DOCS.md) em `ARQUIVOS_FORA_COMUNS` de [`scripts/bench/copia.js`](../scripts/bench/copia.js) + cobertura em `tests/unit/scripts/bench-copia.test.js`.
+3. **Higiene e política do `ai-memory` (`OC-52`, `OC-55`):** (a) corrigir ou invalidar `gotchas/test-db-fixtures-docker-down.md` (atribuição falsa a `DOCKER_DOWN`); (b) decidir sobre ativar `drop_subagent_captures = "true"` em `.ai-memory.toml` para reduzir poluição de `recent_sessions`; (c) avaliar a sugestão `info` #31 de `_lint/report.md` (`_rules/auditoria-de-agentes-revisao-completa.md` — já refletida em `AGENTS.md` §5/§7.2).
+4. **Fluxo das `4` auditorias semanais agendadas do Antigravity (`OC-54`):** definir política de revisão/commit ou ramo dedicado para evitar descarte local sem rastreabilidade (como ocorreu em `29/12/2026`).
+5. **Matriz `ADR-0068` e monitoramento `models:check` (`OC-38`, `OC-57`):** avaliar rodada complementar `--repeticoes 3` para mediana estatística e manter conferência periódica `npm run models:check` no host OpenCode (última viva: `26/12/2026`, `exit 0`, `10` ids).
+6. **Dívidas técnicas nomeadas no código da semana (fora dos `3` docs):** mock divergente de `parseImages` em `ProductCard.test.js:8-14`; pendências `§8` de `Alert.js` (contraste `solid`, `<h5>`, restauração de foco, ícone duplicado, `rgba()`); política `...props` em `TextArea.js`; `Grid.js` (`A-1` PropTypes/displayName, `A-4` gaps em `rem`, `A-5` `Grid.Responsive`); e conveniência de manter `estrutura*.html` versionados em commits pequenos.
+7. **Acompanhamentos externos herdados atualizados:** bateria Sandbox complementar Mercado Pago pós-`1f30460f` (PIX, boleto `id: 'boleto'`, débito/pré-pago, `shipping_cost > 0` + `picture_url` HTTPS) e virada produtiva HTTPS (`live_mode: true`, `npm run mp:preflight -- --webhook-url=https://<dominio>/api/webhooks/mercadopago --confirm-live-credentials --strict`); cadência k6 sob `ADR-0061`; Google Cloud Console/smoke prod `H4` e futura senha `H6`; app OAuth `ML_ACCESS_TOKEN` (`6h`); definição de `"Em Desenvolvimento"`; decisão sobre `axe-core`/`cypress-axe`; e checklist remoto [`DEPLOY_proxy_e_IP.md`](DEPLOY_proxy_e_IP.md) §8 (`5`–`12`). *(Encerrados e removidos desta lista: Design Ciclo 4 / hexes CSS-in-JS e `Upload npm Audit Report`.)*
