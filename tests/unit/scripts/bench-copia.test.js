@@ -90,6 +90,12 @@ describe('o que sai da cópia', () => {
     for (const agente of AGENTES) {
       expect(deveExcluirDaCopia('scripts/bench/ground-truth.js', agente)).toBe(true);
       expect(deveExcluirDaCopia('docs/PLANO_ACAO_BENCH_NEXT_16.5.md', agente)).toBe(true);
+      expect(deveExcluirDaCopia('docs/PLANO_ACAO_MELHORIAS_BENCH_E_DOCS.md', agente)).toBe(true);
+      expect(deveExcluirDaCopia('docs/PLANO_ACAO_PENDENCIAS_REMANESCENTES_UI.md', agente)).toBe(true);
+      expect(deveExcluirDaCopia('docs/PLANO_ACAO_PENDENCIAS_RESTANTES_UI.md', agente)).toBe(true);
+      expect(deveExcluirDaCopia('docs/adr/0067-keep-global-nosniff-despite-next-dev-client-middleware-manifest-warning.md', agente)).toBe(true);
+      expect(deveExcluirDaCopia('docs/adr/0068-free-model-audit-per-agent-and-recommended-matrix.md', agente)).toBe(true);
+      expect(deveExcluirDaCopia('docs/melhoria_design.md', agente)).toBe(true);
       expect(deveExcluirDaCopia('scripts/bench/orchestrator/gabarito.md', agente)).toBe(true);
       expect(deveExcluirDaCopia('scripts/bench/orchestrator/rubrica.md', agente)).toBe(true);
       expect(deveExcluirDaCopia('scripts/bench/papeis/gabarito-explorer.md', agente)).toBe(true);
@@ -159,8 +165,14 @@ describe('detecção de resposta na cópia', () => {
       'CHANGELOG.md',
       'docs/PENDENCIAS_seguranca-rotas-api.md',
       'docs/PLANO_ACAO_BENCH_NEXT_16.5.md',
+      'docs/PLANO_ACAO_MELHORIAS_BENCH_E_DOCS.md',
+      'docs/PLANO_ACAO_PENDENCIAS_REMANESCENTES_UI.md',
+      'docs/PLANO_ACAO_PENDENCIAS_RESTANTES_UI.md',
       'docs/adr/0008-modelos-free-por-agente-sem-repeticao.md',
+      'docs/adr/0067-keep-global-nosniff-despite-next-dev-client-middleware-manifest-warning.md',
+      'docs/adr/0068-free-model-audit-per-agent-and-recommended-matrix.md',
       'docs/melhoria_agente.md',
+      'docs/melhoria_design.md',
       'tests/unit/scripts/bench-ground-truth.test.js',
     ];
     for (const relativo of arquivos) {
@@ -175,12 +187,34 @@ describe('detecção de resposta na cópia', () => {
       'CHANGELOG.md',
       'docs/PENDENCIAS_seguranca-rotas-api.md',
       'docs/PLANO_ACAO_BENCH_NEXT_16.5.md',
+      'docs/PLANO_ACAO_MELHORIAS_BENCH_E_DOCS.md',
+      'docs/PLANO_ACAO_PENDENCIAS_REMANESCENTES_UI.md',
+      'docs/PLANO_ACAO_PENDENCIAS_RESTANTES_UI.md',
       'docs/adr/0008-modelos-free-por-agente-sem-repeticao.md',
+      'docs/adr/0067-keep-global-nosniff-despite-next-dev-client-middleware-manifest-warning.md',
+      'docs/adr/0068-free-model-audit-per-agent-and-recommended-matrix.md',
       'docs/melhoria_agente.md',
+      'docs/melhoria_design.md',
       'tests/unit/scripts/bench-ground-truth.test.js',
       '.next',
       'coverage',
       '.env.local',
+    ]));
+    expect(respostasPresentes(raiz, 'designer')).toEqual(expect.arrayContaining([
+      'docs/PLANO_ACAO_MELHORIAS_BENCH_E_DOCS.md',
+      'docs/PLANO_ACAO_PENDENCIAS_REMANESCENTES_UI.md',
+      'docs/PLANO_ACAO_PENDENCIAS_RESTANTES_UI.md',
+      'docs/adr/0067-keep-global-nosniff-despite-next-dev-client-middleware-manifest-warning.md',
+      'docs/adr/0068-free-model-audit-per-agent-and-recommended-matrix.md',
+      'docs/melhoria_design.md',
+    ]));
+    expect(respostasPresentes(raiz, 'oracle')).toEqual(expect.arrayContaining([
+      'docs/PLANO_ACAO_MELHORIAS_BENCH_E_DOCS.md',
+      'docs/PLANO_ACAO_PENDENCIAS_REMANESCENTES_UI.md',
+      'docs/PLANO_ACAO_PENDENCIAS_RESTANTES_UI.md',
+      'docs/adr/0067-keep-global-nosniff-despite-next-dev-client-middleware-manifest-warning.md',
+      'docs/adr/0068-free-model-audit-per-agent-and-recommended-matrix.md',
+      'docs/melhoria_design.md',
     ]));
   });
 

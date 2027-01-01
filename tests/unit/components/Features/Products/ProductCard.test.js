@@ -1,17 +1,8 @@
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
+import { describe, it, expect, beforeEach, afterEach } from '@jest/globals';
 import ProductCard from '../../../../../components/Features/Products/ProductCard.js';
 import { suppressConsoleError } from '../../../../helpers/index.js';
-
-// Mock do parseImages para evitar dependência de lib/api/utils
-jest.mock('../../../../../lib/api/utils', () => ({
-  parseImages: (images) => {
-    if (!images) return [];
-    try { return JSON.parse(images); }
-    catch { return images ? [images] : []; }
-  },
-}));
 
 describe('Componentes Features - Products - ProductCard', () => {
   let consoleErrorSpy;
@@ -29,7 +20,7 @@ describe('Componentes Features - Products - ProductCard', () => {
     name: 'Produto Teste',
     description: 'Descrição do produto teste',
     price: 'R$ 50,00',
-    image_url: '["/img1.jpg"]',
+    image_url: '/img1.jpg',
   };
 
   it('deve renderizar título, descrição e preço do produto', () => {
@@ -64,7 +55,7 @@ describe('Componentes Features - Products - ProductCard', () => {
   it('deve exibir botões de navegação quando há múltiplas imagens', () => {
     const product = {
       ...baseProduct,
-      image_url: '["/img1.jpg", "/img2.jpg", "/img3.jpg"]',
+      image_url: '/img1.jpg\n/img2.jpg\n/img3.jpg',
     };
     render(<ProductCard product={product} />);
 
@@ -89,17 +80,35 @@ describe('Componentes Features - Products - ProductCard', () => {
   it('deve navegar entre as imagens ao clicar nos botões', () => {
     const product = {
       ...baseProduct,
-      image_url: '["/img1.jpg", "/img2.jpg"]',
+      image_url: '/img1.jpg\n/img2.jpg',
     };
     render(<ProductCard product={product} />);
 
     expect(screen.getByText('1 / 2')).toBeInTheDocument();
+    expect(screen.getByAltText('Produto Teste')).toHaveAttribute('src', '/img1.jpg');
 
     fireEvent.click(screen.getByLabelText('Próxima imagem'));
     expect(screen.getByText('2 / 2')).toBeInTheDocument();
+    expect(screen.getByAltText('Produto Teste')).toHaveAttribute('src', '/img2.jpg');
 
     fireEvent.click(screen.getByLabelText('Imagem anterior'));
     expect(screen.getByText('1 / 2')).toBeInTheDocument();
+    expect(screen.getByAltText('Produto Teste')).toHaveAttribute('src', '/img1.jpg');
+  });
+
+  it('deve exercitar parseImages real ignorando linhas em branco e espaços extras em image_url', () => {
+    const product = {
+      ...baseProduct,
+      image_url: '  /img1.jpg  \n\n  /img2.jpg  \n',
+    };
+    render(<ProductCard product={product} />);
+
+    expect(screen.getByText('1 / 2')).toBeInTheDocument();
+    expect(screen.getByAltText('Produto Teste')).toHaveAttribute('src', '/img1.jpg');
+
+    fireEvent.click(screen.getByLabelText('Próxima imagem'));
+    expect(screen.getByText('2 / 2')).toBeInTheDocument();
+    expect(screen.getByAltText('Produto Teste')).toHaveAttribute('src', '/img2.jpg');
   });
 
   it('deve exibir link do produto quando fornecido', () => {
@@ -200,7 +209,7 @@ describe('Componentes Features - Products - ProductCard', () => {
   it('deve exibir botões de navegação no lightbox quando há múltiplas imagens', () => {
     const product = {
       ...baseProduct,
-      image_url: '["/img1.jpg", "/img2.jpg"]',
+      image_url: '/img1.jpg\n/img2.jpg',
     };
     render(<ProductCard product={product} />);
 

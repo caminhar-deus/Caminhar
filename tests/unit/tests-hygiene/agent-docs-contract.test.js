@@ -326,4 +326,40 @@ describe('Higiene e contrato dos documentos de referência dos agentes', () => {
     expect(orchestratorAppend).toContain('commit exclusivo pós-CI');
     expect(orchestratorAppend).toContain('logs/github-actions-snapshot.json');
   });
+
+  it('consolida as proteções do Ciclo 8 (OP-42 a OP-47) em AGENTS.md, ARQUITETURA_SITE_PRIVADO.md e ARQUITETURA_SITE_PUBLICO.md', () => {
+    const agents = readRepoFile('AGENTS.md');
+    const ownAgents = agents.slice(0, agents.indexOf('<!-- ai-memory:start -->'));
+    expect(ownAgents).toContain('ARQUIVOS_FORA_COMUNS');
+    expect(ownAgents).toContain('scripts/bench/copia.js');
+    expect(ownAgents).toContain('scripts/bench/orchestrator/LEIA-ME.md');
+    expect(ownAgents).toContain('default/bench');
+    expect(ownAgents).toContain('auto_improve');
+    expect(ownAgents).toContain('DOCKER_DOWN');
+    expect(ownAgents).toContain('mocks divergentes');
+    expect(ownAgents).toContain('PLANO_ACAO_');
+    expect(ownAgents).toContain('docs/melhoria_*.md');
+    expect(ownAgents).toContain('docs/retorno_da_semana.md');
+    expect(ownAgents).toContain('mesmo commit com mensagem fiel ao escopo');
+
+    const privateArch = readRepoFile('docs/ARQUITETURA_SITE_PRIVADO.md');
+    const sec11Start = privateArch.indexOf('### 1.1');
+    const sec2Start = privateArch.indexOf('## 2.');
+    expect(sec11Start).toBeGreaterThan(0);
+    expect(sec2Start).toBeGreaterThan(sec11Start);
+    expect(privateArch.slice(sec11Start, sec2Start)).toContain('MASTER.md:37');
+    expect(privateArch).toContain('ADR-0069');
+    expect(privateArch).toContain('ADR-0070');
+    expect(privateArch).toContain('financial_mismatch');
+    expect(privateArch).toContain('claimOrderForRefund');
+
+    const publicArch = readRepoFile('docs/ARQUITETURA_SITE_PUBLICO.md');
+    expect(publicArch).toContain('resolveValidCheckoutProductId');
+    expect(publicArch).toContain('utils/resolve-next.js');
+    expect(publicArch).toContain('ALLOWED_DEV_ORIGINS');
+    expect(publicArch).toContain('parseAllowedDevOrigins');
+    expect(publicArch).toContain('95/100');
+    expect(publicArch).toContain('homologationApprove: true');
+    expect(publicArch).toContain('ORDTST01MAWSZKCRSN8XAW90TBWCTJN3');
+  });
 });

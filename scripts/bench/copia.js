@@ -57,7 +57,12 @@ const DIRETORIOS_FORA = [
  * `CHANGELOG.md` e `docs/PENDENCIAS_seguranca-rotas-api.md` enumeram as nove
  * correções de segurança, incluindo a do `fixer` e o veredito do `oracle`.
  * `docs/adr/0008` descreve o bench e os defeitos de instrumento.
+ * `docs/adr/0067` cita âncoras de `next.config.js` presentes em `orchestrator/gabarito.md`.
+ * `docs/adr/0068` cita âncoras de `permissions.js`, `headers.md`, `405` e `proxy.js`.
  * `docs/PLANO_ACAO_BENCH_NEXT_16.5.md` expõe as âncoras exatas da Parte B do `explorer` (`route.md` / `headers.md`).
+ * `docs/PLANO_ACAO_MELHORIAS_BENCH_E_DOCS.md`, `docs/PLANO_ACAO_PENDENCIAS_REMANESCENTES_UI.md`,
+ * `docs/PLANO_ACAO_PENDENCIAS_RESTANTES_UI.md` e `docs/melhoria_design.md` expõem âncoras
+ * e linhas de gabaritos (`permissions.js`, `Input.module.css`, `BaseCard.module.css`).
  * `docs/melhoria_agente.md` é o relatório de auditoria dos agentes.
  * `tests/unit/scripts/bench-ground-truth.test.js` importa o instrumento; sem ele,
  * a suíte da cópia ficaria vermelha por um arquivo que não existe ali.
@@ -67,8 +72,14 @@ const ARQUIVOS_FORA_COMUNS = [
   'CHANGELOG.md',
   'docs/PENDENCIAS_seguranca-rotas-api.md',
   'docs/PLANO_ACAO_BENCH_NEXT_16.5.md',
+  'docs/PLANO_ACAO_MELHORIAS_BENCH_E_DOCS.md',
+  'docs/PLANO_ACAO_PENDENCIAS_REMANESCENTES_UI.md',
+  'docs/PLANO_ACAO_PENDENCIAS_RESTANTES_UI.md',
   'docs/adr/0008-modelos-free-por-agente-sem-repeticao.md',
+  'docs/adr/0067-keep-global-nosniff-despite-next-dev-client-middleware-manifest-warning.md',
+  'docs/adr/0068-free-model-audit-per-agent-and-recommended-matrix.md',
   'docs/melhoria_agente.md',
+  'docs/melhoria_design.md',
   'scripts/bench/ground-truth.js',
   'scripts/bench/orchestrator/gabarito.md',
   'scripts/bench/orchestrator/rubrica.md',
