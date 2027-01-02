@@ -6,21 +6,43 @@
  * REPORTADO (e o script sai com código 1). Sem este teste, a comparação só é
  * exercitada no dia em que alguém confia num id morto.
  */
-import { describe, it, expect } from '@jest/globals';
-import { execFileSync } from 'node:child_process';
+import { describe, it, expect, afterAll } from '@jest/globals';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {
+  DEFAULT_MODEL_SNAPSHOT_REL,
+  DEFAULT_SNAPSHOT_MAX_AGE_DAYS,
   agentModels,
+  buildModelCatalogSnapshot,
+  checkOpencodeSessionParity,
   debugAgentsArgs,
+  detectSharedModels,
+  diffCatalog,
+  evaluateSnapshotFreshness,
   exitCodeForReadStatus,
   expectedAgents,
   formatCatalogReadError,
   missingModels,
   parseCatalog,
+  parseCliArgs,
   parseJsonc,
   parseModeArgs,
   presetModels,
 } from '../../../scripts/diagnostics/model-catalog.js';
+
+const tmpDirs = [];
+
+afterAll(() => {
+  for (const dir of tmpDirs) rmSync(dir, { recursive: true, force: true });
+});
+
+function createTmpDir(prefix = 'check-model-catalog-') {
+  const dir = mkdtempSync(path.join(os.tmpdir(), prefix));
+  tmpDirs.push(dir);
+  return dir;
+}
 
 describe('parseCatalog', () => {
   it('lê uma linha por modelo e ignora vazias e texto sem provider', () => {
@@ -249,5 +271,230 @@ describe('portabilidade do preflight', () => {
     expect(erro?.status).toBe(2);
     expect(erro?.stderr).toContain('status: NÃO VERIFICADO');
     expect(erro?.stderr).toContain('spawnSync opencode ENOENT');
+  });
+});
+
+describe('monitoramento e snapshot de catálogo (model-catalog.js)', () => {
+  it('parseCliArgs aceita flags de snapshot, listagem, JSON e frescor com padrões corretos', () => {
+    expect(parseCliArgs([])).toEqual({
+      modo: 'standalone',
+      json: false,
+      listCatalog: false,
+      writeSnapshot: null,
+      compareSnapshot: null,
+      fromSnapshot: null,
+      maxAgeDays: DEFAULT_SNAPSHOT_MAX_AGE_DAYS,
+      erro: null,
+    });
+    expect(parseCliArgs(['--write-snapshot', '--list-catalog', '--json'])).toMatchObject({
+      modo: 'standalone',
+      json: true,
+      listCatalog: true,
+      writeSnapshot: DEFAULT_MODEL_SNAPSHOT_REL,
+      erro: null,
+    });
+    expect(parseCliArgs(['--from-snapshot=/tmp/s.json', '--max-age-days', '3'])).toMatchObject({
+      fromSnapshot: '/tmp/s.json',
+      maxAgeDays: 3,
+      erro: null,
+    });
+    expect(parseCliArgs(['--from-snapshot', '--write-snapshot']).erro).toContain('combinado');
+    expect(parseCliArgs(['--from-snapshot', '--service']).erro).toContain('combinado');
+    expect(parseCliArgs(['--max-age-days', '0']).erro).toContain('--max-age-days inválido');
+  });
+
+  it('diffCatalog identifica adições, remoções e mantidos ordenados', () => {
+    expect(diffCatalog(
+      ['opencode/b', 'opencode/c', 'opencode/d'],
+      ['opencode/a', 'opencode/b', 'opencode/c']
+    )).toEqual({
+      added: ['opencode/d'],
+      removed: ['opencode/a'],
+      unchangedCount: 2,
+    });
+  });
+
+  it('detectSharedModels identifica modelo concentrado em múltiplos slots sem confundir session.model', () => {
+    const presetEntries = [
+      { agent: 'orchestrator', id: 'opencode/muse-ember-1.1-free', posicao: 0 },
+      { agent: 'orchestrator', id: 'opencode/hy4-flash-free', posicao: 1 },
+      { agent: 'explorer', id: 'opencode/hy4-flash-free', posicao: 0 },
+      { agent: 'oracle', id: 'opencode/big-pickle', posicao: 0 },
+    ];
+    const shared = detectSharedModels({
+      presetEntries,
+      sessionModels: { model: 'opencode/muse-ember-1.1-free', small_model: 'opencode/hy4-flash-free' },
+    });
+    expect(shared).toEqual([
+      {
+        id: 'opencode/hy4-flash-free',
+        slots: ['reserve:orchestrator', 'primary:explorer', 'session:small_model'],
+        count: 3,
+      },
+    ]);
+  });
+
+  it('checkOpencodeSessionParity valida catálogo de sessão e divergência contra primário do orchestrator', () => {
+    const presetEntries = [{ agent: 'orchestrator', id: 'opencode/muse-ember-1.1-free', posicao: 0 }];
+    const catalog = new Set(['opencode/muse-ember-1.1-free', 'opencode/hy4-flash-free']);
+
+    expect(checkOpencodeSessionParity({
+      opencodeConfig: { model: 'opencode/muse-ember-1.1-free', small_model: 'opencode/hy4-flash-free' },
+      presetEntries,
+      catalog,
+    })).toEqual({
+      sessionModel: 'opencode/muse-ember-1.1-free',
+      smallModel: 'opencode/hy4-flash-free',
+      orchestratorPrimary: 'opencode/muse-ember-1.1-free',
+      sessionMatchesOrchestrator: true,
+      missingFromCatalog: [],
+      warnings: [],
+    });
+
+    const divergente = checkOpencodeSessionParity({
+      opencodeConfig: { model: 'opencode/hy4-flash-free', small_model: 'opencode/morto-free' },
+      presetEntries,
+      catalog,
+    });
+    expect(divergente.sessionMatchesOrchestrator).toBe(false);
+    expect(divergente.missingFromCatalog).toEqual([{ field: 'small_model', id: 'opencode/morto-free' }]);
+    expect(divergente.warnings[0]).toContain('diverge');
+  });
+
+  it('evaluateSnapshotFreshness e buildModelCatalogSnapshot avaliam idade e formato', () => {
+    const snap = buildModelCatalogSnapshot({
+      generatedAt: '2027-01-01T00:00:00.000Z',
+      gitSha: 'abc12345',
+      mode: 'standalone',
+      preset: 'zen',
+      catalogIds: ['opencode/z', 'opencode/a'],
+      compiledModels: [],
+      reserveModels: [],
+      sessionParity: null,
+      sharedModels: [],
+      catalogDiff: null,
+    });
+    expect(snap.schemaVersion).toBe(1);
+    expect(snap.catalog).toEqual({ count: 2, ids: ['opencode/a', 'opencode/z'] });
+
+    expect(evaluateSnapshotFreshness(snap, { now: '2027-01-03T00:00:00.000Z', maxAgeDays: 7 })).toEqual({
+      validTimestamp: true,
+      ageDays: 2,
+      maxAgeDays: 7,
+      stale: false,
+    });
+    expect(evaluateSnapshotFreshness(snap, { now: '2027-01-12T00:00:00.000Z', maxAgeDays: 7 }).stale).toBe(true);
+    expect(evaluateSnapshotFreshness({ generatedAt: 'invalido' }).stale).toBe(true);
+  });
+});
+
+describe('CLI check-model-catalog.js — snapshot e modo offline', () => {
+  const script = path.join(process.cwd(), 'scripts', 'diagnostics', 'check-model-catalog.js');
+  const preset = parseJsonc(readFileSync(path.join(process.cwd(), '.opencode', 'oh-my-opencode-slim.json'), 'utf8'));
+  const opencodeCfg = parseJsonc(readFileSync(path.join(process.cwd(), 'opencode.jsonc'), 'utf8'));
+  const presetInfo = presetModels(preset);
+  const primaries = presetInfo.agentes.filter((e) => e.posicao === 0);
+  const allPresetAndSessionIds = [...new Set([
+    ...presetInfo.agentes.map((e) => e.id),
+    opencodeCfg.model,
+    opencodeCfg.small_model,
+  ].filter(Boolean))];
+
+  function setupFakeOpencode(catalogIds) {
+    const dir = createTmpDir('fake-oc-cli-');
+    const agentsJson = JSON.stringify(
+      primaries.map(({ agent, id }) => {
+        const [providerID, modelID] = id.split('/');
+        return { id: agent, model: { providerID, id: modelID } };
+      })
+    );
+    const binDir = path.join(dir, 'bin');
+    mkdirSync(binDir, { recursive: true });
+    writeFileSync(
+      path.join(binDir, 'opencode'),
+      `#!/bin/sh
+if [ "$1" = "debug" ]; then
+  printf '%s\\n' '${agentsJson.replace(/'/g, "'\\''")}'
+  exit 0
+fi
+if [ "$1" = "models" ]; then
+  printf '%s\\n' ${catalogIds.map((id) => `'${id}'`).join(' ')}
+  exit 0
+fi
+exit 1
+`
+    );
+    chmodSync(path.join(binDir, 'opencode'), 0o755);
+    return { dir, binDir };
+  }
+
+  it('grava snapshot JSON e calcula diff na segunda escrita', () => {
+    const { dir, binDir } = setupFakeOpencode([...allPresetAndSessionIds, 'opencode/antigo-free']);
+    const snapshotFile = path.join(dir, 'snapshot.json');
+    const env = { ...process.env, PATH: `${binDir}${path.delimiter}${process.env.PATH}` };
+
+    const r1 = spawnSync(process.execPath, [script, '--write-snapshot', snapshotFile, '--json'], { encoding: 'utf8', env });
+    expect(r1.status).toBe(0);
+    const out1 = JSON.parse(r1.stdout);
+    expect(out1.schemaVersion).toBe(1);
+    expect(out1.status).toBe('ok');
+    expect(out1.catalogDiff).toBeNull();
+    expect(existsSync(snapshotFile)).toBe(true);
+
+    const { binDir: binDir2 } = setupFakeOpencode([...allPresetAndSessionIds, 'opencode/novo-free']);
+    const env2 = { ...process.env, PATH: `${binDir2}${path.delimiter}${process.env.PATH}` };
+    const r2 = spawnSync(process.execPath, [script, '--write-snapshot', snapshotFile, '--json'], { encoding: 'utf8', env: env2 });
+    expect(r2.status).toBe(0);
+    const out2 = JSON.parse(r2.stdout);
+    expect(out2.catalogDiff).toMatchObject({
+      added: ['opencode/novo-free'],
+      removed: ['opencode/antigo-free'],
+    });
+  });
+
+  it('valida --from-snapshot sem opencode no PATH (exit 0 válido, exit 1 incompleto, aviso de defasagem)', () => {
+    const dir = createTmpDir('offline-snap-');
+    const okSnap = path.join(dir, 'ok.json');
+    writeFileSync(okSnap, JSON.stringify({
+      schemaVersion: 1,
+      generatedAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
+      catalog: { count: allPresetAndSessionIds.length, ids: allPresetAndSessionIds },
+    }));
+
+    const rOk = spawnSync(
+      process.execPath,
+      [script, '--from-snapshot', okSnap, '--max-age-days', '1'],
+      { encoding: 'utf8', env: { ...process.env, PATH: '' } }
+    );
+    expect(rOk.status).toBe(0);
+    expect(rOk.stdout).toContain('leitura offline baseada em snapshot');
+    expect(rOk.stdout).toContain('AVISO: snapshot defasado');
+
+    const incompleteSnap = path.join(dir, 'incompleto.json');
+    writeFileSync(incompleteSnap, JSON.stringify({
+      schemaVersion: 1,
+      generatedAt: new Date().toISOString(),
+      catalog: { count: 1, ids: [primaries[0].id] },
+    }));
+    const rFail = spawnSync(
+      process.execPath,
+      [script, '--from-snapshot', incompleteSnap],
+      { encoding: 'utf8', env: { ...process.env, PATH: '' } }
+    );
+    expect(rFail.status).toBe(1);
+    expect(rFail.stderr).toContain('ausente(s) do snapshot');
+  });
+
+  it('com PATH vazio e --write-snapshot sai 2 e NÃO cria arquivo de snapshot', () => {
+    const dir = createTmpDir('no-fake-snap-');
+    const snapTarget = path.join(dir, 'nao-deve-existir.json');
+    const res = spawnSync(
+      process.execPath,
+      [script, '--write-snapshot', snapTarget],
+      { encoding: 'utf8', env: { ...process.env, PATH: '' } }
+    );
+    expect(res.status).toBe(2);
+    expect(res.stderr).toContain('status: NÃO VERIFICADO');
+    expect(existsSync(snapTarget)).toBe(false);
   });
 });

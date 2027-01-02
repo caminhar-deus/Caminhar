@@ -182,6 +182,8 @@ describe('preparar-copia.js', () => {
     const config = readFileSync(path.join(destino, 'opencode.jsonc'), 'utf8');
     expect(config).toMatch(/"ai-memory"\s*:\s*\{[^}]*"disabled"\s*:\s*true/);
     expect(config).toMatch(/"frontend-checklist"/);
+    expect(config).toMatch(/"ai-memory"\s*:\s*"deny"/);
+    expect(config).toMatch(/"ai-memory \*"\s*:\s*"deny"/);
 
     // Certificado do instrumento, com a origem.
     const certificado = JSON.parse(
@@ -264,5 +266,35 @@ describe('preparar-copia.js', () => {
     expect(resultado.status).toBe(1);
     expect(resultado.stderr).toMatch(/divergiu do disco/);
     expect(existsSync(destino)).toBe(false);
+  });
+
+  itOrigem('preserva permission.bash existente e insere denies de ai-memory após "*"', () => {
+    const origem = criarOrigem('designer');
+    writeFileSync(path.join(origem, 'opencode.jsonc'), [
+      '{',
+      '  "permission": {',
+      '    "bash": {',
+      '      "*": "ask",',
+      '      "git status*": "allow"',
+      '    }',
+      '  },',
+      '  "mcp": { "servers": {} }',
+      '}',
+      '',
+    ].join('\n'));
+    git(origem, 'add', '-A');
+    git(origem, 'commit', '-qm', 'com permission.bash');
+
+    const destino = path.join(mkdtempSync(path.join(os.tmpdir(), 'bench-destino-')), 'copia');
+    temporarios.push(path.dirname(destino));
+
+    const resultado = preparar(origem, 'designer', destino);
+    expect(resultado.stderr).toBe('');
+    expect(resultado.status).toBe(0);
+
+    const config = readFileSync(path.join(destino, 'opencode.jsonc'), 'utf8');
+    expect(config).toMatch(/"git status\*"\s*:\s*"allow"/);
+    expect(config.indexOf('"ai-memory": "deny"')).toBeGreaterThan(config.indexOf('"*"'));
+    expect(config.indexOf('"ai-memory *": "deny"')).toBeGreaterThan(config.indexOf('"*"'));
   });
 });

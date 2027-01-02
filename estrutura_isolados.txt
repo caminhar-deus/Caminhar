@@ -106,6 +106,8 @@ scripts/bench/orchestrator/conferencia.js → scripts/bench/memoria.js
 scripts/bench/orchestrator/conferir.js → scripts/bench/citacoes.js
 scripts/bench/orchestrator/conferir.js → scripts/bench/orchestrator/conferencia.js
 scripts/bench/orchestrator/pontuar.js → scripts/bench/ground-truth.js
+scripts/bench/orchestrator/pontuar.js → scripts/bench/orchestrator/conferencia.js
+scripts/bench/orchestrator/pontuar.js → scripts/bench/orchestrator/pontuacao.js
 scripts/bench/orchestrator/rodar.js → scripts/bench/copia.js
 scripts/bench/orchestrator/rodar.js → scripts/bench/runner-comum.js
 scripts/bench/papeis/conferir-fixer.js → scripts/bench/arvore.js

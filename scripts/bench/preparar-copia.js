@@ -31,7 +31,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { descreverProblemas, verificarInstrumento } from './ground-truth.js';
 import { exigirArvoreLimpa } from './arvore.js';
-import { exigirMarcadorDeBench, exigirMemoriaDesligada } from './runner-comum.js';
+import { exigirMarcadorDeBench, exigirMemoriaDesligada, parseJsoncBench } from './runner-comum.js';
 import { aplicarRegressao, verificarRegressao } from './papeis/regressao-s1.js';
 import {
   AGENTES, CAMINHO_CERTIFICADO, deveExcluirDaCopia, respostasPresentes,
@@ -96,7 +96,208 @@ function exigirRepositorioReal() {
   }
 }
 
-/** Marcador `default/bench` + MCP `ai-memory` desligado, conferidos pelas guardas dos runners. */
+/**
+ * Localiza os índices `{` e `}` de um objeto JSONC associado à chave `"nomeChave": { ... }`,
+ * ignorando strings e comentários. Retorna `null` se não encontrar.
+ */
+function encontrarBlocoObjetoJsonc(texto, nomeChave) {
+  let i = 0;
+  while (i < texto.length) {
+    const c = texto[i];
+    const prox = texto[i + 1];
+    if (c === '/' && prox === '/') {
+      while (i < texto.length && texto[i] !== '\n') i += 1;
+      continue;
+    }
+    if (c === '/' && prox === '*') {
+      i += 2;
+      while (i < texto.length && !(texto[i] === '*' && texto[i + 1] === '/')) i += 1;
+      i += 2;
+      continue;
+    }
+    if (c === '"') {
+      const inicioStr = i;
+      i += 1;
+      while (i < texto.length) {
+        if (texto[i] === '\\') { i += 2; continue; }
+        if (texto[i] === '"') { i += 1; break; }
+        i += 1;
+      }
+      const chave = texto.slice(inicioStr + 1, i - 1);
+      if (chave !== nomeChave) continue;
+
+      let j = i;
+      while (j < texto.length) {
+        if (/\s/.test(texto[j])) { j += 1; continue; }
+        if (texto[j] === '/' && texto[j + 1] === '/') {
+          while (j < texto.length && texto[j] !== '\n') j += 1;
+          continue;
+        }
+        if (texto[j] === '/' && texto[j + 1] === '*') {
+          j += 2;
+          while (j < texto.length && !(texto[j] === '*' && texto[j + 1] === '/')) j += 1;
+          j += 2;
+          continue;
+        }
+        break;
+      }
+      if (texto[j] !== ':') { i = j; continue; }
+      j += 1;
+      while (j < texto.length) {
+        if (/\s/.test(texto[j])) { j += 1; continue; }
+        if (texto[j] === '/' && texto[j + 1] === '/') {
+          while (j < texto.length && texto[j] !== '\n') j += 1;
+          continue;
+        }
+        if (texto[j] === '/' && texto[j + 1] === '*') {
+          j += 2;
+          while (j < texto.length && !(texto[j] === '*' && texto[j + 1] === '/')) j += 1;
+          j += 2;
+          continue;
+        }
+        break;
+      }
+      if (texto[j] !== '{') { i = j; continue; }
+
+      const inicioAbre = j;
+      let prof = 0;
+      let k = j;
+      let emStr = false;
+      while (k < texto.length) {
+        const ch = texto[k];
+        const chProx = texto[k + 1];
+        if (emStr) {
+          if (ch === '\\') { k += 2; continue; }
+          if (ch === '"') emStr = false;
+          k += 1;
+          continue;
+        }
+        if (ch === '"') { emStr = true; k += 1; continue; }
+        if (ch === '/' && chProx === '/') {
+          while (k < texto.length && texto[k] !== '\n') k += 1;
+          continue;
+        }
+        if (ch === '/' && chProx === '*') {
+          k += 2;
+          while (k < texto.length && !(texto[k] === '*' && texto[k + 1] === '/')) k += 1;
+          k += 2;
+          continue;
+        }
+        if (ch === '{') prof += 1;
+        else if (ch === '}') {
+          prof -= 1;
+          if (prof === 0) return { inicioAbre, fimFecha: k };
+        }
+        k += 1;
+      }
+      return null;
+    }
+    i += 1;
+  }
+  return null;
+}
+
+/**
+ * Encontra a posição após o último token significativo (não espaço/comentário)
+ * antes de `fimFecha` dentro de um objeto JSONC `{ ... }`, e retorna a necessidade de vírgula.
+ */
+function pontoInsercaoFinalObjeto(texto, inicioAbre, fimFecha) {
+  let ultimoSignificativo = inicioAbre;
+  let i = inicioAbre + 1;
+  let emStr = false;
+  while (i < fimFecha) {
+    const c = texto[i];
+    const prox = texto[i + 1];
+    if (emStr) {
+      if (c === '\\') {
+        ultimoSignificativo = Math.min(i + 1, fimFecha - 1);
+        i += 2;
+        continue;
+      }
+      if (c === '"') emStr = false;
+      ultimoSignificativo = i;
+      i += 1;
+      continue;
+    }
+    if (c === '"') { emStr = true; ultimoSignificativo = i; i += 1; continue; }
+    if (c === '/' && prox === '/') {
+      while (i < fimFecha && texto[i] !== '\n') i += 1;
+      continue;
+    }
+    if (c === '/' && prox === '*') {
+      i += 2;
+      while (i < fimFecha && !(texto[i] === '*' && texto[i + 1] === '/')) i += 1;
+      i += 2;
+      continue;
+    }
+    if (!/\s/.test(c)) ultimoSignificativo = i;
+    i += 1;
+  }
+  const charFinal = texto[ultimoSignificativo];
+  const precisaVirgula = charFinal !== '{' && charFinal !== ',';
+  return { posAposUltimo: ultimoSignificativo + 1, precisaVirgula };
+}
+
+/** Insere entradas no final de um objeto JSONC delimitado por `{ inicioAbre, fimFecha }`. */
+function inserirNoFimDoObjeto(texto, bloco, entradas) {
+  const { posAposUltimo, precisaVirgula } = pontoInsercaoFinalObjeto(
+    texto,
+    bloco.inicioAbre,
+    bloco.fimFecha
+  );
+  const linhaFecha = texto.slice(texto.lastIndexOf('\n', bloco.fimFecha) + 1, bloco.fimFecha);
+  const indentFecha = /^(\s*)/.exec(linhaFecha)?.[1] ?? '';
+  const indentItem = `${indentFecha}  `;
+  const corpo = entradas.map((e) => `${indentItem}${e}`).join(',\n');
+  const prefixo = precisaVirgula ? ',' : '';
+  return `${texto.slice(0, posAposUltimo)}${prefixo}\n${corpo}\n${indentFecha}${texto.slice(bloco.fimFecha)}`;
+}
+
+/** Garante `"ai-memory": "deny"` e `"ai-memory *": "deny"` no final de `permission.bash`. */
+function bloquearCliMemoriaEmPermissionBash(texto) {
+  const blocoBash = encontrarBlocoObjetoJsonc(texto, 'bash');
+  if (blocoBash) {
+    const corpoBash = texto.slice(blocoBash.inicioAbre, blocoBash.fimFecha + 1);
+    if (/"ai-memory \*"\s*:/.test(corpoBash) && /"ai-memory"\s*:/.test(corpoBash)) {
+      return texto;
+    }
+    const entradas = [];
+    if (!/"ai-memory"\s*:/.test(corpoBash)) entradas.push('"ai-memory": "deny"');
+    if (!/"ai-memory \*"\s*:/.test(corpoBash)) entradas.push('"ai-memory *": "deny"');
+    return inserirNoFimDoObjeto(texto, blocoBash, entradas);
+  }
+
+  const blocoPerm = encontrarBlocoObjetoJsonc(texto, 'permission');
+  if (blocoPerm) {
+    return inserirNoFimDoObjeto(texto, blocoPerm, [
+      '"bash": { "ai-memory": "deny", "ai-memory *": "deny" }',
+    ]);
+  }
+
+  // Fixture mínima sem "permission": insere após a chave `{` raiz fora de comentários.
+  let i = 0;
+  while (i < texto.length) {
+    if (texto[i] === '/' && texto[i + 1] === '/') {
+      while (i < texto.length && texto[i] !== '\n') i += 1;
+      continue;
+    }
+    if (texto[i] === '/' && texto[i + 1] === '*') {
+      i += 2;
+      while (i < texto.length && !(texto[i] === '*' && texto[i + 1] === '/')) i += 1;
+      i += 2;
+      continue;
+    }
+    if (texto[i] === '{') {
+      const temProp = /\S/.test(texto.slice(i + 1, texto.lastIndexOf('}')));
+      const virgula = temProp ? ',' : '';
+      return `${texto.slice(0, i + 1)}\n  "permission": { "bash": { "ai-memory": "deny", "ai-memory *": "deny" } }${virgula}${texto.slice(i + 1)}`;
+    }
+    i += 1;
+  }
+  throw new Error('opencode.jsonc sem objeto raiz `{` válido.');
+}
+
+/** Marcador `default/bench` + MCP `ai-memory` desligado + CLI bloqueado em `permission.bash`. */
 async function isolarMemoria(destino) {
   writeFileSync(
     path.join(destino, '.ai-memory.toml'),
@@ -113,7 +314,23 @@ async function isolarMemoria(destino) {
     throw new Error(`Cópia sem opencode.jsonc/json em ${destino}; o MCP ai-memory ficaria ligado.`);
   }
   let texto = readFileSync(arquivo, 'utf8');
-  if (/"ai-memory"\s*:\s*\{/.test(texto)) {
+  const blocoServers = encontrarBlocoObjetoJsonc(texto, 'servers');
+  if (blocoServers) {
+    const corpoServers = texto.slice(blocoServers.inicioAbre, blocoServers.fimFecha + 1);
+    if (/"ai-memory"\s*:\s*\{/.test(corpoServers)) {
+      const antes = texto.slice(0, blocoServers.inicioAbre);
+      const depois = texto.slice(blocoServers.fimFecha + 1);
+      const atualizado = corpoServers.replace(/("ai-memory"\s*:\s*\{)([^}]*)(\})/, (tudo, abre, corpo, fecha) => {
+        const novo = /"disabled"\s*:/.test(corpo)
+          ? corpo.replace(/"disabled"\s*:\s*(?:true|false)/, '"disabled": true')
+          : `${corpo}${corpo.trim().endsWith(',') ? '' : ','}\n        "disabled": true\n      `;
+        return abre + novo + fecha;
+      });
+      texto = antes + atualizado + depois;
+    } else {
+      texto = `${texto.slice(0, blocoServers.inicioAbre + 1)}\n${ENTRADA_MEMORIA}${texto.slice(blocoServers.inicioAbre + 1)}`;
+    }
+  } else if (/"ai-memory"\s*:\s*\{/.test(texto)) {
     texto = texto.replace(/("ai-memory"\s*:\s*\{)([^}]*)(\})/, (tudo, abre, corpo, fecha) => {
       const novo = /"disabled"\s*:/.test(corpo)
         ? corpo.replace(/"disabled"\s*:\s*(?:true|false)/, '"disabled": true')
@@ -121,8 +338,12 @@ async function isolarMemoria(destino) {
       return abre + novo + fecha;
     });
   } else {
-    texto = texto.replace(/(\n\s*"servers"\s*:\s*\{)/, `$1\n${ENTRADA_MEMORIA}`);
+    throw new Error(`Cópia sem bloco "mcp.servers" em ${arquivo} para desligar o MCP "ai-memory".`);
   }
+
+  texto = bloquearCliMemoriaEmPermissionBash(texto);
+  parseJsoncBench(texto);
+
   writeFileSync(arquivo, texto, 'utf8');
   await exigirMemoriaDesligada(destino);
 }

@@ -81,9 +81,10 @@ node scripts/bench/preparar-copia.js --agente orchestrator --destino /var/tmp/be
 
 O script faz, em ordem: preflight do instrumento **no repositório real** (onde o gabarito
 está no disco), cópia com o filtro de `scripts/bench/copia.js`, marcador `default/bench`,
-`ai-memory` desligado no `opencode.jsonc`, `git init` + um commit único (baseline) e o
-certificado `scripts/bench/.instrumento-verificado.json`. Confira antes com `--dry-run`, que
-lista o que ficaria de fora sem copiar nada.
+bloqueio duplo de memória na cópia (MCP `ai-memory` desligado e `"ai-memory": "deny"` +
+`"ai-memory *": "deny"` no final de `permission.bash` em `opencode.jsonc`), `git init` +
+um commit único (baseline) e o certificado `scripts/bench/.instrumento-verificado.json`.
+Confira antes com `--dry-run`, que lista o que ficaria de fora sem copiar nada.
 
 A resposta da tarefa **não existe na cópia**: `ground-truth.js`, os `gabarito-*.md`, os dois
 `resultados/`, `.git` (o histórico do projeto contém a resposta), `.next`/`coverage*` e os
@@ -131,19 +132,21 @@ abrir o código e recebeu títulos de execuções anteriores da mesma auditoria.
 marca contaminação (`contaminante`) quando a execução lê a **página da resposta** — a
 detecção antiga só olhava tool cujo caminho tocasse `scripts/bench/`.
 
-Por isso a cópia desliga o MCP `ai-memory` no `opencode.jsonc`:
+Por isso a cópia aplica bloqueio duplo no `opencode.jsonc` — desliga o MCP `ai-memory` e
+bloqueia o binário CLI em `permission.bash` (após `"*"`, já que a última regra vence):
 
 ```jsonc
 "mcp": { "servers": { "ai-memory": {
   "type": "remote", "url": "http://127.0.0.1:49374/mcp", "oauth": false, "disabled": true
-} } }
+} } },
+"permission": { "bash": { "*": "ask", "ai-memory": "deny", "ai-memory *": "deny" } }
 ```
 
 Os dois runners chamam `exigirIsolamentoDeBench()` antes de qualquer spawn: sem o marcador
-`default/bench` **e** sem essa entrada, a bateria aborta com código 1 —
-`tests/unit/scripts/bench-isolation.test.js` cobre os dois lados. Commite o
-`opencode.jsonc` na cópia pelo mesmo motivo do marcador (`restaurarArvore()` devolve
-arquivo rastreado ao HEAD).
+`default/bench`, sem o MCP desligado **ou** sem o bloqueio de CLI na precedência correta,
+a bateria aborta com código 1 — `tests/unit/scripts/bench-isolation.test.js` cobre todos os
+lados. Commite o `opencode.jsonc` na cópia pelo mesmo motivo do marcador
+(`restaurarArvore()` devolve arquivo rastreado ao HEAD).
 
 Se a memória voltar a ser ligada na cópia, **apague antes as páginas do projeto**
 (`ai-memory delete-page`, ou `memory_delete_page` pelo MCP) e registre a mudança: a
@@ -232,6 +235,8 @@ seguinte tem a sessão para continuar.
 | `rodar.js` | Executa e salva `resultados/<modelo>-<n>.ndjson` + `.meta.json`. |
 | `conferir.js` | Camada A: delega, citações válidas, contaminação e acesso à memória (consulta ou escrita). |
 | `conferencia.js` | Funções puras da conferência (turno, rótulos, veredito de citação, `extrairTools` e `analiseMemoria`), sem I/O e sem `import.meta` — é o que o Jest testa. |
+| `pontuar.js` | Camada B automática (`--saida <dir>`, `--turno <1\|2>`), mediana e amplitude (`min..max`) por modelo excluindo execuções contaminadas ou com falha (`exit != 0` / vazia). |
+| `pontuacao.js` | Funções puras da Camada B e estatística (`extrairTexto`, `normalizarCitacoes`, `construirItens`, `avaliarExecucao`, `mediana`, `resumirPorModelo`, `parsePontuarArgs`). |
 | `../ground-truth.js` | Inventário de `pages/api/`, fatos do disco e verificação dos instrumentos (compartilhado com o bench de papéis). **Não vai para a cópia.** |
 | `../copia.js` | Política da cópia de medição: o que sai (`deveExcluirDaCopia`), o que ainda carrega resposta (`respostasPresentes`) e o certificado (`validarCertificado`). |
 | `../preparar-copia.js` | Prepara a cópia: preflight no repositório real, cópia filtrada, marcador, memória desligada, baseline git e certificado. |
@@ -380,9 +385,12 @@ O `rodar.js` já faz certo. Se você chamar `opencode run` por script, copie a l
    só conta no **turno 1**: o turno 2 é o de reconciliação, e o silêncio dele não é
    "não orquestrou". Resposta vazia com `excedeuTimeout` no `.meta.json` é corte do
    runner, não delegação em background.
-2. Julgar as Camadas B e C da `rubrica.md` — fora do modelo, como em toda bateria deste
-   projeto. Use a **mediana** de 3 execuções; o que separa um modelo do outro é erro
-   verificável na Camada B, e a Camada C é o desempate.
+2. `node scripts/bench/orchestrator/pontuar.js --saida <resultados-da-cópia>` calcula os
+   8 itens objetivos da Camada B junto com mediana, faixa `min..max` e amplitude por
+   modelo (excluindo execuções contaminadas e falhas de execução como `429` ou resposta vazia; passe `--turno 1` quando o modelo já reconciliar em foreground no Turno 1), e revisar manualmente B1–B4 + Camada C na
+   `rubrica.md` — fora do modelo, como em toda bateria deste projeto. Use a **mediana** de
+   3 execuções; o que separa um modelo do outro é erro verificável na Camada B, e a
+   Camada C é o desempate.
 3. Registrar em `docs/adr/0008` (seção datada) e no `CHANGELOG.md`. Só mexer no primário do
    preset se a evidência sustentar — foi o critério que manteve o `space-bunny-free` no
    primário até ele sair do catálogo.

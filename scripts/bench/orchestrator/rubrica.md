@@ -104,8 +104,9 @@ outro sem ele não mede modelo, mede metodologia.
 
 Anote os 4 sinais da Camada A, os 4 itens da Camada B e as 6 respostas da Camada C por
 execução. O runner usa `--repeticoes 1` por padrão (smoke/triagem); para veredito, repita
-explicitamente com `--repeticoes 3` por modelo e use a **mediana** (não uma execução isolada).
-Registre também o desvio entre execuções do mesmo modelo: um modelo que acerta 4/4 uma vez e
+explicitamente com `--repeticoes 3` por modelo, calcule com `node scripts/bench/orchestrator/pontuar.js --saida <resultados>` (use `--turno 1` se o modelo já reconciliou em foreground no Turno 1)
+e use a **mediana** (não uma execução isolada), excluindo execuções contaminadas e falhas de execução (`codigoSaida !== 0` ou resposta vazia, ex.: HTTP `429`) da conta.
+Registre também a faixa (`min..max`) e amplitude/desvio entre execuções do mesmo modelo: um modelo que acerta 4/4 uma vez e
 1/4 outra vez está medindo ruído, não capacidade.
 
 Compare os modelos por **nenhum erro verificável na Camada B** primeiro, como nas outras

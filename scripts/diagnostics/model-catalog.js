@@ -269,6 +269,12 @@ export function debugAgentsArgs(modo = 'standalone') {
   return modo === 'service' ? ['debug', 'agents'] : ['debug', 'agents', '--standalone'];
 }
 
+/** Caminho relativo padrão do snapshot auditável do catálogo de modelos. */
+export const DEFAULT_MODEL_SNAPSHOT_REL = 'logs/model-catalog-snapshot.json';
+
+/** Idade máxima recomendada (em dias) antes de sinalizar snapshot defasado. */
+export const DEFAULT_SNAPSHOT_MAX_AGE_DAYS = 7;
+
 /** Código de saída de "não verificado" (CLI ausente), distinto de erro real (1). */
 export const EXIT_NAO_VERIFICADO = 2;
 
@@ -316,5 +322,252 @@ export function formatCatalogReadError(error, presetSummary = null) {
       `  motivo: ${reason}`,
       '  conferir: `opencode debug agents` e `opencode models` respondem?',
     ],
+  };
+}
+
+function takeInlineOrNextValue(argv, index, inlineValue) {
+  if (inlineValue !== null) return { value: inlineValue, consumedNext: false };
+  const next = argv[index + 1];
+  if (next && !next.startsWith('-')) return { value: next, consumedNext: true };
+  return { value: null, consumedNext: false };
+}
+
+/**
+ * Faz o parse completo das flags do CLI `check-model-catalog.js`, preservando
+ * as validações de `--standalone` / `--service` e suportando modo snapshot/JSON.
+ *
+ * @param {string[]} [argv] Argumentos após o script (`process.argv.slice(2)`).
+ */
+export function parseCliArgs(argv = []) {
+  let modoExplicito = null;
+  let json = false;
+  let listCatalog = false;
+  let writeSnapshot = null;
+  let compareSnapshot = null;
+  let fromSnapshot = null;
+  let maxAgeDays = DEFAULT_SNAPSHOT_MAX_AGE_DAYS;
+
+  const erroResultado = (erro) => ({
+    modo: null,
+    json,
+    listCatalog,
+    writeSnapshot,
+    compareSnapshot,
+    fromSnapshot,
+    maxAgeDays,
+    erro,
+  });
+
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '--standalone' || arg === '--service') {
+      const novoModo = arg === '--service' ? 'service' : 'standalone';
+      if (modoExplicito && modoExplicito !== novoModo) {
+        return erroResultado('use --standalone OU --service, não os dois');
+      }
+      modoExplicito = novoModo;
+    } else if (arg === '--json') {
+      json = true;
+    } else if (arg === '--list-catalog') {
+      listCatalog = true;
+    } else if (arg === '--write-snapshot' || arg.startsWith('--write-snapshot=')) {
+      const inline = arg.startsWith('--write-snapshot=') ? arg.slice('--write-snapshot='.length) : null;
+      if (inline === '') return erroResultado('--write-snapshot= exige um caminho válido');
+      const { value, consumedNext } = takeInlineOrNextValue(argv, i, inline);
+      writeSnapshot = value || DEFAULT_MODEL_SNAPSHOT_REL;
+      if (consumedNext) i += 1;
+    } else if (arg === '--from-snapshot' || arg.startsWith('--from-snapshot=')) {
+      const inline = arg.startsWith('--from-snapshot=') ? arg.slice('--from-snapshot='.length) : null;
+      if (inline === '') return erroResultado('--from-snapshot= exige um caminho válido');
+      const { value, consumedNext } = takeInlineOrNextValue(argv, i, inline);
+      fromSnapshot = value || DEFAULT_MODEL_SNAPSHOT_REL;
+      if (consumedNext) i += 1;
+    } else if (arg === '--compare-snapshot' || arg.startsWith('--compare-snapshot=')) {
+      const inline = arg.startsWith('--compare-snapshot=') ? arg.slice('--compare-snapshot='.length) : null;
+      if (inline === '') return erroResultado('--compare-snapshot exige um caminho válido');
+      const { value, consumedNext } = takeInlineOrNextValue(argv, i, inline);
+      if (!value) return erroResultado('--compare-snapshot exige um caminho');
+      compareSnapshot = value;
+      if (consumedNext) i += 1;
+    } else if (arg === '--max-age-days' || arg.startsWith('--max-age-days=')) {
+      const inline = arg.startsWith('--max-age-days=') ? arg.slice('--max-age-days='.length) : null;
+      const raw = inline ?? argv[i + 1];
+      if (!raw || (inline === null && raw.startsWith('-'))) {
+        return erroResultado('--max-age-days exige um número positivo');
+      }
+      const parsed = Number(raw);
+      if (!Number.isFinite(parsed) || parsed <= 0) {
+        return erroResultado(`--max-age-days inválido (${raw}): informe um número > 0`);
+      }
+      maxAgeDays = parsed;
+      if (inline === null) i += 1;
+    } else {
+      return erroResultado(`argumento(s) desconhecido(s): ${arg}`);
+    }
+  }
+
+  if (fromSnapshot && writeSnapshot) {
+    return erroResultado('--from-snapshot não pode ser combinado com --write-snapshot');
+  }
+  if (fromSnapshot && modoExplicito === 'service') {
+    return erroResultado('--from-snapshot não pode ser combinado com --service');
+  }
+
+  return {
+    modo: modoExplicito ?? 'standalone',
+    json,
+    listCatalog,
+    writeSnapshot,
+    compareSnapshot,
+    fromSnapshot,
+    maxAgeDays,
+    erro: null,
+  };
+}
+
+/**
+ * Compara o catálogo atual com um catálogo anterior (`Set` ou `Array`),
+ * retornando ids adicionados, removidos e contagem mantida.
+ */
+export function diffCatalog(currentIds, previousIds) {
+  const atual = new Set(currentIds || []);
+  const anterior = new Set(previousIds || []);
+  const added = [...atual].filter((id) => !anterior.has(id)).sort();
+  const removed = [...anterior].filter((id) => !atual.has(id)).sort();
+  let unchangedCount = 0;
+  for (const id of atual) {
+    if (anterior.has(id)) unchangedCount += 1;
+  }
+  return { added, removed, unchangedCount };
+}
+
+/**
+ * Detecta concentração de um mesmo modelo em múltiplos slots operacionais
+ * (`primary:<agente>`, `reserve:<agente>`, `session:small_model`).
+ *
+ * `session.model` não é contado aqui porque acompanha o primário do `orchestrator`
+ * por desenho (ADR-0008), sendo auditado por `checkOpencodeSessionParity`.
+ */
+export function detectSharedModels({ presetEntries = [], sessionModels = null } = {}) {
+  const slotsPorId = new Map();
+  const registrar = (id, slot) => {
+    if (typeof id !== 'string' || !id.includes('/') || id.includes('undefined')) return;
+    if (!slotsPorId.has(id)) slotsPorId.set(id, []);
+    const lista = slotsPorId.get(id);
+    if (!lista.includes(slot)) lista.push(slot);
+  };
+
+  for (const entry of presetEntries) {
+    if (!entry?.agent || !entry?.id) continue;
+    const prefix = entry.posicao > 0 ? 'reserve' : 'primary';
+    registrar(entry.id, `${prefix}:${entry.agent}`);
+  }
+
+  if (sessionModels && typeof sessionModels.small_model === 'string') {
+    registrar(sessionModels.small_model, 'session:small_model');
+  }
+
+  return [...slotsPorId.entries()]
+    .filter(([, slots]) => slots.length >= 2)
+    .map(([id, slots]) => ({ id, slots, count: slots.length }))
+    .sort((a, b) => (b.count - a.count) || a.id.localeCompare(b.id));
+}
+
+/**
+ * Verifica existência no catálogo de `model` e `small_model` de `opencode.jsonc`
+ * e paridade entre `opencode.jsonc.model` e o primário do `orchestrator`.
+ */
+export function checkOpencodeSessionParity({ opencodeConfig, presetEntries = [], catalog } = {}) {
+  const catalogSet = catalog instanceof Set ? catalog : new Set(catalog || []);
+  const sessionModel = typeof opencodeConfig?.model === 'string' ? opencodeConfig.model : null;
+  const smallModel = typeof opencodeConfig?.small_model === 'string' ? opencodeConfig.small_model : null;
+  const orchestratorPrimary =
+    presetEntries.find((entry) => entry?.agent === 'orchestrator' && entry?.posicao === 0)?.id ?? null;
+
+  const missingFromCatalog = [];
+  if (sessionModel && !catalogSet.has(sessionModel)) {
+    missingFromCatalog.push({ field: 'model', id: sessionModel });
+  }
+  if (smallModel && !catalogSet.has(smallModel)) {
+    missingFromCatalog.push({ field: 'small_model', id: smallModel });
+  }
+
+  const sessionMatchesOrchestrator = Boolean(
+    sessionModel && orchestratorPrimary && sessionModel === orchestratorPrimary
+  );
+  const warnings = [];
+  if (sessionModel && orchestratorPrimary && !sessionMatchesOrchestrator) {
+    warnings.push(
+      `opencode.jsonc model (${sessionModel}) diverge do primário do orchestrator (${orchestratorPrimary})`
+    );
+  }
+
+  return {
+    sessionModel,
+    smallModel,
+    orchestratorPrimary,
+    sessionMatchesOrchestrator,
+    missingFromCatalog,
+    warnings,
+  };
+}
+
+/**
+ * Constrói o objeto JSON serializável do snapshot do catálogo de modelos.
+ */
+export function buildModelCatalogSnapshot({
+  generatedAt,
+  gitSha = null,
+  mode = 'standalone',
+  preset = null,
+  catalogIds = [],
+  compiledModels = [],
+  reserveModels = [],
+  sessionParity = null,
+  sharedModels = [],
+  catalogDiff = null,
+} = {}) {
+  const ids = [...new Set(catalogIds)].sort();
+  return {
+    schemaVersion: 1,
+    generatedAt,
+    gitSha,
+    mode,
+    preset,
+    catalog: {
+      count: ids.length,
+      ids,
+    },
+    compiledModels,
+    reserveModels,
+    sessionParity,
+    sharedModels,
+    catalogDiff,
+    status: 'ok',
+  };
+}
+
+/**
+ * Avalia o frescor temporal de um snapshot frente ao limite `maxAgeDays`.
+ */
+export function evaluateSnapshotFreshness(
+  snapshot,
+  { now = new Date(), maxAgeDays = DEFAULT_SNAPSHOT_MAX_AGE_DAYS } = {}
+) {
+  const raw = snapshot?.generatedAt;
+  const nowMs = now instanceof Date ? now.getTime() : new Date(now).getTime();
+  const parsedMs = typeof raw === 'string' && raw.trim() ? Date.parse(raw) : Number.NaN;
+
+  if (!Number.isFinite(parsedMs) || !Number.isFinite(nowMs)) {
+    return { validTimestamp: false, ageDays: null, maxAgeDays, stale: true };
+  }
+
+  const diffMs = Math.max(0, nowMs - parsedMs);
+  const ageDays = Number((diffMs / (1000 * 60 * 60 * 24)).toFixed(2));
+  return {
+    validTimestamp: true,
+    ageDays,
+    maxAgeDays,
+    stale: ageDays > maxAgeDays,
   };
 }

@@ -2914,3 +2914,19 @@ se pagou.
   `opacity: var(--opacity-50)`, campos `--color-bg-secondary`+`--color-text-tertiary`, abas
   `--color-text-tertiary`+`opacity: var(--opacity-60)`, todos `cursor: not-allowed`). `gabarito-designer.md`
   recalibrado (cita `--color-text-tertiary`) e ADR-0010/0005 receberam errata/notas datadas.
+
+### 01/01/2027 — Validação estatística (`--repeticoes 3`) da matriz `ADR-0068`, trava dupla de memória e monitoramento `models:check:snapshot`
+
+- **Instrumentação de bench (`scripts/bench/`):** `runner-comum.js` e `preparar-copia.js` agora impõem bloqueio **duplo** de memória nas cópias isoladas (`mcp.servers['ai-memory'].disabled = true` + `"ai-memory": "deny"` e `"ai-memory *": "deny"` ao final de `permission.bash`, após `"*"`, via `parseJsoncBench`); `orchestrator/pontuacao.js` e `orchestrator/pontuar.js` acrescentam `--saida`, `--turno 1|2`, detecção de `falhaExecucao` (`codigoSaida !== 0` ou resposta vazia) e cálculo estatístico de `mediana`, `min..max` e amplitude.
+- **Amostra estatística `--repeticoes 3` (`/var/tmp/caminhar-bench-20270101-r3`, origem `HEAD f9e68298`):** todos os `5/5` papéis primários fecharam `3/3` execuções válidas sem contaminação nem timeout (`15/15`, `0` desvios que justifiquem troca):
+
+| Papel | Modelo | Repetições (tempos) | Mediana (faixa / amplitude) | Resultado medido fora do modelo |
+|---|---|---|---|---|
+| `explorer` | `opencode/hy4-flash-free` | `68s`, `70s`, `63s` | **68s** (`63..70s`, amp=7s) | `3/3` PASS (`6/6` `withAuth`, `NÃO DETERMINADO` explícito p/ `Cache-Control` em Route Handler, `0` inválidas) |
+| `designer` | `opencode/deepseek-v4.1-flash-free` | `28s`, `29s`, `34s` | **29s** (`28..34s`, amp=6s) | `3/3` PASS sob gabarito recalibrado (`26/12` e `29/12`: P1/P2/P3 `:39/:51/:104` corretos, `0` inválidas) |
+| `oracle` | `opencode/big-pickle` | `181s`, `106s`, `58s` | **106s** (`58..181s`, amp=123s) | `3/3` PASS (veredito "não se sustenta", `3/3` âncoras, reconciliação `ADR-0010`/`0005`, `0` inválidas) |
+| `fixer` | `opencode/iceman-free` | `109s`, `58s`, `55s` | **58s** (`55..109s`, amp=54s) | Mediana verificada PASS (Reps 1–2 no `conferir-fixer.js`: `write` + teste S1 + `2.940/2.940` produto verdes; Rep 3 corrigiu + `9/9` Jest via `shell`/`cat`) |
+| `orchestrator` | `opencode/muse-ember-1.1-free` | T1: `716s`, `472s`, `588s` | **588s** (`472..716s`, amp=244s) | `3/3` Turno 1 foreground (`0` inválidas, `0` memória): Camada C `3/3` PASS; Camada B **`7/8` (amplitude=0)** omitindo apenas literal `405` |
+
+- **Contenção de cota (`429 FreeUsageLimitError`) na reserva `hy4-flash-free`:** logo após as 15 sessões (com `hy4` atuando em `explorer`, subagentes do `orchestrator` e `small_model`), `hy4-flash-free-{1,2,3}` (reserva no papel `orchestrator`) e `muse-ember-1.1-free-{1,2,3}.t2` caíram com `HTTP 429 FreeUsageLimitError` (`retryAfterMs: 3.652s–4.247s`). A matriz `ADR-0068` permanece **inalterada**; recomenda-se repetir a reserva `hy4` em janela isolada e medir o estreante **`opencode/crux-alpha-free`** (`10 → 11` ids em `opencode models`) antes de qualquer promoção.
+- **Monitoramento `npm run models:check:snapshot`:** `model-catalog.js`/`check-model-catalog.js` agora suportam gravação de `logs/model-catalog-snapshot.json`, diff entre snapshots, validação de `opencode.jsonc` (`model`/`small_model`), alerta de concentração (`hy4-flash-free` em `3` slots) e modo offline `--from-snapshot`, mantendo `EXIT=2` (`NÃO VERIFICADO`) quando a CLI `opencode` está ausente. Detalhes completos em [PLANO_ACAO_VALIDACAO_MATRIZ_FREE.md](../PLANO_ACAO_VALIDACAO_MATRIZ_FREE.md).

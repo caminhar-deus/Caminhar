@@ -1332,6 +1332,7 @@
 │   ├── PLANO_ACAO_PENDENCIAS_REMANESCENTES_UI.md
 │   ├── PLANO_ACAO_PENDENCIAS_RESTANTES_UI.md
 │   ├── PLANO_ACAO_SITE_PUBLICO.md
+│   ├── PLANO_ACAO_VALIDACAO_MATRIZ_FREE.md
 │   ├── PROJECT_components.md
 │   ├── PROJECT_cypress.md
 │   ├── PROJECT_data.md
@@ -1550,6 +1551,7 @@
 │   ├── diag-actions-cron.log
 │   ├── eslint.log
 │   ├── github-actions-snapshot.json
+│   ├── model-catalog-snapshot.json
 │   └── tests-output.log
 ├── next-sitemap.config.js
 ├── next.config.js
@@ -1689,6 +1691,7 @@
 │   │   │   ├── conferencia.js
 │   │   │   ├── conferir.js
 │   │   │   ├── gabarito.md
+│   │   │   ├── pontuacao.js
 │   │   │   ├── pontuar.js
 │   │   │   ├── resultados
 │   │   │   │   ├── big-pickle-1.meta.json
@@ -2280,6 +2283,7 @@
 │       │   ├── bench-ignore.test.js
 │       │   ├── bench-isolation.test.js
 │       │   ├── bench-papeis-runner.test.js
+│       │   ├── bench-pontuar.test.js
 │       │   ├── bench-preparar-copia.test.js
 │       │   ├── bench-runner.test.js
 │       │   ├── check-env.test.js
@@ -2361,4 +2365,4 @@
     ├── reorder.js
     └── resolve-next.js
 
-321 directories, 2041 files
+321 directories, 2045 files

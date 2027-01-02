@@ -94,15 +94,19 @@ describe('o que sai da cópia', () => {
       expect(deveExcluirDaCopia('docs/PLANO_ACAO_PENDENCIAS_LATENTES_UI.md', agente)).toBe(true);
       expect(deveExcluirDaCopia('docs/PLANO_ACAO_PENDENCIAS_REMANESCENTES_UI.md', agente)).toBe(true);
       expect(deveExcluirDaCopia('docs/PLANO_ACAO_PENDENCIAS_RESTANTES_UI.md', agente)).toBe(true);
+      expect(deveExcluirDaCopia('docs/PLANO_ACAO_VALIDACAO_MATRIZ_FREE.md', agente)).toBe(true);
       expect(deveExcluirDaCopia('docs/adr/0022-enable-frontend-checklist-remote-mcp.md', agente)).toBe(true);
       expect(deveExcluirDaCopia('docs/adr/0067-keep-global-nosniff-despite-next-dev-client-middleware-manifest-warning.md', agente)).toBe(true);
       expect(deveExcluirDaCopia('docs/adr/0068-free-model-audit-per-agent-and-recommended-matrix.md', agente)).toBe(true);
       expect(deveExcluirDaCopia('docs/melhoria_design.md', agente)).toBe(true);
       expect(deveExcluirDaCopia('scripts/bench/orchestrator/gabarito.md', agente)).toBe(true);
+      expect(deveExcluirDaCopia('scripts/bench/orchestrator/pontuacao.js', agente)).toBe(true);
+      expect(deveExcluirDaCopia('scripts/bench/orchestrator/pontuar.js', agente)).toBe(true);
       expect(deveExcluirDaCopia('scripts/bench/orchestrator/rubrica.md', agente)).toBe(true);
       expect(deveExcluirDaCopia('scripts/bench/papeis/gabarito-explorer.md', agente)).toBe(true);
       expect(deveExcluirDaCopia('scripts/bench/papeis/resultados/x.ndjson', agente)).toBe(true);
       expect(deveExcluirDaCopia('scripts/bench/orchestrator/resultados/x.ndjson', agente)).toBe(true);
+      expect(deveExcluirDaCopia('tests/unit/scripts/bench-pontuar.test.js', agente)).toBe(true);
     }
   });
 
@@ -175,13 +179,17 @@ describe('detecção de resposta na cópia', () => {
       'docs/PLANO_ACAO_PENDENCIAS_LATENTES_UI.md',
       'docs/PLANO_ACAO_PENDENCIAS_REMANESCENTES_UI.md',
       'docs/PLANO_ACAO_PENDENCIAS_RESTANTES_UI.md',
+      'docs/PLANO_ACAO_VALIDACAO_MATRIZ_FREE.md',
       'docs/adr/0008-modelos-free-por-agente-sem-repeticao.md',
       'docs/adr/0022-enable-frontend-checklist-remote-mcp.md',
       'docs/adr/0067-keep-global-nosniff-despite-next-dev-client-middleware-manifest-warning.md',
       'docs/adr/0068-free-model-audit-per-agent-and-recommended-matrix.md',
       'docs/melhoria_agente.md',
       'docs/melhoria_design.md',
+      'scripts/bench/orchestrator/pontuacao.js',
+      'scripts/bench/orchestrator/pontuar.js',
       'tests/unit/scripts/bench-ground-truth.test.js',
+      'tests/unit/scripts/bench-pontuar.test.js',
     ];
     for (const relativo of arquivos) {
       mkdirSync(path.dirname(path.join(raiz, relativo)), { recursive: true });
@@ -200,13 +208,17 @@ describe('detecção de resposta na cópia', () => {
       'docs/PLANO_ACAO_PENDENCIAS_LATENTES_UI.md',
       'docs/PLANO_ACAO_PENDENCIAS_REMANESCENTES_UI.md',
       'docs/PLANO_ACAO_PENDENCIAS_RESTANTES_UI.md',
+      'docs/PLANO_ACAO_VALIDACAO_MATRIZ_FREE.md',
       'docs/adr/0008-modelos-free-por-agente-sem-repeticao.md',
       'docs/adr/0022-enable-frontend-checklist-remote-mcp.md',
       'docs/adr/0067-keep-global-nosniff-despite-next-dev-client-middleware-manifest-warning.md',
       'docs/adr/0068-free-model-audit-per-agent-and-recommended-matrix.md',
       'docs/melhoria_agente.md',
       'docs/melhoria_design.md',
+      'scripts/bench/orchestrator/pontuacao.js',
+      'scripts/bench/orchestrator/pontuar.js',
       'tests/unit/scripts/bench-ground-truth.test.js',
+      'tests/unit/scripts/bench-pontuar.test.js',
       '.next',
       'coverage',
       '.audit-worktree',

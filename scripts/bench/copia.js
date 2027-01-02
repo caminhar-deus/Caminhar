@@ -63,10 +63,13 @@ const DIRETORIOS_FORA = [
  * `docs/adr/0068` cita âncoras de `permissions.js`, `headers.md`, `405` e `proxy.js`.
  * `docs/PLANO_ACAO_BENCH_NEXT_16.5.md` expõe as âncoras exatas da Parte B do `explorer` (`route.md` / `headers.md`).
  * `docs/PLANO_ACAO_MELHORIAS_BENCH_E_DOCS.md`, `docs/PLANO_ACAO_PENDENCIAS_LATENTES_UI.md`,
- * `docs/PLANO_ACAO_PENDENCIAS_REMANESCENTES_UI.md`, `docs/PLANO_ACAO_PENDENCIAS_RESTANTES_UI.md`
- * e `docs/melhoria_design.md` expõem âncoras, contagens e linhas de gabaritos
- * (`permissions.js`, `Input.module.css`, `BaseCard.module.css`).
+ * `docs/PLANO_ACAO_PENDENCIAS_REMANESCENTES_UI.md`, `docs/PLANO_ACAO_PENDENCIAS_RESTANTES_UI.md`,
+ * `docs/PLANO_ACAO_VALIDACAO_MATRIZ_FREE.md` e `docs/melhoria_design.md` expõem âncoras,
+ * contagens e resultados/linhas de gabaritos (`permissions.js`, `Input.module.css`,
+ * `BaseCard.module.css`, Camadas A/B/C).
  * `docs/melhoria_agente.md` é o relatório de auditoria dos agentes.
+ * `scripts/bench/orchestrator/{pontuar,pontuacao}.js` e `tests/unit/scripts/bench-pontuar.test.js`
+ * contêm ou exercitam as checagens de Camada B (`ground-truth.js` excluído).
  * `tests/unit/scripts/bench-ground-truth.test.js` importa o instrumento; sem ele,
  * a suíte da cópia ficaria vermelha por um arquivo que não existe ali.
  */
@@ -79,6 +82,7 @@ const ARQUIVOS_FORA_COMUNS = [
   'docs/PLANO_ACAO_PENDENCIAS_LATENTES_UI.md',
   'docs/PLANO_ACAO_PENDENCIAS_REMANESCENTES_UI.md',
   'docs/PLANO_ACAO_PENDENCIAS_RESTANTES_UI.md',
+  'docs/PLANO_ACAO_VALIDACAO_MATRIZ_FREE.md',
   'docs/adr/0008-modelos-free-por-agente-sem-repeticao.md',
   'docs/adr/0022-enable-frontend-checklist-remote-mcp.md',
   'docs/adr/0067-keep-global-nosniff-despite-next-dev-client-middleware-manifest-warning.md',
@@ -87,8 +91,11 @@ const ARQUIVOS_FORA_COMUNS = [
   'docs/melhoria_design.md',
   'scripts/bench/ground-truth.js',
   'scripts/bench/orchestrator/gabarito.md',
+  'scripts/bench/orchestrator/pontuacao.js',
+  'scripts/bench/orchestrator/pontuar.js',
   'scripts/bench/orchestrator/rubrica.md',
   'tests/unit/scripts/bench-ground-truth.test.js',
+  'tests/unit/scripts/bench-pontuar.test.js',
 ];
 
 /**

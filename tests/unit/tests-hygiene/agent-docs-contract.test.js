@@ -469,4 +469,31 @@ describe('Higiene e contrato dos documentos de referência dos agentes', () => {
       expect(readRepoFile(ignoreTarget)).toContain('.audit-worktree');
     }
   });
+
+  it('trava monitoramento models:check:snapshot e validação --repeticoes 3 da matriz FREE (§24 #5 / ADR-0068)', () => {
+    const pkg = JSON.parse(readRepoFile('package.json'));
+    expect(pkg.scripts['models:check:snapshot']).toBe(
+      'node scripts/diagnostics/check-model-catalog.js --write-snapshot logs/model-catalog-snapshot.json --list-catalog'
+    );
+
+    const agents = readRepoFile('AGENTS.md');
+    const ownAgents = agents.slice(0, agents.indexOf('<!-- ai-memory:start -->'));
+    expect(ownAgents).toContain('models:check:snapshot');
+    expect(ownAgents).toContain('--from-snapshot');
+    expect(ownAgents).toContain('--repeticoes 3');
+
+    const copiaSrc = readRepoFile('scripts/bench/copia.js');
+    for (const protectedPath of [
+      'docs/PLANO_ACAO_VALIDACAO_MATRIZ_FREE.md',
+      'scripts/bench/orchestrator/pontuacao.js',
+      'scripts/bench/orchestrator/pontuar.js',
+      'tests/unit/scripts/bench-pontuar.test.js',
+    ]) {
+      expect(copiaSrc).toContain(protectedPath);
+    }
+
+    if (!COPIA_PROVADA) {
+      expect(fs.existsSync(path.join(ROOT_DIR, 'docs', 'PLANO_ACAO_VALIDACAO_MATRIZ_FREE.md'))).toBe(true);
+    }
+  });
 });

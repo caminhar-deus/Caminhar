@@ -61,13 +61,63 @@ export async function exigirMarcadorDeBench(raiz) {
 const CONFIGS_DO_PROJETO = ['opencode.jsonc', 'opencode.json'];
 
 /**
+ * Converte JSONC (comentários e vírgula final fora de strings) em objeto JS.
+ * Autocontido em `scripts/bench/` porque fixtures de teste copiam apenas `scripts/bench/`.
+ */
+export function parseJsoncBench(texto) {
+  let saida = '';
+  let i = 0;
+  let emString = false;
+  const entrada = String(texto);
+
+  while (i < entrada.length) {
+    const c = entrada[i];
+    const prox = entrada[i + 1];
+
+    if (emString) {
+      saida += c;
+      if (c === '\\') {
+        saida += entrada[i + 1] ?? '';
+        i += 2;
+        continue;
+      }
+      if (c === '"') emString = false;
+      i += 1;
+      continue;
+    }
+
+    if (c === '"') {
+      emString = true;
+      saida += c;
+      i += 1;
+      continue;
+    }
+    if (c === '/' && prox === '/') {
+      while (i < entrada.length && entrada[i] !== '\n') i += 1;
+      continue;
+    }
+    if (c === '/' && prox === '*') {
+      i += 2;
+      while (i < entrada.length && !(entrada[i] === '*' && entrada[i + 1] === '/')) i += 1;
+      i += 2;
+      continue;
+    }
+    saida += c;
+    i += 1;
+  }
+
+  return JSON.parse(saida.replace(/,(\s*[}\]])/g, '$1'));
+}
+
+/**
  * O isolamento do marcador impede sujar o histórico real, mas não impede o
  * contrário: o projeto `default/bench` acumula as páginas de sessão de **quem já
  * rodou a tarefa**, e uma `memory_query` as devolve. Em 13/11/2026 o longcat
  * consultou a memória antes de abrir o código e recebeu títulos de execuções
  * anteriores da mesma auditoria — o `conferir.js` não vê isso, porque ele só
- * olha tool cujo caminho toque `scripts/bench/`. Por isso a cópia desliga o MCP
- * `ai-memory` no `opencode.jsonc` e a guarda falha fechada se ele estiver ligado.
+ * olha tool cujo caminho toque `scripts/bench/`. Além do MCP `ai-memory` desligado
+ * no `opencode.jsonc`, o bloco `permission.bash` também bloqueia o binário CLI
+ * `ai-memory` (que permitiu o bypass via shell em 24/12/2026).
  */
 export async function exigirMemoriaDesligada(raiz) {
   let texto = null;
@@ -90,9 +140,19 @@ export async function exigirMemoriaDesligada(raiz) {
     );
   }
 
+  let parsed;
+  try {
+    parsed = parseJsoncBench(texto);
+  } catch (erro) {
+    throw new Error(
+      `Bench com ${path.basename(arquivo)} inválido (${erro.message}).`,
+      { cause: erro }
+    );
+  }
+
   // Aceita a entrada dentro de "mcp.servers" com `"disabled": true`; comentário
-  // antes da entrada não conta, porque a busca fica entre as chaves dela.
-  if (!/"ai-memory"\s*:\s*\{[^}]*"disabled"\s*:\s*true/.test(texto)) {
+  // antes da entrada não conta, porque o parser lê o objeto real.
+  if (parsed?.mcp?.servers?.['ai-memory']?.disabled !== true) {
     throw new Error(
       `Bench com a memória legível: ${arquivo} não desliga o MCP "ai-memory". O projeto ` +
       `${PROJETO_BENCH.workspace}/${PROJETO_BENCH.project} guarda as páginas de sessão das ` +
@@ -101,6 +161,34 @@ export async function exigirMemoriaDesligada(raiz) {
       '"ai-memory": { "type": "remote", "url": "http://127.0.0.1:49374/mcp", "oauth": false, ' +
       '"disabled": true } e commite o arquivo. Ver scripts/bench/orchestrator/LEIA-ME.md, ' +
       '"Isolamento da memória".'
+    );
+  }
+
+  const bashPerm = parsed?.permission?.bash;
+  const temDenyBash = Boolean(
+    bashPerm &&
+    typeof bashPerm === 'object' &&
+    !Array.isArray(bashPerm) &&
+    bashPerm['ai-memory'] === 'deny' &&
+    bashPerm['ai-memory *'] === 'deny'
+  );
+  if (!temDenyBash) {
+    throw new Error(
+      `Bench com CLI ai-memory liberado no shell: ${arquivo} precisa declarar ` +
+      '"ai-memory": "deny" e "ai-memory *": "deny" no final de permission.bash. ' +
+      'Ver scripts/bench/orchestrator/LEIA-ME.md, "Isolamento da memória".'
+    );
+  }
+
+  const keys = Object.keys(bashPerm);
+  const wildcardIdx = keys.indexOf('*');
+  if (
+    wildcardIdx >= 0 &&
+    (keys.indexOf('ai-memory') < wildcardIdx || keys.indexOf('ai-memory *') < wildcardIdx)
+  ) {
+    throw new Error(
+      `Bench com precedência incorreta em ${arquivo}: em permission.bash a última regra vence, ` +
+      'então "ai-memory": "deny" e "ai-memory *": "deny" devem aparecer DEPOIS de "*".'
     );
   }
 }

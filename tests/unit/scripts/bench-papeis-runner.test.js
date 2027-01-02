@@ -64,6 +64,8 @@ function criarFixture(scriptOpencode) {
   for (const relativo of [
     'scripts/bench/ground-truth.js',
     'scripts/bench/orchestrator/gabarito.md',
+    'scripts/bench/orchestrator/pontuacao.js',
+    'scripts/bench/orchestrator/pontuar.js',
     'scripts/bench/orchestrator/rubrica.md',
   ]) {
     rmSync(path.join(raiz, relativo), { force: true });
@@ -84,13 +86,14 @@ function criarFixture(scriptOpencode) {
   }
 
   writeFileSync(path.join(raiz, '.ai-memory.toml'), 'workspace = "default"\nproject = "bench"\n');
-  // A guarda de isolamento exige o MCP `ai-memory` desligado na cópia, senão a
-  // bateria aborta antes do spawn e este E2E não chegaria ao caminho testado.
+  // A guarda de isolamento exige o MCP `ai-memory` desligado e a CLI negada na cópia,
+  // senão a bateria aborta antes do spawn e este E2E não chegaria ao caminho testado.
   writeFileSync(
     path.join(raiz, 'opencode.jsonc'),
     '{\n  "mcp": {\n    "servers": {\n      "ai-memory": {\n' +
     '        "type": "remote",\n        "url": "http://127.0.0.1:49374/mcp",\n' +
-    '        "oauth": false,\n        "disabled": true\n      }\n    }\n  }\n}\n'
+    '        "oauth": false,\n        "disabled": true\n      }\n    }\n  },\n' +
+    '  "permission": {\n    "bash": {\n      "*": "ask",\n      "ai-memory": "deny",\n      "ai-memory *": "deny"\n    }\n  }\n}\n'
   );
   writeFileSync(
     path.join(raiz, '.gitignore'),

@@ -26,6 +26,7 @@
     "knip": "knip",
     "knip:watch": "knip --watch",
     "models:check": "node scripts/diagnostics/check-model-catalog.js",
+    "models:check:snapshot": "node scripts/diagnostics/check-model-catalog.js --write-snapshot logs/model-catalog-snapshot.json --list-catalog",
     "diag:actions": "node scripts/diagnostics/check-github-actions.js",
     "diag:actions:snapshot": "node scripts/diagnostics/check-github-actions.js --write-snapshot logs/github-actions-snapshot.json",
     "diag:lsp": "node scripts/diagnostics/lsp-reusable-workflow.js",

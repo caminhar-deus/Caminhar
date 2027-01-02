@@ -15,6 +15,7 @@ import {
   exigirIsolamentoDeBench,
   exigirMarcadorDeBench,
   exigirMemoriaDesligada,
+  parseJsoncBench,
 } from '../../../scripts/bench/runner-comum.js';
 
 const copia = mkdtempSync(path.join(os.tmpdir(), 'bench-isolamento-'));
@@ -32,6 +33,13 @@ const CONFIG_COM_MEMORIA_DESLIGADA = `{
         "oauth": false,
         "disabled": true
       }
+    }
+  },
+  "permission": {
+    "bash": {
+      "*": "ask",
+      "ai-memory": "deny",
+      "ai-memory *": "deny"
     }
   }
 }
@@ -80,6 +88,37 @@ describe('exigirMemoriaDesligada', () => {
 
   it('recusa árvore sem config de projeto', async () => {
     await expect(exigirMemoriaDesligada(copia)).rejects.toThrow(/sem opencode\.jsonc\/opencode\.json/i);
+  });
+
+  it('recusa CLI ai-memory liberado quando falta permission.bash deny', async () => {
+    const semBashDeny = CONFIG_COM_MEMORIA_DESLIGADA.replace(
+      /"ai-memory \*": "deny"/,
+      '"git status*": "allow"'
+    );
+    writeFileSync(config, semBashDeny);
+    await expect(exigirMemoriaDesligada(copia)).rejects.toThrow(/CLI ai-memory liberado/i);
+  });
+
+  it('recusa precedência incorreta quando deny de ai-memory aparece antes de "*"', async () => {
+    const ordemInvertida = `{
+      "mcp": { "servers": { "ai-memory": { "disabled": true } } },
+      "permission": {
+        "bash": {
+          "ai-memory": "deny",
+          "ai-memory *": "deny",
+          "*": "ask"
+        }
+      }
+    }`;
+    writeFileSync(config, ordemInvertida);
+    await expect(exigirMemoriaDesligada(copia)).rejects.toThrow(/precedência incorreta/i);
+  });
+
+  it('parseJsoncBench preserva strings com // e rejeita JSON inválido', () => {
+    expect(parseJsoncBench('{ // comentario\n "url": "https://exemplo.test/a", }')).toEqual({
+      url: 'https://exemplo.test/a',
+    });
+    expect(() => parseJsoncBench('{ "invalido": ')).toThrow();
   });
 });
 
