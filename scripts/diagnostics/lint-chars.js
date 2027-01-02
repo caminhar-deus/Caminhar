@@ -29,6 +29,8 @@ const IGNORADOS = new Set([
   // parte do próprio conteúdo sobre i18n. Mesmo precedente do `ignores` do
   // eslint.config.js e do knip.json.
   '.opencode', '.agents',
+  // Worktrees isolados temporários de auditorias semanais (ADR-0071).
+  '.audit-worktree',
 ]);
 
 // Saídas geradas pelos benches (relatórios e `.ndjson` das execuções). São artefato de

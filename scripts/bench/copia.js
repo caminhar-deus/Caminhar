@@ -45,6 +45,7 @@ const DIRETORIOS_FORA = [
   '.next',
   'coverage',
   'coverage-db',
+  '.audit-worktree',
   'scripts/bench/papeis/resultados',
   'scripts/bench/orchestrator/resultados',
 ];

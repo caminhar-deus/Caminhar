@@ -1309,6 +1309,7 @@
 │   ├── DEPLOY_proxy_e_IP.md
 │   ├── PENDENCIAS_scripts_testes.md
 │   ├── PENDENCIAS_seguranca-rotas-api.md
+│   ├── PLANO_ACAO_AUDITORIAS_SEMANAIS_ANTIGRAVITY.md
 │   ├── PLANO_ACAO_BENCH_NEXT_16.5.md
 │   ├── PLANO_ACAO_COBERTURA_ALERT.md
 │   ├── PLANO_ACAO_COBERTURA_API_UTILS.md
@@ -1414,6 +1415,7 @@
 │   │   ├── 0068-free-model-audit-per-agent-and-recommended-matrix.md
 │   │   ├── 0069-mercadopago-partial-compliance-hardening-chargebacks-3ds-and-atomic-refund.md
 │   │   ├── 0070-mercadopago-financial-integrity-and-orders-items-contract.md
+│   │   ├── 0071-isolated-worktree-and-branch-for-scheduled-weekly-audits.md
 │   │   ├── README.md
 │   │   └── template.md
 │   ├── ai-memory-error.md
@@ -1873,7 +1875,8 @@
 │   │   ├── restore-posts.js
 │   │   ├── start-webhook-tunnel.sh
 │   │   ├── verify-mp-webhook.js
-│   │   └── video-thumbnails.js
+│   │   ├── video-thumbnails.js
+│   │   └── weekly-audit-branch.js
 │   ├── migrate.js
 │   ├── migrations
 │   │   ├── 000-create-base-schema.js
@@ -2314,7 +2317,8 @@
 │       │   │   └── load-env.test.js
 │       │   ├── validate-schema.test.js
 │       │   ├── verify-mp-webhook.test.js
-│       │   └── warm-routes-policy.test.js
+│       │   ├── warm-routes-policy.test.js
+│       │   └── weekly-audit-branch.test.js
 │       ├── settings.cache.test.js
 │       ├── tests-hygiene
 │       │   ├── agent-docs-contract.test.js
@@ -2357,4 +2361,4 @@
     ├── reorder.js
     └── resolve-next.js
 
-321 directories, 2037 files
+321 directories, 2041 files

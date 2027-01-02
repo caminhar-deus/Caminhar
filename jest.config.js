@@ -19,7 +19,7 @@ export default {
   // aqui se auto-skipam: sem esta exclusão, `npm test` reporta "14 skipped"
   // e um `.skip` acidental some dentro do mesmo contador. O guard de skip real
   // do CI continua sendo `scripts/diagnostics/check-db-suites-ran.js`.
-  testPathIgnorePatterns: ['/node_modules/', '\\.db\\.test\\.js$'],
+  testPathIgnorePatterns: ['/node_modules/', '<rootDir>/.audit-worktree/', '\\.db\\.test\\.js$'],
   
   // Usar o provedor V8 evita conflitos com o plugin Istanbul do Babel
   coverageProvider: 'v8',

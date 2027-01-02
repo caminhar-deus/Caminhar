@@ -35,6 +35,7 @@ const DIRETORIOS_IGNORADOS = new Set([
   'coverage-db',
   '.git',
   '.eslintcache',
+  '.audit-worktree',
 ]);
 
 /**

@@ -434,4 +434,39 @@ describe('Higiene e contrato dos documentos de referência dos agentes', () => {
       expect(toml).toContain(ignored);
     }
   });
+
+  it('trava o procedimento isolado das auditorias semanais agendadas do Antigravity (OC-54 / ADR-0071)', () => {
+    const agents = readRepoFile('AGENTS.md');
+    const ownAgents = agents.slice(0, agents.indexOf('<!-- ai-memory:start -->'));
+    expect(ownAgents).toContain('.audit-worktree/');
+    expect(ownAgents).toContain('audit/semanal-AAAA-MM-DD');
+    expect(ownAgents).toContain('npm run audit:worktree');
+    expect(ownAgents).toContain('npm run audit:status');
+    expect(ownAgents).toContain('sem push');
+    expect(ownAgents).toContain('ADR-0071');
+
+    const pkg = JSON.parse(readRepoFile('package.json'));
+    expect(pkg.scripts['audit:worktree']).toBe('node scripts/maintenance/weekly-audit-branch.js');
+    expect(pkg.scripts['audit:status']).toBe('node scripts/maintenance/weekly-audit-branch.js status');
+
+    const adrPath = 'docs/adr/0071-isolated-worktree-and-branch-for-scheduled-weekly-audits.md';
+    expect(fs.existsSync(path.join(ROOT_DIR, adrPath))).toBe(true);
+    expect(readRepoFile('docs/adr/README.md')).toContain(
+      '0071-isolated-worktree-and-branch-for-scheduled-weekly-audits.md'
+    );
+
+    for (const ignoreTarget of [
+      '.gitignore',
+      'eslint.config.js',
+      'jest.config.base.js',
+      'jest.config.js',
+      'scripts/diagnostics/lint-chars.js',
+      'scripts/check-sql-injection.js',
+      'scripts/check-hardcoded-credentials.js',
+      'scripts/bench/copia.js',
+      'tests/unit/tests-hygiene/css-tokens.test.js',
+    ]) {
+      expect(readRepoFile(ignoreTarget)).toContain('.audit-worktree');
+    }
+  });
 });

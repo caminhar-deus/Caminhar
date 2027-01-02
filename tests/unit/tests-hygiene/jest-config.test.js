@@ -64,7 +64,12 @@ describe('Higiene da configuração Jest e ContentTabs.test.js', () => {
   });
 
   it('mantém a separação jsdom × *.db.test.js e os thresholds por arquivo/DB do ADR-0060', () => {
+    expect(baseConfig.modulePathIgnorePatterns).toContain('<rootDir>/.audit-worktree/');
+    expect(baseConfig.testPathIgnorePatterns).toContain('<rootDir>/.audit-worktree/');
+    expect(jestConfig.testPathIgnorePatterns).toContain('<rootDir>/.audit-worktree/');
     expect(jestConfig.testPathIgnorePatterns).toContain('\\.db\\.test\\.js$');
+    expect(jestDbConfig.modulePathIgnorePatterns).toContain('<rootDir>/.audit-worktree/');
+    expect(jestDbConfig.testPathIgnorePatterns).toContain('<rootDir>/.audit-worktree/');
     expect(jestConfig.collectCoverageFrom).toContain('instrumentation.js');
     expect(jestConfig.collectCoverageFrom).toContain('pages/entrar.js');
     expect(jestConfig.collectCoverageFrom).toContain('pages/admin.js');

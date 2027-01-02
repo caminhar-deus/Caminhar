@@ -22,6 +22,8 @@ export default {
   moduleFileExtensions: ['js', 'jsx', 'json', 'node'],
 
   setupFiles: ['<rootDir>/tests/setup-env.js'],
+  modulePathIgnorePatterns: ['<rootDir>/.audit-worktree/'],
+  testPathIgnorePatterns: ['/node_modules/', '<rootDir>/.audit-worktree/'],
 
   clearMocks: true,
   restoreMocks: true,

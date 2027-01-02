@@ -60,6 +60,8 @@ const IGNORE_DIRS = [
   'coverage', '.nyc_output', 'public/uploads', 'data', 'reports', '__mocks__',
   // Cache local de binários (Chrome for Testing): JS minificado de terceiros.
   '.cache',
+  // Worktrees isolados temporários de auditorias semanais (ADR-0071).
+  '.audit-worktree',
 ];
 
 /**

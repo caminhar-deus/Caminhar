@@ -128,6 +128,8 @@ vite.config.ts.timestamp-*
 # ------------------------------------------------------------------------------
 .ai-memory-data/
 .slim/clonedeps/repos/
+# Worktrees temporários isolados das auditorias semanais agendadas (ADR-0071).
+/.audit-worktree/
 
 # Artefatos de execução do Cypress (vídeos e screenshots): são gerados a cada
 # run e SOBRESCRITOS — o Cypress deriva nomes determinísticos (ex.:

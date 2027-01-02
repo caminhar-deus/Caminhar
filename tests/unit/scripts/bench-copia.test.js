@@ -118,6 +118,7 @@ describe('o que sai da cópia', () => {
 
   it('tira o histórico, os artefatos de build e os segredos de ambiente', () => {
     expect(deveExcluirDaCopia('.git/objects/ab/cdef', 'designer')).toBe(true);
+    expect(deveExcluirDaCopia('.audit-worktree/agente/docs/melhoria_agente.md', 'explorer')).toBe(true);
     expect(deveExcluirDaCopia('.next/server/chunks/x.js', 'explorer')).toBe(true);
     expect(deveExcluirDaCopia('coverage/pages/api/status.js.html', 'fixer')).toBe(true);
     expect(deveExcluirDaCopia('.env.local', 'fixer')).toBe(true);
@@ -188,6 +189,7 @@ describe('detecção de resposta na cópia', () => {
     }
     mkdirSync(path.join(raiz, '.next'), { recursive: true });
     mkdirSync(path.join(raiz, 'coverage'), { recursive: true });
+    mkdirSync(path.join(raiz, '.audit-worktree'), { recursive: true });
     writeFileSync(path.join(raiz, '.env.local'), 'SEGREDO=1\n');
 
     expect(respostasPresentes(raiz, 'fixer')).toEqual(expect.arrayContaining([
@@ -207,6 +209,7 @@ describe('detecção de resposta na cópia', () => {
       'tests/unit/scripts/bench-ground-truth.test.js',
       '.next',
       'coverage',
+      '.audit-worktree',
       '.env.local',
     ]));
     expect(respostasPresentes(raiz, 'designer')).toEqual(expect.arrayContaining([
