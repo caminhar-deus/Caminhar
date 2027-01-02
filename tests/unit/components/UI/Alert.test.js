@@ -121,6 +121,7 @@ describe('Componente UI - Alert', () => {
     const dialog = screen.getByRole('alertdialog', { name: 'Crítico' });
     const title = screen.getByText('Crítico');
     const description = screen.getByText('Conteúdo');
+    expect(title.tagName).toBe('DIV');
     expect(dialog).toHaveTextContent('Crítico');
     expect(dialog).toHaveTextContent('Conteúdo');
     expect(screen.queryByRole('alert')).toBeNull();
@@ -132,6 +133,156 @@ describe('Componente UI - Alert', () => {
     expect(dialog).toHaveAccessibleDescription('Conteúdo');
     expect(screen.getByLabelText('Fechar alerta')).toHaveAttribute('type', 'button');
     expect(dialog).toHaveFocus();
+  });
+
+  it('titleAs permite heading explícito e faz fallback para div quando inválido ou herdado de protótipo', () => {
+    const { rerender } = render(
+      <Alert status="info" title="Aviso" titleAs="h4">Msg</Alert>
+    );
+    expect(screen.getByText('Aviso').tagName).toBe('H4');
+
+    rerender(<Alert status="info" title="Aviso" titleAs="h1">Msg</Alert>);
+    expect(screen.getByText('Aviso').tagName).toBe('DIV');
+
+    rerender(<Alert status="info" title="Aviso" titleAs="constructor">Msg</Alert>);
+    expect(screen.getByText('Aviso').tagName).toBe('DIV');
+
+    rerender(<Alert status="info" title="Aviso" titleAs={123}>Msg</Alert>);
+    expect(screen.getByText('Aviso').tagName).toBe('DIV');
+  });
+
+  it('alerta crítico restaura o foco ao acionador ao fechar (controlado e não-controlado)', () => {
+    const ControlledHost = () => {
+      const [open, setOpen] = React.useState(false);
+      return (
+        <div>
+          <button type="button" onClick={() => setOpen(true)}>Abrir controlado</button>
+          <Alert status="error" closable isOpen={open} onClose={() => setOpen(false)} title="Crítico">
+            Falha
+          </Alert>
+        </div>
+      );
+    };
+    const { unmount } = render(<ControlledHost />);
+    const openBtn = screen.getByRole('button', { name: 'Abrir controlado' });
+    openBtn.focus();
+    fireEvent.click(openBtn);
+    expect(screen.getByRole('alertdialog')).toHaveFocus();
+
+    fireEvent.click(screen.getByLabelText('Fechar alerta'));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(openBtn).toHaveFocus();
+    unmount();
+
+    const UncontrolledHost = () => {
+      const [mounted, setMounted] = React.useState(false);
+      return (
+        <div>
+          <button type="button" onClick={() => setMounted(true)}>Abrir livre</button>
+          {mounted && <Alert status="error" closable title="Crítico">Falha</Alert>}
+        </div>
+      );
+    };
+    render(<UncontrolledHost />);
+    const freeBtn = screen.getByRole('button', { name: 'Abrir livre' });
+    freeBtn.focus();
+    fireEvent.click(freeBtn);
+    expect(screen.getByRole('alertdialog')).toHaveFocus();
+
+    fireEvent.click(screen.getByLabelText('Fechar alerta'));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(freeBtn).toHaveFocus();
+  });
+
+  it('alerta crítico não rouba foco movido para outro campo nem falha se o acionador saiu do DOM', () => {
+    const Host = () => {
+      const [open, setOpen] = React.useState(false);
+      const [showTrigger, setShowTrigger] = React.useState(true);
+      return (
+        <div>
+          {showTrigger && (
+            <button type="button" onClick={() => setOpen(true)}>Acionador</button>
+          )}
+          <input aria-label="Outro campo" />
+          <button type="button" onClick={() => setShowTrigger(false)}>Remover acionador</button>
+          <Alert status="error" closable isOpen={open} onClose={() => setOpen(false)} title="Crítico">
+            Falha
+          </Alert>
+        </div>
+      );
+    };
+    const { unmount } = render(<Host />);
+    const trigger = screen.getByRole('button', { name: 'Acionador' });
+    trigger.focus();
+    fireEvent.click(trigger);
+    expect(screen.getByRole('alertdialog')).toHaveFocus();
+
+    const otherInput = screen.getByLabelText('Outro campo');
+    otherInput.focus();
+    fireEvent.click(screen.getByLabelText('Fechar alerta'));
+    expect(otherInput).toHaveFocus();
+
+    // Reabre com acionador focado, remove o acionador do DOM e fecha sem lançar erro
+    trigger.focus();
+    fireEvent.click(trigger);
+    expect(screen.getByRole('alertdialog')).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'Remover acionador' }));
+    expect(screen.queryByRole('button', { name: 'Acionador' })).toBeNull();
+    fireEvent.click(screen.getByLabelText('Fechar alerta'));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    unmount();
+
+    // Se foco já estava dentro do próprio alerta quando virou crítico, não guarda auto-referência circular
+    const { rerender: rerenderSelf, unmount: unmountSelf } = render(
+      <Alert status="info" closable title="Aviso">Texto</Alert>
+    );
+    screen.getByLabelText('Fechar alerta').focus();
+    rerenderSelf(<Alert status="error" closable title="Crítico">Texto</Alert>);
+    expect(screen.getByRole('alertdialog')).toHaveFocus();
+    unmountSelf();
+
+    // Transição de crítico -> info enquanto o foco está no alerta restaura o foco ao acionador externo
+    const extBtn = document.createElement('button');
+    document.body.appendChild(extBtn);
+    extBtn.focus();
+    const { rerender: rerenderTransition, unmount: unmountTransition } = render(
+      <Alert status="error" closable isOpen={true} title="Crítico">Texto</Alert>
+    );
+    expect(screen.getByRole('alertdialog')).toHaveFocus();
+    rerenderTransition(<Alert status="info" closable isOpen={true} title="Info">Texto</Alert>);
+    expect(extBtn).toHaveFocus();
+    unmountTransition();
+    document.body.removeChild(extBtn);
+  });
+
+  it('onBeforeClose retornando false mantém alerta aberto sem restaurar foco; activeElement nulo é tolerado', () => {
+    const trigger = document.createElement('button');
+    document.body.appendChild(trigger);
+    trigger.focus();
+
+    const onBeforeClose = jest.fn(() => false);
+    const { unmount } = render(
+      <Alert status="error" closable onBeforeClose={onBeforeClose} title="Crítico">Falha</Alert>
+    );
+    const dialog = screen.getByRole('alertdialog');
+    expect(dialog).toHaveFocus();
+
+    fireEvent.click(screen.getByLabelText('Fechar alerta'));
+    expect(onBeforeClose).toHaveBeenCalledTimes(1);
+    expect(dialog).toBeInTheDocument();
+    expect(dialog).toHaveFocus();
+    unmount();
+    document.body.removeChild(trigger);
+
+    const activeSpy = jest.spyOn(document, 'activeElement', 'get').mockReturnValue(null);
+    try {
+      const { unmount: unmountNull } = render(
+        <Alert status="error" closable title="Crítico">Sem foco prévio</Alert>
+      );
+      unmountNull();
+    } finally {
+      activeSpy.mockRestore();
+    }
   });
 
   it('alerta crítico sem título usa aria-label fallback e mantém descrição/foco', () => {
@@ -222,7 +373,17 @@ describe('Componente UI - Alert', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('CSS do closeButton garante alvo 44px e anel de foco (:focus-visible)', () => {
+  it('botão de fechar usa AppIcon close com aria-hidden/focusable', () => {
+    render(<Alert status="info" closable title="Aviso">Texto</Alert>);
+    const closeBtn = screen.getByLabelText('Fechar alerta');
+    const svg = closeBtn.querySelector('svg');
+    expect(svg).not.toBeNull();
+    expect(svg).toHaveAttribute('aria-hidden', 'true');
+    expect(svg).toHaveAttribute('focusable', 'false');
+    expect(svg.querySelector('path[d="M18 6 6 18M6 6l12 12"]')).not.toBeNull();
+  });
+
+  it('CSS do closeButton garante alvo 44px, anel de foco (:focus-visible) e tokens AA nos variants solid', () => {
     const fs = require('node:fs');
     const path = require('node:path');
     const css = fs.readFileSync(path.join(process.cwd(), 'components/UI/Alert.module.css'), 'utf8');
@@ -236,6 +397,11 @@ describe('Componente UI - Alert', () => {
     expect(css).toMatch(/\.alert:focus\s*\{[^}]*outline:\s*2px\s+solid\s+var\(--color-focus-primary\)/s);
     expect(css).toMatch(/\.alert:focus\s*\{[^}]*outline-offset:\s*2px/s);
     expect(css).toMatch(/\.alert:focus\s*\{[^}]*box-shadow:\s*var\(--color-focus-ring\)/s);
+
+    expect(css).toMatch(/\.solid\.info\s*\{[^}]*background-color:\s*var\(--color-primary-500\)/s);
+    expect(css).toMatch(/\.solid\.success\s*\{[^}]*background-color:\s*var\(--color-success-700\)/s);
+    expect(css).toMatch(/\.solid\.warning\s*\{[^}]*background-color:\s*var\(--color-warning-700\)/s);
+    expect(css).toMatch(/\.solid\.error\s*\{[^}]*background-color:\s*var\(--color-error-600\)/s);
 
     expect(css).toMatch(/\.solid\s+\.closeButton:hover\s*\{[^}]*background-color:\s*rgb\(255 255 255 \/ var\(--alpha-ghost\)\)/s);
     expect(css).toMatch(/\.subtle\s+\.closeButton:hover\s*\{[^}]*var\(--alpha-ghost\)/s);

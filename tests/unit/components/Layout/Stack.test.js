@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import React from 'react';
 import { render } from '@testing-library/react';
 import { describe, it, expect } from '@jest/globals';
@@ -37,5 +39,17 @@ describe('Layout - Stack', () => {
     expect(container.firstChild.className).not.toContain('function');
     expect(container.firstChild.className).not.toContain('[object');
     expect(container.firstChild.className).not.toContain('undefined');
+  });
+
+  it('Stack.module.css usa tokens var(--space-*) nos espaçamentos sem literais rem/0', () => {
+    const css = fs.readFileSync(path.join(process.cwd(), 'components/Layout/Stack.module.css'), 'utf8');
+    expect(css).toMatch(/\.stack\s*\{[^}]*gap:\s*var\(--stack-gap,\s*var\(--space-md\)\)/s);
+
+    const spacingBlocks = css.match(/\.spacing(?:None|Xs|Sm|Md|Lg|Xl|2xl)\s*\{[^}]+\}/g) || [];
+    expect(spacingBlocks).toHaveLength(7);
+    for (const block of spacingBlocks) {
+      expect(block).toMatch(/--stack-gap:\s*var\(--space-(?:none|xs|sm|md|lg|xl|2xl)\)/);
+      expect(block).not.toMatch(/:\s*(?:0|\d+(?:\.\d+)?rem)\s*;/);
+    }
   });
 });

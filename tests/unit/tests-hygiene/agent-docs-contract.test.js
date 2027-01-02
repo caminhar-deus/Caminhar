@@ -496,4 +496,33 @@ describe('Higiene e contrato dos documentos de referência dos agentes', () => {
       expect(fs.existsSync(path.join(ROOT_DIR, 'docs', 'PLANO_ACAO_VALIDACAO_MATRIZ_FREE.md'))).toBe(true);
     }
   });
+
+  it('trava política de desversionamento de estrutura*.html e comandos sob demanda (ADR-0072)', () => {
+    const gitignore = readRepoFile('.gitignore');
+    for (const ignoredHtml of ['/estrutura.html', '/estrutura_extras.html', '/estrutura_isolados.html']) {
+      expect(gitignore).toContain(ignoredHtml);
+    }
+
+    const pkg = JSON.parse(readRepoFile('package.json'));
+    expect(pkg.scripts['depcruise:html:core']).toBe(
+      'depcruise --config .dependency-cruiser.core.cjs --output-type html --output-to estrutura.html .'
+    );
+    expect(pkg.scripts['depcruise:html:extras']).toBe(
+      'depcruise --config .dependency-cruiser.extras.cjs --output-type html --output-to estrutura_extras.html .'
+    );
+    expect(pkg.scripts['depcruise:html:isolados']).toBe(
+      'depcruise --config .dependency-cruiser.isolados.cjs --output-type html --output-to estrutura_isolados.html .'
+    );
+
+    const copiaSrc = readRepoFile('scripts/bench/copia.js');
+    for (const htmlFile of ['estrutura.html', 'estrutura_extras.html', 'estrutura_isolados.html']) {
+      expect(copiaSrc).toContain(`'${htmlFile}'`);
+    }
+
+    const adrPath = 'docs/adr/0072-untrack-generated-dependency-cruiser-html-matrices.md';
+    expect(fs.existsSync(path.join(ROOT_DIR, adrPath))).toBe(true);
+    expect(readRepoFile('docs/adr/README.md')).toContain(
+      '0072-untrack-generated-dependency-cruiser-html-matrices.md'
+    );
+  });
 });

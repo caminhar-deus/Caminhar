@@ -152,22 +152,22 @@
 }
 
 .soft.primary {
-  background-color: rgba(37, 99, 235, 0.1);
+  background-color: color-mix(in srgb, var(--color-primary-500) calc(var(--opacity-10) * 100%), transparent);
   color: var(--color-primary-500);
 }
 
 .soft.success {
-  background-color: rgba(16, 185, 129, 0.1);
+  background-color: color-mix(in srgb, var(--color-success-500) calc(var(--opacity-10) * 100%), transparent);
   color: var(--color-success-500);
 }
 
 .soft.error {
-  background-color: rgba(239, 68, 68, 0.1);
+  background-color: color-mix(in srgb, var(--color-error-500) calc(var(--opacity-10) * 100%), transparent);
   color: var(--color-error-500);
 }
 
 .soft.warning {
-  background-color: rgba(245, 158, 11, 0.1);
+  background-color: color-mix(in srgb, var(--color-warning-500) calc(var(--opacity-10) * 100%), transparent);
   color: var(--color-warning-500);
 }
 

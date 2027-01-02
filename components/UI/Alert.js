@@ -1,13 +1,16 @@
 import React, { useState, useEffect, useRef, useId } from 'react';
 import { cssClass } from '@/utils/cssClass';
 import styles from './Alert.module.css';
-import { defaultIcons } from './icons';
+import { AppIcon, defaultIcons } from './icons';
+
+const ALLOWED_TITLE_TAGS = new Set(['div', 'p', 'span', 'h2', 'h3', 'h4', 'h5', 'h6']);
 
 /**
  * Alert - Componente de alerta/avisos
  * @param {string} status - 'info' | 'success' | 'warning' | 'error'
  * @param {string} variant - 'subtle' | 'solid' | 'left-accent' | 'top-accent'
  * @param {ReactNode} title - Título do alerta
+ * @param {string} titleAs - Tag do título ('div' | 'p' | 'span' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6', padrão 'div')
  * @param {ReactNode} children - Conteúdo do alerta
  * @param {ReactNode} icon - Ícone customizado
  * @param {boolean} closable - Permite fechar
@@ -23,7 +26,8 @@ import { defaultIcons } from './icons';
  *   (sem `aria-modal`, sem contenção/trap de foco; banner inline em fluxo de página), com nome
  *   acessível via `aria-labelledby` do título ou `aria-label="Alerta crítico"` quando não há título,
  *   descrição associada via `aria-describedby` quando há children, e foco movido uma vez ao container
- *   (`tabIndex={0}`) para anúncio imediato.
+ *   (`tabIndex={0}`) para anúncio imediato — restaurando o foco anterior com segurança ao fechar/desmontar
+ *   se o foco ainda estiver no alerta (ou perdido no `body`) e o elemento anterior seguir conectado.
  * - Para os demais casos: usa `role="alert"` com `aria-live="polite"`.
  */
 
@@ -31,6 +35,7 @@ export const Alert = ({
   status = 'info',
   variant = 'subtle',
   title,
+  titleAs = 'div',
   children,
   icon,
   closable = false,
@@ -41,6 +46,7 @@ export const Alert = ({
 }) => {
   const [internalIsVisible, setInternalIsVisible] = useState(true);
   const alertRef = useRef(null);
+  const previousFocusRef = useRef(null);
   const titleId = useId();
   const descriptionId = useId();
 
@@ -54,8 +60,25 @@ export const Alert = ({
 
   useEffect(() => {
     if (isCritical && isVisible && alertRef.current) {
+      const alertNode = alertRef.current;
+      const activeBefore = document.activeElement;
+      previousFocusRef.current =
+        activeBefore && activeBefore !== document.body && !alertNode.contains(activeBefore)
+          ? activeBefore
+          : null;
       // Move o foco para o alerta crítico para que leitores de tela anunciem imediatamente
-      alertRef.current.focus();
+      alertNode.focus();
+
+      return () => {
+        const prev = previousFocusRef.current;
+        previousFocusRef.current = null;
+        const activeAfter = document.activeElement;
+        const focusStillHereOrLost =
+          activeAfter === document.body || alertNode.contains(activeAfter);
+        if (prev && prev.isConnected && focusStillHereOrLost) {
+          prev.focus();
+        }
+      };
     }
   }, [isCritical, isVisible]);
 
@@ -83,6 +106,7 @@ export const Alert = ({
     .join(' ');
 
   const iconNode = icon || (Object.hasOwn(defaultIcons, status) ? defaultIcons[status] : defaultIcons.info);
+  const TitleTag = typeof titleAs === 'string' && ALLOWED_TITLE_TAGS.has(titleAs) ? titleAs : 'div';
 
   return (
     <div
@@ -99,7 +123,7 @@ export const Alert = ({
         {iconNode}
       </div>
       <div className={styles.content}>
-        {title && <h5 id={titleId} className={styles.title}>{title}</h5>}
+        {title && <TitleTag id={titleId} className={styles.title}>{title}</TitleTag>}
         {children && <div id={descriptionId} className={styles.description}>{children}</div>}
       </div>
       {closable && (
@@ -109,9 +133,7 @@ export const Alert = ({
           onClick={handleClose}
           aria-label="Fechar alerta"
         >
-          <svg viewBox="0 0 24 24" fill="none" width="16" height="16" aria-hidden="true" focusable="false">
-            <path d="M18 6 6 18M6 6l12 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
-          </svg>
+          <AppIcon name="close" size={16} />
         </button>
       )}
     </div>

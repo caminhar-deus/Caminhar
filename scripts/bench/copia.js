@@ -68,6 +68,9 @@ const DIRETORIOS_FORA = [
  * contagens e resultados/linhas de gabaritos (`permissions.js`, `Input.module.css`,
  * `BaseCard.module.css`, Camadas A/B/C).
  * `docs/melhoria_agente.md` é o relatório de auditoria dos agentes.
+ * `estrutura.html`, `estrutura_extras.html` e `estrutura_isolados.html` são matrizes HTML
+ * geradas localmente pelo `dependency-cruiser` (~29 MB; ignoradas pelo Git no ADR-0072),
+ * que poluem buscas textuais e nunca devem entrar na cópia isolada de bench.
  * `scripts/bench/orchestrator/{pontuar,pontuacao}.js` e `tests/unit/scripts/bench-pontuar.test.js`
  * contêm ou exercitam as checagens de Camada B (`ground-truth.js` excluído).
  * `tests/unit/scripts/bench-ground-truth.test.js` importa o instrumento; sem ele,
@@ -89,6 +92,9 @@ const ARQUIVOS_FORA_COMUNS = [
   'docs/adr/0068-free-model-audit-per-agent-and-recommended-matrix.md',
   'docs/melhoria_agente.md',
   'docs/melhoria_design.md',
+  'estrutura.html',
+  'estrutura_extras.html',
+  'estrutura_isolados.html',
   'scripts/bench/ground-truth.js',
   'scripts/bench/orchestrator/gabarito.md',
   'scripts/bench/orchestrator/pontuacao.js',

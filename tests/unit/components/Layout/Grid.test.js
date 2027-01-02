@@ -412,4 +412,86 @@ describe('Layout - Grid', () => {
     expect([...el.classList].some((token) => /^cols\d+$/.test(token))).toBe(false);
     expect(el).not.toHaveAttribute('style');
   });
+
+  it('A-1: Grid, Grid.Item, Grid.Auto e Grid.Responsive definem displayName e propTypes', () => {
+    expect(Grid.displayName).toBe('Grid');
+    expect(Grid.Item.displayName).toBe('Grid.Item');
+    expect(Grid.Auto.displayName).toBe('Grid.Auto');
+    expect(Grid.Responsive.displayName).toBe('Grid.Responsive');
+
+    expect(Grid.propTypes).toEqual(expect.objectContaining({
+      columns: expect.any(Function),
+      gap: expect.any(Function),
+      rowGap: expect.any(Function),
+      columnGap: expect.any(Function),
+      align: expect.any(Function),
+      justify: expect.any(Function),
+      responsive: expect.any(Function),
+    }));
+    expect(Grid.Item.propTypes).toEqual(expect.objectContaining({
+      colSpan: expect.any(Function),
+      colStart: expect.any(Function),
+      rowSpan: expect.any(Function),
+    }));
+    expect(Grid.Auto.propTypes).toEqual(expect.objectContaining({
+      minWidth: expect.any(Function),
+      gap: expect.any(Function),
+      rowGap: expect.any(Function),
+      columnGap: expect.any(Function),
+      align: expect.any(Function),
+      justify: expect.any(Function),
+    }));
+    expect(Grid.Responsive.propTypes).toEqual(expect.objectContaining({
+      columns: expect.any(Function),
+      gap: expect.any(Function),
+      rowGap: expect.any(Function),
+      columnGap: expect.any(Function),
+      align: expect.any(Function),
+      justify: expect.any(Function),
+    }));
+  });
+
+  it('A-4: Grid.module.css define gaps, rowGaps e columnGaps com var(--space-*) sem literais rem/0', () => {
+    const css = fs.readFileSync(path.join(process.cwd(), 'components/Layout/Grid.module.css'), 'utf8');
+    const gapBlocks = css.match(/\.(?:gap|rowGap|columnGap)(?:None|Xs|Sm|Md|Lg|Xl|2xl)\s*\{[^}]+\}/g) || [];
+    expect(gapBlocks).toHaveLength(21);
+
+    for (const block of gapBlocks) {
+      expect(block).toMatch(/var\(--space-(?:none|xs|sm|md|lg|xl|2xl)\)/);
+      expect(block).not.toMatch(/:\s*(?:0|\d+(?:\.\d+)?rem)\s*;/);
+    }
+  });
+
+  it('A-5: Grid.Responsive e Grid.Auto suportam rowGap, columnGap, align e justify sem quebrar o padrão omitido', () => {
+    const { container: defaultResp } = render(<Grid.Responsive>A</Grid.Responsive>);
+    const defaultTokens = [...defaultResp.firstChild.classList];
+    expect(defaultTokens).toEqual(['grid', 'responsive', 'gapMd']);
+
+    const { container: customResp } = render(
+      <Grid.Responsive rowGap="lg" columnGap="xl" align="center" justify="between">B</Grid.Responsive>
+    );
+    const respEl = customResp.firstChild;
+    expect([...respEl.classList]).toEqual([
+      'grid', 'responsive', 'rowGapLg', 'columnGapXl', 'alignCenter', 'justifyBetween',
+    ]);
+    expect(respEl).not.toHaveAttribute('rowGap');
+    expect(respEl).not.toHaveAttribute('columnGap');
+    expect(respEl).not.toHaveAttribute('align');
+    expect(respEl).not.toHaveAttribute('justify');
+
+    const { container: customAuto } = render(
+      <Grid.Auto minWidth="200px" rowGap="sm" columnGap="lg" align="end" justify="center">C</Grid.Auto>
+    );
+    const autoEl = customAuto.firstChild;
+    expect([...autoEl.classList]).toEqual([
+      'grid', 'auto', 'rowGapSm', 'columnGapLg', 'alignEnd', 'justifyCenter',
+    ]);
+    expect(autoEl).toHaveStyle('--min-width: 200px');
+
+    // Chave de protótipo ou string vazia em gap/align/justify não gera classe-lixo
+    const { container: safeProto } = render(
+      <Grid.Responsive gap="" align="" justify="constructor">D</Grid.Responsive>
+    );
+    expect([...safeProto.firstChild.classList]).toEqual(['grid', 'responsive']);
+  });
 });

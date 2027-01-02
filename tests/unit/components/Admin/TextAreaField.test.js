@@ -38,4 +38,52 @@ describe('TextAreaField Component', () => {
     expect(onChange).toHaveBeenCalled();
     expect(textarea).toHaveValue('');
   });
+
+  it('seam real com TextArea: repassa name/placeholder/disabled/onBlur/onKeyDown, mescla aria-describedby e protege aria-invalid', () => {
+    const onBlur = jest.fn();
+    const onKeyDown = jest.fn();
+    const { rerender } = render(
+      <TextAreaField
+        name="resumo"
+        label="Resumo"
+        value="abc"
+        onChange={jest.fn()}
+        placeholder="Digite o resumo"
+        disabled
+        hint="Até 200 caracteres"
+        aria-describedby="ajuda-externa"
+        aria-invalid="true"
+        onBlur={onBlur}
+        onKeyDown={onKeyDown}
+      />
+    );
+
+    const textarea = screen.getByRole('textbox');
+    expect(textarea).toHaveAttribute('id', 'resumo');
+    expect(textarea).toHaveAttribute('name', 'resumo');
+    expect(textarea).toHaveAttribute('placeholder', 'Digite o resumo');
+    expect(textarea).toBeDisabled();
+    expect(textarea).toHaveAttribute('aria-invalid', 'false');
+    expect(textarea.getAttribute('aria-describedby')).toBe('resumo-helper ajuda-externa');
+
+    fireEvent.keyDown(textarea, { key: 'a' });
+    fireEvent.blur(textarea);
+    expect(onKeyDown).toHaveBeenCalledTimes(1);
+    expect(onBlur).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <TextAreaField
+        name="resumo"
+        label="Resumo"
+        value="abc"
+        onChange={jest.fn()}
+        hint="Até 200 caracteres"
+        error="Obrigatório"
+        aria-describedby="ajuda-externa"
+        aria-invalid="false"
+      />
+    );
+    expect(textarea).toHaveAttribute('aria-invalid', 'true');
+    expect(textarea.getAttribute('aria-describedby')).toBe('resumo-error ajuda-externa');
+  });
 });

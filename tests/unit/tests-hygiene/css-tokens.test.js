@@ -1154,6 +1154,18 @@ describe('Higiene de CSS e Design System', () => {
     }
   });
 
+  it('garante contraste WCAG AA (>= 4.5:1) nos variants solid de components/UI/Alert.module.css', () => {
+    const alertCss = fs.readFileSync(
+      path.join(RAIZ_PROJETO, 'components/UI/Alert.module.css'),
+      'utf8'
+    );
+    verificarContrasteClasseCss(
+      alertCss,
+      ['.solid.info', '.solid.success', '.solid.warning', '.solid.error'],
+      tokensGlobais
+    );
+  });
+
   it('proíbe outline: none ou outline: 0 dentro de seletores :focus / :focus-visible em todos os .css', () => {
     const arquivosCss = listarArquivosCss();
     expect(arquivosCss.length).toBeGreaterThanOrEqual(46);
@@ -1409,6 +1421,20 @@ describe('Higiene de CSS e Design System', () => {
     expect(
       detectarHexesNaoAutorizados('.box { background-color: var(--color-border-light); }', 'components/Layout/Stack.module.css')
     ).toEqual([]);
+  });
+
+  it('proíbe rgba() literal nos CSS Modules de components/UI/', () => {
+    const uiCssFiles = listarArquivosCss(path.join(RAIZ_PROJETO, 'components', 'UI'));
+    expect(uiCssFiles.length).toBeGreaterThanOrEqual(12);
+
+    const ocorrencias = [];
+    for (const arquivoAbs of uiCssFiles) {
+      const conteudo = fs.readFileSync(arquivoAbs, 'utf8');
+      if (/\brgba\s*\(/i.test(conteudo)) {
+        ocorrencias.push(caminhoRelativo(arquivoAbs));
+      }
+    }
+    expect(ocorrencias).toEqual([]);
   });
 
   it('proíbe <a> e <Link> sem className sob globals.css e exige actionLink nos comprovantes Mercado Pago', () => {

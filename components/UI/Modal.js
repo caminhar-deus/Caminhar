@@ -2,6 +2,7 @@ import React, { useEffect, useCallback, useRef, useId } from 'react';
 import ReactDOM from 'react-dom';
 import { cssClass } from '@/utils/cssClass';
 import styles from './Modal.module.css';
+import { AppIcon } from './icons';
 
 // Constante para seletor de elementos focáveis (evita duplicação)
 const FOCUSABLE_ELEMENTS =
@@ -173,9 +174,7 @@ export const Modal = ({
                 onClick={onClose}
                 aria-label="Fechar modal"
               >
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
-                  <path d="M18 6L6 18M6 6L18 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>
+                <AppIcon name="close" size={24} />
               </button>
             )}
           </div>

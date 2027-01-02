@@ -1,6 +1,7 @@
 import React, { forwardRef, useState, useId } from 'react';
 import { cssClass } from '@/utils/cssClass';
 import styles from './Input.module.css';
+import { AppIcon } from './icons';
 
 const BLOCKED_PROPS = new Set([
   'role',
@@ -141,9 +142,7 @@ export const Input = forwardRef(({
             onClick={handleClear}
             aria-label="Limpar campo"
           >
-            <svg viewBox="0 0 24 24" fill="none" width="16" height="16" aria-hidden="true" focusable="false">
-              <path d="M18 6 6 18M6 6l12 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
-            </svg>
+            <AppIcon name="close" size={16} />
           </button>
         )}
         {rightAddon && (

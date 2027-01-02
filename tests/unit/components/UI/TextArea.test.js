@@ -10,11 +10,16 @@ describe('Componente UI - TextArea', () => {
       lineHeight: '20px'
     }));
   });
-  it('deve renderizar textarea com label e repassar ref', () => {
+  it('deve renderizar textarea com label e repassar ref (objeto e callback)', () => {
     const ref = createRef();
     render(<TextArea ref={ref} label="Obs" id="ta1" required />);
     expect(screen.getByLabelText(/Obs/)).toBeInTheDocument();
     expect(ref.current.id).toBe('ta1');
+
+    let cbNode = null;
+    render(<TextArea ref={(node) => { cbNode = node; }} label="Obs 2" id="ta2" />);
+    expect(cbNode).not.toBeNull();
+    expect(cbNode.id).toBe('ta2');
   });
 
   it('deve exibir contador de caracteres e tratar autoResize', () => {
@@ -215,5 +220,151 @@ describe('Componente UI - TextArea', () => {
     expect(container.firstChild.className).not.toContain('function');
     expect(container.firstChild.className).not.toContain('[object');
     expect(container.firstChild.className).not.toContain('undefined');
+  });
+
+  describe('política de props e composição', () => {
+    it('aria-describedby: só consumidor; helper + consumidor; erro + consumidor; erro sem errorMessage + helper + consumidor; nenhum; string vazia filtrada', () => {
+      const { rerender } = render(<TextArea id="ta-d1" label="Obs" aria-describedby="ext" />);
+      expect(screen.getByRole('textbox').getAttribute('aria-describedby')).toBe('ext');
+
+      rerender(<TextArea id="ta-d1" label="Obs" helperText="Ajuda" aria-describedby="ext" />);
+      expect(screen.getByRole('textbox').getAttribute('aria-describedby')).toBe('ta-d1-helper ext');
+
+      rerender(<TextArea id="ta-d1" label="Obs" error errorMessage="Erro" aria-describedby="ext" />);
+      expect(screen.getByRole('textbox').getAttribute('aria-describedby')).toBe('ta-d1-error ext');
+
+      rerender(<TextArea id="ta-d1" label="Obs" error helperText="Ajuda" aria-describedby="ext" />);
+      expect(screen.getByRole('textbox').getAttribute('aria-describedby')).toBe('ext');
+      expect(screen.queryByText('Ajuda')).not.toBeInTheDocument();
+
+      rerender(<TextArea id="ta-d1" label="Obs" error helperText="Ajuda" />);
+      expect(screen.getByRole('textbox')).not.toHaveAttribute('aria-describedby');
+      expect(screen.queryByText('Ajuda')).not.toBeInTheDocument();
+
+      rerender(<TextArea id="ta-d1" label="Obs" />);
+      expect(screen.getByRole('textbox')).not.toHaveAttribute('aria-describedby');
+
+      rerender(<TextArea id="ta-d1" label="Obs" aria-describedby="" />);
+      expect(screen.getByRole('textbox')).not.toHaveAttribute('aria-describedby');
+    });
+
+    it('precedência interna: bloqueia role/aria-invalid/children/dangerouslySetInnerHTML e protege maxLength sob blockOnLimit', () => {
+      const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        const { rerender } = render(<TextArea id="ta-b1" label="Obs" error aria-invalid="false" />);
+        expect(screen.getByRole('textbox')).toHaveAttribute('aria-invalid', 'true');
+
+        rerender(<TextArea id="ta-b1" label="Obs" aria-invalid="true" />);
+        expect(screen.getByRole('textbox')).toHaveAttribute('aria-invalid', 'false');
+
+        rerender(<TextArea id="ta-b1" label="Obs" role="button" />);
+        expect(screen.getByRole('textbox')).toBeInTheDocument();
+
+        rerender(<TextArea id="ta-b1" label="Obs">FILHO</TextArea>);
+        expect(screen.queryByText('FILHO')).not.toBeInTheDocument();
+        expect(screen.getByRole('textbox')).toBeInTheDocument();
+
+        rerender(<TextArea id="ta-b1" label="Obs" dangerouslySetInnerHTML={{ __html: '<b>x</b>' }} />);
+        expect(screen.getByRole('textbox')).toBeInTheDocument();
+        expect(screen.getByRole('textbox').querySelector('b')).toBeNull();
+
+        rerender(<TextArea id="ta-b1" label="Obs" maxLength={10} blockOnLimit />);
+        expect(screen.getByRole('textbox').getAttribute('maxLength')).toBeNull();
+      } finally {
+        consoleErrorSpy.mockRestore();
+      }
+    });
+
+    it('composição de onKeyDown com blockOnLimit: executa interno primeiro e chama consumidor 1x observando defaultPrevented', () => {
+      const observed = [];
+      const onKeyDown = jest.fn((e) => {
+        observed.push(e.defaultPrevented);
+      });
+
+      const { rerender } = render(
+        <TextArea label="Obs" value="123" maxLength={5} onChange={jest.fn()} onKeyDown={onKeyDown} />
+      );
+      const textarea = screen.getByRole('textbox');
+
+      // Sem blockOnLimit: não previne
+      fireEvent.keyDown(textarea, { key: 'a' });
+      expect(onKeyDown).toHaveBeenCalledTimes(1);
+      expect(observed).toEqual([false]);
+
+      // Com blockOnLimit no limite (controlado): previne antes e consumidor observa defaultPrevented=true
+      rerender(
+        <TextArea label="Obs" value="12345" maxLength={5} blockOnLimit onChange={jest.fn()} onKeyDown={onKeyDown} />
+      );
+      fireEvent.keyDown(textarea, { key: 'x' });
+      expect(onKeyDown).toHaveBeenCalledTimes(2);
+      expect(observed).toEqual([false, true]);
+
+      // Tecla permitida e atalho Ctrl+a no limite: não previne e chama consumidor
+      fireEvent.keyDown(textarea, { key: 'Backspace' });
+      fireEvent.keyDown(textarea, { key: 'a', ctrlKey: true });
+      expect(onKeyDown).toHaveBeenCalledTimes(4);
+      expect(observed).toEqual([false, true, false, false]);
+
+      // Abaixo do limite: não previne
+      rerender(
+        <TextArea label="Obs" value="1234" maxLength={5} blockOnLimit onChange={jest.fn()} onKeyDown={onKeyDown} />
+      );
+      fireEvent.keyDown(textarea, { key: 'y' });
+      expect(onKeyDown).toHaveBeenCalledTimes(5);
+      expect(observed).toEqual([false, true, false, false, false]);
+
+      // Não-controlado com defaultValue no limite + blockOnLimit
+      const uncontrolledObserved = [];
+      render(
+        <TextArea
+          label="Livre"
+          defaultValue="12345"
+          maxLength={5}
+          blockOnLimit
+          onKeyDown={(e) => uncontrolledObserved.push(e.defaultPrevented)}
+        />
+      );
+      fireEvent.keyDown(screen.getByLabelText('Livre'), { key: 'z' });
+      expect(uncontrolledObserved).toEqual([true]);
+    });
+
+    it('pass-through vivo: name, placeholder, readOnly, disabled, autoComplete, data-*, aria-label, tabIndex, onFocus/onBlur e id/className', () => {
+      const onFocus = jest.fn();
+      const onBlur = jest.fn();
+      const { container } = render(
+        <TextArea
+          id="ta-p1"
+          className="minha-classe"
+          label="Comentário"
+          name="comentario"
+          placeholder="Escreva..."
+          readOnly
+          disabled
+          autoComplete="off"
+          data-testid="ta-vivo"
+          aria-label="Comentário completo"
+          tabIndex={-1}
+          onFocus={onFocus}
+          onBlur={onBlur}
+        />
+      );
+
+      const textarea = screen.getByTestId('ta-vivo');
+      expect(textarea.tagName).toBe('TEXTAREA');
+      expect(textarea).toHaveAttribute('id', 'ta-p1');
+      expect(textarea).toHaveAttribute('name', 'comentario');
+      expect(textarea).toHaveAttribute('placeholder', 'Escreva...');
+      expect(textarea).toHaveAttribute('readOnly');
+      expect(textarea).toBeDisabled();
+      expect(textarea).toHaveAttribute('autocomplete', 'off');
+      expect(textarea).toHaveAttribute('aria-label', 'Comentário completo');
+      expect(textarea).toHaveAttribute('tabindex', '-1');
+      expect(container.firstChild.className).toContain('minha-classe');
+
+      fireEvent.focus(textarea);
+      fireEvent.blur(textarea);
+      expect(onFocus).toHaveBeenCalledTimes(1);
+      expect(onBlur).toHaveBeenCalledTimes(1);
+    });
   });
 });

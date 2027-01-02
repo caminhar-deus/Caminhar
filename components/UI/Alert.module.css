@@ -98,17 +98,17 @@
 }
 
 .solid.success {
-  background-color: var(--color-success-500);
+  background-color: var(--color-success-700);
   color: var(--color-text-inverse);
 }
 
 .solid.warning {
-  background-color: var(--color-warning-500);
+  background-color: var(--color-warning-700);
   color: var(--color-text-inverse);
 }
 
 .solid.error {
-  background-color: var(--color-error-500);
+  background-color: var(--color-error-600);
   color: var(--color-text-inverse);
 }
 

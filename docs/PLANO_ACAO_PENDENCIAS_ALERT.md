@@ -233,6 +233,8 @@ canário `bench-ground-truth` é tocado (`Alert`/`Toast`/`Modal` fora da lista d
     React 19/Next 16 (precedente `Modal.js:42-43` em produção); nenhum aviso de
     hidratação é esperado, mas o `npm run build` de §6 é a prova.
 
+> **Nota de encerramento (`02/01/2027`):** as pendências nomeadas desta seção para [`Alert.js`](../components/UI/Alert.js) e irmãos `components/UI/` (item 2: contraste AA `solid` em [`Alert.module.css`](../components/UI/Alert.module.css); item 3: `<h5>` → `titleAs = 'div'`; item 4: restauração segura de foco via `previousFocusRef`; item 5: unificação do ícone de fechar em `AppIcon`; item 7: eliminação integral de `rgba()` literal nos CSS Modules de `components/UI/`) foram **resolvidas em `02/01/2027`** em [`PLANO_ACAO_DIVIDAS_TECNICAS_UI_E_ESTRUTURA.md`](PLANO_ACAO_DIVIDAS_TECNICAS_UI_E_ESTRUTURA.md) (permanecendo fora de escopo apenas `aria-atomic` cosmético do item 6 e variants `solid` de `Button`/`Badge`).
+
 ## 9. Revisão do plano (2026-12-31, antes da execução)
 
 - **@oracle: APROVADO COM AJUSTES (A1–A7, incorporados acima).** Confirmados: decisão

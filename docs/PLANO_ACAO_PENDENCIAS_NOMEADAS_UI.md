@@ -787,3 +787,5 @@ intocado.
   não-sobreposição é provada por contrato CSS + classes);
   comportamento de tecla morta/AltGr em teclado físico ABNT2
   (**NÃO DETERMINADO** em jsdom). Nenhuma bloqueia esta entrega.
+
+> **Nota de encerramento (`02/01/2027`):** a pendência nomeada da política de `...props` em [`TextArea.js`](../components/UI/TextArea.js) (blocklist, spread antes dos atributos explícitos, `aria-describedby` sem IDREF pendente e composição de `onKeyDown` com `blockOnLimit`, além da prova em seam real com [`TextAreaField.js`](../components/Admin/fields/TextAreaField.js)) e a varredura horizontal `PR-05` nos irmãos `components/UI/` (`AppIcon` + eliminação de `rgba()`) foram **resolvidas em `02/01/2027`** — ver [`PLANO_ACAO_DIVIDAS_TECNICAS_UI_E_ESTRUTURA.md`](PLANO_ACAO_DIVIDAS_TECNICAS_UI_E_ESTRUTURA.md).

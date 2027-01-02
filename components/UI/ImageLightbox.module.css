@@ -4,7 +4,7 @@
   inset: 0;
   width: 100vw;
   height: 100vh;
-  background-color: rgba(0, 0, 0, 0.88);
+  background-color: rgb(0 0 0 / var(--opacity-90));
   /* eslint-disable-next-line css/use-baseline */
   backdrop-filter: blur(4px);
   z-index: 9999;
@@ -40,7 +40,7 @@
   max-height: 85vh;
   object-fit: contain;
   border-radius: var(--border-radius-lg);
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 10px 40px rgb(0 0 0 / var(--alpha-scrim));
   /* eslint-disable-next-line css/use-baseline */
   user-select: none;
 }
@@ -56,19 +56,17 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: rgba(0, 0, 0, 0.6);
+  background-color: rgb(0 0 0 / var(--alpha-scrim));
   color: var(--color-text-inverse);
-  border: var(--border-width-1) solid rgba(255, 255, 255, 0.2);
+  border: var(--border-width-1) solid rgb(255 255 255 / var(--alpha-ghost));
   border-radius: var(--border-radius-full);
-  font-size: 28px;
-  line-height: 1;
   cursor: pointer;
   transition: var(--transition-all);
   z-index: 10000;
 }
 
 .closeButton:hover {
-  background-color: rgba(0, 0, 0, 0.9);
+  background-color: rgb(0 0 0 / var(--opacity-90));
   color: var(--color-error-400);
   transform: scale(1.05);
 }
@@ -90,9 +88,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: rgba(0, 0, 0, 0.6);
+  background-color: rgb(0 0 0 / var(--alpha-scrim));
   color: var(--color-text-inverse);
-  border: var(--border-width-1) solid rgba(255, 255, 255, 0.2);
+  border: var(--border-width-1) solid rgb(255 255 255 / var(--alpha-ghost));
   border-radius: var(--border-radius-full);
   cursor: pointer;
   transition: var(--transition-all);
@@ -100,7 +98,7 @@
 }
 
 .navButton:hover {
-  background-color: rgba(0, 0, 0, 0.9);
+  background-color: rgb(0 0 0 / var(--opacity-90));
   color: var(--color-primary-400);
 }
 
@@ -125,8 +123,8 @@
   bottom: var(--spacing-4);
   left: 50%;
   transform: translateX(-50%);
-  color: rgba(255, 255, 255, 0.8);
-  background-color: rgba(0, 0, 0, 0.6);
+  color: rgb(255 255 255 / var(--opacity-80));
+  background-color: rgb(0 0 0 / var(--alpha-scrim));
   padding: var(--spacing-1) var(--spacing-3);
   border-radius: var(--border-radius-full);
   font-size: var(--font-size-xs);

@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { cssClass } from '@/utils/cssClass';
 import styles from './Toast.module.css';
-import { defaultIcons } from './icons';
+import { AppIcon, defaultIcons } from './icons';
 
 /**
  * Gera um ID único com fallback para ambientes sem crypto.randomUUID
@@ -121,7 +121,7 @@ export const Toast = ({
       <div className={styles.content}>
         {/* Texto oculto para leitores de tela anunciarem o status */}
         <span className={styles.srOnly}>{statusLabel}: </span>
-        {title && <h6 className={styles.title}>{title}</h6>}
+        {title && <div className={styles.title}>{title}</div>}
         {description && <p className={styles.description}>{description}</p>}
       </div>
       {isClosable && (
@@ -131,9 +131,7 @@ export const Toast = ({
           onClick={handleClose}
           aria-label="Fechar notificação"
         >
-          <svg viewBox="0 0 24 24" fill="none" width="14" height="14" aria-hidden="true" focusable="false">
-            <path d="M18 6 6 18M6 6l12 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
-          </svg>
+          <AppIcon name="close" size={14} />
         </button>
       )}
       {duration > 0 && (

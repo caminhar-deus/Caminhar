@@ -1,8 +1,20 @@
 import React from 'react';
+import PropTypes from 'prop-types';
+import { cssClass } from '@/utils/cssClass';
 import styles from './Grid.module.css';
 
 /** @type {string[]} */
 const BREAKPOINTS = ['default', 'sm', 'md', 'lg', 'xl'];
+const GAP_VALUES = ['none', 'xs', 'sm', 'md', 'lg', 'xl', '2xl'];
+const ALIGN_VALUES = ['start', 'center', 'end', 'stretch'];
+const JUSTIFY_VALUES = ['start', 'center', 'end', 'between', 'around', 'evenly'];
+const RESPONSIVE_SHAPE = PropTypes.shape({
+  default: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+  sm: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+  md: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+  lg: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+  xl: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+});
 
 /**
  * Retorna o valor de colunas para um determinado breakpoint, aplicando cascata
@@ -47,8 +59,36 @@ function rangeClass(value, prefix, min, max) {
   const count =
     typeof value === 'number' || typeof value === 'string' ? Number(value) : NaN;
   return Number.isInteger(count) && count >= min && count <= max
-    ? styles[`${prefix}${count}`]
+    ? cssClass(styles, `${prefix}${count}`)
     : null;
+}
+
+/**
+ * Resolve uma classe prefixada do CSS Module com segurança contra protótipos e valores inválidos.
+ * @param {string} prefix - Prefixo da classe ('gap', 'rowGap', 'columnGap', 'align', 'justify').
+ * @param {string|undefined} value - Valor da prop.
+ * @param {readonly string[]} allowedValues - Lista fechada de valores válidos.
+ * @returns {string|null} Classe CSS ou null quando ausente/inválida.
+ */
+function prefixedClass(prefix, value, allowedValues) {
+  if (typeof value !== 'string' || !allowedValues.includes(value)) return null;
+  return cssClass(styles, `${prefix}${value.charAt(0).toUpperCase()}${value.slice(1)}`);
+}
+
+/**
+ * Resolve as classes de layout compartilhadas por Grid, Grid.Auto e Grid.Responsive.
+ * @param {object} options
+ * @returns {Array<string|null>}
+ */
+function resolveGridLayoutClasses({ gap, rowGap, columnGap, align, justify }) {
+  const rowGapClass = prefixedClass('rowGap', rowGap, GAP_VALUES);
+  const gapClass = rowGapClass || prefixedClass('gap', gap, GAP_VALUES);
+  return [
+    gapClass,
+    prefixedClass('columnGap', columnGap, GAP_VALUES),
+    prefixedClass('align', align, ALIGN_VALUES),
+    prefixedClass('justify', justify, JUSTIFY_VALUES),
+  ];
 }
 
 /**
@@ -85,14 +125,6 @@ export const Grid = ({
   style,
   ...props
 }) => {
-  const gapClass = rowGap
-    ? styles[`rowGap${rowGap.charAt(0).toUpperCase() + rowGap.slice(1)}`]
-    : styles[`gap${gap.charAt(0).toUpperCase() + gap.slice(1)}`];
-
-  const columnGapClass = columnGap
-    ? styles[`columnGap${columnGap.charAt(0).toUpperCase() + columnGap.slice(1)}`]
-    : null;
-
   const responsiveStyle = responsive
     ? {
         '--cols-default': getColsValue('default', responsive, columns),
@@ -103,20 +135,12 @@ export const Grid = ({
       }
     : undefined;
 
-  const columnCount =
-    typeof columns === 'number' || typeof columns === 'string' ? Number(columns) : NaN;
-  const columnsClass =
-    !responsive && Number.isInteger(columnCount) && columnCount >= 1 && columnCount <= 12
-      ? styles[`cols${columnCount}`]
-      : null;
+  const columnsClass = !responsive ? rangeClass(columns, 'cols', 1, 12) : null;
 
   const gridClasses = [
     styles.grid,
     columnsClass,
-    gapClass,
-    columnGapClass,
-    styles[`align${align.charAt(0).toUpperCase() + align.slice(1)}`],
-    styles[`justify${justify.charAt(0).toUpperCase() + justify.slice(1)}`],
+    ...resolveGridLayoutClasses({ gap, rowGap, columnGap, align, justify }),
     responsive && styles.responsive,
     className,
   ]
@@ -130,6 +154,21 @@ export const Grid = ({
       {children}
     </div>
   );
+};
+
+Grid.displayName = 'Grid';
+
+Grid.propTypes = {
+  children: PropTypes.node,
+  columns: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+  gap: PropTypes.oneOf(GAP_VALUES),
+  rowGap: PropTypes.oneOf(GAP_VALUES),
+  columnGap: PropTypes.oneOf(GAP_VALUES),
+  align: PropTypes.oneOf(ALIGN_VALUES),
+  justify: PropTypes.oneOf(JUSTIFY_VALUES),
+  responsive: PropTypes.oneOfType([PropTypes.bool, RESPONSIVE_SHAPE]),
+  className: PropTypes.string,
+  style: PropTypes.object,
 };
 
 /**
@@ -172,14 +211,33 @@ Grid.Item = ({
   );
 };
 
+Grid.Item.displayName = 'Grid.Item';
+
+Grid.Item.propTypes = {
+  children: PropTypes.node,
+  colSpan: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+  colStart: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+  rowSpan: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+  className: PropTypes.string,
+};
+
 /**
  * Grid.Auto - Grid com colunas automáticas
  * @param {string} minWidth - Largura mínima dos itens
+ * @param {string} gap - Espaçamento entre itens ('none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl')
+ * @param {string} rowGap - Espaçamento entre linhas (sobrescreve gap para row-gap)
+ * @param {string} columnGap - Espaçamento entre colunas (adicional ao gap)
+ * @param {string} align - Alinhamento vertical ('start' | 'center' | 'end' | 'stretch')
+ * @param {string} justify - Alinhamento horizontal ('start' | 'center' | 'end' | 'between' | 'around' | 'evenly')
  */
 Grid.Auto = ({
   children,
   minWidth = '250px',
   gap = 'md',
+  rowGap,
+  columnGap,
+  align,
+  justify,
   className = '',
   style,
   ...props
@@ -187,7 +245,7 @@ Grid.Auto = ({
   const autoClasses = [
     styles.grid,
     styles.auto,
-    styles[`gap${gap.charAt(0).toUpperCase() + gap.slice(1)}`],
+    ...resolveGridLayoutClasses({ gap, rowGap, columnGap, align, justify }),
     className,
   ]
     .filter(Boolean)
@@ -204,15 +262,38 @@ Grid.Auto = ({
   );
 };
 
+Grid.Auto.displayName = 'Grid.Auto';
+
+Grid.Auto.propTypes = {
+  children: PropTypes.node,
+  minWidth: PropTypes.string,
+  gap: PropTypes.oneOf(GAP_VALUES),
+  rowGap: PropTypes.oneOf(GAP_VALUES),
+  columnGap: PropTypes.oneOf(GAP_VALUES),
+  align: PropTypes.oneOf(ALIGN_VALUES),
+  justify: PropTypes.oneOf(JUSTIFY_VALUES),
+  className: PropTypes.string,
+  style: PropTypes.object,
+};
+
 /**
  * Grid.Responsive - Grid responsivo
  * @param {object} columns - Configuração responsiva (mapa plano { default, sm, md, lg, xl }).
  *   undefined → preset 1/2/3/4/5; null ou {} → 1 coluna em todos.
+ * @param {string} gap - Espaçamento entre itens ('none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl')
+ * @param {string} rowGap - Espaçamento entre linhas (sobrescreve gap para row-gap)
+ * @param {string} columnGap - Espaçamento entre colunas (adicional ao gap)
+ * @param {string} align - Alinhamento vertical ('start' | 'center' | 'end' | 'stretch')
+ * @param {string} justify - Alinhamento horizontal ('start' | 'center' | 'end' | 'between' | 'around' | 'evenly')
  */
 Grid.Responsive = ({
   children,
   columns = { default: 1, sm: 2, md: 3, lg: 4, xl: 5 },
   gap = 'md',
+  rowGap,
+  columnGap,
+  align,
+  justify,
   className = '',
   style,
   ...props
@@ -220,7 +301,7 @@ Grid.Responsive = ({
   const responsiveClasses = [
     styles.grid,
     styles.responsive,
-    styles[`gap${gap.charAt(0).toUpperCase() + gap.slice(1)}`],
+    ...resolveGridLayoutClasses({ gap, rowGap, columnGap, align, justify }),
     className,
   ]
     .filter(Boolean)
@@ -243,6 +324,20 @@ Grid.Responsive = ({
       {children}
     </div>
   );
+};
+
+Grid.Responsive.displayName = 'Grid.Responsive';
+
+Grid.Responsive.propTypes = {
+  children: PropTypes.node,
+  columns: RESPONSIVE_SHAPE,
+  gap: PropTypes.oneOf(GAP_VALUES),
+  rowGap: PropTypes.oneOf(GAP_VALUES),
+  columnGap: PropTypes.oneOf(GAP_VALUES),
+  align: PropTypes.oneOf(ALIGN_VALUES),
+  justify: PropTypes.oneOf(JUSTIFY_VALUES),
+  className: PropTypes.string,
+  style: PropTypes.object,
 };
 
 export default Grid;

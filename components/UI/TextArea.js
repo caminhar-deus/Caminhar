@@ -2,6 +2,13 @@ import React, { forwardRef, useEffect, useRef, useId } from 'react';
 import { cssClass } from '@/utils/cssClass';
 import styles from './TextArea.module.css';
 
+const BLOCKED_PROPS = new Set([
+  'role',
+  'aria-invalid',
+  'children',
+  'dangerouslySetInnerHTML',
+]);
+
 /**
  * TextArea - Componente base de área de texto
  * @param {number} rows - Número de linhas visíveis
@@ -18,6 +25,13 @@ import styles from './TextArea.module.css';
  * @param {number} maxLength - Comprimento máximo
  * @param {boolean} showCount - Mostrar contador de caracteres
  * @param {boolean} blockOnLimit - Bloquear digitação quando atingir maxLength
+ *
+ * Política de props:
+ * - Props extras vão ao `<textarea>` filtradas por blocklist (`role`, `aria-invalid`, `children`, `dangerouslySetInnerHTML`); o componente é dono de ARIA de erro e semântica.
+ * - `aria-describedby` do consumidor é mesclado ao interno (erro/helper) na ordem interno + consumidor; quando `error=true` sem `errorMessage`, nenhum IDREF interno é emitido nem helper é renderizado.
+ * - `value`/`defaultValue`/`onChange`/`onKeyDown`/`disabled`/`id`/`className`/`maxLength` são props explícitas; `onChange` e `onKeyDown` são compostos internamente 1× (`blockOnLimit` executa antes do `onKeyDown` do consumidor, que pode observar `e.defaultPrevented`).
+ * - Quando `blockOnLimit=true`, o atributo nativo `maxLength` não é repassado ao `<textarea>` (proteção mantida após o spread).
+ * - `name`, `placeholder`, `tabIndex`, `readOnly`, `autoComplete`, `data-*` e demais `aria-*` (`aria-label`, `aria-labelledby`, `aria-required` etc.) passam intactos, bem como `onFocus`/`onBlur`.
  */
 export const TextArea = forwardRef(({
   rows = 4,
@@ -31,20 +45,29 @@ export const TextArea = forwardRef(({
   label,
   required,
   helperText,
-   maxLength,
-   showCount = false,
-   blockOnLimit = false,
+  maxLength,
+  showCount = false,
+  blockOnLimit = false,
   className = '',
   onChange,
+  onKeyDown,
   value,
   defaultValue,
+  disabled,
   id,
   ...props
 }, ref) => {
+  const { 'aria-describedby': ariaDescribedByProp, ...restProps } = props;
+  const forwardedProps = Object.fromEntries(
+    Object.entries(restProps).filter(([key]) => !BLOCKED_PROPS.has(key))
+  );
+
   const generatedId = useId();
   const textareaId = id || `textarea-${generatedId}`;
   const errorId = `${textareaId}-error`;
   const helperId = `${textareaId}-helper`;
+  const describedBy = error && errorMessage ? errorId : !error && helperText ? helperId : undefined;
+  const mergedDescribedBy = [describedBy, ariaDescribedByProp].filter(Boolean).join(' ') || undefined;
 
   const wrapperClasses = [
     styles.wrapper,
@@ -91,24 +114,21 @@ export const TextArea = forwardRef(({
   };
 
   const handleKeyDown = (e) => {
-    if (!blockOnLimit || !maxLength) return;
-    
-    const currentValue = value || defaultValue || '';
-    
-    // Permite teclas de navegação, edição e atalhos
-    const allowedKeys = [
-      'Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown',
-      'Home', 'End', 'Tab', 'Escape', 'Enter'
-    ];
-    
-    if (allowedKeys.includes(e.key) || e.ctrlKey || e.metaKey) {
-      return;
+    if (blockOnLimit && maxLength) {
+      const currentValue = normalizedValue ?? e.currentTarget?.value ?? defaultValue ?? '';
+
+      // Permite teclas de navegação, edição e atalhos
+      const allowedKeys = [
+        'Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown',
+        'Home', 'End', 'Tab', 'Escape', 'Enter'
+      ];
+
+      if (!allowedKeys.includes(e.key) && !e.ctrlKey && !e.metaKey && currentValue.length >= maxLength) {
+        e.preventDefault();
+      }
     }
-    
-    // Bloqueia se já atingiu ou ultrapassou o limite
-    if (currentValue.length >= maxLength) {
-      e.preventDefault();
-    }
+
+    onKeyDown?.(e);
   };
 
   const handleChange = (e) => {
@@ -142,17 +162,18 @@ export const TextArea = forwardRef(({
             ref.current = node;
           }
         }}
+        {...forwardedProps}
         id={textareaId}
         className={styles.textarea}
         rows={rows}
         aria-invalid={error}
-        aria-describedby={error ? errorId : helperText ? helperId : undefined}
+        aria-describedby={mergedDescribedBy}
         onChange={handleChange}
         onKeyDown={handleKeyDown}
         value={normalizedValue}
         defaultValue={defaultValue}
         maxLength={!blockOnLimit ? maxLength : undefined}
-        {...props}
+        disabled={disabled}
       />
       <div className={styles.footer}>
         {(error && errorMessage) ? (
@@ -162,7 +183,7 @@ export const TextArea = forwardRef(({
             </svg>
             {errorMessage}
           </span>
-        ) : helperText ? (
+        ) : (!error && helperText) ? (
           <span id={helperId} className={styles.helperText}>
             {helperText}
           </span>

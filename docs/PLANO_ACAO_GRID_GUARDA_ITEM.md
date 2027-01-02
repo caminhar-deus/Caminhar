@@ -255,3 +255,5 @@ não podem ficar com `223`/`33` se o medido divergir.
    modo responsivo — A4) — hoje duplicação assumida entre os dois
    mecanismos (D1); os testes das duas guardas travam o comportamento
    simétrico, então é refactor seguro quando houver motivo.
+
+> **Nota de encerramento (`02/01/2027`):** os itens **A-1** (`PropTypes` + `displayName` nos 4 componentes), **A-4** (`var(--space-*)` em [`Grid.module.css`](../components/Layout/Grid.module.css) e no irmão [`Stack.module.css`](../components/Layout/Stack.module.css)), **A-5** (`rowGap`, `columnGap`, `align` e `justify` opcionais em `Grid.Auto` e `Grid.Responsive`) e a unificação opcional de `columnsClass` no [`Grid.js`](../components/Layout/Grid.js) foram **resolvidos em `02/01/2027`** — ver [`PLANO_ACAO_DIVIDAS_TECNICAS_UI_E_ESTRUTURA.md`](PLANO_ACAO_DIVIDAS_TECNICAS_UI_E_ESTRUTURA.md) (`Sidebar.js` permaneceu fora de escopo).

@@ -131,6 +131,14 @@ vite.config.ts.timestamp-*
 # Worktrees temporários isolados das auditorias semanais agendadas (ADR-0071).
 /.audit-worktree/
 
+# Matrizes HTML interativas geradas localmente pelo dependency-cruiser (ADR-0072).
+# Somam ~29 MB no disco e inflavam diffs/histórico sem consumidor em runtime ou CI;
+# regeneráveis sob demanda via `npm run depcruise:html:{core,extras,isolados}`.
+# Os resumos em texto (`estrutura*.txt`, ~199 KB) permanecem versionados.
+/estrutura.html
+/estrutura_extras.html
+/estrutura_isolados.html
+
 # Artefatos de execução do Cypress (vídeos e screenshots): são gerados a cada
 # run e SOBRESCRITOS — o Cypress deriva nomes determinísticos (ex.:
 # `blog.cy.js.mp4`), então deixá-los versionados sujava o `git status` em toda

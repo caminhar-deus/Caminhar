@@ -1,7 +1,7 @@
 /* Stack Base */
 .stack {
   display: flex;
-  gap: var(--stack-gap, 1rem);
+  gap: var(--stack-gap, var(--space-md));
 }
 
 /* Direction */
@@ -19,13 +19,13 @@
 }
 
 /* Spacing - using gap instead of margin > * + * */
-.spacingNone { --stack-gap: 0; }
-.spacingXs { --stack-gap: 0.5rem; }
-.spacingSm { --stack-gap: 0.75rem; }
-.spacingMd { --stack-gap: 1rem; }
-.spacingLg { --stack-gap: 1.5rem; }
-.spacingXl { --stack-gap: 2rem; }
-.spacing2xl { --stack-gap: 3rem; }
+.spacingNone { --stack-gap: var(--space-none); }
+.spacingXs { --stack-gap: var(--space-xs); }
+.spacingSm { --stack-gap: var(--space-sm); }
+.spacingMd { --stack-gap: var(--space-md); }
+.spacingLg { --stack-gap: var(--space-lg); }
+.spacingXl { --stack-gap: var(--space-xl); }
+.spacing2xl { --stack-gap: var(--space-2xl); }
 
 /* Align Items */
 .alignStart {

@@ -41,6 +41,11 @@ describe('Componente UI - Toast', () => {
 
     const closeButton = screen.getByLabelText('Fechar notificação');
     expect(closeButton).toHaveAttribute('type', 'button');
+    expect(screen.getByText('Aviso').tagName).toBe('DIV');
+    const closeSvg = closeButton.querySelector('svg');
+    expect(closeSvg).not.toBeNull();
+    expect(closeSvg).toHaveAttribute('aria-hidden', 'true');
+    expect(closeSvg).toHaveAttribute('focusable', 'false');
     fireEvent.click(closeButton);
     act(() => jest.advanceTimersByTime(300));
     expect(onClose).toHaveBeenCalled();

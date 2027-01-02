@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 import styles from './ImageLightbox.module.css';
+import { AppIcon } from './icons';
 
 /**
  * ImageLightbox - Componente acessível e unificado para zoom de imagens.
@@ -106,7 +107,7 @@ export function ImageLightbox({
         aria-label="Fechar visualização ampliada"
         title="Fechar"
       >
-        &times;
+        <AppIcon name="close" size={24} />
       </button>
 
       <div className={styles.contentWrapper}>

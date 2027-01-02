@@ -22,6 +22,11 @@ describe('Componente UI - ImageLightbox', () => {
 
     const closeBtn = screen.getByRole('button', { name: 'Fechar visualização ampliada' });
     expect(closeBtn).toBeInTheDocument();
+    const closeSvg = closeBtn.querySelector('svg');
+    expect(closeSvg).not.toBeNull();
+    expect(closeSvg).toHaveAttribute('aria-hidden', 'true');
+    expect(closeSvg).toHaveAttribute('focusable', 'false');
+    expect(closeBtn.textContent).toBe('');
 
     const img = screen.getByAltText('Foto teste');
     expect(img).toHaveAttribute('src', '/test.jpg');

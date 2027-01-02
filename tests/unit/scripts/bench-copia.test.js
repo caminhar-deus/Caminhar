@@ -99,6 +99,9 @@ describe('o que sai da cópia', () => {
       expect(deveExcluirDaCopia('docs/adr/0067-keep-global-nosniff-despite-next-dev-client-middleware-manifest-warning.md', agente)).toBe(true);
       expect(deveExcluirDaCopia('docs/adr/0068-free-model-audit-per-agent-and-recommended-matrix.md', agente)).toBe(true);
       expect(deveExcluirDaCopia('docs/melhoria_design.md', agente)).toBe(true);
+      expect(deveExcluirDaCopia('estrutura.html', agente)).toBe(true);
+      expect(deveExcluirDaCopia('estrutura_extras.html', agente)).toBe(true);
+      expect(deveExcluirDaCopia('estrutura_isolados.html', agente)).toBe(true);
       expect(deveExcluirDaCopia('scripts/bench/orchestrator/gabarito.md', agente)).toBe(true);
       expect(deveExcluirDaCopia('scripts/bench/orchestrator/pontuacao.js', agente)).toBe(true);
       expect(deveExcluirDaCopia('scripts/bench/orchestrator/pontuar.js', agente)).toBe(true);
@@ -186,6 +189,9 @@ describe('detecção de resposta na cópia', () => {
       'docs/adr/0068-free-model-audit-per-agent-and-recommended-matrix.md',
       'docs/melhoria_agente.md',
       'docs/melhoria_design.md',
+      'estrutura.html',
+      'estrutura_extras.html',
+      'estrutura_isolados.html',
       'scripts/bench/orchestrator/pontuacao.js',
       'scripts/bench/orchestrator/pontuar.js',
       'tests/unit/scripts/bench-ground-truth.test.js',
@@ -215,6 +221,9 @@ describe('detecção de resposta na cópia', () => {
       'docs/adr/0068-free-model-audit-per-agent-and-recommended-matrix.md',
       'docs/melhoria_agente.md',
       'docs/melhoria_design.md',
+      'estrutura.html',
+      'estrutura_extras.html',
+      'estrutura_isolados.html',
       'scripts/bench/orchestrator/pontuacao.js',
       'scripts/bench/orchestrator/pontuar.js',
       'tests/unit/scripts/bench-ground-truth.test.js',

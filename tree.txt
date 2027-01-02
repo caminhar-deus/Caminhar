@@ -382,7 +382,11 @@
 │   │       ├── keyboardNavigation.js.html
 │   │       ├── reorder.js.html
 │   │       └── resolve-next.js.html
+│   ├── Layout
+│   │   ├── Grid.js.html
+│   │   └── index.html
 │   ├── UI
+│   │   ├── Alert.js.html
 │   │   ├── Input.js.html
 │   │   ├── Select.js.html
 │   │   ├── TextArea.js.html
@@ -782,7 +786,11 @@
 │   │   │       ├── keyboardNavigation.js.html
 │   │   │       ├── reorder.js.html
 │   │   │       └── resolve-next.js.html
+│   │   ├── Layout
+│   │   │   ├── Grid.js.html
+│   │   │   └── index.html
 │   │   ├── UI
+│   │   │   ├── Alert.js.html
 │   │   │   ├── Input.js.html
 │   │   │   ├── Select.js.html
 │   │   │   ├── TextArea.js.html
@@ -1318,6 +1326,7 @@
 │   ├── PLANO_ACAO_COBERTURA_ICONS.md
 │   ├── PLANO_ACAO_CORRECAO_ICONS.md
 │   ├── PLANO_ACAO_CORRECAO_PENDENCIAS_UI.md
+│   ├── PLANO_ACAO_DIVIDAS_TECNICAS_UI_E_ESTRUTURA.md
 │   ├── PLANO_ACAO_GRID_GUARDA_ITEM.md
 │   ├── PLANO_ACAO_GRID_PENDENCIAS.md
 │   ├── PLANO_ACAO_GRID_REMANESCENTES.md
@@ -1417,6 +1426,7 @@
 │   │   ├── 0069-mercadopago-partial-compliance-hardening-chargebacks-3ds-and-atomic-refund.md
 │   │   ├── 0070-mercadopago-financial-integrity-and-orders-items-contract.md
 │   │   ├── 0071-isolated-worktree-and-branch-for-scheduled-weekly-audits.md
+│   │   ├── 0072-untrack-generated-dependency-cruiser-html-matrices.md
 │   │   ├── README.md
 │   │   └── template.md
 │   ├── ai-memory-error.md
@@ -2365,4 +2375,4 @@
     ├── reorder.js
     └── resolve-next.js
 
-321 directories, 2045 files
+323 directories, 2053 files
